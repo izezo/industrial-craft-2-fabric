@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " X ",
+    "CMC",
+    " P "
+  ],
+  "key": {
+    "P": {
+      "item": "ic2port:mining_pipe"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "X": {
+      "item": "minecraft:chest"
+    }
+  },
+  "result": {
+    "item": "ic2port:miner",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "MMM",
+    "MMM",
+    "MMM"
+  ],
+  "key": {
+    "M": {
+      "tag": "c:ingots/lead"
+    }
+  },
+  "result": {
+    "item": "ic2port:lead_block",
+    "count": 1
+  }
+}

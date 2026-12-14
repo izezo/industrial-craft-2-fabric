@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "P P",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "ic2port:scaffold_iron"
+    },
+    "P": {
+      "item": "ic2port:plate_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:scaffold_reinforced_iron",
+    "count": 6
+  }
+}

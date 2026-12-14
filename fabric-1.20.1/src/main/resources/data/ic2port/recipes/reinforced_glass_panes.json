@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "GGG"
+  ],
+  "key": {
+    "G": {
+      "item": "ic2port:reinforced_glass"
+    }
+  },
+  "result": {
+    "item": "ic2port:reinforced_glass_pane",
+    "count": 16
+  }
+}

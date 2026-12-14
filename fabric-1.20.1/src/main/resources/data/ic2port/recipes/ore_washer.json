@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "IBI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_iron"
+    },
+    "C": {
+      "item": "ic2port:electronic_circuit"
+    },
+    "B": {
+      "item": "minecraft:bucket"
+    }
+  },
+  "result": {
+    "item": "ic2port:ore_washer",
+    "count": 1
+  }
+}

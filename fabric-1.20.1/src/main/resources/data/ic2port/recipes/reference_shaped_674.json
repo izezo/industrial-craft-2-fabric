@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "HMC"
+  ],
+  "key": {
+    "H": {
+      "item": "ic2port:forge_hammer"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "item": "ic2port:cutter"
+    },
+    "T": {
+      "item": "minecraft:crafting_table"
+    }
+  },
+  "result": {
+    "item": "ic2port:industrial_workbench",
+    "count": 1
+  }
+}

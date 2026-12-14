@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    },
+    {
+      "item": "ic2port:scrap"
+    }
+  ],
+  "result": {
+    "item": "ic2port:scrap_box",
+    "count": 1
+  }
+}

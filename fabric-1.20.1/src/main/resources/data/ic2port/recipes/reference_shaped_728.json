@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "   ",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:casing_bronze"
+    }
+  },
+  "result": {
+    "item": "ic2port:bronze_pipe_tiny",
+    "count": 6
+  }
+}

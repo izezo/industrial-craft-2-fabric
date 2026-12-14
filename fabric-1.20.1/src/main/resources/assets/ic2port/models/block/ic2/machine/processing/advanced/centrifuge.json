@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/processing/advanced/centrifuge_leftright",
+    "down": "ic2port:block/ic2/machine/processing/advanced/centrifuge_bottom",
+    "up": "ic2port:block/ic2/machine/processing/advanced/centrifuge_top",
+    "north": "ic2port:block/ic2/machine/processing/advanced/centrifuge_front",
+    "east": "ic2port:block/ic2/machine/processing/advanced/centrifuge_leftright",
+    "south": "ic2port:block/ic2/machine/processing/advanced/centrifuge_back",
+    "west": "ic2port:block/ic2/machine/processing/advanced/centrifuge_leftright"
+  }
+}

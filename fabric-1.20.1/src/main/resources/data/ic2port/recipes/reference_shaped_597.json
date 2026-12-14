@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "rEr",
+    "CAC",
+    "rrr"
+  ],
+  "key": {
+    "r": {
+      "item": "minecraft:redstone"
+    },
+    "E": {
+      "item": "ic2port:advanced_battery"
+    },
+    "C": {
+      "item": "ic2port:double_insulated_gold_cable"
+    },
+    "A": {
+      "tag": "ic2port:circuits/advanced"
+    }
+  },
+  "result": {
+    "item": "ic2port:obscurator",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:steel_block"
+    }
+  ],
+  "result": {
+    "item": "ic2port:steel_ingot",
+    "count": 9
+  }
+}

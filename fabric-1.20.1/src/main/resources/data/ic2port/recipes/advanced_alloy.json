@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:bronze_ingot"
+    },
+    {
+      "item": "ic2port:steel_ingot"
+    },
+    {
+      "item": "ic2port:obsidian_dust"
+    }
+  ],
+  "result": {
+    "item": "ic2port:advanced_alloy",
+    "count": 1
+  }
+}

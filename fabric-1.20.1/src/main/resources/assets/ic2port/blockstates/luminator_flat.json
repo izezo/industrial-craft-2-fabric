@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=up,lit=false": { "model": "ic2port:block/luminator_flat" },
+    "facing=up,lit=true": { "model": "ic2port:block/luminator_flat_active" },
+    "facing=down,lit=false": { "model": "ic2port:block/luminator_flat", "x": 180 },
+    "facing=down,lit=true": { "model": "ic2port:block/luminator_flat_active", "x": 180 },
+    "facing=south,lit=false": { "model": "ic2port:block/luminator_flat", "x": 90 },
+    "facing=south,lit=true": { "model": "ic2port:block/luminator_flat_active", "x": 90 },
+    "facing=north,lit=false": { "model": "ic2port:block/luminator_flat", "x": 90, "y": 180 },
+    "facing=north,lit=true": { "model": "ic2port:block/luminator_flat_active", "x": 90, "y": 180 },
+    "facing=east,lit=false": { "model": "ic2port:block/luminator_flat", "x": 90, "y": 270 },
+    "facing=east,lit=true": { "model": "ic2port:block/luminator_flat_active", "x": 90, "y": 270 },
+    "facing=west,lit=false": { "model": "ic2port:block/luminator_flat", "x": 90, "y": 90 },
+    "facing=west,lit=true": { "model": "ic2port:block/luminator_flat_active", "x": 90, "y": 90 }
+  }
+}

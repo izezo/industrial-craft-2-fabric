@@ -1,0 +1,28 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "PCP",
+    "BBB",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "item": "ic2port:insulated_tin_cable"
+    },
+    "B": [
+      {
+        "item": "ic2port:battery"
+      },
+      {
+        "item": "ic2port:battery"
+      }
+    ]
+  },
+  "result": {
+    "item": "ic2port:batbox",
+    "count": 1
+  }
+}

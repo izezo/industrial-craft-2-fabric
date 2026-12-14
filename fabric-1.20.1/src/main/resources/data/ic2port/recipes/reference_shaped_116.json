@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "IGI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "C": {
+      "item": "ic2port:reactor_chamber"
+    },
+    "G": {
+      "item": "ic2port:heat_conductor"
+    }
+  },
+  "result": {
+    "item": "ic2port:rt_heat_generator",
+    "count": 1
+  }
+}

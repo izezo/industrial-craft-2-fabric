@@ -1,0 +1,26 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "RRc",
+    "AAC",
+    " AA"
+  ],
+  "key": {
+    "A": {
+      "item": "ic2port:advanced_alloy"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "c": {
+      "item": "ic2port:energy_crystal"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "ic2port:mining_laser",
+    "count": 1
+  }
+}

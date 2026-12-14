@@ -1,0 +1,29 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "MLM",
+    "InI",
+    "G G"
+  ],
+  "key": {
+    "n": {
+      "item": "ic2port:nano_leggings"
+    },
+    "I": {
+      "item": "ic2port:iridium_plate"
+    },
+    "L": {
+      "item": "ic2port:lapotron_crystal"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:quantum_leggings",
+    "count": 1
+  }
+}

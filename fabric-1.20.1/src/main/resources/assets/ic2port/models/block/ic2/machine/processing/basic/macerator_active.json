@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/processing/basic/macerator_leftrightback",
+    "down": "ic2port:block/ic2/machine/processing/basic/macerator_bottom",
+    "up": "ic2port:block/ic2/machine/processing/basic/macerator_top_active",
+    "north": "ic2port:block/ic2/machine/processing/basic/macerator_front_active",
+    "east": "ic2port:block/ic2/machine/processing/basic/macerator_leftrightback",
+    "south": "ic2port:block/ic2/machine/processing/basic/macerator_leftrightback",
+    "west": "ic2port:block/ic2/machine/processing/basic/macerator_leftrightback"
+  }
+}

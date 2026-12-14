@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "CCC",
+    "IGI"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "G": {
+      "item": "ic2port:heat_conductor"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:fermenter",
+    "count": 1
+  }
+}

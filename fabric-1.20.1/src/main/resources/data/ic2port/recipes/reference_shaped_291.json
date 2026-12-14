@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ROR",
+    "R R",
+    "R R"
+  ],
+  "key": {
+    "R": {
+      "tag": "c:rubber"
+    },
+    "O": {
+      "item": "minecraft:orange_dye"
+    }
+  },
+  "result": {
+    "item": "ic2port:hazmat_leggings",
+    "count": 1
+  }
+}

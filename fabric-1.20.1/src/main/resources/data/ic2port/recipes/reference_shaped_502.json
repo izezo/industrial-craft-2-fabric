@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "TLT",
+    " F "
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "F": {
+      "item": "ic2port:frequency_transmitter"
+    },
+    "L": {
+      "tag": "c:dusts/lapis"
+    },
+    "T": {
+      "item": "ic2port:casing_tin"
+    }
+  },
+  "result": {
+    "item": "ic2port:remote",
+    "count": 1
+  }
+}

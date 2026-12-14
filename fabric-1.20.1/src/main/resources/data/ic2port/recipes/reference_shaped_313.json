@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "R R",
+    "R R",
+    "RWR"
+  ],
+  "key": {
+    "R": {
+      "tag": "c:rubber"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "result": {
+    "item": "ic2port:rubber_boots",
+    "count": 1
+  }
+}

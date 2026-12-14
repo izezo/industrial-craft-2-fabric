@@ -1,0 +1,55 @@
+{
+  "variants": {
+    "axis=y,facing=north": {
+      "model": "ic2port:block/rubber_log_dry"
+    },
+    "axis=y,facing=east": {
+      "model": "ic2port:block/rubber_log_dry",
+      "y": 90
+    },
+    "axis=y,facing=south": {
+      "model": "ic2port:block/rubber_log_dry",
+      "y": 180
+    },
+    "axis=y,facing=west": {
+      "model": "ic2port:block/rubber_log_dry",
+      "y": 270
+    },
+    "axis=x,facing=north": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=south": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=west": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=north": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90
+    },
+    "axis=z,facing=east": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90
+    },
+    "axis=z,facing=south": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90
+    },
+    "axis=z,facing=west": {
+      "model": "ic2port:block/rubber_log_dry",
+      "x": 90
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "RFR"
+  ],
+  "key": {
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "F": {
+      "item": "ic2port:iron_furnace"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_furnace",
+    "count": 1
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GPG",
+    "GMG",
+    "GPG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass_bottle"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:stirling_kinetic_generator",
+    "count": 1
+  }
+}

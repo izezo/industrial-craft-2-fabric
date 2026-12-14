@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "CAC",
+    "MRM"
+  ],
+  "key": {
+    "S": {
+      "item": "ic2port:reinforced_stone"
+    },
+    "R": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "A": {
+      "item": "ic2port:advanced_machine"
+    },
+    "M": {
+      "item": "ic2port:mining_laser"
+    },
+    "C": {
+      "item": "ic2port:crystal_memory"
+    }
+  },
+  "result": {
+    "item": "ic2port:pattern_storage",
+    "count": 1
+  }
+}

@@ -1,0 +1,484 @@
+package com.ic2port.fabric.v1201.energy;
+
+import com.ic2port.core.energy.CableSpec;
+import com.ic2port.core.energy.CableTypes;
+import com.ic2port.core.energy.EnergyNetwork;
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.Registries;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Queue;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+/**
+ * Per-world cache of the EU graph with directional ports, cable loss,
+ * splitter cutoff, detector redstone activity, cable electrocution, and
+ * overvoltage explosions.
+ */
+public final class WorldEnergyNetworks1201 {
+    private static final Map<World, WorldEnergyNetworks1201> INSTANCES =
+            new WeakHashMap<World, WorldEnergyNetworks1201>();
+    private static final int MAX_CABLES_PER_NETWORK = 4096;
+
+    private final ServerWorld world;
+    private final Map<BlockPos, EnergyNetwork> byPosition = new HashMap<BlockPos, EnergyNetwork>();
+    private final Map<EnergyNetwork, Built> builtByNetwork = new HashMap<EnergyNetwork, Built>();
+    private final Set<BlockPos> activeDetectors = new HashSet<BlockPos>();
+
+    private WorldEnergyNetworks1201(ServerWorld world) {
+        this.world = world;
+    }
+
+    public static WorldEnergyNetworks1201 get(World world) {
+        if (!(world instanceof ServerWorld)) {
+            throw new IllegalArgumentException("energy networks are server-authoritative");
+        }
+        ServerWorld serverWorld = (ServerWorld) world;
+        WorldEnergyNetworks1201 manager = INSTANCES.get(serverWorld);
+        if (manager == null) {
+            manager = new WorldEnergyNetworks1201(serverWorld);
+            INSTANCES.put(serverWorld, manager);
+        }
+        return manager;
+    }
+
+    /** Drops the cached network for {@code pos} and its neighbours; the next tick rebuilds it. */
+    public void invalidate(BlockPos pos) {
+        drop(pos);
+        for (Direction direction : Direction.values()) drop(pos.offset(direction));
+    }
+
+    private void drop(BlockPos pos) {
+        EnergyNetwork network = byPosition.get(pos);
+        if (network != null) drop(network);
+    }
+
+    private void drop(EnergyNetwork network) {
+        Built built = builtByNetwork.remove(network);
+        if (built != null) {
+            for (BlockPos member : built.positions) byPosition.remove(member);
+        }
+    }
+
+    /** Returns the network containing {@code origin}, building and caching it if needed. */
+    public EnergyNetwork networkFor(BlockPos origin) {
+        EnergyNetwork cached = byPosition.get(origin);
+        if (cached != null) return cached;
+        Built built = build(origin);
+        if (built == null) return null;
+        for (BlockPos position : built.positions) {
+            EnergyNetwork prev = byPosition.get(position);
+            if (prev != null && prev != built.network) drop(prev);
+        }
+        builtByNetwork.put(built.network, built);
+        for (BlockPos position : built.positions) byPosition.put(position, built.network);
+        return built.network;
+    }
+
+    /** Runs one transfer pass for every cached network. Called once per world tick. */
+    public void tickAll() {
+        boolean explosions = Ic2Config1201.get().enableOvervoltageExplosions();
+        boolean electrocution = Ic2Config1201.get().enableCableElectrocution();
+        Set<BlockPos> newlyEnergizedCables = new HashSet<BlockPos>();
+        Map<BlockPos, VoltageTier> cableVoltage = new HashMap<BlockPos, VoltageTier>();
+        List<Runnable> postTickEffects = new ArrayList<Runnable>();
+
+        for (EnergyNetwork network : new ArrayList<EnergyNetwork>(builtByNetwork.keySet())) {
+            Built built = builtByNetwork.get(network);
+            if (built == null || !stillLoaded(built)) {
+                drop(network);
+                continue;
+            }
+            network.setOvervoltageTracking(explosions);
+            network.setKirchhoffRouting(true);
+            EnergyNetwork.TickResult result = network.tick();
+            for (EnergyNetwork.TransferEdge edge : result.activeEdges()) {
+                List<BlockPos> path = built.edgeCables.get(edgeKey(edge.sourceId(), edge.sinkId()));
+                if (path != null) {
+                    EnergyNodeProvider1201 src = world.getBlockEntity(built.posById.get(edge.sourceId())) instanceof EnergyNodeProvider1201 p ? p : null;
+                    VoltageTier tier = src != null ? src.energyNode().tier() : VoltageTier.LV;
+                    for (BlockPos cablePos : path) {
+                        newlyEnergizedCables.add(cablePos);
+                        cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
+                    }
+                }
+            }
+            if (explosions && !result.overvoltageEvents().isEmpty()) {
+                for (EnergyNetwork.OvervoltageEvent event : result.overvoltageEvents()) {
+                    postTickEffects.add(() -> handleOvervoltage(built, event));
+                }
+            }
+        }
+
+        updateDetectors(newlyEnergizedCables);
+
+        if (electrocution) {
+            for (Map.Entry<BlockPos, VoltageTier> entry : cableVoltage.entrySet()) {
+                electrocuteAlongCable(entry.getKey(), entry.getValue());
+            }
+        }
+
+        for (Runnable effect : postTickEffects) effect.run();
+    }
+
+    private void updateDetectors(Set<BlockPos> energized) {
+        for (BlockPos pos : energized) {
+            if (!world.isChunkLoaded(pos)) continue;
+            if (cableSpec(pos) == CableTypes.DETECTOR && world.getBlockEntity(pos) instanceof CableAppearance1201 cable) {
+                boolean wasOff = cable.poweredTicks <= 0;
+                cable.poweredTicks = 2;
+                activeDetectors.add(pos);
+                if (wasOff) world.updateNeighborsAlways(pos, world.getBlockState(pos).getBlock());
+            }
+        }
+        if (!activeDetectors.isEmpty()) {
+            for (BlockPos pos : new ArrayList<BlockPos>(activeDetectors)) {
+                if (!world.isChunkLoaded(pos)) {
+                    activeDetectors.remove(pos);
+                    continue;
+                }
+                if (world.getBlockEntity(pos) instanceof CableAppearance1201 cable) {
+                    if (!energized.contains(pos)) {
+                        cable.poweredTicks--;
+                        if (cable.poweredTicks <= 0) {
+                            cable.poweredTicks = 0;
+                            activeDetectors.remove(pos);
+                            world.updateNeighborsAlways(pos, world.getBlockState(pos).getBlock());
+                        }
+                    }
+                } else {
+                    activeDetectors.remove(pos);
+                }
+            }
+        }
+    }
+
+    private void electrocuteAlongCable(BlockPos pos, VoltageTier tier) {
+        if (!world.isChunkLoaded(pos)) return;
+        CableSpec spec = cableSpec(pos);
+        if (spec == null || isSafeForVoltage(spec, tier)) return;
+        float damage = switch (tier) {
+            case LV -> 2.0f;
+            case MV -> 5.0f;
+            case HV -> 10.0f;
+            case EV, IV -> 18.0f;
+        };
+        List<LivingEntity> entities = world.getEntitiesByClass(LivingEntity.class, new Box(pos).expand(0.15),
+                e -> e.isAlive() && !e.isSpectator() && (!(e instanceof PlayerEntity p) || !p.isCreative()));
+        for (LivingEntity entity : entities) {
+            if (isInsulatedFromShock(entity)) continue;
+            if (entity.damage(world.getDamageSources().lightningBolt(), damage)) {
+                world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.ELECTROSHOCK,
+                        net.minecraft.sound.SoundCategory.BLOCKS, 0.7f, 1.0f);
+                if (entity instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
+                    com.ic2port.fabric.v1201.Ic2Advancements1201.grant(sp, "get_zapped");
+                }
+            }
+        }
+    }
+
+    public static boolean isSafeForVoltage(CableSpec spec, VoltageTier tier) {
+        if (spec.insulated()) return true;
+        long pkt = tier.packetLimit();
+        if (spec == CableTypes.INSULATED_GOLD || spec == CableTypes.INSULATED_HV) {
+            return pkt <= VoltageTier.MV.packetLimit();
+        }
+        if (spec == CableTypes.DOUBLE_INSULATED_IRON) {
+            return pkt <= VoltageTier.HV.packetLimit();
+        }
+        return false;
+    }
+
+    private static boolean isInsulatedFromShock(LivingEntity entity) {
+        return entity instanceof PlayerEntity player
+                && (com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasFullHazmatOnly(player)
+                || ElectricArmorItem1201.hasChargedQuantumSuit(player));
+    }
+
+    private void handleOvervoltage(Built built, EnergyNetwork.OvervoltageEvent event) {
+        if (event.kind() == EnergyNetwork.OvervoltageEvent.Kind.CABLE_OVERLOAD) {
+            List<BlockPos> path = built.edgeCables.get(edgeKey(event.sourceId(), event.sinkId()));
+            if (path != null) {
+                for (BlockPos cablePos : path) {
+                    CableSpec spec = cableSpec(cablePos);
+                    if (spec != null && spec.tier().packetLimit() < event.offeredPacket() && world.isChunkLoaded(cablePos)) {
+                        world.setBlockState(cablePos, Blocks.AIR.getDefaultState());
+                        world.spawnParticles(ParticleTypes.SMOKE, cablePos.getX() + 0.5, cablePos.getY() + 0.5,
+                                cablePos.getZ() + 0.5, 8, 0.2, 0.2, 0.2, 0.02);
+                        world.spawnParticles(ParticleTypes.ELECTRIC_SPARK, cablePos.getX() + 0.5, cablePos.getY() + 0.5,
+                                cablePos.getZ() + 0.5, 6, 0.25, 0.25, 0.25, 0.05);
+                        world.playSound(null, cablePos, com.ic2port.fabric.v1201.ModSounds1201.MACHINE_OVERLOAD,
+                                net.minecraft.sound.SoundCategory.BLOCKS, 0.8f, 1.0f);
+                        invalidate(cablePos);
+                    }
+                }
+            }
+        } else if (event.kind() == EnergyNetwork.OvervoltageEvent.Kind.SINK_OVERLOAD) {
+            BlockPos sinkPos = built.posById.get(event.sinkId());
+            if (sinkPos != null && world.isChunkLoaded(sinkPos)) {
+                invalidate(sinkPos);
+                world.playSound(null, sinkPos, com.ic2port.fabric.v1201.ModSounds1201.MACHINE_OVERLOAD,
+                        net.minecraft.sound.SoundCategory.BLOCKS, 1.0f, 0.9f);
+                world.removeBlock(sinkPos, false);
+                world.createExplosion(null, sinkPos.getX() + 0.5, sinkPos.getY() + 0.5, sinkPos.getZ() + 0.5,
+                        2.5f, false, World.ExplosionSourceType.BLOCK);
+                com.ic2port.fabric.v1201.Ic2Advancements1201.grantNearby(world, sinkPos, 24.0, "explode_machine");
+            }
+        }
+    }
+
+    private boolean stillLoaded(Built built) {
+        for (BlockPos position : built.positions) {
+            if (!world.isChunkLoaded(position)) return false;
+        }
+        for (BlockPos machine : built.machines) {
+            if (!(world.getBlockEntity(machine) instanceof EnergyNodeProvider1201)) return false;
+        }
+        return true;
+    }
+
+    private static final class Built {
+        private final EnergyNetwork network;
+        private final Set<BlockPos> positions;
+        private final Set<BlockPos> machines;
+        private final Map<String, BlockPos> posById;
+        private final Map<String, List<BlockPos>> edgeCables;
+
+        private Built(EnergyNetwork network, Set<BlockPos> positions, Set<BlockPos> machines,
+                Map<String, BlockPos> posById, Map<String, List<BlockPos>> edgeCables) {
+            this.network = network;
+            this.positions = positions;
+            this.machines = machines;
+            this.posById = posById;
+            this.edgeCables = edgeCables;
+        }
+    }
+
+    private static final class PathInfo {
+        private final int blocks;
+        private final long lossMilliEu;
+        private final long packetSize;
+        private final long tierLimit;
+        private final List<BlockPos> cables;
+
+        private PathInfo(int blocks, long lossMilliEu, long packetSize, long tierLimit, List<BlockPos> cables) {
+            this.blocks = blocks;
+            this.lossMilliEu = lossMilliEu;
+            this.packetSize = packetSize;
+            this.tierLimit = tierLimit;
+            this.cables = cables;
+        }
+    }
+
+    private Built build(BlockPos origin) {
+        Set<BlockPos> cables = new HashSet<BlockPos>();
+        Set<BlockPos> machines = new HashSet<BlockPos>();
+        Queue<BlockPos> pending = new ArrayDeque<BlockPos>();
+
+        if (isMachine(origin)) machines.add(origin);
+        seed(origin, cables, machines, pending);
+
+        int nodeLimit = Math.max(1, Ic2Config1201.get().networkNodeLimit());
+        int inspected = 0;
+        while (!pending.isEmpty()) {
+            if (inspected++ >= nodeLimit) break;
+            seed(pending.remove(), cables, machines, pending);
+        }
+
+        Map<BlockPos, String> ids = new HashMap<BlockPos, String>();
+        Map<String, BlockPos> posById = new HashMap<String, BlockPos>();
+        for (BlockPos machine : machines) {
+            if (world.getBlockEntity(machine) instanceof EnergyNodeProvider1201) {
+                String id = idOf(machine);
+                ids.put(machine, id);
+                posById.put(id, machine);
+            }
+        }
+        if (ids.isEmpty()) return null;
+
+        EnergyNetwork network = new EnergyNetwork(nodeLimit + ids.size());
+        for (Map.Entry<BlockPos, String> entry : ids.entrySet()) {
+            EnergyNodeProvider1201 provider = (EnergyNodeProvider1201) world.getBlockEntity(entry.getKey());
+            network.register(entry.getValue(), provider.energyNode(), provider.energyRole(), provider.maxPacketsPerTick());
+        }
+
+        Map<String, List<BlockPos>> edgeCables = new HashMap<String, List<BlockPos>>();
+        List<BlockPos> ordered = new ArrayList<BlockPos>(ids.keySet());
+        Collections.sort(ordered);
+        for (BlockPos source : ordered) {
+            EnergyNodeProvider1201 sourceProvider = (EnergyNodeProvider1201) world.getBlockEntity(source);
+            Map<BlockPos, PathInfo> paths = cablePaths(source, sourceProvider, cables);
+            for (BlockPos target : ordered) {
+                if (source.equals(target)) continue;
+                PathInfo path = paths.get(target);
+                if (path == null) continue;
+                EnergyNodeProvider1201 targetProvider = (EnergyNodeProvider1201) world.getBlockEntity(target);
+                String srcId = ids.get(source);
+                String dstId = ids.get(target);
+                EnergyNetwork.Link link = path.blocks <= 0
+                        ? EnergyNetwork.Link.direct()
+                        : EnergyNetwork.Link.mixed(path.lossMilliEu, path.packetSize, path.tierLimit, path.blocks);
+                if (sourceProvider.isDirectional() || targetProvider.isDirectional()
+                        || sourceProvider.energyRole() != targetProvider.energyRole()) {
+                    network.connectDirected(srcId, dstId, link);
+                } else if (source.compareTo(target) < 0) {
+                    network.connect(srcId, dstId, link);
+                }
+                edgeCables.put(edgeKey(srcId, dstId), path.cables);
+            }
+        }
+
+        Set<BlockPos> positions = new HashSet<BlockPos>(cables);
+        positions.addAll(ids.keySet());
+        return new Built(network, positions, new HashSet<BlockPos>(ids.keySet()), posById, edgeCables);
+    }
+
+    private void seed(BlockPos from, Set<BlockPos> cables, Set<BlockPos> machines, Queue<BlockPos> pending) {
+        boolean fromIsCable = isCable(from);
+        for (Direction direction : Direction.values()) {
+            BlockPos adjacent = from.offset(direction);
+            if (!world.isChunkLoaded(adjacent)) continue;
+            if (isConductingCable(adjacent)) {
+                if (fromIsCable && !CableBlock1201.colorsCompatible(world, from, adjacent)) continue;
+                if (cables.add(adjacent)) pending.add(adjacent);
+            } else if (isMachine(adjacent)) {
+                if (machines.add(adjacent)) pending.add(adjacent);
+            }
+        }
+    }
+
+    private Map<BlockPos, PathInfo> cablePaths(BlockPos source, EnergyNodeProvider1201 sourceProvider,
+            Set<BlockPos> componentCables) {
+        Map<BlockPos, PathInfo> machines = new HashMap<BlockPos, PathInfo>();
+        Map<BlockPos, PathInfo> best = new HashMap<BlockPos, PathInfo>();
+        PriorityQueue<BlockPos> queue = new PriorityQueue<BlockPos>(16, new Comparator<BlockPos>() {
+            @Override public int compare(BlockPos left, BlockPos right) {
+                long a = best.containsKey(left) ? best.get(left).lossMilliEu : Long.MAX_VALUE;
+                long b = best.containsKey(right) ? best.get(right).lossMilliEu : Long.MAX_VALUE;
+                if (a != b) return a < b ? -1 : 1;
+                return left.compareTo(right);
+            }
+        });
+
+        for (Direction direction : Direction.values()) {
+            if (!sourceProvider.canEmitTo(direction)) continue;
+            BlockPos adjacent = source.offset(direction);
+            if (!world.isChunkLoaded(adjacent)) continue;
+            if (isMachine(adjacent) && !adjacent.equals(source)) {
+                EnergyNodeProvider1201 targetProvider = (EnergyNodeProvider1201) world.getBlockEntity(adjacent);
+                if (targetProvider != null && targetProvider.canAcceptFrom(direction.getOpposite())) {
+                    machines.put(adjacent, new PathInfo(0, 0, Long.MAX_VALUE, Long.MAX_VALUE, Collections.emptyList()));
+                }
+            }
+            if (isConductingCable(adjacent) && componentCables.contains(adjacent) && !best.containsKey(adjacent)) {
+                CableSpec spec = cableSpec(adjacent);
+                best.put(adjacent, new PathInfo(1, spec.lossPerBlockMilliEu(),
+                        spec.packetSize(), spec.tier().packetLimit(), Collections.singletonList(adjacent)));
+                queue.add(adjacent);
+            }
+        }
+
+        while (!queue.isEmpty()) {
+            BlockPos cable = queue.poll();
+            PathInfo current = best.get(cable);
+            if (current == null) continue;
+            for (Direction direction : Direction.values()) {
+                BlockPos adjacent = cable.offset(direction);
+                if (!world.isChunkLoaded(adjacent)) continue;
+                if (isMachine(adjacent) && !adjacent.equals(source)) {
+                    EnergyNodeProvider1201 targetProvider = (EnergyNodeProvider1201) world.getBlockEntity(adjacent);
+                    if (targetProvider != null && targetProvider.canAcceptFrom(direction.getOpposite())) {
+                        PathInfo known = machines.get(adjacent);
+                        if (known == null || current.lossMilliEu < known.lossMilliEu
+                                || (current.lossMilliEu == known.lossMilliEu
+                                && current.packetSize > known.packetSize)) {
+                            machines.put(adjacent, current);
+                        }
+                    }
+                }
+                if (!isConductingCable(adjacent) || !componentCables.contains(adjacent)) continue;
+                if (!CableBlock1201.colorsCompatible(world, cable, adjacent)) continue;
+                CableSpec spec = cableSpec(adjacent);
+                long loss = saturatingAdd(current.lossMilliEu, spec.lossPerBlockMilliEu());
+                PathInfo known = best.get(adjacent);
+                long packetSize = Math.min(current.packetSize, spec.packetSize());
+                long tierLimit = Math.min(current.tierLimit, spec.tier().packetLimit());
+                if (known == null || loss < known.lossMilliEu
+                        || (loss == known.lossMilliEu && packetSize > known.packetSize)) {
+                    List<BlockPos> nextCables = new ArrayList<BlockPos>(current.cables.size() + 1);
+                    nextCables.addAll(current.cables);
+                    nextCables.add(adjacent);
+                    best.put(adjacent, new PathInfo(current.blocks + 1, loss, packetSize, tierLimit,
+                            Collections.unmodifiableList(nextCables)));
+                    queue.add(adjacent);
+                }
+            }
+        }
+        return machines;
+    }
+
+    private CableSpec cableSpec(BlockPos pos) {
+        return ModBlocks1201.cableSpec(world.getBlockState(pos));
+    }
+
+    private boolean isCable(BlockPos pos) {
+        return cableSpec(pos) != null;
+    }
+
+    private boolean isConductingCable(BlockPos pos) {
+        CableSpec spec = cableSpec(pos);
+        if (spec == null) return false;
+        return !(spec == CableTypes.SPLITTER && world.isReceivingRedstonePower(pos));
+    }
+
+    private boolean isMachine(BlockPos pos) {
+        BlockEntity be = world.getBlockEntity(pos);
+        if (be instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 sp
+                && (sp.isSafe() || sp.isTrade() || sp.isWirelessTrade())) {
+            return false;
+        }
+        if (!(be instanceof EnergyNodeProvider1201 provider)) return false;
+        for (Direction dir : Direction.values()) {
+            if (provider.canEmitTo(dir) || provider.canAcceptFrom(dir)) return true;
+        }
+        return false;
+    }
+
+    private static String idOf(BlockPos pos) {
+        return pos.getX() + ":" + pos.getY() + ":" + pos.getZ();
+    }
+
+    private static String edgeKey(String sourceId, String sinkId) {
+        return sourceId + "->" + sinkId;
+    }
+
+    private static long saturatingAdd(long left, long right) {
+        if (right > 0 && left > Long.MAX_VALUE - right) return Long.MAX_VALUE;
+        return left + right;
+    }
+}

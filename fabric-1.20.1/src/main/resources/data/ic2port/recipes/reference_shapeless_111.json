@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      {
+        "item": "ic2port:tfbp_base"
+      },
+      {
+        "item": "ic2port:tfbp_cultivation"
+      },
+      {
+        "item": "ic2port:tfbp_irrigation"
+      },
+      {
+        "item": "ic2port:tfbp_desertification"
+      },
+      {
+        "item": "ic2port:tfbp_chilling"
+      },
+      {
+        "item": "ic2port:tfbp_flatification"
+      },
+      {
+        "item": "ic2port:tfbp_mushroom"
+      },
+      {
+        "item": "ic2port:tfbp_freezing"
+      },
+      {
+        "item": "ic2port:tfbp_heating"
+      }
+    ]
+  ],
+  "result": {
+    "item": "ic2port:tfbp_base",
+    "count": 1
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "ic2port:mug_cold_coffee"
+  },
+  "result": "ic2port:mug_dark_coffee",
+  "experience": 0.35,
+  "cookingtime": 200
+}

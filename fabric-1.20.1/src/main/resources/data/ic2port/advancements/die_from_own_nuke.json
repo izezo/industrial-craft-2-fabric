@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:nuke"
+    },
+    "title": {
+      "translate": "advancement.ic2port.die_from_own_nuke.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.die_from_own_nuke.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:compress_uranium",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

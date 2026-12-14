@@ -1,0 +1,97 @@
+package com.ic2port.fabric.v1201.energy;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.screen.TransformerScreenHandler1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockRenderType;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockWithEntity;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandlerContext;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+/** Generic tier transformer block with 6-way facing and step-down/step-up mode. */
+public final class TransformerBlock1201 extends BlockWithEntity {
+    public static final DirectionProperty FACING = Properties.FACING;
+    public static final BooleanProperty LIT = Properties.LIT;
+    private final String transformerId;
+
+    public TransformerBlock1201(String transformerId, Settings settings) {
+        super(settings);
+        this.transformerId = transformerId;
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
+    }
+
+    public String transformerId() { return transformerId; }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override public BlockState getPlacementState(net.minecraft.item.ItemPlacementContext context) {
+        return getDefaultState().with(FACING, context.getPlayerLookDirection().getOpposite()).with(LIT, false);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new TransformerBlockEntity1201(pos, state);
+    }
+
+    @Override public BlockRenderType getRenderType(BlockState state) {
+        return BlockRenderType.MODEL;
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        EnergyNetworkHooks1201.invalidate(world, pos);
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
+        if (!world.isClient && world.getBlockEntity(pos) instanceof TransformerBlockEntity1201 transformer) {
+            transformer.refreshMode(world);
+        }
+        EnergyNetworkHooks1201.invalidate(world, pos);
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player,
+            Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        if (player.isSneaking()) return ActionResult.PASS;
+        if (!(world.getBlockEntity(pos) instanceof TransformerBlockEntity1201 transformer)) return ActionResult.PASS;
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, inventory, ignored) -> new TransformerScreenHandler1201(
+                        syncId, inventory, transformer.properties(), ScreenHandlerContext.create(world, pos),
+                        transformer, transformer.spec()),
+                state.getBlock().getName()));
+        return ActionResult.CONSUME;
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient ? null : checkType(type, ModBlocks1201.TRANSFORMER_ENTITY, TransformerBlockEntity1201::tick);
+    }
+}

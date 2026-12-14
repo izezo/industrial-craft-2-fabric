@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      {
+        "item": "ic2port:mox_fuel_ingot"
+      },
+      {
+        "item": "ic2port:mox_fuel"
+      }
+    ],
+    [
+      {
+        "item": "ic2port:mox_fuel_ingot"
+      },
+      {
+        "item": "ic2port:mox_fuel"
+      }
+    ],
+    [
+      {
+        "item": "ic2port:mox_fuel_ingot"
+      },
+      {
+        "item": "ic2port:mox_fuel"
+      }
+    ],
+    {
+      "item": "ic2port:tin_can"
+    }
+  ],
+  "result": {
+    "item": "ic2port:mox_fuel_rod",
+    "count": 1
+  }
+}

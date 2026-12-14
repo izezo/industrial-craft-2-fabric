@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "level=0": {
+      "model": "ic2port:block/methane"
+    },
+    "level=1": {
+      "model": "ic2port:block/methane"
+    },
+    "level=2": {
+      "model": "ic2port:block/methane"
+    },
+    "level=3": {
+      "model": "ic2port:block/methane"
+    },
+    "level=4": {
+      "model": "ic2port:block/methane"
+    },
+    "level=5": {
+      "model": "ic2port:block/methane"
+    },
+    "level=6": {
+      "model": "ic2port:block/methane"
+    },
+    "level=7": {
+      "model": "ic2port:block/methane"
+    },
+    "level=8": {
+      "model": "ic2port:block/methane"
+    },
+    "level=9": {
+      "model": "ic2port:block/methane"
+    },
+    "level=10": {
+      "model": "ic2port:block/methane"
+    },
+    "level=11": {
+      "model": "ic2port:block/methane"
+    },
+    "level=12": {
+      "model": "ic2port:block/methane"
+    },
+    "level=13": {
+      "model": "ic2port:block/methane"
+    },
+    "level=14": {
+      "model": "ic2port:block/methane"
+    },
+    "level=15": {
+      "model": "ic2port:block/methane"
+    }
+  }
+}

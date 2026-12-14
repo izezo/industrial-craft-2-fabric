@@ -1,0 +1,363 @@
+package com.ic2port.core.config;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Validated configuration for the IC2 Experimental port, matching
+ * {@code ic2port.ini} / {@code data/general.ini} sections and defaults.
+ *
+ * <p>Strictly Java 8 compatible so {@code ic2-core} builds cleanly across all
+ * target toolchains.</p>
+ */
+public final class PortConfig {
+    private final int networkNodeLimit;
+    private final long cableLossPerBlock;
+    private final boolean enableWorldGeneration;
+
+    private final boolean enableOvervoltageExplosions;
+    private final boolean enableCableElectrocution;
+    private final boolean enableRadiation;
+    private final boolean enableReactorMeltdown;
+    private final boolean enableSteamBoilerExplosions;
+    private final boolean enableNuke;
+
+    private final double solarFactor;
+    private final double windFactor;
+    private final double waterFactor;
+    private final double coalFactor;
+    private final double geothermalFactor;
+    private final double nuclearFactor;
+    private final double rtgFactor;
+    private final double semifluidFactor;
+    private final double kineticFactor;
+
+    private final long uuEnergyCost;
+    private final int recyclerChanceDenominator;
+    private final Set<String> recyclerBlacklist;
+    private final float explosionPowerLimit;
+    private final float nukeExplosionPowerLimit;
+    private final double energyRetainedInStorageBlockDrops;
+    private final double chunkLoaderEuPerChunk;
+    private final boolean quantumSpeedOnSprint;
+
+    public PortConfig(int networkNodeLimit, long cableLossPerBlock, boolean enableWorldGeneration) {
+        this(builder()
+                .networkNodeLimit(networkNodeLimit)
+                .cableLossPerBlock(cableLossPerBlock)
+                .enableWorldGeneration(enableWorldGeneration));
+    }
+
+    private PortConfig(Builder builder) {
+        if (builder.networkNodeLimit <= 0 || builder.networkNodeLimit > 1_000_000 || builder.cableLossPerBlock < 0) {
+            throw new IllegalArgumentException("configuration value outside bounds");
+        }
+        if (builder.uuEnergyCost <= 0 || builder.recyclerChanceDenominator <= 0) {
+            throw new IllegalArgumentException("UU / recycler configuration value outside bounds");
+        }
+        if (builder.explosionPowerLimit < 0.0f || builder.nukeExplosionPowerLimit < 0.0f) {
+            throw new IllegalArgumentException("explosion power limit must not be negative");
+        }
+        this.networkNodeLimit = builder.networkNodeLimit;
+        this.cableLossPerBlock = builder.cableLossPerBlock;
+        this.enableWorldGeneration = builder.enableWorldGeneration;
+        this.enableOvervoltageExplosions = builder.enableOvervoltageExplosions;
+        this.enableCableElectrocution = builder.enableCableElectrocution;
+        this.enableRadiation = builder.enableRadiation;
+        this.enableReactorMeltdown = builder.enableReactorMeltdown;
+        this.enableSteamBoilerExplosions = builder.enableSteamBoilerExplosions;
+        this.enableNuke = builder.enableNuke;
+        this.solarFactor = builder.solarFactor;
+        this.windFactor = builder.windFactor;
+        this.waterFactor = builder.waterFactor;
+        this.coalFactor = builder.coalFactor;
+        this.geothermalFactor = builder.geothermalFactor;
+        this.nuclearFactor = builder.nuclearFactor;
+        this.rtgFactor = builder.rtgFactor;
+        this.semifluidFactor = builder.semifluidFactor;
+        this.kineticFactor = builder.kineticFactor;
+        this.uuEnergyCost = builder.uuEnergyCost;
+        this.recyclerChanceDenominator = builder.recyclerChanceDenominator;
+        this.recyclerBlacklist = Collections.unmodifiableSet(new LinkedHashSet<String>(builder.recyclerBlacklist));
+        this.explosionPowerLimit = builder.explosionPowerLimit;
+        this.nukeExplosionPowerLimit = builder.nukeExplosionPowerLimit;
+        this.energyRetainedInStorageBlockDrops = builder.energyRetainedInStorageBlockDrops;
+        this.chunkLoaderEuPerChunk = builder.chunkLoaderEuPerChunk;
+        this.quantumSpeedOnSprint = builder.quantumSpeedOnSprint;
+    }
+
+    public static PortConfig defaults() { return builder().build(); }
+    public static Builder builder() { return new Builder(); }
+
+    public int networkNodeLimit() { return networkNodeLimit; }
+    public long cableLossPerBlock() { return cableLossPerBlock; }
+    public boolean enableWorldGeneration() { return enableWorldGeneration; }
+
+    public boolean enableOvervoltageExplosions() { return enableOvervoltageExplosions; }
+    public boolean enableCableElectrocution() { return enableCableElectrocution; }
+    public boolean enableRadiation() { return enableRadiation; }
+    public boolean enableReactorMeltdown() { return enableReactorMeltdown; }
+    public boolean enableSteamBoilerExplosions() { return enableSteamBoilerExplosions; }
+    public boolean enableNuke() { return enableNuke; }
+
+    public double solarFactor() { return solarFactor; }
+    public double windFactor() { return windFactor; }
+    public double waterFactor() { return waterFactor; }
+    public double coalFactor() { return coalFactor; }
+    public double geothermalFactor() { return geothermalFactor; }
+    public double nuclearFactor() { return nuclearFactor; }
+    public double rtgFactor() { return rtgFactor; }
+    public double semifluidFactor() { return semifluidFactor; }
+    public double kineticFactor() { return kineticFactor; }
+
+    public long uuEnergyCost() { return uuEnergyCost; }
+    public int recyclerChanceDenominator() { return recyclerChanceDenominator; }
+    public Set<String> recyclerBlacklist() { return recyclerBlacklist; }
+    public float explosionPowerLimit() { return explosionPowerLimit; }
+    public float nukeExplosionPowerLimit() { return nukeExplosionPowerLimit; }
+    public double energyRetainedInStorageBlockDrops() { return energyRetainedInStorageBlockDrops; }
+    public double chunkLoaderEuPerChunk() { return chunkLoaderEuPerChunk; }
+    public boolean quantumSpeedOnSprint() { return quantumSpeedOnSprint; }
+
+    public boolean isRecyclerBlacklisted(String itemId) {
+        if (itemId == null) return true;
+        return recyclerBlacklist.contains(itemId);
+    }
+
+    public static PortConfig parseIni(List<String> lines) {
+        Builder b = builder();
+        if (lines == null) return b.build();
+        String section = "";
+        for (String raw : lines) {
+            if (raw == null) continue;
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith(";") || line.startsWith("#")) continue;
+            if (line.startsWith("[") && line.endsWith("]")) {
+                section = line.substring(1, line.length() - 1).trim().toLowerCase(Locale.ROOT)
+                        .replaceAll("\\s+", "");
+                continue;
+            }
+            int eq = line.indexOf('=');
+            if (eq <= 0) continue;
+            String key = line.substring(0, eq).trim();
+            String val = line.substring(eq + 1).trim();
+            applyEntry(b, section, key, val);
+        }
+        return b.build();
+    }
+
+    private static void applyEntry(Builder b, String section, String key, String val) {
+        if ("worldgen".equals(section)) {
+            if ("enableWorldGeneration".equals(key)) b.enableWorldGeneration(parseBool(val, b.enableWorldGeneration));
+        } else if ("network".equals(section)) {
+            if ("networkNodeLimit".equals(key)) b.networkNodeLimit(parseInt(val, b.networkNodeLimit));
+            else if ("cableLossPerBlock".equals(key)) b.cableLossPerBlock(parseLong(val, b.cableLossPerBlock));
+        } else if ("protection".equals(section)) {
+            if ("reactorExplosionPowerLimit".equals(key)) b.explosionPowerLimit(parseFloat(val, b.explosionPowerLimit));
+            else if ("nukeExplosionPowerLimit".equals(key)) b.nukeExplosionPowerLimit(parseFloat(val, b.nukeExplosionPowerLimit));
+            else if ("enableNuke".equals(key)) b.enableNuke(parseBool(val, b.enableNuke));
+            else if ("enableRadiation".equals(key)) b.enableRadiation(parseBool(val, b.enableRadiation));
+            else if ("enableReactorMeltdown".equals(key)) b.enableReactorMeltdown(parseBool(val, b.enableReactorMeltdown));
+            else if ("enableSteamBoilerExplosions".equals(key)) b.enableSteamBoilerExplosions(parseBool(val, b.enableSteamBoilerExplosions));
+        } else if ("balance".equals(section)) {
+            if ("uuEnergyCost".equals(key)) b.uuEnergyCost(parseLong(val, b.uuEnergyCost));
+            else if ("uuEnergyFactor".equals(key)) b.uuEnergyCost(Math.max(1L, Math.round(1_000_000.0 * parseDouble(val, 1.0))));
+            else if ("recyclerChanceDenominator".equals(key)) b.recyclerChanceDenominator(parseInt(val, b.recyclerChanceDenominator));
+            else if ("recyclerBlacklist".equals(key)) b.recyclerBlacklist(parseCsv(val));
+            else if ("energyRetainedInStorageBlockDrops".equals(key)) b.energyRetainedInStorageBlockDrops(parseDouble(val, b.energyRetainedInStorageBlockDrops));
+            else if ("euPerChunk".equals(key)) b.chunkLoaderEuPerChunk(parseDouble(val, b.chunkLoaderEuPerChunk));
+        } else if ("balance/energy/generator".equals(section)) {
+            if ("generator".equals(key)) b.coalFactor(parseDouble(val, b.coalFactor));
+            else if ("geothermal".equals(key)) b.geothermalFactor(parseDouble(val, b.geothermalFactor));
+            else if ("water".equals(key)) b.waterFactor(parseDouble(val, b.waterFactor));
+            else if ("solar".equals(key)) b.solarFactor(parseDouble(val, b.solarFactor));
+            else if ("wind".equals(key)) b.windFactor(parseDouble(val, b.windFactor));
+            else if ("nuclear".equals(key)) b.nuclearFactor(parseDouble(val, b.nuclearFactor));
+            else if ("radioisotope".equals(key)) b.rtgFactor(parseDouble(val, b.rtgFactor));
+            else if ("semiFluidBiogas".equals(key) || "semifluid".equals(key)) b.semifluidFactor(parseDouble(val, b.semifluidFactor));
+            else if ("Kinetic".equals(key) || "kinetic".equals(key)) b.kineticFactor(parseDouble(val, b.kineticFactor));
+        } else if ("misc".equals(section)) {
+            if ("enableEnetExplosions".equals(key) || "enableOvervoltageExplosions".equals(key)) {
+                b.enableOvervoltageExplosions(parseBool(val, b.enableOvervoltageExplosions));
+            } else if ("enableCableElectrocution".equals(key)) {
+                b.enableCableElectrocution(parseBool(val, b.enableCableElectrocution));
+            } else if ("quantumSpeedOnSprint".equals(key)) {
+                b.quantumSpeedOnSprint(parseBool(val, b.quantumSpeedOnSprint));
+            }
+        }
+    }
+
+    public List<String> toIni() {
+        List<String> out = new ArrayList<String>();
+        out.add("; IC2 Port configuration (IC2 Experimental 2.8.222-ex112 defaults)");
+        out.add("");
+        out.add("[worldgen]");
+        out.add("enableWorldGeneration = " + enableWorldGeneration);
+        out.add("");
+        out.add("[network]");
+        out.add("networkNodeLimit = " + networkNodeLimit);
+        out.add("cableLossPerBlock = " + cableLossPerBlock);
+        out.add("");
+        out.add("[protection]");
+        out.add("enableNuke = " + enableNuke);
+        out.add("enableRadiation = " + enableRadiation);
+        out.add("enableReactorMeltdown = " + enableReactorMeltdown);
+        out.add("enableSteamBoilerExplosions = " + enableSteamBoilerExplosions);
+        out.add("reactorExplosionPowerLimit = " + explosionPowerLimit);
+        out.add("nukeExplosionPowerLimit = " + nukeExplosionPowerLimit);
+        out.add("");
+        out.add("[balance]");
+        out.add("uuEnergyCost = " + uuEnergyCost);
+        out.add("recyclerChanceDenominator = " + recyclerChanceDenominator);
+        out.add("recyclerBlacklist = " + joinCsv(recyclerBlacklist));
+        out.add("energyRetainedInStorageBlockDrops = " + energyRetainedInStorageBlockDrops);
+        out.add("euPerChunk = " + chunkLoaderEuPerChunk);
+        out.add("");
+        out.add("[balance / energy / generator]");
+        out.add("generator = " + coalFactor);
+        out.add("geothermal = " + geothermalFactor);
+        out.add("water = " + waterFactor);
+        out.add("solar = " + solarFactor);
+        out.add("wind = " + windFactor);
+        out.add("nuclear = " + nuclearFactor);
+        out.add("radioisotope = " + rtgFactor);
+        out.add("semifluid = " + semifluidFactor);
+        out.add("kinetic = " + kineticFactor);
+        out.add("");
+        out.add("[misc]");
+        out.add("enableOvervoltageExplosions = " + enableOvervoltageExplosions);
+        out.add("enableCableElectrocution = " + enableCableElectrocution);
+        out.add("quantumSpeedOnSprint = " + quantumSpeedOnSprint);
+        return out;
+    }
+
+    private static Set<String> parseCsv(String val) {
+        Set<String> set = new LinkedHashSet<String>();
+        if (val == null || val.trim().isEmpty()) return set;
+        String[] parts = val.split(",");
+        for (String part : parts) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) set.add(normalizeBlacklistEntry(trimmed));
+        }
+        return set;
+    }
+
+    private static String normalizeBlacklistEntry(String entry) {
+        if (entry.startsWith("IC2:scaffold")) return "ic2port:scaffold_wood";
+        return entry;
+    }
+
+    private static String joinCsv(Set<String> set) {
+        StringBuilder sb = new StringBuilder();
+        for (String item : set) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(item);
+        }
+        return sb.toString();
+    }
+
+    private static boolean parseBool(String v, boolean fallback) {
+        if ("true".equalsIgnoreCase(v)) return true;
+        if ("false".equalsIgnoreCase(v)) return false;
+        return fallback;
+    }
+
+    private static int parseInt(String v, int fallback) {
+        try { return Integer.parseInt(v); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    private static long parseLong(String v, long fallback) {
+        try { return Long.parseLong(v); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    private static float parseFloat(String v, float fallback) {
+        try { return Float.parseFloat(v); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    private static double parseDouble(String v, double fallback) {
+        try { return Double.parseDouble(v); } catch (NumberFormatException e) { return fallback; }
+    }
+
+    public static final class Builder {
+        private int networkNodeLimit = 4096;
+        private long cableLossPerBlock = 0;
+        private boolean enableWorldGeneration = true;
+
+        private boolean enableOvervoltageExplosions = true;
+        private boolean enableCableElectrocution = true;
+        private boolean enableRadiation = true;
+        private boolean enableReactorMeltdown = true;
+        private boolean enableSteamBoilerExplosions = true;
+        private boolean enableNuke = true;
+
+        private double solarFactor = 1.0;
+        private double windFactor = 1.0;
+        private double waterFactor = 1.0;
+        private double coalFactor = 1.0;
+        private double geothermalFactor = 1.0;
+        private double nuclearFactor = 1.0;
+        private double rtgFactor = 1.0;
+        private double semifluidFactor = 1.0;
+        private double kineticFactor = 1.0;
+
+        private long uuEnergyCost = 1_000_000L;
+        private int recyclerChanceDenominator = 8;
+        private Set<String> recyclerBlacklist = defaultBlacklist();
+        private float explosionPowerLimit = 45.0f;
+        private float nukeExplosionPowerLimit = 60.0f;
+        private double energyRetainedInStorageBlockDrops = 0.8;
+        private double chunkLoaderEuPerChunk = 1.0;
+        private boolean quantumSpeedOnSprint = true;
+
+        private static Set<String> defaultBlacklist() {
+            Set<String> defaults = new LinkedHashSet<String>();
+            defaults.add("minecraft:glass_pane");
+            defaults.add("minecraft:stick");
+            defaults.add("minecraft:snowball");
+            defaults.add("minecraft:snow_block");
+            defaults.add("minecraft:snow");
+            defaults.add("ic2port:scaffold_wood");
+            defaults.add("ic2port:scaffold_iron");
+            return defaults;
+        }
+
+        public Builder networkNodeLimit(int v) { this.networkNodeLimit = v; return this; }
+        public Builder cableLossPerBlock(long v) { this.cableLossPerBlock = v; return this; }
+        public Builder enableWorldGeneration(boolean v) { this.enableWorldGeneration = v; return this; }
+        public Builder enableOvervoltageExplosions(boolean v) { this.enableOvervoltageExplosions = v; return this; }
+        public Builder enableCableElectrocution(boolean v) { this.enableCableElectrocution = v; return this; }
+        public Builder enableRadiation(boolean v) { this.enableRadiation = v; return this; }
+        public Builder enableReactorMeltdown(boolean v) { this.enableReactorMeltdown = v; return this; }
+        public Builder enableSteamBoilerExplosions(boolean v) { this.enableSteamBoilerExplosions = v; return this; }
+        public Builder enableNuke(boolean v) { this.enableNuke = v; return this; }
+        public Builder solarFactor(double v) { this.solarFactor = Math.max(0.0, v); return this; }
+        public Builder windFactor(double v) { this.windFactor = Math.max(0.0, v); return this; }
+        public Builder waterFactor(double v) { this.waterFactor = Math.max(0.0, v); return this; }
+        public Builder coalFactor(double v) { this.coalFactor = Math.max(0.0, v); return this; }
+        public Builder geothermalFactor(double v) { this.geothermalFactor = Math.max(0.0, v); return this; }
+        public Builder nuclearFactor(double v) { this.nuclearFactor = Math.max(0.0, v); return this; }
+        public Builder rtgFactor(double v) { this.rtgFactor = Math.max(0.0, v); return this; }
+        public Builder semifluidFactor(double v) { this.semifluidFactor = Math.max(0.0, v); return this; }
+        public Builder kineticFactor(double v) { this.kineticFactor = Math.max(0.0, v); return this; }
+        public Builder uuEnergyCost(long v) { this.uuEnergyCost = v; return this; }
+        public Builder recyclerChanceDenominator(int v) { this.recyclerChanceDenominator = v; return this; }
+        public Builder recyclerBlacklist(Set<String> v) {
+            this.recyclerBlacklist = new LinkedHashSet<String>(v);
+            return this;
+        }
+        public Builder explosionPowerLimit(float v) { this.explosionPowerLimit = v; return this; }
+        public Builder nukeExplosionPowerLimit(float v) { this.nukeExplosionPowerLimit = v; return this; }
+        public Builder energyRetainedInStorageBlockDrops(double v) {
+            this.energyRetainedInStorageBlockDrops = Math.max(0.0, Math.min(1.0, v));
+            return this;
+        }
+        public Builder chunkLoaderEuPerChunk(double v) { this.chunkLoaderEuPerChunk = Math.max(0.0, v); return this; }
+        public Builder quantumSpeedOnSprint(boolean v) { this.quantumSpeedOnSprint = v; return this; }
+
+        public PortConfig build() { return new PortConfig(this); }
+    }
+}

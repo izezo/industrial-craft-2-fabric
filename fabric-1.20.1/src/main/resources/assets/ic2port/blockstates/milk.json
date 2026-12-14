@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "level=0": {
+      "model": "ic2port:block/milk"
+    },
+    "level=1": {
+      "model": "ic2port:block/milk"
+    },
+    "level=2": {
+      "model": "ic2port:block/milk"
+    },
+    "level=3": {
+      "model": "ic2port:block/milk"
+    },
+    "level=4": {
+      "model": "ic2port:block/milk"
+    },
+    "level=5": {
+      "model": "ic2port:block/milk"
+    },
+    "level=6": {
+      "model": "ic2port:block/milk"
+    },
+    "level=7": {
+      "model": "ic2port:block/milk"
+    },
+    "level=8": {
+      "model": "ic2port:block/milk"
+    },
+    "level=9": {
+      "model": "ic2port:block/milk"
+    },
+    "level=10": {
+      "model": "ic2port:block/milk"
+    },
+    "level=11": {
+      "model": "ic2port:block/milk"
+    },
+    "level=12": {
+      "model": "ic2port:block/milk"
+    },
+    "level=13": {
+      "model": "ic2port:block/milk"
+    },
+    "level=14": {
+      "model": "ic2port:block/milk"
+    },
+    "level=15": {
+      "model": "ic2port:block/milk"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:ingots/copper"
+    }
+  },
+  "result": {
+    "item": "ic2port:copper_cable",
+    "count": 6
+  }
+}

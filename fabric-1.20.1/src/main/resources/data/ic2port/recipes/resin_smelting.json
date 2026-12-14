@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": { "item": "ic2port:resin" },
+  "result": "ic2port:rubber",
+  "experience": 0.35,
+  "cookingtime": 200
+}

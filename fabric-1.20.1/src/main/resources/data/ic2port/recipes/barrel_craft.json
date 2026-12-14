@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "P P",
+    "P P",
+    "PLP"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "L": {
+      "item": "ic2port:rubber_log"
+    }
+  },
+  "result": {
+    "item": "ic2port:barrel",
+    "count": 1
+  }
+}

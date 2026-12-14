@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    " M ",
+    "S S"
+  ],
+  "key": {
+    "S": {
+      "item": "ic2port:iron_shaft"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:water_kinetic_generator",
+    "count": 1
+  }
+}

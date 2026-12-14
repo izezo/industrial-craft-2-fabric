@@ -1,0 +1,367 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.core.energy.EnergyNetwork;
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.core.machine.UpgradeCatalog;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
+import com.ic2port.fabric.v1201.energy.WorldEnergyNetworks1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.inventory.SidedInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+/**
+ * Fluid Pump block entity: extracts liquid source blocks below or along mining pipe columns
+ * into an 8-bucket tank, auto-fills empty cells, and ejects fluids if upgraded.
+ */
+public final class PumpBlockEntity1201 extends BlockEntity implements SidedInventory, EnergyNodeProvider1201 {
+    public static final int CELL_INPUT_SLOT = 0;
+    public static final int CELL_OUTPUT_SLOT = 1;
+    public static final int UPGRADE_START = 2;
+    public static final int UPGRADE_SLOTS = 4;
+    public static final int DISCHARGE_SLOT = 6;
+    public static final int SIZE = 7;
+
+    private static final int[] INPUT_SLOTS = {CELL_INPUT_SLOT};
+    private static final int[] OUTPUT_SLOTS = {CELL_OUTPUT_SLOT};
+
+    private final MinerBlockEntity1201.BufferedEnergyNode energyNode =
+            new MinerBlockEntity1201.BufferedEnergyNode(VoltageTier.LV, 800);
+    private final SingleFluidStorage tank = SingleFluidStorage.withFixedCapacity(
+            FluidConstants.BUCKET * 8, this::markDirty);
+    private final ItemStack[] slots = new ItemStack[SIZE];
+    private int cooldown;
+    private int fluidEjectorRange;
+    private Direction fluidEjectDir;
+    private int overclockLevel;
+
+    public PumpBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.PUMP_ENTITY, pos, state);
+        for (int i = 0; i < SIZE; i++) slots[i] = ItemStack.EMPTY;
+    }
+
+    public SingleFluidStorage tank() { return tank; }
+
+    public static void tick(World world, BlockPos pos, BlockState state, PumpBlockEntity1201 entity) {
+        if (world.isClient) return;
+        WorldEnergyNetworks1201.get(world).networkFor(pos);
+        entity.applyUpgrades();
+        long prevEnergy = entity.energyNode.stored();
+        long prevFluid = entity.tank.getAmount();
+        int prevCooldown = entity.cooldown;
+        boolean dirty = false;
+        if (!entity.slots[DISCHARGE_SLOT].isEmpty()) {
+            long free = Math.max(0L, entity.energyNode.capacity() - entity.energyNode.stored());
+            if (free > 0L) {
+                long pull = com.ic2port.fabric.v1201.item.ChargeableItem1201.discharge(
+                        entity.slots[DISCHARGE_SLOT], entity.energyNode.packetLimit(), free, entity.energyNode.capacity());
+                if (pull > 0L) {
+                    entity.energyNode.restore(entity.energyNode.stored() + pull);
+                    if (entity.slots[DISCHARGE_SLOT].isEmpty()) entity.slots[DISCHARGE_SLOT] = ItemStack.EMPTY;
+                    dirty = true;
+                }
+            }
+        }
+        entity.fillCellIfReady();
+        entity.ejectFluid(world);
+        boolean active = false;
+        if (entity.cooldown > 0) {
+            entity.cooldown--;
+            active = true;
+        } else if (entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
+            BlockPos sourcePos = entity.findLiquidSource(world);
+            if (sourcePos != null && entity.energyNode.tryConsume(200)) {
+                Fluid fluid = world.getFluidState(sourcePos).getFluid();
+                FluidVariant variant = FluidVariant.of(fluid);
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (entity.tank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                        tx.commit();
+                        BlockState srcState = world.getBlockState(sourcePos);
+                        if (srcState.getBlock() instanceof net.minecraft.block.FluidDrainable drainable
+                                && !(srcState.getBlock() instanceof net.minecraft.block.FluidBlock)) {
+                            drainable.tryDrainFluid(world, sourcePos, srcState);
+                        } else {
+                            world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                        }
+                        entity.cooldown = Math.max(2, 20 / (1 + entity.overclockLevel));
+                        active = true;
+                    }
+                }
+            }
+        }
+        boolean litChanged = state.contains(PumpBlock1201.LIT) && state.get(PumpBlock1201.LIT) != active;
+        if (litChanged) {
+            world.setBlockState(pos, state.with(PumpBlock1201.LIT, active), Block.NOTIFY_LISTENERS);
+        }
+        if (dirty || litChanged || entity.energyNode.stored() != prevEnergy
+                || entity.tank.getAmount() != prevFluid || entity.cooldown != prevCooldown) {
+            entity.markDirty();
+        }
+    }
+
+    private BlockPos findLiquidSource(World world) {
+        BlockPos below = pos.down();
+        Block pipeBlock = Registries.BLOCK.get(new Identifier("ic2port:mining_pipe"));
+        if (world.getBlockState(below).isOf(pipeBlock)) {
+            BlockPos cursor = below;
+            while (cursor.getY() > world.getBottomY() && world.getBlockState(cursor).isOf(pipeBlock)) {
+                cursor = cursor.down();
+            }
+            for (int dy = 0; dy <= 3 && cursor.getY() - dy >= world.getBottomY(); dy++) {
+                BlockPos found = scanAround(world, cursor.down(dy));
+                if (found != null) return found;
+            }
+        }
+        for (int dy = 0; dy <= 3 && below.getY() - dy >= world.getBottomY(); dy++) {
+            BlockPos found = scanAround(world, below.down(dy));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private BlockPos scanAround(World world, BlockPos center) {
+        BlockPos seed = null;
+        for (int radius = 0; radius <= 2 && seed == null; radius++) {
+            for (int dx = -radius; dx <= radius && seed == null; dx++) {
+                for (int dz = -radius; dz <= radius && seed == null; dz++) {
+                    BlockPos p = center.add(dx, 0, dz);
+                    if (!world.isInBuildLimit(p) || !world.isChunkLoaded(p)) continue;
+                    FluidState fs = world.getFluidState(p);
+                    if (!fs.isEmpty() && (tank.isResourceBlank() || tank.getResource().isOf(fs.getFluid()))) {
+                        seed = p;
+                    }
+                }
+            }
+        }
+        if (seed == null) return null;
+        Fluid targetFluid = world.getFluidState(seed).getFluid();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        java.util.HashSet<Long> visited = new java.util.HashSet<>();
+        queue.add(seed);
+        visited.add(seed.asLong());
+        BlockPos best = null;
+        int bestY = Integer.MIN_VALUE;
+        double bestDistSq = -1.0;
+        int scanned = 0;
+        while (!queue.isEmpty() && scanned < 512) {
+            BlockPos cur = queue.poll();
+            scanned++;
+            FluidState cfs = world.getFluidState(cur);
+            if (cfs.isStill() && cfs.getFluid() == targetFluid) {
+                double d = cur.getSquaredDistance(center);
+                if (cur.getY() > bestY || (cur.getY() == bestY && d > bestDistSq)) {
+                    best = cur;
+                    bestY = cur.getY();
+                    bestDistSq = d;
+                }
+            }
+            for (Direction dir : Direction.values()) {
+                BlockPos next = cur.offset(dir);
+                if (!world.isInBuildLimit(next) || !world.isChunkLoaded(next)) continue;
+                if (!visited.add(next.asLong())) continue;
+                FluidState nfs = world.getFluidState(next);
+                if (!nfs.isEmpty() && nfs.getFluid() == targetFluid) {
+                    queue.add(next);
+                }
+            }
+        }
+        return best;
+    }
+
+    private void fillCellIfReady() {
+        ItemStack in = slots[CELL_INPUT_SLOT];
+        if (in.isEmpty() || tank.isResourceBlank() || tank.getAmount() < FluidConstants.BUCKET) return;
+        FluidVariant variant = tank.getResource();
+        ItemStack filled;
+        if (in.isOf(net.minecraft.item.Items.BUCKET)) {
+            net.minecraft.item.Item bucketItem = Registries.FLUID.getId(variant.getFluid()).toString().equals("ic2port:milk")
+                    ? net.minecraft.item.Items.MILK_BUCKET
+                    : variant.getFluid().getBucketItem();
+            if (bucketItem == net.minecraft.item.Items.AIR) return;
+            filled = new ItemStack(bucketItem);
+        } else {
+            boolean isEmptyCell = in.isOf(ModItems1201.byId("empty_cell"));
+            boolean isBlankUniversal = !isEmptyCell && in.isOf(ModItems1201.byId("universal_fluid_cell"))
+                    && FluidCellItem1201.fluid(in).isBlank();
+            if (!isEmptyCell && !isBlankUniversal) return;
+            if (isBlankUniversal) {
+                filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
+                FluidCellItem1201.setFluid(filled, variant);
+            } else {
+                filled = FluidCellItem1201.filledCell(variant);
+            }
+        }
+        ItemStack out = slots[CELL_OUTPUT_SLOT];
+        if (!out.isEmpty() && (!ItemStack.canCombine(out, filled) || out.getCount() >= out.getMaxCount())) return;
+        try (Transaction tx = Transaction.openOuter()) {
+            if (tank.extract(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                tx.commit();
+                in.decrement(1);
+                if (in.isEmpty()) slots[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                if (out.isEmpty()) slots[CELL_OUTPUT_SLOT] = filled;
+                else out.increment(1);
+            }
+        }
+    }
+
+    private void applyUpgrades() {
+        int oc = 0;
+        int transformers = 0;
+        int storage = 0;
+        int eject = 0;
+        int advEject = 0;
+        Direction fEjectDir = null;
+        for (int i = UPGRADE_START; i < UPGRADE_START + UPGRADE_SLOTS; i++) {
+            ItemStack s = slots[i];
+            if (s.isEmpty()) continue;
+            UpgradeCatalog.UpgradeSpec spec = UpgradeCatalog.find(Registries.ITEM.getId(s.getItem()).getPath());
+            if (spec == null) continue;
+            if (spec.type() == UpgradeCatalog.Type.OVERCLOCKER) oc += s.getCount();
+            if (spec.type() == UpgradeCatalog.Type.TRANSFORMER) transformers += s.getCount();
+            if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += s.getCount();
+            if (spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR) {
+                eject += s.getCount();
+                fEjectDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(s, fEjectDir);
+            }
+            if (spec.type() == UpgradeCatalog.Type.ADVANCED_FLUID_EJECTOR) {
+                advEject += s.getCount();
+                fEjectDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(s, fEjectDir);
+            }
+        }
+        this.overclockLevel = Math.min(4, oc);
+        this.energyNode.setTierBonus(Math.min(4, transformers));
+        this.energyNode.setCapacityBonus(10_000L * storage);
+        this.fluidEjectorRange = advEject > 0 ? 2 : (eject > 0 ? 1 : 0);
+        this.fluidEjectDir = fEjectDir;
+    }
+
+    private void ejectFluid(World world) {
+        if (fluidEjectorRange == 0 || tank.isResourceBlank() || tank.getAmount() <= 0) return;
+        FluidVariant variant = tank.getResource();
+        Direction[] dirs = fluidEjectDir != null ? new Direction[]{fluidEjectDir} : Direction.values();
+        for (Direction dir : dirs) {
+            for (int d = 1; d <= fluidEjectorRange && tank.getAmount() > 0; d++) {
+                BlockPos targetPos = pos.offset(dir, d);
+                if (!world.isChunkLoaded(targetPos)) continue;
+                var target = FluidStorage.SIDED.find(world, targetPos, dir.getOpposite());
+                if (target == null) continue;
+                net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(
+                        tank, target, fv -> fv.equals(variant), tank.getAmount(), null);
+            }
+        }
+    }
+
+    public void dropInventory() {
+        if (world == null || world.isClient) return;
+        for (int i = 0; i < SIZE; i++) {
+            if (!slots[i].isEmpty()) ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), slots[i]);
+            slots[i] = ItemStack.EMPTY;
+        }
+    }
+
+    @Override public MinerBlockEntity1201.BufferedEnergyNode energyNode() { return energyNode; }
+    @Override public EnergyNetwork.Role energyRole() { return EnergyNetwork.Role.CONSUMER; }
+    @Override public boolean canEmitTo(Direction side) { return false; }
+
+    @Override public int[] getAvailableSlots(Direction side) {
+        return side == Direction.DOWN ? OUTPUT_SLOTS : INPUT_SLOTS;
+    }
+    @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
+        return slot == CELL_INPUT_SLOT && isValid(slot, stack);
+    }
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
+        return slot == CELL_OUTPUT_SLOT;
+    }
+    @Override public int size() { return SIZE; }
+    @Override public boolean isEmpty() {
+        for (ItemStack s : slots) if (!s.isEmpty()) return false;
+        return true;
+    }
+    @Override public ItemStack getStack(int slot) { return slot >= 0 && slot < SIZE ? slots[slot] : ItemStack.EMPTY; }
+    @Override public ItemStack removeStack(int slot, int amount) {
+        if (slot < 0 || slot >= SIZE || amount <= 0 || slots[slot].isEmpty()) return ItemStack.EMPTY;
+        ItemStack removed = slots[slot].split(amount);
+        if (slots[slot].isEmpty()) slots[slot] = ItemStack.EMPTY;
+        markDirty();
+        return removed;
+    }
+    @Override public ItemStack removeStack(int slot) {
+        if (slot < 0 || slot >= SIZE) return ItemStack.EMPTY;
+        ItemStack removed = slots[slot];
+        slots[slot] = ItemStack.EMPTY;
+        markDirty();
+        return removed;
+    }
+    @Override public void setStack(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SIZE) return;
+        slots[slot] = stack;
+        markDirty();
+    }
+    @Override public boolean canPlayerUse(PlayerEntity player) {
+        return world != null && world.getBlockEntity(pos) == this
+                && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+    @Override public boolean isValid(int slot, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (slot == CELL_INPUT_SLOT) {
+            return stack.isOf(ModItems1201.byId("empty_cell"))
+                    || stack.isOf(net.minecraft.item.Items.BUCKET)
+                    || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank());
+        }
+        if (slot == DISCHARGE_SLOT) {
+            return com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack);
+        }
+        if (slot >= UPGRADE_START && slot < DISCHARGE_SLOT) {
+            return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
+        }
+        return false;
+    }
+    @Override public void clear() {
+        for (int i = 0; i < SIZE; i++) slots[i] = ItemStack.EMPTY;
+        markDirty();
+    }
+
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        nbt.putLong("energy", energyNode.stored());
+        NbtCompound fluidNbt = new NbtCompound();
+        tank.writeNbt(fluidNbt);
+        nbt.put("tank", fluidNbt);
+        NbtList list = new NbtList();
+        for (ItemStack s : slots) list.add(s.isEmpty() ? new NbtCompound() : s.writeNbt(new NbtCompound()));
+        nbt.put("items", list);
+    }
+
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        if (nbt.contains("tank")) tank.readNbt(nbt.getCompound("tank"));
+        NbtList list = nbt.getList("items", 10);
+        for (int i = 0; i < SIZE; i++) {
+            slots[i] = i < list.size() && !list.getCompound(i).isEmpty()
+                    ? ItemStack.fromNbt(list.getCompound(i)) : ItemStack.EMPTY;
+        }
+        applyUpgrades();
+        energyNode.restore(nbt.getLong("energy"));
+    }
+}

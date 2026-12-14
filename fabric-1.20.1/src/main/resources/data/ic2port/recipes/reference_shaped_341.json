@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "RIR",
+    " R "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "I": {
+      "item": "ic2port:triple_insulated_iron_cable"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:detector_cable",
+    "count": 1
+  }
+}

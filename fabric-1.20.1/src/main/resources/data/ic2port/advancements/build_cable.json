@@ -1,0 +1,46 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_cable.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_cable.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:acquire_resin",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:copper_cable",
+              "ic2port:insulated_copper_cable",
+              "ic2port:tin_cable",
+              "ic2port:insulated_tin_cable",
+              "ic2port:gold_cable",
+              "ic2port:insulated_gold_cable",
+              "ic2port:double_insulated_gold_cable",
+              "ic2port:hv_cable",
+              "ic2port:insulated_hv_cable",
+              "ic2port:double_insulated_iron_cable",
+              "ic2port:triple_insulated_iron_cable",
+              "ic2port:glass_fiber_cable",
+              "ic2port:detector_cable",
+              "ic2port:splitter_cable",
+              "ic2port:cable"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PCP",
+    "PcP",
+    "PCP"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "item": "ic2port:insulated_tin_cable"
+    },
+    "c": {
+      "item": "ic2port:coil"
+    }
+  },
+  "result": {
+    "item": "ic2port:lv_transformer",
+    "count": 1
+  }
+}

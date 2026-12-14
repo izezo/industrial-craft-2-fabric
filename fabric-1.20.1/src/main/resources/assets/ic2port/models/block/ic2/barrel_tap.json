@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/barrel_sides",
+    "down": "ic2port:block/ic2/barrel_bottomtop",
+    "up": "ic2port:block/ic2/barrel_bottomtop",
+    "north": "ic2port:block/ic2/barrel_tap",
+    "east": "ic2port:block/ic2/barrel_sides",
+    "south": "ic2port:block/ic2/barrel_sides",
+    "west": "ic2port:block/ic2/barrel_sides"
+  }
+}

@@ -1,0 +1,143 @@
+package com.ic2port.fabric.v1201.crop;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/**
+ * IC2 Booze Barrel block: brews water + wheat + hops into beer/ale and sugar cane into rum.
+ */
+public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
+    public BarrelBlock1201(Settings settings) {
+        super(settings);
+    }
+
+    @Override
+    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new BarrelBlockEntity1201(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient || type != ModBlocks1201.BARREL_ENTITY ? null :
+                (w, p, s, entity) -> BarrelBlockEntity1201.tick(w, p, s, (BarrelBlockEntity1201) entity);
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
+            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        if (!(world.getBlockEntity(pos) instanceof BarrelBlockEntity1201 barrel)) return ActionResult.PASS;
+
+        if (held.isOf(Items.WATER_BUCKET) && barrel.addWater(1000)) {
+            if (!player.isCreative()) player.setStackInHand(hand, new ItemStack(Items.BUCKET));
+            return ActionResult.SUCCESS;
+        }
+        Item waterCell = ModItems1201.byId("water_cell");
+        Item uniCell = ModItems1201.byId("universal_fluid_cell");
+        boolean isUniWater = uniCell != null && held.isOf(uniCell)
+                && com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(held).isOf(net.minecraft.fluid.Fluids.WATER);
+        if (((waterCell != null && held.isOf(waterCell)) || isUniWater) && barrel.addWater(1000)) {
+            if (!player.isCreative()) {
+                held.decrement(1);
+                Item retItem = isUniWater ? uniCell : ModItems1201.byId("empty_cell");
+                if (retItem != null) player.getInventory().offerOrDrop(new ItemStack(retItem));
+            }
+            return ActionResult.SUCCESS;
+        }
+        if (held.isOf(Items.WHEAT) && barrel.addWheat()) {
+            if (!player.isCreative()) held.decrement(1);
+            return ActionResult.SUCCESS;
+        }
+        if (held.isOf(ModItems1201.byId("hops")) && barrel.addHops()) {
+            if (!player.isCreative()) held.decrement(1);
+            return ActionResult.SUCCESS;
+        }
+        if (held.isOf(Items.SUGAR_CANE) && barrel.addSugarCane()) {
+            if (!player.isCreative()) held.decrement(1);
+            return ActionResult.SUCCESS;
+        }
+        Item mugEmpty = ModItems1201.byId("mug_empty");
+        boolean holdingMug = mugEmpty != null && held.isOf(mugEmpty);
+        boolean holdingTap = held.isOf(ModItems1201.byId("treetap"));
+        if (holdingTap && !barrel.isSpigotInstalled()) {
+            barrel.setSpigotInstalled(true);
+            if (!player.isCreative()) held.decrement(1);
+            player.sendMessage(Text.translatable("message.ic2port.barrel_spigot_installed"), true);
+            return ActionResult.SUCCESS;
+        }
+        if (holdingMug) {
+            if (!barrel.isSpigotInstalled()) {
+                player.sendMessage(Text.translatable("message.ic2port.barrel_needs_spigot"), true);
+                return ActionResult.FAIL;
+            }
+            ItemStack tapped = barrel.tapMug();
+            if (!tapped.isEmpty()) {
+                if (!player.isCreative()) {
+                    held.decrement(1);
+                }
+                player.getInventory().offerOrDrop(tapped);
+                return ActionResult.SUCCESS;
+            }
+        }
+        Text brewLabel;
+        if (barrel.brewType().isEmpty()) {
+            brewLabel = Text.translatable("message.ic2port.barrel_idle");
+        } else {
+            Item booze = ModItems1201.byId(barrel.resolveBoozeItemId());
+            brewLabel = booze != null ? booze.getName() : Text.translatable("message.ic2port.barrel_idle");
+        }
+        player.sendMessage(Text.translatable("message.ic2port.barrel_status",
+                brewLabel, barrel.waterMb(), barrel.ageTicks(), BarrelBlockEntity1201.MATURE_TICKS, barrel.servings()), true);
+        return ActionResult.SUCCESS;
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && !world.isClient
+                && world.getBlockEntity(pos) instanceof BarrelBlockEntity1201 barrel
+                && barrel.servings() <= 0) {
+            if (barrel.wheatCount() > 0) {
+                net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        new ItemStack(Items.WHEAT, barrel.wheatCount()));
+            }
+            Item hops = ModItems1201.byId("hops");
+            if (hops != null && barrel.hopsCount() > 0) {
+                net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        new ItemStack(hops, barrel.hopsCount()));
+            }
+            if (barrel.sugarCaneCount() > 0) {
+                net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        new ItemStack(Items.SUGAR_CANE, barrel.sugarCaneCount()));
+            }
+            if (barrel.isSpigotInstalled()) {
+                Item treetap = ModItems1201.byId("treetap");
+                if (treetap != null) {
+                    net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                            new ItemStack(treetap));
+                }
+            }
+        }
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X X",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "tag": "c:rubber"
+    }
+  },
+  "result": {
+    "item": "ic2port:rubber_boat",
+    "count": 1
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ic2port:item/ic2/battery/advanced_re_battery_0"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "ic2port:charge": 0.25
+      },
+      "model": "ic2port:item/advanced_re_battery_1"
+    },
+    {
+      "predicate": {
+        "ic2port:charge": 0.5
+      },
+      "model": "ic2port:item/advanced_re_battery_2"
+    },
+    {
+      "predicate": {
+        "ic2port:charge": 0.75
+      },
+      "model": "ic2port:item/advanced_re_battery_3"
+    },
+    {
+      "predicate": {
+        "ic2port:charge": 1.0
+      },
+      "model": "ic2port:item/advanced_re_battery_4"
+    }
+  ]
+}

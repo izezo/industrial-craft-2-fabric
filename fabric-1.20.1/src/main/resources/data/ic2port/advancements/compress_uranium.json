@@ -1,0 +1,34 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:uranium_fuel_ingot"
+    },
+    "title": {
+      "translate": "advancement.ic2port.compress_uranium.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.compress_uranium.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_compressor",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:uranium_fuel_ingot",
+              "ic2port:enriched_uranium_nuclear_fuel",
+              "ic2port:uranium_235"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

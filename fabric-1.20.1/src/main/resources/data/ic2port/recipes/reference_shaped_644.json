@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GVG",
+    " G "
+  ],
+  "key": {
+    "V": {
+      "item": "ic2port:reactor_heat_vent"
+    },
+    "G": {
+      "tag": "c:plates/gold"
+    }
+  },
+  "result": {
+    "item": "ic2port:overclocked_heat_vent",
+    "count": 1
+  }
+}

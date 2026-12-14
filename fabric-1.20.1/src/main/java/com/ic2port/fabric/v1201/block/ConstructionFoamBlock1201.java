@@ -1,0 +1,64 @@
+package com.ic2port.fabric.v1201.block;
+
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
+
+/** Temporary spray foam that hardens into construction foam wall or reinforced stone after 30s or sand. */
+public final class ConstructionFoamBlock1201 extends Block {
+    public static final int HARDEN_TICKS = 600;
+
+    public ConstructionFoamBlock1201(AbstractBlock.Settings settings) { super(settings.ticksRandomly()); }
+
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        if (!world.isClient) world.scheduleBlockTick(pos, this, HARDEN_TICKS);
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.isOf(Items.SAND)) {
+            if (!world.isClient) {
+                harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
+                if (!player.getAbilities().creativeMode) held.decrement(1);
+            }
+            return ActionResult.success(world.isClient);
+        }
+        return ActionResult.PASS;
+    }
+
+    @Override public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
+    }
+
+    @Override public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        int light = Math.max(world.getLightLevel(pos), world.getLightLevel(pos.up()));
+        if (random.nextInt(16) < 1 + light) {
+            harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
+        }
+    }
+
+    private static boolean isReinforcedFoamOrIronScaffold(BlockState state, World world, BlockPos pos) {
+        return "reinforced_construction_foam".equals(net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath());
+    }
+
+    public static void harden(World world, BlockPos pos, boolean reinforced) {
+        Block target = net.minecraft.registry.Registries.BLOCK.get(
+                new net.minecraft.util.Identifier(reinforced
+                        ? "ic2port:reinforced_stone" : "ic2port:construction_foam_wall"));
+        if (target != net.minecraft.block.Blocks.AIR) {
+            world.setBlockState(pos, target.getDefaultState());
+        }
+    }
+}

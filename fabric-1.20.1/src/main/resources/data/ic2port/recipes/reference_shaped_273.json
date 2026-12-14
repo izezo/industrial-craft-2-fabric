@@ -1,0 +1,28 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "BCB",
+    "BTB",
+    "B B"
+  ],
+  "key": {
+    "T": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "B": [
+      {
+        "item": "ic2port:battery"
+      },
+      {
+        "item": "ic2port:battery"
+      }
+    ]
+  },
+  "result": {
+    "item": "ic2port:batpack",
+    "count": 1
+  }
+}

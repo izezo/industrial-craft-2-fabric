@@ -1,0 +1,31 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IBI",
+    "ICI",
+    "IGI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "B": [
+      {
+        "item": "ic2port:battery"
+      },
+      {
+        "item": "ic2port:battery"
+      }
+    ],
+    "G": {
+      "item": "ic2port:heat_conductor"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_heat_generator",
+    "count": 1
+  }
+}

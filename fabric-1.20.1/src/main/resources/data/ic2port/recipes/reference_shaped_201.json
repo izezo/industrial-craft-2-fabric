@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "c c",
+    "cCc",
+    "EME"
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "c": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:electrolyzer",
+    "count": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:treetap"
+    },
+    {
+      "item": "ic2port:small_power_unit"
+    }
+  ],
+  "result": {
+    "item": "ic2port:electric_treetap",
+    "count": 1
+  }
+}

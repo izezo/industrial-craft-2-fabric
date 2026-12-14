@@ -1,0 +1,176 @@
+package com.ic2port.fabric.v1201.energy;
+
+import com.ic2port.core.energy.CableSpec;
+import com.ic2port.core.energy.CableTypes;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
+
+/**
+ * EU cable supporting 6-way connections, detector redstone output, and splitter
+ * redstone cutoff.
+ */
+public final class CableBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+    /** Indexed by {@link Direction#ordinal()}: DOWN, UP, NORTH, SOUTH, WEST, EAST. */
+    public static final BooleanProperty[] CONNECTIONS = {
+            Properties.DOWN, Properties.UP, Properties.NORTH,
+            Properties.SOUTH, Properties.WEST, Properties.EAST
+    };
+    private static final VoxelShape CORE_SHAPE = Block.createCuboidShape(6.0, 6.0, 6.0, 10.0, 10.0, 10.0);
+    private static final VoxelShape[] ARM_SHAPES = {
+            Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 6.0, 10.0),   // DOWN
+            Block.createCuboidShape(6.0, 10.0, 6.0, 10.0, 16.0, 10.0), // UP
+            Block.createCuboidShape(6.0, 6.0, 0.0, 10.0, 10.0, 6.0),   // NORTH
+            Block.createCuboidShape(6.0, 6.0, 10.0, 10.0, 10.0, 16.0), // SOUTH
+            Block.createCuboidShape(0.0, 6.0, 6.0, 6.0, 10.0, 10.0),   // WEST
+            Block.createCuboidShape(10.0, 6.0, 6.0, 16.0, 10.0, 10.0)  // EAST
+    };
+    private static final VoxelShape[] SHAPES = buildShapes();
+
+    private static VoxelShape[] buildShapes() {
+        VoxelShape[] table = new VoxelShape[64];
+        for (int mask = 0; mask < 64; mask++) {
+            VoxelShape shape = CORE_SHAPE;
+            for (int bit = 0; bit < 6; bit++) {
+                if ((mask & (1 << bit)) != 0) shape = VoxelShapes.union(shape, ARM_SHAPES[bit]);
+            }
+            table[mask] = shape;
+        }
+        return table;
+    }
+
+    private final CableSpec spec;
+
+    public CableBlock1201(CableSpec spec, Settings settings) {
+        super(settings);
+        this.spec = spec;
+        BlockState def = getStateManager().getDefaultState();
+        for (BooleanProperty property : CONNECTIONS) def = def.with(property, false);
+        setDefaultState(def);
+    }
+
+    public CableSpec spec() { return spec; }
+
+    @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        if (world != null && world.getBlockEntity(pos) instanceof CableAppearance1201 app && (app.cover != null || app.foamed)) {
+            return VoxelShapes.fullCube();
+        }
+        int mask = 0;
+        for (int i = 0; i < CONNECTIONS.length; i++) {
+            if (state.get(CONNECTIONS[i])) mask |= 1 << i;
+        }
+        return SHAPES[mask];
+    }
+
+    @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        if (world != null && world.getBlockEntity(pos) instanceof CableAppearance1201 app && (app.cover != null || app.foamed)) {
+            return VoxelShapes.fullCube();
+        }
+        return getOutlineShape(state, world, pos, context);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new CableAppearance1201(pos, state);
+    }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        for (BooleanProperty property : CONNECTIONS) builder.add(property);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        return withConnections(getDefaultState(), context.getWorld(), context.getBlockPos());
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
+        if (world.isClient) return;
+        BlockState updated = withConnections(state, world, pos);
+        if (updated != state) world.setBlockState(pos, updated, Block.NOTIFY_LISTENERS);
+        EnergyNetworkHooks1201.invalidate(world, pos);
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        super.onStateReplaced(state, world, pos, newState, moved);
+        EnergyNetworkHooks1201.invalidate(world, pos);
+    }
+
+    @Override public boolean emitsRedstonePower(BlockState state) {
+        return spec == CableTypes.DETECTOR;
+    }
+
+    @Override public int getWeakRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
+        if (spec != CableTypes.DETECTOR) return 0;
+        return world.getBlockEntity(pos) instanceof CableAppearance1201 cable && cable.poweredTicks > 0 ? 15 : 0;
+    }
+
+    @Override public int getStrongRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
+        return getWeakRedstonePower(state, world, pos, direction);
+    }
+
+    public static void refreshConnections(World world, BlockPos pos) {
+        if (world == null || world.isClient) return;
+        BlockState cur = world.getBlockState(pos);
+        if (cur.getBlock() instanceof CableBlock1201) {
+            BlockState updated = withConnections(cur, world, pos);
+            if (updated != cur) world.setBlockState(pos, updated, Block.NOTIFY_ALL);
+        }
+        for (Direction d : Direction.values()) {
+            BlockPos adj = pos.offset(d);
+            if (!world.isChunkLoaded(adj)) continue;
+            BlockState adjState = world.getBlockState(adj);
+            if (adjState.getBlock() instanceof CableBlock1201) {
+                BlockState next = withConnections(adjState, world, adj);
+                if (next != adjState) world.setBlockState(adj, next, Block.NOTIFY_ALL);
+            }
+        }
+    }
+
+    public static boolean colorsCompatible(World world, BlockPos a, BlockPos b) {
+        if (world == null || !world.isChunkLoaded(a) || !world.isChunkLoaded(b)) return true;
+        if (world.getBlockEntity(a) instanceof CableAppearance1201 ca
+                && world.getBlockEntity(b) instanceof CableAppearance1201 cb) {
+            return ca.color == 0xffffff || cb.color == 0xffffff || ca.color == cb.color;
+        }
+        return true;
+    }
+
+    private static BlockState withConnections(BlockState state, World world, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            state = state.with(CONNECTIONS[direction.ordinal()], connectsTo(world, pos, pos.offset(direction)));
+        }
+        return state;
+    }
+
+    private static boolean connectsTo(World world, BlockPos from, BlockPos neighbor) {
+        if (!world.isChunkLoaded(neighbor)) return false;
+        BlockEntity entity = world.getBlockEntity(neighbor);
+        if (entity instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 sp
+                && (sp.isSafe() || sp.isTrade() || sp.isWirelessTrade())) {
+            return false;
+        }
+        if (entity instanceof EnergyNodeProvider1201 provider) {
+            for (Direction dir : Direction.values()) {
+                if (neighbor.offset(dir).equals(from)) {
+                    return provider.canEmitTo(dir) || provider.canAcceptFrom(dir);
+                }
+            }
+            return true;
+        }
+        return ModBlocks1201.cableSpec(world.getBlockState(neighbor)) != null && colorsCompatible(world, from, neighbor);
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "WEW"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:heat_storage"
+    },
+    "W": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "E": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:overclocker_upgrade",
+    "count": 2
+  }
+}

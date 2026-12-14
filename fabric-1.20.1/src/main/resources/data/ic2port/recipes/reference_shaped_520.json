@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    "ISI",
+    "CCC"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "tag": "minecraft:wool"
+    },
+    "C": {
+      "item": "ic2port:insulated_copper_cable"
+    }
+  },
+  "result": {
+    "item": "ic2port:static_boots",
+    "count": 1
+  }
+}

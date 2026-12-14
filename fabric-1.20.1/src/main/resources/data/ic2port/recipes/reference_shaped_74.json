@@ -1,0 +1,26 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "CPC",
+    "RBR",
+    "   "
+  ],
+  "key": {
+    "B": {
+      "item": "ic2port:batbox"
+    },
+    "R": {
+      "tag": "c:rubber"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "P": {
+      "item": "minecraft:stone_pressure_plate"
+    }
+  },
+  "result": {
+    "item": "ic2port:chargepad_batbox",
+    "count": 1
+  }
+}

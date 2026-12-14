@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "R",
+    "G",
+    "C"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "ic2port:grin_powder"
+    },
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    }
+  },
+  "result": {
+    "item": "ic2port:weed_ex_cell",
+    "count": 1
+  }
+}

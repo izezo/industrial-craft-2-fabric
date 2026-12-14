@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "UUU",
+    "UMU",
+    "CCC"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "U": {
+      "item": "ic2port:fluid_ejector_upgrade"
+    },
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    }
+  },
+  "result": {
+    "item": "ic2port:fluid_distributor",
+    "count": 1
+  }
+}

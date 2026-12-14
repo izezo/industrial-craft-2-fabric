@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DDD",
+    "DRD",
+    "DDD"
+  ],
+  "key": {
+    "D": {
+      "item": "ic2port:dynamite"
+    },
+    "R": {
+      "item": "ic2port:resin"
+    }
+  },
+  "result": {
+    "item": "ic2port:sticky_dynamite",
+    "count": 8
+  }
+}

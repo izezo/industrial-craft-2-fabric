@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BAC",
+    "BIM",
+    "BAC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:casing_iron"
+    },
+    "B": [
+      {
+        "item": "ic2port:battery"
+      },
+      {
+        "item": "ic2port:battery"
+      }
+    ],
+    "I": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "M": {
+      "item": "ic2port:electric_motor"
+    },
+    "A": {
+      "item": "ic2port:copper_cable"
+    }
+  },
+  "result": {
+    "item": "ic2port:power_unit",
+    "count": 1
+  }
+}

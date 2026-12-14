@@ -1,0 +1,23 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "III",
+    "BCB",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_tin"
+    },
+    "B": {
+      "item": "ic2port:battery"
+    },
+    "C": {
+      "item": "ic2port:copper_cable"
+    }
+  },
+  "result": {
+    "item": "ic2port:batbox",
+    "count": 1
+  }
+}

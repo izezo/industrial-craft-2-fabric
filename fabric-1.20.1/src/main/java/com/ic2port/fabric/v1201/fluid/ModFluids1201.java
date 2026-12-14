@@ -1,0 +1,132 @@
+package com.ic2port.fabric.v1201.fluid;
+
+import com.ic2port.core.fluid.FluidCatalog;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.FluidBlock;
+import net.minecraft.fluid.FlowableFluid;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.item.BucketItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.util.Identifier;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Registered fluid pairs, world blocks and buckets for every core fluid. */
+public final class ModFluids1201 {
+    public static final Map<String, Fluid> ALL_FLUIDS = new LinkedHashMap<>();
+    public static final Map<String, FluidBlock> FLUID_BLOCKS = new LinkedHashMap<>();
+    public static final Map<String, Item> BUCKETS = new LinkedHashMap<>();
+    private static boolean initialized;
+
+    private ModFluids1201() { }
+
+    public static synchronized void initialize() {
+        if (initialized) return;
+        initialized = true;
+        for (FluidCatalog.FluidDef def : FluidCatalog.all()) {
+            Identifier fluidId = new Identifier(Ic2PortFabric1201.MOD_ID, def.id());
+            if (!def.source()) continue;
+            String path = def.id();
+            int color = color(path);
+            int viscosity = viscosity(path);
+            Ic2FluidType1201 still = new Ic2FluidType1201(color, viscosity, true);
+            Ic2FluidType1201 flowing = new Ic2FluidType1201(color, viscosity, false);
+            still.setPair(still, flowing);
+            flowing.setPair(still, flowing);
+            Registry.register(Registries.FLUID, fluidId, still);
+            Registry.register(Registries.FLUID, id(path + "_flowing"), flowing);
+            ALL_FLUIDS.put(path, still);
+            ALL_FLUIDS.put(path + "_flowing", flowing);
+
+            FluidBlock block = new Ic2FluidBlock1201(path, still,
+                    AbstractBlock.Settings.copy(Blocks.WATER).noCollision().dropsNothing());
+            String blockPath = path.equals("construction_foam") ? "construction_foam_fluid" : path;
+            Registry.register(Registries.BLOCK, id(blockPath), block);
+            FLUID_BLOCKS.put(path, block);
+
+            Item bucket = "biogas".equals(path)
+                    ? new BucketItem(still, new Item.Settings().recipeRemainder(Items.BUCKET).maxCount(1)) {
+                        @Override
+                        public net.minecraft.util.TypedActionResult<ItemStack> use(
+                                net.minecraft.world.World world,
+                                net.minecraft.entity.player.PlayerEntity user,
+                                net.minecraft.util.Hand hand) {
+                            ItemStack st = user.getStackInHand(hand);
+                            if (user.isSneaking()) {
+                                Item jetpackItem = com.ic2port.fabric.v1201.ModItems1201.byId("jetpack");
+                                if (jetpackItem != null) {
+                                    ItemStack chest = user.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST);
+                                    ItemStack target = (chest.isOf(jetpackItem)
+                                            && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.getFuel(chest) < 30_000)
+                                            ? chest : ItemStack.EMPTY;
+                                    if (target.isEmpty()) {
+                                        ItemStack other = user.getStackInHand(hand == net.minecraft.util.Hand.MAIN_HAND
+                                                ? net.minecraft.util.Hand.OFF_HAND : net.minecraft.util.Hand.MAIN_HAND);
+                                        if (other.isOf(jetpackItem)
+                                                && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.getFuel(other) < 30_000) {
+                                            target = other;
+                                        }
+                                    }
+                                    if (!target.isEmpty()) {
+                                        if (!world.isClient) {
+                                            com.ic2port.fabric.v1201.item.ElectricArmorItem1201.addFuel(target, 1000);
+                                            if (!user.getAbilities().creativeMode) {
+                                                return net.minecraft.util.TypedActionResult.success(
+                                                        new ItemStack(Items.BUCKET), false);
+                                            }
+                                        }
+                                        return net.minecraft.util.TypedActionResult.success(st, world.isClient);
+                                    }
+                                }
+                            }
+                            return super.use(world, user, hand);
+                        }
+                    }
+                    : new BucketItem(still, new Item.Settings().recipeRemainder(Items.BUCKET).maxCount(1));
+            Registry.register(Registries.ITEM, id(path + "_bucket"), bucket);
+            BUCKETS.put(path, bucket);
+        }
+    }
+
+    public static FluidBlock blockFor(Fluid fluid) {
+        String path = Registries.FLUID.getId(fluid).getPath();
+        if (path.endsWith("_flowing")) path = path.substring(0, path.length() - 8);
+        return FLUID_BLOCKS.get(path);
+    }
+
+    public static Item bucketFor(Fluid fluid) {
+        String path = Registries.FLUID.getId(fluid).getPath();
+        if (path.endsWith("_flowing")) path = path.substring(0, path.length() - 8);
+        return BUCKETS.getOrDefault(path, Items.BUCKET);
+    }
+
+    private static Identifier id(String path) { return new Identifier(Ic2PortFabric1201.MOD_ID, path); }
+
+    private static int viscosity(String path) {
+        if (path.contains("steam") || path.equals("air") || path.contains("hydrogen")
+                || path.contains("oxygen") || path.contains("methane")) return 200;
+        if (path.contains("lava") || path.contains("cryotheum")) return 3000;
+        return 1000;
+    }
+
+    private static int color(String path) {
+        if (path.contains("foam")) return 0xEEEEEE;
+        if (path.contains("hot") || path.contains("lava")) return 0xFF6600;
+        if (path.contains("uu")) return 0x9933FF;
+        if (path.contains("biogas") || path.contains("biomass")) return 0x66AA33;
+        if (path.contains("hydrogen")) return 0x66FFFF;
+        if (path.contains("oxygen") || path.equals("air")) return 0xAADDFF;
+        if (path.contains("steam")) return 0xEEEEEE;
+        if (path.contains("cryotheum")) return 0x66CCFF;
+        if (path.contains("heavy_water")) return 0x2255AA;
+        return 0x4499DD;
+    }
+}

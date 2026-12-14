@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "G G",
+    "CMC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "item": "ic2port:solar_distiller",
+    "count": 1
+  }
+}

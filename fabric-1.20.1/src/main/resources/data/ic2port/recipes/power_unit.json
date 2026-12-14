@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CBC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:tin_cable"
+    },
+    "B": {
+      "item": "ic2port:battery"
+    }
+  },
+  "result": {
+    "item": "ic2port:power_unit",
+    "count": 1
+  }
+}

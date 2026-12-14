@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:grass"
+    }
+  },
+  "result": {
+    "item": "ic2port:plant_ball",
+    "count": 1
+  }
+}

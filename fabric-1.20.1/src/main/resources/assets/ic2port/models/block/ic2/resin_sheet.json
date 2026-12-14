@@ -1,0 +1,6 @@
+{
+  "parent": "ic2port:block/ic2/sheet_base",
+  "textures": {
+    "texture": "ic2port:block/ic2/resin_sheet"
+  }
+}

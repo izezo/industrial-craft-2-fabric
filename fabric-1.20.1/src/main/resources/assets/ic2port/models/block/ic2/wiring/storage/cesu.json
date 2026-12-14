@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/wiring/storage/cesu_leftright",
+    "down": "ic2port:block/ic2/wiring/storage/cesu_bottomtop",
+    "up": "ic2port:block/ic2/wiring/storage/cesu_bottomtop",
+    "north": "ic2port:block/ic2/wiring/storage/cesu_front",
+    "east": "ic2port:block/ic2/wiring/storage/cesu_leftright",
+    "south": "ic2port:block/ic2/wiring/storage/cesu_back",
+    "west": "ic2port:block/ic2/wiring/storage/cesu_leftright"
+  }
+}

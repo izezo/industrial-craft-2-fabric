@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ILI",
+    "ICI",
+    "IRI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_iron"
+    },
+    "L": {
+      "item": "minecraft:lava_bucket"
+    },
+    "C": {
+      "item": "ic2port:electronic_circuit"
+    },
+    "R": {
+      "item": "ic2port:copper_cable"
+    }
+  },
+  "result": {
+    "item": "ic2port:geothermal_generator",
+    "count": 1
+  }
+}

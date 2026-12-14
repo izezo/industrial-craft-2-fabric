@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XbX",
+    "LGL",
+    "RCR"
+  ],
+  "key": {
+    "X": {
+      "item": "ic2port:advanced_heat_exchanger"
+    },
+    "b": {
+      "item": "ic2port:advanced_battery"
+    },
+    "L": {
+      "item": "ic2port:luminator_flat"
+    },
+    "G": {
+      "item": "ic2port:reinforced_glass"
+    },
+    "R": {
+      "tag": "c:rubber"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    }
+  },
+  "result": {
+    "item": "ic2port:nightvision_goggles",
+    "count": 1
+  }
+}

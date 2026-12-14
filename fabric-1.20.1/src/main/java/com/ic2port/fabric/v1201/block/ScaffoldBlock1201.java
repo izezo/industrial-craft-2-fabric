@@ -1,0 +1,146 @@
+package com.ic2port.fabric.v1201.block;
+
+import com.ic2port.fabric.v1201.ModItems1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.ShapeContext;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
+
+import java.util.ArrayDeque;
+import java.util.HashSet;
+
+/** Climbable Scaffold block with stick/iron-fence reinforcement and horizontal support-radius physics. */
+public final class ScaffoldBlock1201 extends Block {
+    private static final VoxelShape COLLISION_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+
+    public ScaffoldBlock1201(Settings settings) {
+        super(settings);
+    }
+
+    public static int maxSupportRadius(Block block) {
+        String path = Registries.BLOCK.getId(block).getPath();
+        return switch (path) {
+            case "scaffold_wood" -> 2;
+            case "scaffold_iron", "scaffold_reinforced_wood" -> 5;
+            case "scaffold_reinforced_iron" -> 12;
+            default -> 0;
+        };
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        ItemStack held = player.getStackInHand(hand);
+        String path = Registries.BLOCK.getId(state.getBlock()).getPath();
+        String reinforcedId = null;
+        if ("scaffold_wood".equals(path) && held.isOf(Items.STICK)) {
+            reinforcedId = "ic2port:scaffold_reinforced_wood";
+        } else if ("scaffold_iron".equals(path) && held.isOf(ModItems1201.byId("iron_fence"))) {
+            reinforcedId = "ic2port:scaffold_reinforced_iron";
+        }
+        if (reinforcedId == null) return ActionResult.PASS;
+        Block target = Registries.BLOCK.get(new Identifier(reinforcedId));
+        if (target == net.minecraft.block.Blocks.AIR) return ActionResult.PASS;
+        if (!world.isClient) {
+            world.setBlockState(pos, target.getDefaultState(), Block.NOTIFY_ALL);
+            if (!player.getAbilities().creativeMode) held.decrement(1);
+        }
+        return ActionResult.success(world.isClient);
+    }
+
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        if (!world.isClient && !oldState.isOf(this)) {
+            world.scheduleBlockTick(pos, this, 1);
+        }
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        if (!world.isClient) {
+            world.scheduleBlockTick(pos, this, 1);
+        }
+    }
+
+    @Override public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        if (!hasSupport(world, pos, maxSupportRadius(this))) {
+            world.breakBlock(pos, true);
+        }
+    }
+
+    public static boolean hasSupport(World world, BlockPos origin, int maxRadius) {
+        BlockPos below = origin.down();
+        if (world.isChunkLoaded(below)) {
+            BlockState bs = world.getBlockState(below);
+            if (!(bs.getBlock() instanceof ScaffoldBlock1201) && bs.isSideSolidFullSquare(world, below, Direction.UP)) {
+                return true;
+            }
+        }
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        HashSet<Long> visited = new HashSet<>();
+        queue.add(origin);
+        visited.add(origin.asLong());
+        int checked = 0;
+        while (!queue.isEmpty() && checked < 512) {
+            BlockPos cur = queue.poll();
+            checked++;
+            BlockPos d = cur.down();
+            if (world.isChunkLoaded(d)) {
+                BlockState dState = world.getBlockState(d);
+                if (dState.getBlock() instanceof ScaffoldBlock1201) {
+                    int dist = Math.abs(d.getX() - origin.getX()) + Math.abs(d.getZ() - origin.getZ());
+                    if (dist <= maxRadius && visited.add(d.asLong())) queue.add(d);
+                } else if (dState.isSideSolidFullSquare(world, d, Direction.UP)) {
+                    return true;
+                }
+            }
+            for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+                BlockPos next = cur.offset(dir);
+                int dist = Math.abs(next.getX() - origin.getX()) + Math.abs(next.getZ() - origin.getZ());
+                if (dist > maxRadius || !world.isChunkLoaded(next)) continue;
+                if (world.getBlockState(next).getBlock() instanceof ScaffoldBlock1201 && visited.add(next.asLong())) {
+                    queue.add(next);
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        return COLLISION_SHAPE;
+    }
+
+    @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        return VoxelShapes.fullCube();
+    }
+
+    @Override public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+        if (entity instanceof LivingEntity living) {
+            if (living.isSneaking()) {
+                Vec3d vel = living.getVelocity();
+                living.setVelocity(vel.x, Math.max(vel.y, -0.05), vel.z);
+                living.onLanding();
+            } else if (living.horizontalCollision) {
+                Vec3d vel = living.getVelocity();
+                living.setVelocity(vel.x, Math.max(vel.y, 0.2), vel.z);
+                living.onLanding();
+            }
+        }
+    }
+}

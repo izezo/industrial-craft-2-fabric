@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:deepslate_iridium_ore",
+    "ic2port:iridium_ore",
+    "ic2port:iridium_storage_box",
+    "ic2port:iridium_tank",
+    "ic2port:reinforced_stone"
+  ]
+}

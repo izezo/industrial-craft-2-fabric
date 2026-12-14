@@ -1,0 +1,227 @@
+package com.ic2port.fabric.v1201.item;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.energy.StorageBlock1201;
+import com.ic2port.fabric.v1201.energy.StorageBlockEntity1201;
+import com.ic2port.fabric.v1201.energy.TransformerBlock1201;
+import com.ic2port.fabric.v1201.machine.GeneratorBlock1201;
+import com.ic2port.fabric.v1201.machine.ProcessingMachineBlock1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+/**
+ * Rotates a machine/storage/transformer when used, and dismantles it when
+ * sneaking. Retains configured fraction of stored EU inside dismantled
+ * storage block items.
+ */
+public class WrenchItem1201 extends Item {
+    public WrenchItem1201(Settings settings) {
+        super(settings);
+    }
+
+    @Override public ActionResult useOnBlock(net.minecraft.item.ItemUsageContext context) {
+        PlayerEntity player = context.getPlayer();
+        if (player == null) return ActionResult.PASS;
+        World world = context.getWorld();
+        BlockPos pos = context.getBlockPos();
+        if (world.isClient) {
+            BlockState state = world.getBlockState(pos);
+            boolean wrenchable = world.getBlockEntity(pos) != null
+                    && "ic2port".equals(Registries.BLOCK.getId(state.getBlock()).getNamespace());
+            if (!wrenchable) {
+                wrenchable = ModBlocks1201.machineId(state) != null
+                        || ModBlocks1201.generatorId(state) != null
+                        || ModBlocks1201.storageId(state) != null
+                        || ModBlocks1201.transformerId(state) != null;
+            }
+            return wrenchable ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 special
+                && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
+            return special.getCachedState().getBlock().onUse(special.getCachedState(), world, pos,
+                    player, context.getHand(), new net.minecraft.util.hit.BlockHitResult(context.getHitPos(), context.getSide(), pos, false));
+        }
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+                && "energy_o_mat".equals(log.machineId()) && !log.ownedBy(player)) {
+            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.locked"), true);
+            return ActionResult.CONSUME;
+        }
+        return wrench(world, pos, player, context.getStack(), context.getSide());
+    }
+
+    public static ActionResult wrench(World world, BlockPos pos, PlayerEntity player, ItemStack wrench) {
+        return wrench(world, pos, player, wrench, null);
+    }
+
+    public static ActionResult wrench(World world, BlockPos pos, PlayerEntity player, ItemStack wrench, Direction hitSide) {
+        if (player == null || !player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) {
+            return ActionResult.FAIL;
+        }
+        BlockState state = world.getBlockState(pos);
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 special
+                && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
+            return ActionResult.PASS;
+        }
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+                && "energy_o_mat".equals(log.machineId()) && !log.ownedBy(player)) {
+            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.locked"), true);
+            return ActionResult.CONSUME;
+        }
+        boolean isIc2Block = "ic2port".equals(Registries.BLOCK.getId(state.getBlock()).getNamespace());
+        boolean hasKnownType = isIc2Block
+                || ModBlocks1201.machineId(state) != null
+                || ModBlocks1201.generatorId(state) != null
+                || ModBlocks1201.storageId(state) != null
+                || ModBlocks1201.transformerId(state) != null;
+        if (!hasKnownType) {
+            return ActionResult.PASS;
+        }
+        BlockEntity entity = world.getBlockEntity(pos);
+        boolean canAct = player.isSneaking()
+                ? ((entity != null && isIc2Block && !(entity instanceof com.ic2port.fabric.v1201.crop.CropBlockEntity1201))
+                        || ModBlocks1201.machineId(state) != null
+                        || ModBlocks1201.generatorId(state) != null
+                        || ModBlocks1201.storageId(state) != null
+                        || ModBlocks1201.transformerId(state) != null)
+                : (state.contains(ProcessingMachineBlock1201.FACING)
+                        || state.contains(GeneratorBlock1201.FACING)
+                        || state.contains(StorageBlock1201.FACING)
+                        || state.contains(TransformerBlock1201.FACING)
+                        || state.contains(net.minecraft.state.property.Properties.HORIZONTAL_FACING)
+                        || state.contains(net.minecraft.state.property.Properties.FACING));
+        if (!canAct) {
+            return ActionResult.PASS;
+        }
+        boolean isElectric = wrench.getItem() instanceof ElectricWrenchItem1201;
+        boolean lossless = isElectric && ElectricWrenchItem1201.isLossless(wrench);
+        if (isElectric && !ElectricWrenchItem1201.hasCharge(wrench, lossless)) {
+            player.sendMessage(net.minecraft.text.Text.translatable(
+                    "message.ic2port.wrench_needs_eu", ElectricWrenchItem1201.costFor(wrench, lossless)), true);
+            return ActionResult.CONSUME;
+        }
+        ActionResult result;
+        if (player.isSneaking()) {
+            result = dismantle(world, pos, player, state, lossless);
+        } else if (state.contains(ProcessingMachineBlock1201.FACING)) {
+            ProcessingMachineBlock1201.rotateFacing(world, pos, player);
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            result = ActionResult.CONSUME;
+        } else if (state.contains(GeneratorBlock1201.FACING)) {
+            GeneratorBlock1201.rotateFacing(world, pos, player);
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            result = ActionResult.CONSUME;
+        } else if (state.contains(StorageBlock1201.FACING)) {
+            if (state.getBlock() instanceof StorageBlock1201 sb && sb.storageId().startsWith("chargepad_")) {
+                Direction current = state.get(StorageBlock1201.FACING);
+                Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
+                        ? hitSide : (current.getAxis().isHorizontal() ? current.rotateYClockwise() : Direction.NORTH);
+                world.setBlockState(pos, state.with(StorageBlock1201.FACING, next), Block.NOTIFY_LISTENERS);
+            } else {
+                rotate6WayFacing(world, pos, StorageBlock1201.FACING, hitSide);
+            }
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            result = ActionResult.CONSUME;
+        } else if (state.contains(TransformerBlock1201.FACING)) {
+            rotate6WayFacing(world, pos, TransformerBlock1201.FACING, hitSide);
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            result = ActionResult.CONSUME;
+        } else if (state.contains(net.minecraft.state.property.Properties.HORIZONTAL_FACING)) {
+            Direction current = state.get(net.minecraft.state.property.Properties.HORIZONTAL_FACING);
+            Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
+                    ? hitSide : current.rotateYClockwise();
+            world.setBlockState(pos, state.with(net.minecraft.state.property.Properties.HORIZONTAL_FACING, next), Block.NOTIFY_LISTENERS);
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            result = ActionResult.CONSUME;
+        } else if (state.contains(net.minecraft.state.property.Properties.FACING)) {
+            rotate6WayFacing(world, pos, net.minecraft.state.property.Properties.FACING, hitSide);
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            result = ActionResult.CONSUME;
+        } else {
+            return ActionResult.PASS;
+        }
+        if (result == ActionResult.CONSUME) {
+            world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.WRENCH,
+                    net.minecraft.sound.SoundCategory.BLOCKS, 0.7f, 1.0f);
+            if (!player.getAbilities().creativeMode) {
+                if (isElectric) {
+                    ElectricWrenchItem1201.consumeUse(wrench, lossless);
+                } else {
+                    EquipmentSlot slot = player.getOffHandStack() == wrench ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+                    wrench.damage(1, player, broken -> broken.sendEquipmentBreakStatus(slot));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static void rotate6WayFacing(World world, BlockPos pos,
+            net.minecraft.state.property.DirectionProperty property, Direction hitSide) {
+        BlockState state = world.getBlockState(pos);
+        if (!state.contains(property)) return;
+        Direction current = state.get(property);
+        Direction next = (hitSide != null && hitSide != current)
+                ? hitSide
+                : Direction.values()[(current.ordinal() + 1) % Direction.values().length];
+        world.setBlockState(pos, state.with(property, next), Block.NOTIFY_LISTENERS);
+    }
+
+    private static ActionResult dismantle(World world, BlockPos pos, PlayerEntity player,
+            BlockState state, boolean lossless) {
+        Block block = state.getBlock();
+        BlockEntity entity = world.getBlockEntity(pos);
+        boolean isIc2BlockEntity = entity != null
+                && "ic2port".equals(Registries.BLOCK.getId(block).getNamespace())
+                && !(entity instanceof com.ic2port.fabric.v1201.crop.CropBlockEntity1201);
+        if (!isIc2BlockEntity
+                && ModBlocks1201.machineId(state) == null
+                && ModBlocks1201.generatorId(state) == null
+                && ModBlocks1201.storageId(state) == null
+                && ModBlocks1201.transformerId(state) == null) {
+            return ActionResult.PASS;
+        }
+        ItemStack drop = new ItemStack(block);
+        if (entity instanceof com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201 proc) {
+            proc.dropInventory();
+        } else if (entity instanceof com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201 generator) {
+            ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeFuel());
+            ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeContainer());
+            generator.dropExtraSlots(world, pos);
+        } else if (entity instanceof StorageBlockEntity1201 storage) {
+            long stored = storage.node().buffer().stored();
+            long retained = lossless ? stored : Math.round(stored * Ic2Config1201.get().energyRetainedInStorageBlockDrops());
+            if (retained > 0) drop.getOrCreateNbt().putLong("stored", retained);
+            ItemScatterer.spawn(world, pos, storage);
+            storage.clear();
+        } else if (entity instanceof com.ic2port.fabric.v1201.machine.PatternStorageBlockEntity1201 ps) {
+            net.minecraft.item.BlockItem.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.createNbt());
+            ItemScatterer.spawn(world, pos, ps);
+            ps.clear();
+        } else if (entity instanceof com.ic2port.fabric.v1201.fluid.TankBlockEntity1201 tank) {
+            if (!tank.tank.isResourceBlank() && tank.tank.getAmount() > 0) {
+                net.minecraft.nbt.NbtCompound contents = new net.minecraft.nbt.NbtCompound();
+                tank.tank.writeNbt(contents);
+                drop.getOrCreateNbt().put("tank", contents);
+            }
+        } else if (entity instanceof Inventory inv) {
+            ItemScatterer.spawn(world, pos, inv);
+            inv.clear();
+        }
+        world.breakBlock(pos, false, player);
+        Block.dropStack(world, pos, drop);
+        return ActionResult.CONSUME;
+    }
+}

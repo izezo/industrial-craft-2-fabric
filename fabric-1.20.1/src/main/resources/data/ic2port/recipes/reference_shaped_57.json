@@ -1,0 +1,26 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "LCL",
+    "LML",
+    "LAL"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:mfe"
+    },
+    "A": {
+      "item": "ic2port:advanced_machine"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "L": {
+      "item": "ic2port:lapotron_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:mfsu",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/uu/pattern_storage_leftright",
+    "down": "ic2port:block/ic2/machine/uu/pattern_storage_bottom",
+    "up": "ic2port:block/ic2/machine/uu/pattern_storage_top",
+    "north": "ic2port:block/ic2/machine/uu/pattern_storage_frontback",
+    "east": "ic2port:block/ic2/machine/uu/pattern_storage_leftright",
+    "south": "ic2port:block/ic2/machine/uu/pattern_storage_frontback",
+    "west": "ic2port:block/ic2/machine/uu/pattern_storage_leftright"
+  }
+}

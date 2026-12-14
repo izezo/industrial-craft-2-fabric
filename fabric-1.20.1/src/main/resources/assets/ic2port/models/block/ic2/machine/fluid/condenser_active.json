@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/fluid/condenser_left_active",
+    "down": "ic2port:block/ic2/machine/fluid/condenser_bottom",
+    "up": "ic2port:block/ic2/machine/fluid/condenser_top_active",
+    "north": "ic2port:block/ic2/machine/fluid/condenser_front_active",
+    "east": "ic2port:block/ic2/machine/fluid/condenser_left_active",
+    "south": "ic2port:block/ic2/machine/fluid/condenser_back_active",
+    "west": "ic2port:block/ic2/machine/fluid/condenser_right_active"
+  }
+}

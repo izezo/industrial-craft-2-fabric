@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C C",
+    "C C",
+    "C C"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:casing_steel"
+    }
+  },
+  "result": {
+    "item": "ic2port:steel_pipe_small",
+    "count": 3
+  }
+}

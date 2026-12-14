@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "GTG",
+    "GGG"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "T": {
+      "item": "ic2port:tin_cable"
+    },
+    "C": {
+      "item": "ic2port:insulated_copper_cable"
+    }
+  },
+  "result": {
+    "item": "ic2port:luminator_flat",
+    "count": 8
+  }
+}

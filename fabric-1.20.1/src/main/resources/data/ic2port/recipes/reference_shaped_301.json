@@ -1,0 +1,22 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "CcC",
+    "CGC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:carbon_plate"
+    },
+    "c": {
+      "item": "ic2port:energy_crystal"
+    },
+    "G": {
+      "item": "ic2port:nightvision_goggles"
+    }
+  },
+  "result": {
+    "item": "ic2port:nano_helmet",
+    "count": 1
+  }
+}

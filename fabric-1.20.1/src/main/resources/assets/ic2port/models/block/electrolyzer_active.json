@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/wiring/storage/electrolyzer_sides_active",
+    "down": "ic2port:block/ic2/wiring/storage/electrolyzer_bottom",
+    "up": "ic2port:block/ic2/wiring/storage/electrolyzer_top",
+    "north": "ic2port:block/ic2/wiring/storage/electrolyzer_sides_active",
+    "south": "ic2port:block/ic2/wiring/storage/electrolyzer_leftrightback_active",
+    "east": "ic2port:block/ic2/wiring/storage/electrolyzer_leftrightback_active",
+    "west": "ic2port:block/ic2/wiring/storage/electrolyzer_leftrightback_active"
+  }
+}

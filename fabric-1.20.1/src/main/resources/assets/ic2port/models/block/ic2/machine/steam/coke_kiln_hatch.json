@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/steam/refractory_bricks",
+    "down": "ic2port:block/ic2/steam/refractory_bricks",
+    "up": "ic2port:block/ic2/steam/refractory_bricks",
+    "north": "ic2port:block/ic2/steam/coke_kiln_hatch",
+    "east": "ic2port:block/ic2/steam/refractory_bricks",
+    "south": "ic2port:block/ic2/steam/refractory_bricks",
+    "west": "ic2port:block/ic2/steam/refractory_bricks"
+  }
+}

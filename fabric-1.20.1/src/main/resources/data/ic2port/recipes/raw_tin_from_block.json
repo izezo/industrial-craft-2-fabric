@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:raw_tin_block"
+    }
+  ],
+  "result": {
+    "item": "ic2port:raw_tin",
+    "count": 9
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:induction_furnace"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_ind_furnace.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_ind_furnace.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_elec_furnace",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:induction_furnace"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

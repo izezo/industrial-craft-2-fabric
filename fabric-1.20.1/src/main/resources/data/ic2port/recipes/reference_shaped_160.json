@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C",
+    "B",
+    "M"
+  ],
+  "key": {
+    "B": {
+      "item": "ic2port:machine"
+    },
+    "M": {
+      "item": "ic2port:electric_motor"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:block_cutter",
+    "count": 1
+  }
+}

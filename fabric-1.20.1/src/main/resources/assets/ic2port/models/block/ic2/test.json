@@ -1,0 +1,132 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ic2port:block/ic2/steam/casing_side",
+    "overlay": "ic2port:block/ic2/steam/input_overlay",
+    "front_overlay": "ic2port:block/ic2/steam/smelter_front"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#all",
+          "cullface": "down"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#all",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#all",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#all",
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#all",
+          "cullface": "west"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#all",
+          "cullface": "east"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        -0.02,
+        5
+      ],
+      "to": [
+        11,
+        16.02,
+        11
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            5,
+            5,
+            11,
+            11
+          ],
+          "texture": "#overlay",
+          "cullface": "up"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        1,
+        -0.02
+      ],
+      "to": [
+        13,
+        8,
+        16.02
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            8,
+            13,
+            15
+          ],
+          "texture": "#front_overlay",
+          "cullface": "north"
+        }
+      }
+    }
+  ]
+}

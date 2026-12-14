@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:trade_o_mat"
+    },
+    {
+      "item": "ic2port:frequency_transmitter"
+    }
+  ],
+  "result": {
+    "item": "ic2port:wireless_trade_o_mat",
+    "count": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PcP",
+    "CCC",
+    "PGP"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:reactor_chamber"
+    },
+    "c": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "G": {
+      "item": "ic2port:generator"
+    },
+    "P": {
+      "tag": "c:plates/dense_lead"
+    }
+  },
+  "result": {
+    "item": "ic2port:nuclear_reactor",
+    "count": 1
+  }
+}

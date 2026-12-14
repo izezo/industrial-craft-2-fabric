@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:bronze_block",
+    "ic2port:copper_block",
+    "ic2port:copper_ore",
+    "ic2port:deepslate_lead_ore",
+    "ic2port:deepslate_tin_ore",
+    "ic2port:lead_block",
+    "ic2port:lead_ore",
+    "ic2port:raw_lead_block",
+    "ic2port:raw_tin_block",
+    "ic2port:refined_iron_block",
+    "ic2port:reinforced_glass",
+    "ic2port:reinforced_glass_pane",
+    "ic2port:silver_block",
+    "ic2port:steel_block",
+    "ic2port:tin_block",
+    "ic2port:tin_ore",
+    "ic2port:uranium_block"
+  ]
+}

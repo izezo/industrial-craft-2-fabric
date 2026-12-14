@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:rubber_log",
+    "ic2port:rubber_log_wet",
+    "ic2port:rubber_log_dry",
+    "ic2port:scaffold_wood",
+    "ic2port:scaffold_reinforced_wood",
+    "ic2port:wooden_storage_box",
+    "ic2port:wooden_post",
+    "ic2port:barrel",
+    "ic2port:crop"
+  ]
+}

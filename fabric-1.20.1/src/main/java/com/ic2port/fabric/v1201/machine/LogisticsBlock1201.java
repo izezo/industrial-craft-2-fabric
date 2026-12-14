@@ -1,0 +1,160 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** Shared block for logistics, fluid control, crafting automation, Energy-O-Mat, and Chunk Loader. */
+public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
+    public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
+    public static final BooleanProperty LIT = Properties.LIT;
+
+    private final String machineId;
+
+    public LogisticsBlock1201(String machineId, Settings settings) {
+        super(settings);
+        this.machineId = machineId;
+        setDefaultState(getStateManager().getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH).with(LIT, false));
+    }
+
+    public String machineId() { return machineId; }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        return getDefaultState()
+                .with(FACING, context.getHorizontalPlayerFacing().getOpposite())
+                .with(LIT, false);
+    }
+
+    @Override public void onPlaced(World world, BlockPos pos, BlockState state,
+            net.minecraft.entity.LivingEntity placer, ItemStack stack) {
+        super.onPlaced(world, pos, state, placer, stack);
+        if (!world.isClient && "energy_o_mat".equals(machineId) && placer instanceof PlayerEntity p
+                && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity) {
+            entity.claim(p);
+        }
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new LogisticsBlockEntity1201(pos, state);
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && !moved
+                && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity) {
+            entity.releaseForcedChunks();
+            entity.dropInventory();
+        }
+        EnergyNetworkHooks1201.invalidate(world, pos);
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
+        EnergyNetworkHooks1201.invalidate(world, pos);
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient || type != ModBlocks1201.LOGISTICS_ENTITY ? null :
+                (w, p, s, entity) -> LogisticsBlockEntity1201.tick(w, p, s, (LogisticsBlockEntity1201) entity);
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity)) return ActionResult.PASS;
+        if ("energy_o_mat".equals(machineId)) entity.claim(player);
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            if ("energy_o_mat".equals(machineId) && !entity.ownedBy(player)) {
+                player.sendMessage(Text.translatable("message.ic2port.locked"), true);
+                return ActionResult.CONSUME;
+            }
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        if ("fluid_distributor".equals(machineId) && player.isSneaking() && held.isEmpty()) {
+            entity.setConcentrateMode(!entity.concentrateMode());
+            player.sendMessage(Text.translatable("message.ic2port.fluid_distributor",
+                    Text.translatable(entity.concentrateMode()
+                            ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short")), true);
+            return ActionResult.CONSUME;
+        }
+        if ("energy_o_mat".equals(machineId) && !entity.ownedBy(player)) {
+            if (!held.isEmpty() && entity.tryPurchase(player, held)) {
+                player.sendMessage(Text.translatable("message.ic2port.energy_o_mat", entity.creditedEu()), true);
+                return ActionResult.CONSUME;
+            }
+            player.sendMessage(Text.translatable("message.ic2port.locked"), true);
+            return ActionResult.CONSUME;
+        }
+        if ("industrial_workbench".equals(machineId) && !player.isSneaking()) {
+            player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
+                    (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.IndustrialWorkbenchScreenHandler1201(syncId, inv, entity, entity),
+                    state.getBlock().getName()));
+            return ActionResult.CONSUME;
+        }
+        var props = new net.minecraft.screen.PropertyDelegate() {
+            @Override public int get(int i) {
+                return switch (i) {
+                    case 0 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(entity.energyNode().storedEnergy());
+                    case 1 -> (int) (entity.tank().getAmount() * 1000L / net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET);
+                    case 2 -> "fluid_regulator".equals(machineId)
+                            ? (entity.fluidRegulatorPerSecond() ? 1 : 0)
+                            : (entity.concentrateMode() ? 1 : 0);
+                    case 3 -> entity.regulatorRateMb();
+                    case 4 -> entity.chunkRadius();
+                    case 5 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(entity.energyNode().storedEnergy());
+                    case 6 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(entity.energyNode().capacity());
+                    case 7 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(entity.energyNode().capacity());
+                    case 8 -> entity.tank().isResourceBlank() ? 0
+                            : net.minecraft.registry.Registries.FLUID.getRawId(entity.tank().getResource().getFluid());
+                    case 9 -> switch (machineId) {
+                        case "batch_crafter" -> 1;
+                        case "energy_o_mat" -> 2;
+                        case "sorting_machine" -> 3;
+                        case "fluid_regulator" -> 4;
+                        default -> 0;
+                    };
+                    case 10 -> entity.selectedSortDir();
+                    case 11 -> entity.defaultDirection();
+                    case 12 -> (int) (entity.euPerTrade() / 1000L);
+                    default -> 0;
+                };
+            }
+            @Override public void set(int i, int v) { }
+            @Override public int size() { return 13; }
+        };
+        player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.LogisticsScreenHandler1201(syncId, inv, entity, props, entity),
+                state.getBlock().getName()));
+        return ActionResult.CONSUME;
+    }
+}

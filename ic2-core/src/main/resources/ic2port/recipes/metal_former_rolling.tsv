@@ -1,0 +1,17 @@
+ic2port:tin_ingot	1	ic2port:plate_tin	1	200	100	0	0	0
+ic2port:plate_lead	1	ic2port:casing_lead	2	200	100	0	0	0
+ic2port:plate_steel	1	ic2port:casing_steel	2	200	100	0	0	0
+ic2port:plate_bronze	1	ic2port:casing_bronze	2	200	100	0	0	0
+ic2port:plate_gold	1	ic2port:casing_gold	2	200	100	0	0	0
+minecraft:gold_ingot	1	ic2port:plate_gold	1	200	100	0	0	0
+minecraft:iron_ingot	1	ic2port:plate_iron	1	200	100	0	0	0
+ic2port:bronze_ingot	1	ic2port:plate_bronze	1	200	100	0	0	0
+ic2port:plate_iron	1	ic2port:casing_iron	2	200	100	0	0	0
+ic2port:steel_ingot	1	ic2port:plate_steel	1	200	100	0	0	0
+ic2port:refined_iron_ingot	1	ic2port:plate_steel	1	200	100	0	0	0
+ic2port:plate_copper	1	ic2port:casing_copper	2	200	100	0	0	0
+ic2port:copper_ingot	1	ic2port:plate_copper	1	200	100	0	0	0
+ic2port:lead_ingot	1	ic2port:plate_lead	1	200	100	0	0	0
+ic2port:plate_tin	1	ic2port:casing_tin	2	200	100	0	0	0
+ic2port:silver_ingot	1	ic2port:plate_silver	1	200	100	0	0	0
+ic2port:uranium_ingot	1	ic2port:plate_uranium	1	200	100	0	0	0

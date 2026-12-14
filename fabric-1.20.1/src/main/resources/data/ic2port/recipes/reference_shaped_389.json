@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "C  ",
+    " C ",
+    " FC"
+  ],
+  "key": {
+    "F": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "C": {
+      "item": "ic2port:casing_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:foam_sprayer",
+    "count": 1
+  }
+}

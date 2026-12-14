@@ -1,0 +1,245 @@
+package com.ic2port.fabric.v1201.crop;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/**
+ * IC2 Barrel block entity: ferments beer/ale (water + wheat + hops) and rum (water + sugar cane).
+ */
+public final class BarrelBlockEntity1201 extends BlockEntity {
+    public static final int MATURE_TICKS = 600;
+    private static final int MAX_WATER_MB = 16_000;
+
+    private final SingleFluidStorage waterTank = SingleFluidStorage.withFixedCapacity(
+            16 * FluidConstants.BUCKET, this::markDirty);
+    private int wheatCount;
+    private int hopsCount;
+    private int sugarCaneCount;
+    private int ageTicks;
+    private int servings;
+    private int batchWaterMb;
+    private String brewType = "";
+    private boolean spigotInstalled;
+
+    public BarrelBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.BARREL_ENTITY, pos, state);
+    }
+
+    public boolean isSpigotInstalled() { return spigotInstalled; }
+    public void setSpigotInstalled(boolean installed) {
+        this.spigotInstalled = installed;
+        markDirty();
+    }
+
+    public SingleFluidStorage waterTank() { return waterTank; }
+
+    public net.fabricmc.fabric.api.transfer.v1.storage.Storage<FluidVariant> waterFluidStorage() {
+        return new net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage<>(waterTank) {
+            @Override protected boolean canInsert(FluidVariant resource) {
+                return resource.isOf(Fluids.WATER);
+            }
+            @Override protected boolean canExtract(FluidVariant resource) {
+                return false;
+            }
+        };
+    }
+    public int wheatCount() { return wheatCount; }
+    public int hopsCount() { return hopsCount; }
+    public int sugarCaneCount() { return sugarCaneCount; }
+    public String brewType() { return brewType; }
+    public int ageTicks() { return ageTicks; }
+    public int servings() { return servings; }
+
+    public int waterMb() {
+        return (int) (waterTank.getAmount() * 1000L / FluidConstants.BUCKET);
+    }
+
+    public boolean addWater(int mb) {
+        if (waterMb() + mb > MAX_WATER_MB) return false;
+        long droplets = mb * FluidConstants.BUCKET / 1000L;
+        try (Transaction tx = Transaction.openOuter()) {
+            long inserted = waterTank.insert(FluidVariant.of(Fluids.WATER), droplets, tx);
+            if (inserted > 0) {
+                tx.commit();
+                ageTicks = 0;
+                servings = 0;
+                batchWaterMb = 0;
+                updateBrewState();
+                markDirty();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean addWheat() {
+        if (wheatCount >= 64) return false;
+        wheatCount++;
+        ageTicks = 0;
+        servings = 0;
+        batchWaterMb = 0;
+        updateBrewState();
+        markDirty();
+        return true;
+    }
+
+    public boolean addHops() {
+        if (hopsCount >= 64) return false;
+        hopsCount++;
+        ageTicks = 0;
+        servings = 0;
+        batchWaterMb = 0;
+        updateBrewState();
+        markDirty();
+        return true;
+    }
+
+    public boolean addSugarCane() {
+        if (sugarCaneCount >= 64) return false;
+        sugarCaneCount++;
+        ageTicks = 0;
+        servings = 0;
+        batchWaterMb = 0;
+        updateBrewState();
+        markDirty();
+        return true;
+    }
+
+    private void updateBrewState() {
+        if (waterMb() > 0 && wheatCount > 0 && hopsCount > 0 && sugarCaneCount == 0) {
+            brewType = "beer";
+        } else if (waterMb() == 0 && sugarCaneCount > 0 && wheatCount == 0 && hopsCount == 0) {
+            brewType = "rum";
+        } else {
+            brewType = "";
+        }
+    }
+
+    public void forceAgeTicks(int ticks) {
+        ageTicks = Math.max(ageTicks, ticks);
+        updateServingsFromIngredients();
+        markDirty();
+    }
+
+    private void updateServingsFromIngredients() {
+        if (ageTicks >= MATURE_TICKS && servings == 0 && !brewType.isEmpty()) {
+            if ("rum".equals(brewType)) {
+                servings = Math.max(1, Math.min(64, sugarCaneCount));
+            } else if (waterMb() >= 250) {
+                int curWater = waterMb();
+                int maxServings = Math.max(1, Math.min(64, curWater / 250));
+                servings = maxServings;
+                batchWaterMb = curWater;
+            }
+        }
+    }
+
+    public String resolveBoozeItemId() {
+        if ("rum".equals(brewType)) return "booze_mug_rum";
+        int timeLevel = ageTicks / MATURE_TICKS;
+        int effectiveWaterMb = batchWaterMb > 0 ? batchWaterMb : waterMb();
+        if (timeLevel >= 6 && wheatCount >= 4 && hopsCount >= 4) return "booze_mug_dragon_blood";
+        if (timeLevel >= 4 && wheatCount >= Math.max(2, hopsCount * 2)) return "booze_mug_black_stuff";
+        if (timeLevel >= 3 && wheatCount >= 2 && hopsCount >= 2) return "booze_mug_brew";
+        if (wheatCount > hopsCount * 2) return "booze_mug_ale";
+        if (timeLevel < 2 && wheatCount <= 1 && hopsCount <= 1 && effectiveWaterMb >= 2000) return "booze_mug_youngster";
+        return "booze_mug_beer";
+    }
+
+    public ItemStack tapMug() {
+        updateServingsFromIngredients();
+        if (servings <= 0 || brewType.isEmpty()) return ItemStack.EMPTY;
+        String itemId = resolveBoozeItemId();
+        Item item = ModItems1201.byId(itemId);
+        if (item == null) return ItemStack.EMPTY;
+
+        int capturedAge = ageTicks;
+        servings--;
+        if ("rum".equals(brewType)) {
+            if (sugarCaneCount > 0) sugarCaneCount--;
+        } else {
+            long drain = Math.min(waterTank.getAmount(), 250L * FluidConstants.BUCKET / 1000L);
+            if (drain > 0) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    waterTank.extract(FluidVariant.of(Fluids.WATER), drain, tx);
+                    tx.commit();
+                }
+            }
+        }
+        if (servings == 0) {
+            brewType = "";
+            wheatCount = 0;
+            hopsCount = 0;
+            sugarCaneCount = 0;
+            ageTicks = 0;
+            batchWaterMb = 0;
+        }
+        markDirty();
+        ItemStack out = new ItemStack(item);
+        out.getOrCreateNbt().putInt("brewTicks", capturedAge);
+        return out;
+    }
+
+    public String statusSummary() {
+        return "Barrel: " + (brewType.isEmpty() ? "idle" : brewType)
+                + " | Water=" + waterMb() + "mB | Age=" + ageTicks + "/" + MATURE_TICKS
+                + " | Servings=" + servings;
+    }
+
+    public static void tick(World world, BlockPos pos, BlockState state, BarrelBlockEntity1201 entity) {
+        if (world.isClient) return;
+        entity.updateBrewState();
+        if (!entity.brewType.isEmpty() && ("rum".equals(entity.brewType) || entity.waterMb() >= 250)) {
+            entity.ageTicks++;
+            entity.updateServingsFromIngredients();
+            if (entity.ageTicks % 20 == 0) entity.markDirty();
+        }
+    }
+
+    @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }
+    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
+        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    }
+
+    @Override
+    protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        NbtCompound tankNbt = new NbtCompound();
+        waterTank.writeNbt(tankNbt);
+        nbt.put("waterTank", tankNbt);
+        nbt.putInt("wheat", wheatCount);
+        nbt.putInt("hops", hopsCount);
+        nbt.putInt("sugarCane", sugarCaneCount);
+        nbt.putInt("ageTicks", ageTicks);
+        nbt.putInt("servings", servings);
+        nbt.putInt("batchWaterMb", batchWaterMb);
+        nbt.putString("brewType", brewType);
+        nbt.putBoolean("spigot", spigotInstalled);
+    }
+
+    @Override
+    public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        if (nbt.contains("waterTank")) waterTank.readNbt(nbt.getCompound("waterTank"));
+        wheatCount = nbt.getInt("wheat");
+        hopsCount = nbt.getInt("hops");
+        sugarCaneCount = nbt.getInt("sugarCane");
+        ageTicks = nbt.getInt("ageTicks");
+        servings = nbt.getInt("servings");
+        batchWaterMb = nbt.getInt("batchWaterMb");
+        brewType = nbt.getString("brewType");
+        spigotInstalled = nbt.getBoolean("spigot");
+    }
+}

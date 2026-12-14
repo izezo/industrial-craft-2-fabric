@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:broken_rubber_boat"
+    },
+    {
+      "tag": "c:rubber"
+    }
+  ],
+  "result": {
+    "item": "ic2port:rubber_boat",
+    "count": 1
+  }
+}

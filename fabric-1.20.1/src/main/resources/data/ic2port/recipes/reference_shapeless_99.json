@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "tag": "c:ingots/tin"
+    },
+    {
+      "tag": "ic2port:tools/forgehammer"
+    }
+  ],
+  "result": {
+    "item": "ic2port:plate_tin",
+    "count": 1
+  }
+}

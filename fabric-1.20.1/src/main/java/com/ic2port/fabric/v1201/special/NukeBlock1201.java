@@ -1,0 +1,134 @@
+package com.ic2port.fabric.v1201.special;
+
+import com.ic2port.fabric.v1201.ModSounds1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockEntityProvider;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.screen.NamedScreenHandlerFactory;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+/** IC2 Nuke block with configurable explosive/fuel payload GUI and dynamic blast scaling. */
+public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEntityProvider {
+    private record WorldPos(net.minecraft.registry.RegistryKey<World> dim, BlockPos pos) { }
+    private record ChainPayload(float power, int radiationRange, @org.jetbrains.annotations.Nullable java.util.UUID placer) { }
+    private static final java.util.Map<WorldPos, ChainPayload> CHAIN_PAYLOADS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public NukeBlock1201(Settings settings) {
+        super(settings, 16.0f, 300);
+    }
+
+    public static void prepareChainDetonation(World world, BlockPos pos) {
+        if (world == null || world.isClient || pos == null) return;
+        if (world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
+            float power = nuke.computeBlastPower();
+            if (power >= 0.0f) {
+                CHAIN_PAYLOADS.put(new WorldPos(world.getRegistryKey(), pos.toImmutable()),
+                        new ChainPayload(power, nuke.computeRadiationRange(), nuke.placerUuid()));
+                nuke.clear();
+            }
+        }
+    }
+
+    @Override
+    public void onPlaced(World world, BlockPos pos, BlockState state,
+            @org.jetbrains.annotations.Nullable net.minecraft.entity.LivingEntity placer, ItemStack itemStack) {
+        super.onPlaced(world, pos, state, placer, itemStack);
+        if (!world.isClient && placer instanceof PlayerEntity p
+                && world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
+            nuke.setPlacerUuid(p.getUuid());
+        }
+    }
+
+    @Override
+    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new NukeBlockEntity1201(pos, state);
+    }
+
+    @Override
+    public boolean prime(World world, BlockPos pos, boolean chain) {
+        if (world.isClient || !world.getBlockState(pos).isOf(this)
+                || !com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableNuke()) return false;
+        ChainPayload payload = computeAndClearNuke(world, pos);
+        if (payload.power() < 0.0f) return false;
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+        ExplosiveEntity1201 entity = spawn(world, Vec3d.ofBottomCenter(pos), Vec3d.ZERO, payload.power(),
+                chain ? 20 + world.random.nextInt(30) : 300, false, false, false);
+        entity.configureNuke(payload.power(), chain ? 20 + world.random.nextInt(30) : 300, payload.radiationRange());
+        entity.setPlacerUuid(payload.placer());
+        return true;
+    }
+
+    @Override
+    public void onDestroyedByExplosion(World world, BlockPos pos, net.minecraft.world.explosion.Explosion explosion) {
+        if (world.isClient || !com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableNuke()) return;
+        ChainPayload payload = computeAndClearNuke(world, pos);
+        if (payload.power() < 0.0f) return;
+        int fuse = 20 + world.random.nextInt(30);
+        ExplosiveEntity1201 entity = spawn(world, Vec3d.ofBottomCenter(pos), Vec3d.ZERO, payload.power(),
+                fuse, false, false, false);
+        entity.configureNuke(payload.power(), fuse, payload.radiationRange());
+        entity.setPlacerUuid(payload.placer());
+    }
+
+    private ChainPayload computeAndClearNuke(World world, BlockPos pos) {
+        float limit = Math.max(0.0f, com.ic2port.fabric.v1201.config.Ic2Config1201.get().nukeExplosionPowerLimit());
+        ChainPayload cached = CHAIN_PAYLOADS.remove(new WorldPos(world.getRegistryKey(), pos.toImmutable()));
+        if (cached != null) {
+            return new ChainPayload(cached.power() < 0.0f ? -1.0f : Math.min(limit, cached.power()),
+                    cached.radiationRange(), cached.placer());
+        }
+        float blastPower = -1.0f;
+        int radRange = 0;
+        java.util.UUID placer = null;
+        if (world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
+            blastPower = nuke.computeBlastPower();
+            radRange = nuke.computeRadiationRange();
+            placer = nuke.placerUuid();
+            if (blastPower >= 0.0f) {
+                nuke.clear();
+            }
+        }
+        return new ChainPayload(blastPower, radRange, placer);
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        ItemStack held = player.getStackInHand(hand);
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(held)) {
+            return ActionResult.PASS;
+        }
+        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
+            if (world.isClient) return ActionResult.SUCCESS;
+            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        if (held.isOf(Items.FLINT_AND_STEEL) || held.isOf(Items.FIRE_CHARGE)) {
+            return super.onUse(state, world, pos, player, hand, hit);
+        }
+        if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
+            player.openHandledScreen(factory);
+        }
+        return ActionResult.SUCCESS;
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
+            ItemScatterer.spawn(world, pos, nuke);
+        }
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+}

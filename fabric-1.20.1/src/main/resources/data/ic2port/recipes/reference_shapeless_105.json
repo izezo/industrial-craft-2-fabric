@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "tag": "ic2port:tools/forgehammer"
+    }
+  ],
+  "result": {
+    "item": "ic2port:plate_iron",
+    "count": 1
+  }
+}

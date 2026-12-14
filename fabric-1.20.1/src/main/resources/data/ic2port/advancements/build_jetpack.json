@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:jetpack"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_jetpack.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_jetpack.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_batbox",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:jetpack",
+              "ic2port:electric_jetpack"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

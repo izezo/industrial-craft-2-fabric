@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:coffee_beans"
+    }
+  ],
+  "result": {
+    "item": "ic2port:coffee_powder",
+    "count": 1
+  }
+}

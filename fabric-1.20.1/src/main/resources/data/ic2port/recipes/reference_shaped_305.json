@@ -1,0 +1,25 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "InI",
+    "RLR"
+  ],
+  "key": {
+    "n": {
+      "item": "ic2port:nano_boots"
+    },
+    "I": {
+      "item": "ic2port:iridium_plate"
+    },
+    "L": {
+      "item": "ic2port:lapotron_crystal"
+    },
+    "R": {
+      "item": "ic2port:rubber_boots"
+    }
+  },
+  "result": {
+    "item": "ic2port:quantum_boots",
+    "count": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " c ",
+    "CEB",
+    " c "
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:mv_transformer"
+    },
+    "c": {
+      "item": "ic2port:double_insulated_gold_cable"
+    },
+    "B": {
+      "item": "ic2port:advanced_battery"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:hv_transformer",
+    "count": 1
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "tag": "c:plates/tin"
+    },
+    {
+      "tag": "ic2port:tools/cutter"
+    }
+  ],
+  "result": {
+    "item": "ic2port:tin_cable",
+    "count": 3
+  }
+}

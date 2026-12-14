@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " U ",
+    "CIC",
+    " U "
+  ],
+  "key": {
+    "U": {
+      "item": "ic2port:dual_mox_fuel_rod"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    }
+  },
+  "result": {
+    "item": "ic2port:quad_mox_fuel_rod",
+    "count": 1
+  }
+}

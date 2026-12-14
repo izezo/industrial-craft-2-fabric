@@ -1,0 +1,312 @@
+package com.ic2port.fabric.v1201.item;
+
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.recipe.SmeltingRecipe;
+import net.minecraft.recipe.RecipeType;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.UseAction;
+import net.minecraft.world.World;
+import net.minecraft.server.world.ServerWorld;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Mining Laser: multi-mode energy weapon/tool.
+ */
+public final class MiningLaserItem1201 extends Item
+        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ModeSwitchableItem {
+    private static final long CAPACITY = 300_000;
+
+    public static long capacity() { return CAPACITY; }
+
+    public enum LaserMode {
+        MINING("Mining", 1250, 16, 8.0f),
+        LOW_FOCUS("Low-Focus", 100, 4, 5.0f),
+        LONG_RANGE("Long-Range", 5000, 40, 12.0f),
+        HORIZONTAL("Horizontal", 3000, 16, 8.0f),
+        SUPER_HEAT("Super-Heat", 2500, 16, 8.0f),
+        SCATTER("Scatter", 10000, 16, 12.0f),
+        EXPLOSIVE("Explosive", 5000, 16, 20.0f),
+        THREE_BY_THREE("3x3", 7500, 16, 12.0f);
+
+        public final String name;
+        public final long energyCost;
+        public final int range;
+        public final float mobDamage;
+
+        LaserMode(String name, long energyCost, int range, float mobDamage) {
+            this.name = name;
+            this.energyCost = energyCost;
+            this.range = range;
+            this.mobDamage = mobDamage;
+        }
+    }
+
+    public MiningLaserItem1201(Settings settings) {
+        super(settings.maxCount(1).maxDamage(-1));
+    }
+
+    public static long charge(ItemStack stack) {
+        return stack.getNbt() == null ? 0 : stack.getNbt().getLong("charge");
+    }
+
+    public static void setCharge(ItemStack stack, long amount) {
+        stack.getOrCreateNbt().putLong("charge", Math.max(0, Math.min(CAPACITY, amount)));
+    }
+
+    public static LaserMode getMode(ItemStack stack) {
+        if (stack.getNbt() == null) return LaserMode.MINING;
+        int ordinal = stack.getNbt().getInt("mode");
+        if (ordinal < 0 || ordinal >= LaserMode.values().length) return LaserMode.MINING;
+        return LaserMode.values()[ordinal];
+    }
+
+    public static void setMode(ItemStack stack, LaserMode mode) {
+        stack.getOrCreateNbt().putInt("mode", mode.ordinal());
+    }
+
+    public static void cycleMode(ItemStack stack) {
+        LaserMode current = getMode(stack);
+        LaserMode[] modes = LaserMode.values();
+        int nextOrdinal = (current.ordinal() + 1) % modes.length;
+        setMode(stack, modes[nextOrdinal]);
+    }
+
+    @Override
+    public void toggleItemMode(net.minecraft.server.network.ServerPlayerEntity player, ItemStack stack) {
+        cycleMode(stack);
+        LaserMode mode = getMode(stack);
+        if (player != null) {
+            player.sendMessage(Text.translatable("message.ic2port.laser_mode", mode.name, mode.energyCost), true);
+        }
+    }
+
+    @Override
+    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+        ItemStack stack = user.getStackInHand(hand);
+
+        // Shift+right-click to cycle mode
+        if (user.isSneaking()) {
+            if (!world.isClient) {
+                cycleMode(stack);
+                LaserMode mode = getMode(stack);
+                user.sendMessage(Text.translatable("message.ic2port.laser_mode", mode.name, mode.energyCost), true);
+            }
+            return TypedActionResult.success(stack, world.isClient);
+        }
+
+        if (!world.isClient) {
+            fireBeam(stack, world, user);
+            user.getItemCooldownManager().set(this, 6);
+        }
+        return TypedActionResult.success(stack, world.isClient);
+    }
+
+    @Override
+    public void onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
+        // Immediate firing handled in use()
+    }
+
+    public static void fireBeam(ItemStack stack, World world, LivingEntity user) {
+        if (world.isClient) return;
+
+        LaserMode mode = getMode(stack);
+        long stored = charge(stack);
+
+        if (stored < mode.energyCost) {
+            if (user instanceof PlayerEntity player) {
+                player.sendMessage(Text.translatable("message.ic2port.insufficient_energy"), true);
+            }
+            return;
+        }
+
+        if (!(user instanceof PlayerEntity player) || !player.canModifyBlocks()) return;
+        net.minecraft.util.math.Vec3d start = player.getEyePos();
+        net.minecraft.util.math.Vec3d look = player.getRotationVec(1.0f);
+        HitResult raycast;
+        if (mode == LaserMode.HORIZONTAL) {
+            net.minecraft.util.math.Vec3d hDir = new net.minecraft.util.math.Vec3d(look.x, 0.0, look.z);
+            if (hDir.lengthSquared() < 1e-4) {
+                var horiz = player.getHorizontalFacing();
+                hDir = new net.minecraft.util.math.Vec3d(horiz.getOffsetX(), 0.0, horiz.getOffsetZ());
+            } else {
+                hDir = hDir.normalize();
+            }
+            raycast = world.raycast(new net.minecraft.world.RaycastContext(start, start.add(hDir.multiply(mode.range)),
+                    net.minecraft.world.RaycastContext.ShapeType.OUTLINE, net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+        } else {
+            raycast = player.raycast(mode.range, 1.0f, false);
+        }
+
+        // Deduct firing cost upfront for every shot (no free mob/air firing exploit)
+        if (!player.getAbilities().creativeMode) {
+            setCharge(stack, stored - mode.energyCost);
+        }
+
+        net.minecraft.sound.SoundEvent laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER;
+        if (mode == LaserMode.EXPLOSIVE) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_EXPLOSIVE;
+        else if (mode == LaserMode.LONG_RANGE) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_LONG_RANGE;
+        else if (mode == LaserMode.LOW_FOCUS) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_LOW_FOCUS;
+        else if (mode == LaserMode.SCATTER) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_SCATTER;
+        world.playSound(null, player.getBlockPos(), laserSound,
+                net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 1.0f);
+        int beamColor = mode == LaserMode.EXPLOSIVE ? 0xFFFF4422 : (mode == LaserMode.SUPER_HEAT ? 0xFFFFAA00 : 0xFFFF1111);
+        com.ic2port.fabric.v1201.network.Ic2Packets1201.sendLaserBeam((ServerWorld) world, start, raycast.getPos(), beamColor);
+
+        // Exact ray-AABB entity damage along beam (no giant diagonal cube AoE!)
+        net.minecraft.util.math.Vec3d end = raycast.getPos();
+        net.minecraft.util.math.Box searchBox = new net.minecraft.util.math.Box(start, end).expand(1.0);
+        float dmg = mode.mobDamage;
+        int fireSeconds = Math.max(1, (int) dmg * (mode == LaserMode.SUPER_HEAT ? 2 : 1));
+        for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, searchBox,
+                e -> e != player && e.isAlive())) {
+            if (victim.getBoundingBox().expand(0.35).raycast(start, end).isPresent()) {
+                victim.damage(player.getDamageSources().playerAttack(player), dmg);
+                victim.setOnFireFor(fireSeconds);
+                if (victim instanceof net.minecraft.entity.boss.dragon.EnderDragonEntity
+                        && victim.isDead() && player instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
+                    com.ic2port.fabric.v1201.Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
+                }
+            }
+        }
+
+        if (raycast.getType() != HitResult.Type.BLOCK) return;
+        BlockHitResult hit = (BlockHitResult) raycast;
+        BlockPos target = hit.getBlockPos();
+        Set<BlockPos> targets = new LinkedHashSet<>();
+        targets.add(target);
+        Direction side = hit.getSide();
+        Direction tangentA = side.getAxis().isVertical() ? Direction.NORTH : Direction.UP;
+        Direction tangentB = side.getAxis().isVertical() ? Direction.EAST : side.rotateYClockwise();
+        if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) {
+            int radius = mode == LaserMode.SCATTER ? 2 : 1; // Scatter: 5x5 (25 beams); 3x3: 9 beams
+            for (int a = -radius; a <= radius; a++) for (int b = -radius; b <= radius; b++) {
+                BlockPos sPos = target.offset(tangentA, a).offset(tangentB, b);
+                targets.add(sPos);
+                if (a != 0 || b != 0) {
+                    com.ic2port.fabric.v1201.network.Ic2Packets1201.sendLaserBeam(
+                            (ServerWorld) world, start, net.minecraft.util.math.Vec3d.ofCenter(sPos), beamColor);
+                }
+            }
+        } else if (mode == LaserMode.HORIZONTAL) {
+            Direction forward = player.getHorizontalFacing();
+            for (int a = 0; a < 5; a++) targets.add(target.offset(forward, a));
+        } else if (mode == LaserMode.MINING || mode == LaserMode.LONG_RANGE || mode == LaserMode.SUPER_HEAT) {
+            int maxPierce = mode == LaserMode.SUPER_HEAT ? 3 : 5;
+            net.minecraft.util.math.Vec3d stepDir = mode == LaserMode.HORIZONTAL ? look : player.getRotationVec(1.0f);
+            for (int a = 1; a < maxPierce; a++) {
+                targets.add(BlockPos.ofFloored(end.add(stepDir.multiply(a * 0.9))));
+            }
+        }
+        if (mode == LaserMode.EXPLOSIVE) {
+            if (player.canModifyAt(world, target)) {
+                com.ic2port.fabric.v1201.special.ExplosiveEntity1201.createDropRateExplosion(
+                        world, player, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
+                        4.0f, 0.85f, 1.0f);
+            }
+            return;
+        }
+        for (BlockPos pos : targets) {
+            if (!player.canModifyAt(world, pos)) continue;
+            if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 special
+                    && (special.isSafe() || special.isTrade() || special.isWirelessTrade()) && !special.ownedBy(player)) {
+                if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
+                break;
+            }
+            if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+                    && "energy_o_mat".equals(log.machineId()) && !log.ownedBy(player)) {
+                if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
+                break;
+            }
+            BlockState state = world.getBlockState(pos);
+            if (state.isAir()) continue;
+            float hardness = state.getHardness(world, pos);
+            if (hardness < 0 || hardness >= 50.0f || state.getBlock().getBlastResistance() >= 1000.0f) {
+                if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
+                break; // Stop at bedrock, obsidian, reinforced stone, or unbreakable blocks
+            }
+            ItemStack virtualPick = new ItemStack(net.minecraft.item.Items.DIAMOND_PICKAXE);
+            if (mode == LaserMode.SUPER_HEAT) {
+                if (!state.isIn(BlockTags.PICKAXE_MINEABLE) && !state.isIn(BlockTags.SHOVEL_MINEABLE)
+                        && !state.isIn(BlockTags.AXE_MINEABLE)) continue;
+                List<ItemStack> drops = Block.getDroppedStacks(state, (ServerWorld) world, pos,
+                        world.getBlockEntity(pos), player, virtualPick);
+                if (!world.breakBlock(pos, false, player)) continue;
+                for (ItemStack drop : drops) {
+                    SimpleInventory input = new SimpleInventory(drop.copy());
+                    SmeltingRecipe recipe = world.getRecipeManager()
+                            .getFirstMatch(RecipeType.SMELTING, input, world).orElse(null);
+                    ItemStack result = recipe == null ? drop : recipe.craft(input, world.getRegistryManager());
+                    if (recipe != null && !result.isEmpty() && drop.getCount() > 1) {
+                        result.setCount(Math.min(result.getMaxCount(), result.getCount() * drop.getCount()));
+                    }
+                    Block.dropStack(world, pos, result);
+                }
+            } else {
+                List<ItemStack> drops = Block.getDroppedStacks(state, (ServerWorld) world, pos,
+                        world.getBlockEntity(pos), player, virtualPick);
+                if (world.breakBlock(pos, false, player)) {
+                    for (ItemStack drop : drops) {
+                        Block.dropStack(world, pos, drop);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public UseAction getUseAction(ItemStack stack) {
+        return UseAction.BOW;
+    }
+
+    @Override
+    public int getMaxUseTime(ItemStack stack) {
+        return 72000;  // Can hold to charge
+    }
+
+    @Override
+    public boolean allowContinuingBlockBreaking(PlayerEntity player, ItemStack oldStack, ItemStack newStack) {
+        return true;
+    }
+
+    @Override
+    public boolean allowNbtUpdateAnimation(PlayerEntity player, Hand hand, ItemStack oldStack, ItemStack newStack) {
+        return false;
+    }
+
+    @Override
+    public boolean isItemBarVisible(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public int getItemBarStep(ItemStack stack) {
+        return (int) Math.min(13, charge(stack) * 13 / CAPACITY);
+    }
+
+    @Override
+    public int getItemBarColor(ItemStack stack) {
+        return 0xFF0000;  // Red bar
+    }
+
+    @Override
+    public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world,
+            List<Text> tooltip, net.minecraft.client.item.TooltipContext context) {
+        tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), CAPACITY));
+    }
+}

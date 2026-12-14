@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "EBE",
+    "BOB",
+    "EBE"
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:heat_exchanger"
+    },
+    "B": {
+      "item": "ic2port:advanced_battery"
+    },
+    "O": {
+      "item": "ic2port:charging_re_battery"
+    }
+  },
+  "result": {
+    "item": "ic2port:advanced_charging_re_battery",
+    "count": 1
+  }
+}

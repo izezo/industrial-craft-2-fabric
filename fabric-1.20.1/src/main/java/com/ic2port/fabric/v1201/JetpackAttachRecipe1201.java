@@ -1,0 +1,96 @@
+package com.ic2port.fabric.v1201;
+
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import net.minecraft.inventory.RecipeInputInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.recipe.RecipeSerializer;
+import net.minecraft.recipe.SpecialCraftingRecipe;
+import net.minecraft.recipe.SpecialRecipeSerializer;
+import net.minecraft.recipe.book.CraftingRecipeCategory;
+import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.world.World;
+
+/**
+ * Special crafting recipe combining an electric chestplate, a jetpack,
+ * and a {@code jetpack_attachment_plate} to set {@code jetpackAttached=true}.
+ */
+public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
+    public static final RecipeSerializer<JetpackAttachRecipe1201> SERIALIZER =
+            new SpecialRecipeSerializer<>(JetpackAttachRecipe1201::new);
+
+    public JetpackAttachRecipe1201(Identifier id, CraftingRecipeCategory category) {
+        super(id, category);
+    }
+
+    @Override
+    public boolean matches(RecipeInputInventory inventory, World world) {
+        return findIngredients(inventory) != null;
+    }
+
+    @Override
+    public ItemStack craft(RecipeInputInventory inventory, DynamicRegistryManager registryManager) {
+        MatchedIngredients matched = findIngredients(inventory);
+        if (matched == null) return ItemStack.EMPTY;
+        ItemStack result = matched.chest.copy();
+        result.setCount(1);
+        ElectricArmorItem1201.setJetpackAttached(result, true);
+        String jetpackPath = Registries.ITEM.getId(matched.jetpack.getItem()).getPath();
+        int fuel = ElectricArmorItem1201.getFuel(matched.jetpack);
+        if (fuel > 0) ElectricArmorItem1201.addFuel(result, fuel);
+        if ("electric_jetpack".equals(jetpackPath)) {
+            result.getOrCreateNbt().putBoolean("jetpackElectric", true);
+            long jEu = ChargeableItem1201.charge(matched.jetpack);
+            if (jEu > 0) {
+                if (result.getItem() instanceof ElectricArmorItem1201 armor && armor.spec().isElectric()) {
+                    ElectricArmorItem1201.setCharge(result, ElectricArmorItem1201.charge(result) + jEu);
+                } else {
+                    com.ic2port.fabric.v1201.item.ChargeableItem1201.setCharge(result, jEu);
+                }
+            }
+        }
+        return result;
+    }
+
+    private record MatchedIngredients(ItemStack chest, ItemStack jetpack) { }
+
+    private static MatchedIngredients findIngredients(RecipeInputInventory inv) {
+        ItemStack chest = null;
+        ItemStack jetpack = null;
+        String jetpackPath = null;
+        boolean hasPlate = false;
+        for (int i = 0; i < inv.size(); i++) {
+            ItemStack st = inv.getStack(i);
+            if (st.isEmpty()) continue;
+            String path = Registries.ITEM.getId(st.getItem()).getPath();
+            if ("jetpack_attachment_plate".equals(path) || "electric_jetpack_attachment_plate".equals(path)) {
+                if (hasPlate) return null;
+                hasPlate = true;
+            } else if ("jetpack".equals(path) || "electric_jetpack".equals(path)) {
+                if (jetpack != null) return null;
+                jetpack = st;
+                jetpackPath = path;
+            } else if (st.getItem() instanceof net.minecraft.item.ArmorItem armor
+                    && armor.getType() == net.minecraft.item.ArmorItem.Type.CHESTPLATE
+                    && !"quantum_chestplate".equals(path)
+                    && !ElectricArmorItem1201.isJetpackAttached(st)) {
+                if (chest != null) return null;
+                chest = st;
+            } else {
+                return null;
+            }
+        }
+        if (chest == null || jetpack == null || !hasPlate) return null;
+        if ("jetpack".equals(jetpackPath)
+                && !("nano_chestplate".equals(Registries.ITEM.getId(chest.getItem()).getPath())
+                || chest.getItem() instanceof ElectricArmorItem1201)) {
+            // Fuel jetpack attachment preserved only for IC2 chestplates; electric_jetpack attaches to any chestplate
+        }
+        return new MatchedIngredients(chest, jetpack);
+    }
+
+    @Override public boolean fits(int width, int height) { return width * height >= 3; }
+    @Override public RecipeSerializer<?> getSerializer() { return SERIALIZER; }
+}

@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:replicator"
+    },
+    "title": {
+      "translate": "advancement.ic2port.replicate_object.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.replicate_object.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:acquire_matter",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

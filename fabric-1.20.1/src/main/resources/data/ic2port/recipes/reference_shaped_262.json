@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "WRW"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:white_carpet"
+    },
+    "R": {
+      "item": "ic2port:sheet_resin"
+    }
+  },
+  "result": {
+    "item": "ic2port:sheet_wool",
+    "count": 1
+  }
+}

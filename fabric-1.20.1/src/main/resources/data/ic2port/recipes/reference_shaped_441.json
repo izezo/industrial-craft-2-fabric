@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "UUU",
+    "UUU",
+    "UUU"
+  ],
+  "key": {
+    "U": {
+      "item": "ic2port:small_plutonium"
+    }
+  },
+  "result": {
+    "item": "ic2port:plutonium",
+    "count": 1
+  }
+}

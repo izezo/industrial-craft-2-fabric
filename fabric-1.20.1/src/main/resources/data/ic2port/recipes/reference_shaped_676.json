@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "ACA",
+    "HWH"
+  ],
+  "key": {
+    "H": {
+      "item": "ic2port:forge_hammer"
+    },
+    "W": {
+      "item": "ic2port:wrench"
+    },
+    "C": {
+      "item": "ic2port:advanced_machine"
+    },
+    "A": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "I": {
+      "item": "ic2port:industrial_workbench"
+    }
+  },
+  "result": {
+    "item": "ic2port:batch_crafter",
+    "count": 1
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B",
+    "M",
+    "F"
+  ],
+  "key": {
+    "B": [
+      {
+        "item": "ic2port:battery"
+      },
+      {
+        "item": "ic2port:battery"
+      }
+    ],
+    "F": {
+      "item": "minecraft:furnace"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:generator",
+    "count": 1
+  }
+}

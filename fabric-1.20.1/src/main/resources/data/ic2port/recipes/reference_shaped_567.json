@@ -1,0 +1,23 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    " I ",
+    "IdI",
+    " C "
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:iridium_plate"
+    },
+    "d": {
+      "item": "ic2port:diamond_drill"
+    },
+    "C": {
+      "item": "ic2port:energy_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:iridium_drill",
+    "count": 1
+  }
+}

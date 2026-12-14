@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:plate_bronze"
+    },
+    {
+      "item": "ic2port:plate_iron"
+    },
+    {
+      "item": "ic2port:plate_tin"
+    }
+  ],
+  "result": {
+    "item": "ic2port:mixed_metal_ingot",
+    "count": 1
+  }
+}

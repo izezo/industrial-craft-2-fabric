@@ -1,0 +1,49 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "ic2port:block/ic2/personal/personal_chest_front",
+    "north": "ic2port:block/ic2/personal/personal_chest_front",
+    "bottomtop": "ic2port:block/ic2/personal/personal_chest_case_bottomtop",
+    "leftrightback": "ic2port:block/ic2/personal/personal_chest_case_leftrightback"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        16,
+        15
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bottomtop"
+        },
+        "up": {
+          "texture": "#bottomtop"
+        },
+        "north": {
+          "texture": "#north",
+          "uv": [
+            1,
+            0,
+            15,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#leftrightback"
+        },
+        "west": {
+          "texture": "#leftrightback"
+        },
+        "east": {
+          "texture": "#leftrightback"
+        }
+      }
+    }
+  ]
+}

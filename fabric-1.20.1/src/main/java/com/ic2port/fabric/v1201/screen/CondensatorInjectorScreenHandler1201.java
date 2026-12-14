@@ -1,0 +1,79 @@
+package com.ic2port.fabric.v1201.screen;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.reactor.CondensatorInjectorBlockEntity1201;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ArrayPropertyDelegate;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
+
+/** Screen handler for Reactor Condensator Injectors (rci_rsh / rci_lzh). */
+public final class CondensatorInjectorScreenHandler1201 extends ScreenHandler {
+    private final Inventory inventory;
+    private final PropertyDelegate properties;
+
+    public CondensatorInjectorScreenHandler1201(int syncId, PlayerInventory playerInv) {
+        this(syncId, playerInv, new SimpleInventory(CondensatorInjectorBlockEntity1201.SIZE),
+                new ArrayPropertyDelegate(3));
+    }
+
+    public CondensatorInjectorScreenHandler1201(int syncId, PlayerInventory playerInv,
+            Inventory inventory, PropertyDelegate properties) {
+        super(ModBlocks1201.RCI_SCREEN, syncId);
+        checkSize(inventory, CondensatorInjectorBlockEntity1201.SIZE);
+        checkDataCount(properties, 2);
+        this.inventory = inventory;
+        this.properties = properties;
+        inventory.onOpen(playerInv.player);
+
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                final int slotIdx = row * 3 + col;
+                addSlot(new Slot(inventory, slotIdx, 62 + col * 18, 17 + row * 18) {
+                    @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(slotIdx, stack); }
+                });
+            }
+        }
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(playerInv, col, 8 + col * 18, 142));
+        }
+        addProperties(properties);
+    }
+
+    public int repairedTotal() {
+        return properties.size() > 2
+                ? (int) EnergyProperties1201.read32(properties, 0, 2)
+                : (properties.get(0) & 0xFFFF);
+    }
+    public boolean isLzh() { return properties.get(1) != 0; }
+
+    @Override
+    public ItemStack quickMove(PlayerEntity player, int index) {
+        if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+        Slot slot = slots.get(index);
+        if (!slot.hasStack()) return ItemStack.EMPTY;
+        ItemStack stack = slot.getStack();
+        ItemStack copy = stack.copy();
+        if (index < CondensatorInjectorBlockEntity1201.SIZE) {
+            if (!insertItem(stack, CondensatorInjectorBlockEntity1201.SIZE, slots.size(), true)) return ItemStack.EMPTY;
+        } else if (!insertItem(stack, 0, CondensatorInjectorBlockEntity1201.SIZE, false)) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) slot.setStack(ItemStack.EMPTY);
+        else slot.markDirty();
+        return copy;
+    }
+
+    @Override public boolean canUse(PlayerEntity player) { return inventory.canPlayerUse(player); }
+    @Override public void onClosed(PlayerEntity player) { super.onClosed(player); inventory.onClose(player); }
+}

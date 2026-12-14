@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:water_cell"
+    },
+    {
+      "item": "ic2port:water_cell"
+    },
+    {
+      "item": "ic2port:water_cell"
+    },
+    {
+      "item": "ic2port:tin_dust"
+    }
+  ],
+  "result": {
+    "item": "ic2port:hydration_cell",
+    "count": 1
+  }
+}

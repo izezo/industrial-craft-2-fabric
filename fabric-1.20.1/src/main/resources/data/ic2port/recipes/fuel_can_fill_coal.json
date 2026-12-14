@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "ic2port:fuel_can_empty" },
+    { "item": "minecraft:coal" },
+    { "item": "ic2port:empty_cell" }
+  ],
+  "result": {
+    "item": "ic2port:fuel_can_full",
+    "count": 1
+  }
+}

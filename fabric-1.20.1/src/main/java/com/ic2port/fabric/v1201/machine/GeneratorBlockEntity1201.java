@@ -1,0 +1,1489 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.core.energy.BufferedEnergyNode;
+import com.ic2port.core.energy.EnergyNetwork;
+import com.ic2port.core.energy.EnergyNode;
+import com.ic2port.core.energy.GeneratorCatalog;
+import com.ic2port.core.energy.GeneratorNode;
+import com.ic2port.core.energy.HeatNode;
+import com.ic2port.core.energy.KineticNode;
+import com.ic2port.core.energy.RotorSpec;
+import com.ic2port.core.energy.SteamBoilerState;
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
+import com.ic2port.fabric.v1201.energy.HeatSourceProvider1201;
+import com.ic2port.fabric.v1201.energy.KineticSourceProvider1201;
+import com.ic2port.fabric.v1201.energy.WorldEnergyNetworks1201;
+import com.ic2port.fabric.v1201.inventory.SidedAccessPolicy1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import net.fabricmc.fabric.api.registry.FuelRegistry;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.CombinedStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.inventory.SidedInventory;
+import net.minecraft.item.BucketItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.BiomeTags;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+import java.util.Arrays;
+
+/**
+ * Specialized server-authoritative block entity backing all 23 IC2 Experimental
+ * EU, Heat (hU), Kinetic (kU), and Steam generators.
+ */
+public final class GeneratorBlockEntity1201 extends BlockEntity
+        implements SidedInventory, EnergyNodeProvider1201, HeatSourceProvider1201,
+        KineticSourceProvider1201, Ic2Packets1201.MachineActionHandler {
+    public static final int ACTION_PRESSURE_DOWN = 1;
+    public static final int ACTION_PRESSURE_UP = 2;
+    public static final int ACTION_RATE_DOWN = 3;
+    public static final int ACTION_RATE_UP = 4;
+    public static final int FUEL_SLOT = 0;
+    public static final int CONTAINER_SLOT = 1;
+    public static final int EXTRA_SLOT_START = 2;
+    public static final int SIZE = 12;
+    private static final int[] NO_SLOTS = new int[0];
+    private static final int[] OUTPUT_SLOTS = {CONTAINER_SLOT};
+    private static final int[] INPUT_OUTPUT_SLOTS = {FUEL_SLOT, CONTAINER_SLOT};
+
+    private final String generatorId;
+    private final GeneratorCatalog.GeneratorSpec spec;
+    private final GeneratorNode node;
+    private final BufferedEnergyNode consumerNode;
+    private final HeatNode heatNode = new HeatNode(1_000);
+    private final KineticNode kineticNode = new KineticNode(4_000);
+    private final SteamBoilerState boiler = new SteamBoilerState();
+
+    private final SingleFluidStorage fluidTank = new SingleFluidStorage() {
+        @Override protected long getCapacity(FluidVariant variant) { return fluidTankCapacityDrops(); }
+        @Override protected boolean canInsert(FluidVariant variant) { return acceptsFluidVariant(variant); }
+        @Override protected void onFinalCommit() { markDirty(); }
+    };
+    private final SingleFluidStorage fluidOutputTank = new SingleFluidStorage() {
+        @Override protected long getCapacity(FluidVariant variant) { return fluidTankCapacityDrops(); }
+        @Override protected void onFinalCommit() { markDirty(); }
+    };
+    private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L;
+
+    private final ItemStack[] slots = new ItemStack[SIZE];
+    private int burnTicks;
+    private int totalBurnTicks;
+    private boolean pendingAshes;
+    private int fluidHeatRate;
+    private int semifluidRate = 16;
+    private int manualCrankTicks;
+    private int lastSyncedKinetic = -1;
+    private int kineticOutputRate;
+    private int lastSyncedRate = -1;
+    private int windStrengthInt;
+    private int requiredWindInt;
+    private int kineticStatusCode;
+    private int lastSteamHeatInput;
+    private long prevMarkEnergy = -1;
+    private int prevMarkBurn = -1;
+    private int prevMarkHeat = -1;
+    private int prevMarkKinetic = -1;
+    private long prevMarkInFluid = -1;
+    private long prevMarkOutFluid = -1;
+    private boolean exploded;
+    public float clientRotorAngle;
+    private double lastClientRenderTick = Double.NaN;
+
+    private final PropertyDelegate properties = new PropertyDelegate() {
+        @Override public int get(int index) {
+            return switch (index) {
+                case 0 -> burnTicks;
+                case 1 -> totalBurnTicks;
+                case 2 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(storedEnergy());
+                case 3 -> "steam_generator".equals(generatorId) ? lastSteamHeatInput : heatNode.buffer();
+                case 4 -> kineticNode.buffer();
+                case 5 -> (int) Math.round(boiler.temperature());
+                case 6 -> (int) (fluidTank.getAmount() * 1000L / FluidConstants.BUCKET);
+                case 7 -> (int) (fluidOutputTank.getAmount() * 1000L / FluidConstants.BUCKET);
+                case 8 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(storedEnergy());
+                case 9 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(energyCapacity());
+                case 10 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(energyCapacity());
+                case 11 -> boiler.pressureSetting();
+                case 12 -> boiler.inputRateMb();
+                case 13 -> (getCachedState().contains(GeneratorBlock1201.LIT)
+                        && getCachedState().get(GeneratorBlock1201.LIT)) ? 1 : 0;
+                case 14 -> kineticOutputRate;
+                case 15 -> windStrengthInt;
+                case 16 -> kineticStatusCode;
+                case 17 -> requiredWindInt;
+                case 18 -> boiler.calcification() * 100 / SteamBoilerState.MAX_CALCIFICATION;
+                case 19 -> fluidTank.isResourceBlank() ? 0 : Registries.FLUID.getRawId(fluidTank.getResource().getFluid());
+                case 20 -> fluidOutputTank.isResourceBlank() ? 0 : Registries.FLUID.getRawId(fluidOutputTank.getResource().getFluid());
+                default -> 0;
+            };
+        }
+        @Override public void set(int index, int value) { }
+        @Override public int size() { return 21; }
+    };
+
+    @Override
+    public void handleMachineAction(net.minecraft.server.network.ServerPlayerEntity player, int actionId, int arg) {
+        if (!"steam_generator".equals(generatorId)) return;
+        int step = Math.max(1, Math.min(100, arg));
+        switch (actionId) {
+            case ACTION_PRESSURE_DOWN -> boiler.setPressureSetting(boiler.pressureSetting() - 10 * step);
+            case ACTION_PRESSURE_UP -> boiler.setPressureSetting(boiler.pressureSetting() + 10 * step);
+            case ACTION_RATE_DOWN -> boiler.setInputRateMb(boiler.inputRateMb() - step);
+            case ACTION_RATE_UP -> boiler.setInputRateMb(boiler.inputRateMb() + step);
+            default -> { return; }
+        }
+        markDirty();
+    }
+
+    public GeneratorBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.GENERATOR_ENTITY, pos, state);
+        this.generatorId = ModBlocks1201.generatorId(state);
+        this.spec = GeneratorCatalog.find(generatorId);
+        if (spec == null) throw new IllegalStateException("unknown generator block: " + generatorId);
+        this.node = new GeneratorNode(spec.tier(), spec.euPerTick(), spec.buffer());
+        if ("kinetic_generator".equals(generatorId)) {
+            this.node.setPacketLimitOverride(32L);
+        }
+        this.consumerNode = new BufferedEnergyNode(VoltageTier.HV, 16_000);
+        for (int i = 0; i < SIZE; i++) slots[i] = ItemStack.EMPTY;
+    }
+
+    public String generatorId() { return generatorId; }
+    public GeneratorCatalog.GeneratorSpec spec() { return spec; }
+    public HeatNode heatNode() { return heatNode; }
+    public KineticNode kineticNode() { return kineticNode; }
+    public SteamBoilerState boiler() { return boiler; }
+    public SingleFluidStorage fluidTank() { return fluidTank; }
+    public SingleFluidStorage fluidOutputTank() { return fluidOutputTank; }
+
+    public Storage<FluidVariant> fluidStorage(Direction side) {
+        if (!usesFluids()) return null;
+        return new CombinedStorage<>(Arrays.asList(
+                net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.insertOnlyOf(fluidTank),
+                net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.extractOnlyOf(fluidOutputTank)));
+    }
+
+    private long fluidTankCapacityDrops() {
+        return "stirling_kinetic_generator".equals(generatorId)
+                ? FluidConstants.BUCKET * 2
+                : FluidConstants.BUCKET * 8;
+    }
+
+    private boolean usesFluids() {
+        return switch (generatorId) {
+            case "geothermal_generator", "semifluid_generator", "fluid_heat_generator",
+                    "steam_generator", "steam_kinetic_generator", "steam_engine", "steam_repressurizer",
+                    "stirling_kinetic_generator" -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isHeatProducer() {
+        return switch (generatorId) {
+            case "solid_heat_generator", "fluid_heat_generator", "electric_heat_generator", "rt_heat_generator" -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isKineticProducer() {
+        return switch (generatorId) {
+            case "wind_kinetic_generator", "water_kinetic_generator", "steam_kinetic_generator",
+                    "electric_kinetic_generator", "stirling_kinetic_generator", "manual_kinetic_generator",
+                    "steam_engine" -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isEuConsumer() {
+        return switch (generatorId) {
+            case "electric_heat_generator", "electric_kinetic_generator" -> true;
+            default -> false;
+        };
+    }
+
+    public boolean isNonEuBlock() {
+        return "steam_generator".equals(generatorId)
+                || "steam_engine".equals(generatorId)
+                || "steam_repressurizer".equals(generatorId)
+                || "solid_heat_generator".equals(generatorId) || "fluid_heat_generator".equals(generatorId)
+                || "rt_heat_generator".equals(generatorId)
+                || "wind_kinetic_generator".equals(generatorId) || "water_kinetic_generator".equals(generatorId)
+                || "steam_kinetic_generator".equals(generatorId) || "stirling_kinetic_generator".equals(generatorId)
+                || "manual_kinetic_generator".equals(generatorId);
+    }
+
+    public Direction facing() {
+        BlockState state = getCachedState();
+        return state.contains(GeneratorBlock1201.FACING) ? state.get(GeneratorBlock1201.FACING) : Direction.NORTH;
+    }
+
+    @Override public int requestHeat(Direction onSideOfSource, int maxHu) {
+        if (!isHeatProducer() || onSideOfSource != facing()) return 0;
+        int taken = heatNode.extractHeat(maxHu);
+        if (taken > 0) markDirty();
+        return taken;
+    }
+
+    private boolean acceptsFluidVariant(FluidVariant variant) {
+        if (variant == null || variant.isBlank()) return false;
+        String fId = Registries.FLUID.getId(variant.getFluid()).getPath();
+        return switch (generatorId) {
+            case "geothermal_generator" -> variant.isOf(Fluids.LAVA);
+            case "semifluid_generator" -> "biogas".equals(fId) || "biomass".equals(fId) || "creosote".equals(fId);
+            case "fluid_heat_generator" -> variant.isOf(Fluids.LAVA)
+                    || "biogas".equals(fId) || "biomass".equals(fId) || "creosote".equals(fId);
+            case "steam_generator" -> variant.isOf(Fluids.WATER) || "distilled_water".equals(fId);
+            case "steam_kinetic_generator", "steam_engine" -> "steam".equals(fId) || "superheated_steam".equals(fId);
+            case "steam_repressurizer" -> "steam".equals(fId);
+            case "stirling_kinetic_generator" -> "coolant".equals(fId);
+            default -> false;
+        };
+    }
+
+    @Override public int requestKinetic(Direction onSideOfSource, int maxKu) {
+        if (!isKineticProducer() || onSideOfSource == null) return 0;
+        boolean sideOk;
+        if ("manual_kinetic_generator".equals(generatorId)) {
+            sideOk = true;
+        } else if ("stirling_kinetic_generator".equals(generatorId)) {
+            sideOk = onSideOfSource != facing();
+        } else if ("wind_kinetic_generator".equals(generatorId) || "water_kinetic_generator".equals(generatorId)) {
+            sideOk = onSideOfSource == facing().getOpposite();
+        } else {
+            sideOk = onSideOfSource == facing();
+        }
+        if (!sideOk) return 0;
+        int taken = kineticNode.extractKinetic(maxKu);
+        if (taken > 0) markDirty();
+        return taken;
+    }
+
+    public void manualCrank() {
+        if ("manual_kinetic_generator".equals(generatorId)) {
+            manualCrankTicks = 20;
+            kineticNode.addKinetic(400);
+            markDirty();
+        }
+    }
+
+    public static void tick(World world, BlockPos pos, BlockState state, GeneratorBlockEntity1201 entity) {
+        if (world.isClient || entity.exploded) return;
+        entity.drainFluidInputItem();
+        entity.fillFluidOutputItem();
+
+        boolean active = switch (entity.generatorId) {
+            case "generator" -> entity.tickCoalGenerator();
+            case "geothermal_generator" -> entity.tickGeothermalGenerator();
+            case "semifluid_generator" -> entity.tickSemifluidGenerator();
+            case "solar_generator" -> entity.tickSolarGenerator(world, pos);
+            case "water_generator" -> entity.tickWaterGenerator(world, pos);
+            case "wind_generator" -> entity.tickWindGenerator(world, pos);
+            case "rt_generator" -> entity.tickRtGenerator();
+            case "stirling_generator" -> entity.tickStirlingGenerator(world, pos);
+            case "kinetic_generator" -> entity.tickKineticGenerator(world, pos);
+            case "creative_generator" -> { entity.node.setProductionMultiplier(1000); entity.node.tick(true); yield true; }
+            case "solid_heat_generator" -> entity.tickSolidHeatGenerator();
+            case "fluid_heat_generator" -> entity.tickFluidHeatGenerator();
+            case "electric_heat_generator" -> entity.tickElectricHeatGenerator();
+            case "rt_heat_generator" -> entity.tickRtHeatGenerator();
+            case "wind_kinetic_generator" -> entity.tickWindKineticGenerator(world, pos);
+            case "water_kinetic_generator" -> entity.tickWaterKineticGenerator(world, pos);
+            case "steam_kinetic_generator" -> entity.tickSteamKineticGenerator();
+            case "electric_kinetic_generator" -> entity.tickElectricKineticGenerator();
+            case "stirling_kinetic_generator" -> entity.tickStirlingKineticGenerator(world, pos);
+            case "manual_kinetic_generator" -> entity.tickManualKineticGenerator();
+            case "steam_generator" -> entity.tickSteamGenerator(world, pos);
+            case "steam_engine" -> entity.tickSteamEngine();
+            case "steam_repressurizer" -> entity.tickSteamRepressurizer(world, pos);
+            default -> false;
+        };
+
+        if (!entity.isNonEuBlock() && !entity.isEuConsumer()) {
+            entity.chargeSlotBattery();
+        } else if (entity.isEuConsumer()) {
+            entity.dischargeSlotBattery();
+        }
+        if (entity.usesFluids()) {
+            entity.pushOutputFluid(world, pos);
+        }
+        if (state.contains(GeneratorBlock1201.LIT) && state.get(GeneratorBlock1201.LIT) != active) {
+            world.setBlockState(pos, state.with(GeneratorBlock1201.LIT, active), Block.NOTIFY_LISTENERS);
+        }
+        if (("wind_kinetic_generator".equals(entity.generatorId) || "water_kinetic_generator".equals(entity.generatorId))
+                && world.getTime() % 20 == 0 && entity.hasInstalledRotor()) {
+            if (Math.abs(entity.kineticOutputRate - entity.lastSyncedRate) >= 5) {
+                entity.lastSyncedRate = entity.kineticOutputRate;
+                world.updateListeners(pos, state, state, Block.NOTIFY_LISTENERS);
+            }
+        }
+        if (!entity.isNonEuBlock()) {
+            WorldEnergyNetworks1201.get(world).networkFor(pos);
+        }
+        long curEnergy = entity.storedEnergy();
+        int curHeat = entity.heatNode.buffer();
+        int curKin = entity.kineticNode.buffer();
+        long curIn = entity.fluidTank.getAmount();
+        long curOut = entity.fluidOutputTank.getAmount();
+        if (active || curEnergy != entity.prevMarkEnergy || entity.burnTicks != entity.prevMarkBurn
+                || curHeat != entity.prevMarkHeat || curKin != entity.prevMarkKinetic
+                || curIn != entity.prevMarkInFluid || curOut != entity.prevMarkOutFluid) {
+            entity.prevMarkEnergy = curEnergy;
+            entity.prevMarkBurn = entity.burnTicks;
+            entity.prevMarkHeat = curHeat;
+            entity.prevMarkKinetic = curKin;
+            entity.prevMarkInFluid = curIn;
+            entity.prevMarkOutFluid = curOut;
+            entity.markDirty();
+        }
+    }
+
+    private boolean tickCoalGenerator() {
+        if (burnTicks <= 0 && node.available() < spec.buffer()) startFuel();
+        boolean producing = burnTicks > 0;
+        if (producing) burnTicks--;
+        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().coalFactor()));
+        node.tick(producing);
+        return producing;
+    }
+
+    private boolean tickGeothermalGenerator() {
+        long availMb = fluidTank.getResource().getFluid() == Fluids.LAVA
+                ? fluidTank.getAmount() / DROPLETS_PER_MB : 0L;
+        if (burnTicks <= 0 && node.available() < spec.buffer()) {
+            long batchMb = Math.min(40L, (availMb / 2L) * 2L);
+            if (batchMb >= 2L) {
+                long extractDrops = batchMb * DROPLETS_PER_MB;
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.extract(fluidTank.getResource(), extractDrops, tx) == extractDrops) {
+                        tx.commit();
+                        int ticks = (int) (batchMb / 2L);
+                        burnTicks = ticks;
+                        totalBurnTicks = ticks;
+                    }
+                }
+            } else {
+                startLava();
+            }
+        }
+        boolean producing = burnTicks > 0;
+        if (producing) burnTicks--;
+        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().geothermalFactor()));
+        node.tick(producing);
+        return producing;
+    }
+
+    private boolean tickSemifluidGenerator() {
+        int euRate = 0;
+        long fluidPer20t = 10L * DROPLETS_PER_MB;
+        if (burnTicks <= 0 && node.available() < spec.buffer()
+                && !fluidTank.getResource().isBlank() && fluidTank.getAmount() >= fluidPer20t) {
+            String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
+            int rate = switch (fId) {
+                case "biogas" -> 16;
+                case "biomass", "creosote" -> 8;
+                default -> 0;
+            };
+            if (rate > 0) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.extract(fluidTank.getResource(), fluidPer20t, tx) == fluidPer20t) {
+                        tx.commit();
+                        burnTicks = 20;
+                        totalBurnTicks = 20;
+                        semifluidRate = rate;
+                    }
+                }
+            }
+        }
+        boolean producing = burnTicks > 0;
+        if (producing) {
+            burnTicks--;
+            euRate = semifluidRate > 0 ? semifluidRate : 16;
+            node.setProductionMultiplier(Math.max(1, (int) Math.round((euRate * 100.0 / Math.max(1L, spec.euPerTick()))
+                    * Ic2Config1201.get().semifluidFactor())));
+        }
+        node.tick(producing);
+        return producing;
+    }
+
+    private boolean tickSolarGenerator(World world, BlockPos pos) {
+        boolean producing = world.getDimension().hasSkyLight()
+                && world.isDay() && !world.hasRain(pos.up()) && !world.isThundering() && world.isSkyVisible(pos.up());
+        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().solarFactor()));
+        node.tick(producing);
+        return producing;
+    }
+
+    private boolean tickWaterGenerator(World world, BlockPos pos) {
+        boolean producing = isWaterAdjacent(world, pos);
+        if (!producing) {
+            if (burnTicks <= 0 && node.available() < spec.buffer()) {
+                ItemStack fuel = slots[FUEL_SLOT];
+                if (!fuel.isEmpty()) {
+                    if (fuel.isOf(Items.WATER_BUCKET) && storeContainer(Items.BUCKET)) {
+                        fuel.decrement(1);
+                        if (fuel.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+                        burnTicks = 500;
+                        totalBurnTicks = 500;
+                    } else if (fuel.getItem() instanceof FluidCellItem1201
+                            && FluidCellItem1201.fluid(fuel).isOf(Fluids.WATER)) {
+                        Item ret = fuel.isOf(ModItems1201.byId("universal_fluid_cell"))
+                                ? ModItems1201.byId("universal_fluid_cell")
+                                : (fuel.isOf(ModItems1201.byId("fluid_cell"))
+                                ? ModItems1201.byId("fluid_cell") : ModItems1201.byId("empty_cell"));
+                        if (ret != null && storeContainer(ret)) {
+                            fuel.decrement(1);
+                            if (fuel.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+                            burnTicks = 500;
+                            totalBurnTicks = 500;
+                        }
+                    }
+                }
+            }
+            if (burnTicks > 0) {
+                burnTicks--;
+                producing = true;
+            }
+        }
+        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().waterFactor()));
+        node.tick(producing);
+        return producing;
+    }
+
+    private boolean tickWindGenerator(World world, BlockPos pos) {
+        boolean producing = world.getDimension().hasSkyLight() && world.isSkyVisible(pos.up());
+        int mult = GeneratorCatalog.windProductionMultiplier(pos.getY(), producing);
+        node.setProductionMultiplier((int) Math.round(mult * Ic2Config1201.get().windFactor()));
+        node.tick(producing);
+        return producing;
+    }
+
+    private boolean tickRtGenerator() {
+        int pellets = countItem("radioisotope_heat_generator_pellet");
+        if (pellets <= 0) {
+            node.tick(false);
+            return false;
+        }
+        int capped = Math.min(6, pellets);
+        long euPerTick = (1L << (capped - 1));
+        int pct = (int) Math.round(euPerTick * 100.0 * Ic2Config1201.get().rtgFactor());
+        node.setProductionMultiplier(pct);
+        node.tick(true);
+        return true;
+    }
+
+    private boolean tickStirlingGenerator(World world, BlockPos pos) {
+        if (node.available() >= spec.buffer()) {
+            node.tick(false);
+            return false;
+        }
+        int hu = HeatSourceProvider1201.pullFromSide(world, pos, facing(), 40);
+        if (hu <= 0) {
+            node.tick(false);
+            return false;
+        }
+        int eu = Math.max(1, hu / 2);
+        node.setProductionMultiplier((int) Math.round(eu * 100.0 / Math.max(1L, spec.euPerTick())));
+        node.tick(true);
+        return true;
+    }
+
+    private boolean tickKineticGenerator(World world, BlockPos pos) {
+        if (node.available() >= spec.buffer()) {
+            node.setPacketLimitOverride(32L);
+            node.tick(false);
+            return false;
+        }
+        int needKu = (int) Math.min(800L, Math.max(4L, (spec.buffer() - node.available()) * 4L));
+        int ku = KineticSourceProvider1201.pullFromSide(world, pos, facing(), needKu);
+        if (ku <= 0) {
+            if (node.available() <= 32L) node.setPacketLimitOverride(32L);
+            node.tick(false);
+            return false;
+        }
+        long eu = Math.max(1L, Math.round((ku / 4.0) * Ic2Config1201.get().kineticFactor()));
+        long pktTier = eu <= 32L ? 32L : (eu <= 128L ? 128L : 512L);
+        node.setPacketLimitOverride(pktTier);
+        node.produce(eu);
+        return true;
+    }
+
+    private boolean tickSolidHeatGenerator() {
+        if (burnTicks <= 0 && heatNode.buffer() < heatNode.capacity()) {
+            int before = burnTicks;
+            startFuel();
+            if (burnTicks > before && burnTicks > 0) {
+                pendingAshes = true;
+            }
+        }
+        boolean producing = burnTicks > 0;
+        if (producing) {
+            burnTicks--;
+            heatNode.addHeat(20);
+            if (burnTicks == 0 && pendingAshes) {
+                pendingAshes = false;
+                if (world != null && world.random.nextBoolean()) {
+                    storeContainer(ModItems1201.byId("ashes"));
+                }
+            }
+        }
+        return producing;
+    }
+
+    private boolean tickFluidHeatGenerator() {
+        long fluidPer20t = 10L * DROPLETS_PER_MB;
+        if (burnTicks <= 0 && heatNode.buffer() < heatNode.capacity()
+                && !fluidTank.getResource().isBlank() && fluidTank.getAmount() >= fluidPer20t) {
+            String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
+            int rate = switch (fId) {
+                case "biogas" -> 32;
+                case "lava" -> 20;
+                case "creosote", "biomass" -> 16;
+                default -> 0;
+            };
+            if (rate > 0) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.extract(fluidTank.getResource(), fluidPer20t, tx) == fluidPer20t) {
+                        tx.commit();
+                        burnTicks = 20;
+                        totalBurnTicks = 20;
+                        fluidHeatRate = rate;
+                    }
+                }
+            }
+        }
+        boolean producing = burnTicks > 0;
+        if (producing) {
+            burnTicks--;
+            heatNode.addHeat(fluidHeatRate > 0 ? fluidHeatRate : 20);
+        }
+        return producing;
+    }
+
+    private boolean tickElectricHeatGenerator() {
+        if (heatNode.buffer() >= heatNode.capacity()) return false;
+        int coils = Math.min(10, countItem("coil"));
+        if (coils <= 0) return false;
+        long needed = coils * 10L;
+        if (consumerNode.buffer().stored() < needed) return false;
+        long spent = consumerNode.buffer().extract(needed);
+        if (spent > 0) {
+            heatNode.addHeat((int) spent);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean tickRtHeatGenerator() {
+        int pellets = countItem("radioisotope_heat_generator_pellet");
+        if (pellets <= 0 || heatNode.buffer() >= heatNode.capacity()) return false;
+        int hu = 1 << Math.min(6, pellets);
+        heatNode.addHeat(hu);
+        return true;
+    }
+
+    private boolean tickWindKineticGenerator(World world, BlockPos pos) {
+        kineticOutputRate = 0;
+        windStrengthInt = 0;
+        requiredWindInt = 0;
+        RotorSpec rotor = findRotor(RotorSpec.Kind.WIND);
+        if (rotor == null) {
+            kineticStatusCode = 1;
+            return false;
+        }
+        requiredWindInt = (int) Math.ceil(rotor.minWind());
+        Direction front = facing();
+        boolean openSky = world.getDimension().hasSkyLight()
+                && (world.isSkyVisible(pos.up()) || world.isSkyVisible(pos.offset(front)));
+        if (!openSky) {
+            kineticStatusCode = 2;
+            return false;
+        }
+        BlockPos hubFront = pos.offset(front);
+        if (world.isChunkLoaded(hubFront) && world.getBlockState(hubFront).isOpaqueFullCube(world, hubFront)) {
+            kineticStatusCode = 3;
+            return false;
+        }
+        int frontSolid = 0;
+        Direction perp = front.rotateYClockwise();
+        for (int dy = 0; dy <= 1; dy++) {
+            for (int dSide = -1; dSide <= 1; dSide++) {
+                if (dy == 0 && dSide == 0) continue;
+                BlockPos checkPos = hubFront.add(perp.getOffsetX() * dSide, dy, perp.getOffsetZ() * dSide);
+                if (world.isChunkLoaded(checkPos) && world.getBlockState(checkPos).isOpaqueFullCube(world, checkPos)) {
+                    frontSolid++;
+                }
+            }
+        }
+        double clearance = Math.max(0.25, 1.0 - frontSolid * 0.12);
+        double weather = world.isThundering() ? 1.5 : (world.isRaining() ? 1.25 : 1.0);
+        double heightAboveSea = Math.max(0.0, pos.getY() - 60);
+        double wind = (14.0 + Math.min(66.0, heightAboveSea * 0.6)) * weather * clearance;
+        windStrengthInt = (int) Math.round(wind);
+        if (wind < rotor.minWind()) {
+            kineticStatusCode = 4;
+            return false;
+        }
+        int ku = Math.max(1, (int) Math.round(Math.min(wind, rotor.maxWind()) * rotor.efficiency() * 8.0));
+        kineticOutputRate = ku;
+        kineticStatusCode = 0;
+        if (kineticNode.buffer() < kineticNode.capacity()) {
+            kineticNode.addKinetic(ku);
+            if (world.getTime() % 32L == 0L) {
+                damageRotorSlot(wind > rotor.maxWind() ? 4 : 1);
+            }
+        }
+        return true;
+    }
+
+    private boolean tickWaterKineticGenerator(World world, BlockPos pos) {
+        kineticOutputRate = 0;
+        windStrengthInt = 0;
+        requiredWindInt = 0;
+        RotorSpec rotor = findRotor(RotorSpec.Kind.WATER);
+        if (rotor == null) {
+            kineticStatusCode = 1;
+            return false;
+        }
+        if (!isWaterAdjacent(world, pos)) {
+            kineticStatusCode = 5;
+            return false;
+        }
+        boolean inOcean = world.getBiome(pos).isIn(BiomeTags.IS_OCEAN);
+        boolean inRiverOrOcean = inOcean || world.getBiome(pos).isIn(BiomeTags.IS_RIVER);
+        if (!inRiverOrOcean) {
+            kineticStatusCode = 5;
+            return false;
+        }
+        int ku = Math.round((float) (200.0 * rotor.efficiency()));
+        kineticOutputRate = ku;
+        kineticStatusCode = 0;
+        if (kineticNode.buffer() < kineticNode.capacity()) {
+            kineticNode.addKinetic(ku);
+            if (world.getTime() % 20L == 0L) {
+                damageRotorSlot(inOcean ? 2 : 1);
+            }
+        }
+        return ku > 0;
+    }
+
+    private boolean tickSteamKineticGenerator() {
+        RotorSpec turbine = findRotor(RotorSpec.Kind.STEAM);
+        long steamPerTick = 100L * DROPLETS_PER_MB;
+        if (turbine == null || kineticNode.buffer() >= kineticNode.capacity()
+                || fluidTank.isResourceBlank() || fluidTank.getAmount() < steamPerTick) return false;
+        String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
+        boolean superheated = "superheated_steam".equals(fId);
+        if (!superheated && !"steam".equals(fId)) return false;
+        FluidVariant exhaust = FluidVariant.of(Registries.FLUID.get(new Identifier("ic2port",
+                superheated ? "steam" : "distilled_water")));
+        long exhaustDrops = (superheated ? 100L : 1L) * DROPLETS_PER_MB;
+        try (Transaction tx = Transaction.openOuter()) {
+            long extracted = fluidTank.extract(fluidTank.getResource(), steamPerTick, tx);
+            long exhaustInserted = fluidOutputTank.insert(exhaust, exhaustDrops, tx);
+            if (extracted == steamPerTick && exhaustInserted == exhaustDrops) {
+                tx.commit();
+                int ku = superheated ? 800 : 400;
+                kineticNode.addKinetic(ku);
+                if (world != null && world.getTime() % 20L == 0L) {
+                    damageRotorSlot(superheated ? 1 : 2);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean tickElectricKineticGenerator() {
+        if (kineticNode.buffer() >= kineticNode.capacity()) return false;
+        int motors = Math.min(10, countItem("electric_motor"));
+        if (motors <= 0) return false;
+        long maxEuCost = motors * 25L;
+        long affordable = (consumerNode.buffer().stored() / 25L) * 25L;
+        long euCost = Math.min(maxEuCost, affordable);
+        if (euCost < 25L) return false;
+        long spent = consumerNode.buffer().extract(euCost);
+        if (spent > 0) {
+            kineticNode.addKinetic((int) (spent * 4L));
+            return true;
+        }
+        return false;
+    }
+
+    private boolean tickStirlingKineticGenerator(World world, BlockPos pos) {
+        if (kineticNode.buffer() >= kineticNode.capacity()) return false;
+        Fluid coolantFluid = Registries.FLUID.get(new Identifier("ic2port:coolant"));
+        Fluid hotCoolantFluid = Registries.FLUID.get(new Identifier("ic2port:hot_coolant"));
+        if (coolantFluid == Fluids.EMPTY || hotCoolantFluid == Fluids.EMPTY) return false;
+        if (fluidTank.isResourceBlank() || !fluidTank.getResource().isOf(coolantFluid)
+                || fluidTank.getAmount() < DROPLETS_PER_MB) {
+            return false;
+        }
+        FluidVariant hotVariant = FluidVariant.of(hotCoolantFluid);
+        long freeHotMb = (fluidOutputTank.getCapacity() - fluidOutputTank.getAmount()) / DROPLETS_PER_MB;
+        if (freeHotMb < 1L || (!fluidOutputTank.isResourceBlank() && !fluidOutputTank.getResource().equals(hotVariant))) {
+            return false;
+        }
+        int hu = HeatSourceProvider1201.pullFromSide(world, pos, facing(), 50);
+        if (hu <= 0) return false;
+        long moveMb = Math.max(1L, Math.min(fluidTank.getAmount() / DROPLETS_PER_MB, Math.min(freeHotMb, hu / 20L)));
+        long moveDrops = moveMb * DROPLETS_PER_MB;
+        try (Transaction tx = Transaction.openOuter()) {
+            if (fluidTank.extract(FluidVariant.of(coolantFluid), moveDrops, tx) == moveDrops
+                    && fluidOutputTank.insert(hotVariant, moveDrops, tx) == moveDrops) {
+                tx.commit();
+            }
+        }
+        kineticNode.addKinetic(hu * 3);
+        return true;
+    }
+
+    private boolean tickManualKineticGenerator() {
+        if (manualCrankTicks > 0) {
+            manualCrankTicks--;
+            return true;
+        }
+        return kineticNode.buffer() > 0;
+    }
+
+    private boolean tickSteamGenerator(World world, BlockPos pos) {
+        long freeOutMb = (fluidOutputTank.getCapacity() - fluidOutputTank.getAmount()) / DROPLETS_PER_MB;
+        Fluid waterFluid = fluidTank.getResource().getFluid();
+        String waterPath = Registries.FLUID.getId(waterFluid).getPath();
+        boolean isWater = !fluidTank.isResourceBlank()
+                && (waterFluid == Fluids.WATER || "distilled_water".equals(waterPath));
+        boolean distilled = "distilled_water".equals(waterPath);
+        if (freeOutMb < 100L) {
+            lastSteamHeatInput = 0;
+            boiler.tick(0, isWater && fluidTank.getAmount() >= DROPLETS_PER_MB ? 1L : 0L, distilled);
+            return false;
+        }
+        long waterAvailMb = isWater ? Math.min(fluidTank.getAmount() / DROPLETS_PER_MB, freeOutMb / 100L) : 0L;
+        if (!fluidOutputTank.isResourceBlank()) {
+            String outPath = Registries.FLUID.getId(fluidOutputTank.getResource().getFluid()).getPath();
+            boolean willSuperheat = boiler.pressureSetting() >= 220 && boiler.temperature() + 5.0 >= 374.0;
+            if ((willSuperheat && !"superheated_steam".equals(outPath))
+                    || (!willSuperheat && !"steam".equals(outPath))) {
+                lastSteamHeatInput = 0;
+                boiler.tick(0, waterAvailMb, distilled);
+                return false;
+            }
+        }
+        int hu = HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1200);
+        lastSteamHeatInput = hu;
+
+        SteamBoilerState.StepResult step = boiler.tick(hu, waterAvailMb, distilled);
+        if (step.explosion() && Ic2Config1201.get().enableSteamBoilerExplosions()) {
+            exploded = true;
+            world.removeBlock(pos, false);
+            world.createExplosion(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    10.0f, false, World.ExplosionSourceType.BLOCK);
+            return false;
+        }
+        if (step.waterConsumed() > 0 || step.steamProduced() > 0) {
+            Fluid outFluid = Registries.FLUID.get(new Identifier("ic2port",
+                    step.superheated() ? "superheated_steam" : "steam"));
+            long waterDrops = step.waterConsumed() * DROPLETS_PER_MB;
+            long steamDrops = step.steamProduced() * DROPLETS_PER_MB;
+            try (Transaction tx = Transaction.openOuter()) {
+                long w = waterDrops > 0
+                        ? fluidTank.extract(fluidTank.getResource(), waterDrops, tx) : 0L;
+                long s = steamDrops > 0
+                        ? fluidOutputTank.insert(FluidVariant.of(outFluid), steamDrops, tx) : 0L;
+                if (w == waterDrops && s == steamDrops && s > 0L) tx.commit();
+            }
+            return true;
+        }
+        return hu > 0;
+    }
+
+    private boolean tickSteamEngine() {
+        long steamPerTick = 50L * DROPLETS_PER_MB;
+        if (kineticNode.buffer() >= kineticNode.capacity() || fluidTank.isResourceBlank() || fluidTank.getAmount() < steamPerTick) {
+            return false;
+        }
+        String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
+        if (!"steam".equals(fId) && !"superheated_steam".equals(fId)) {
+            return false;
+        }
+        boolean superheated = "superheated_steam".equals(fId);
+        try (Transaction tx = Transaction.openOuter()) {
+            if (fluidTank.extract(fluidTank.getResource(), steamPerTick, tx) == steamPerTick) {
+                tx.commit();
+                kineticNode.addKinetic(superheated ? 400 : 200);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean tickSteamRepressurizer(World world, BlockPos pos) {
+        if (fluidTank.isResourceBlank()) return false;
+        if (!Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath().equals("steam")) return false;
+        long availMb = fluidTank.getAmount() / DROPLETS_PER_MB;
+        long freeOutMb = (fluidOutputTank.getCapacity() - fluidOutputTank.getAmount()) / DROPLETS_PER_MB;
+        int maxBatches = (int) Math.min(10L, Math.min(availMb, freeOutMb) / 10L);
+        if (maxBatches <= 0) return false;
+        FluidVariant superSteam = FluidVariant.of(Registries.FLUID.get(new Identifier("ic2port", "superheated_steam")));
+        if (!fluidOutputTank.isResourceBlank() && !fluidOutputTank.getResource().equals(superSteam)) return false;
+        int hu = HeatSourceProvider1201.pullAdjacentHeat(world, pos, maxBatches);
+        if (hu <= 0) return false;
+        long convDrops = (hu * 10L) * DROPLETS_PER_MB;
+        try (Transaction tx = Transaction.openOuter()) {
+            if (fluidTank.extract(fluidTank.getResource(), convDrops, tx) == convDrops
+                    && fluidOutputTank.insert(superSteam, convDrops, tx) == convDrops) {
+                tx.commit();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void dischargeSlotBattery() {
+        long room = consumerNode.buffer().capacity() - consumerNode.buffer().stored();
+        if (room <= 0) return;
+        ItemStack st = slots[EXTRA_SLOT_START];
+        if (st.isEmpty() || ChargeableItem1201.capacityOf(st) <= 0) return;
+        long pulled = ChargeableItem1201.extract(st, Math.min(room, VoltageTier.HV.packetLimit()));
+        if (pulled > 0) consumerNode.accept(pulled);
+    }
+
+    private void chargeSlotBattery() {
+        long avail = node.available();
+        if (avail <= 0) return;
+        for (int s : new int[]{CONTAINER_SLOT, EXTRA_SLOT_START}) {
+            ItemStack st = slots[s];
+            if (st.isEmpty() || ChargeableItem1201.capacityOf(st) <= 0) continue;
+            long maxSend = Math.min(avail, node.packetLimit());
+            long offered = node.offer(maxSend);
+            if (offered > 0) {
+                long charged = ChargeableItem1201.insert(st, offered);
+                if (charged < offered) {
+                    node.refund(offered - charged);
+                }
+                avail = node.available();
+                if (avail <= 0) break;
+            }
+        }
+    }
+
+    private void drainFluidInputItem() {
+        if (!usesFluids() || slots[FUEL_SLOT].isEmpty()) return;
+        ItemStack stack = slots[FUEL_SLOT];
+        if (stack.getItem() instanceof BucketItem) {
+            Fluid f = resolveBucketFluid(stack);
+            if (f != Fluids.EMPTY && storeContainer(Items.BUCKET)) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.insert(FluidVariant.of(f), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                        tx.commit();
+                        stack.decrement(1);
+                        if (stack.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+                        return;
+                    }
+                }
+                removeContainer(Items.BUCKET);
+            }
+        } else if (stack.isOf(ModItems1201.byId("biofuel_cell"))) {
+            Fluid biogas = Registries.FLUID.get(new Identifier("ic2port:biogas"));
+            Item emptyCell = ModItems1201.byId("empty_cell");
+            if (biogas != Fluids.EMPTY && emptyCell != null) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.insert(FluidVariant.of(biogas), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET
+                            && storeContainer(emptyCell)) {
+                        tx.commit();
+                        stack.decrement(1);
+                        if (stack.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+                    }
+                }
+            }
+        } else if (stack.getItem() instanceof FluidCellItem1201) {
+            FluidVariant fv = FluidCellItem1201.fluid(stack);
+            if (!fv.isBlank()) {
+                Item univ = ModItems1201.byId("universal_fluid_cell");
+                Item generic = ModItems1201.byId("fluid_cell");
+                Item returnItem = (univ != null && stack.isOf(univ)) ? univ
+                        : ((generic != null && stack.isOf(generic)) ? generic : ModItems1201.byId("empty_cell"));
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.insert(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET
+                            && returnItem != null && storeContainer(returnItem)) {
+                        tx.commit();
+                        stack.decrement(1);
+                        if (stack.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+                    }
+                }
+            }
+        }
+    }
+
+    private void fillFluidOutputItem() {
+        if (!"steam_generator".equals(generatorId)
+                && !"steam_repressurizer".equals(generatorId)
+                && !"steam_kinetic_generator".equals(generatorId)
+                && !"stirling_kinetic_generator".equals(generatorId)) return;
+        ItemStack stack = slots[FUEL_SLOT];
+        if (stack.isEmpty()) return;
+        if (fluidOutputTank.isResourceBlank() || fluidOutputTank.getAmount() < FluidConstants.BUCKET) return;
+        FluidVariant fv = fluidOutputTank.getResource();
+        boolean isBlankUniv = stack.isOf(ModItems1201.byId("universal_fluid_cell"))
+                && FluidCellItem1201.fluid(stack).isBlank();
+        boolean isBlankFluidCell = stack.isOf(ModItems1201.byId("fluid_cell"))
+                && FluidCellItem1201.fluid(stack).isBlank();
+        boolean isEmptyCell = stack.isOf(ModItems1201.byId("empty_cell"));
+        boolean isEmptyBucket = stack.isOf(Items.BUCKET);
+        if (!isBlankUniv && !isBlankFluidCell && !isEmptyCell && !isEmptyBucket) return;
+        ItemStack filled;
+        if (isBlankUniv) {
+            filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
+            FluidCellItem1201.setFluid(filled, fv);
+        } else if (isBlankFluidCell) {
+            filled = new ItemStack(ModItems1201.byId("fluid_cell"));
+            FluidCellItem1201.setFluid(filled, fv);
+        } else if (isEmptyBucket) {
+            String path = Registries.FLUID.getId(fv.getFluid()).getPath();
+            Item bucketItem = fv.getFluid() == Fluids.WATER ? Items.WATER_BUCKET
+                    : (fv.getFluid() == Fluids.LAVA ? Items.LAVA_BUCKET
+                    : Registries.ITEM.get(new Identifier("ic2port", path + "_bucket")));
+            if (bucketItem == Items.AIR) return;
+            filled = new ItemStack(bucketItem);
+        } else {
+            filled = FluidCellItem1201.filledCell(fv);
+        }
+        if (filled.isEmpty()) return;
+        int maxOut = Math.min(getMaxCountPerStack(), filled.getMaxCount());
+        if (slots[CONTAINER_SLOT].isEmpty()
+                || (ItemStack.canCombine(slots[CONTAINER_SLOT], filled) && slots[CONTAINER_SLOT].getCount() < maxOut)) {
+            try (Transaction tx = Transaction.openOuter()) {
+                if (fluidOutputTank.extract(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                    tx.commit();
+                    stack.decrement(1);
+                    if (stack.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+                    if (slots[CONTAINER_SLOT].isEmpty()) slots[CONTAINER_SLOT] = filled;
+                    else slots[CONTAINER_SLOT].increment(1);
+                }
+            }
+        }
+    }
+
+    private static Fluid resolveBucketFluid(ItemStack stack) {
+        if (stack.isOf(Items.LAVA_BUCKET)) return Fluids.LAVA;
+        if (stack.isOf(Items.WATER_BUCKET)) return Fluids.WATER;
+        if (stack.isOf(Items.BUCKET)) return Fluids.EMPTY;
+        Identifier itemId = Registries.ITEM.getId(stack.getItem());
+        String path = itemId.getPath();
+        if (!path.endsWith("_bucket")) return Fluids.EMPTY;
+        Identifier fluidId = new Identifier(itemId.getNamespace(), path.substring(0, path.length() - 7));
+        return Registries.FLUID.containsId(fluidId) ? Registries.FLUID.get(fluidId) : Fluids.EMPTY;
+    }
+
+    private void pushOutputFluid(World world, BlockPos pos) {
+        if (fluidOutputTank.isResourceBlank() || fluidOutputTank.getAmount() <= 0) return;
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = pos.offset(dir);
+            if (!world.isChunkLoaded(adj)) continue;
+            Storage<FluidVariant> target = FluidStorage.SIDED.find(world, adj, dir.getOpposite());
+            if (target == null || !target.supportsInsertion()) continue;
+            try (Transaction tx = Transaction.openOuter()) {
+                FluidVariant fv = fluidOutputTank.getResource();
+                long avail = fluidOutputTank.getAmount();
+                long inserted = target.insert(fv, Math.min(avail, FluidConstants.BUCKET), tx);
+                if (inserted > 0 && fluidOutputTank.extract(fv, inserted, tx) == inserted) {
+                    tx.commit();
+                    if (fluidOutputTank.getAmount() <= 0) break;
+                }
+            }
+        }
+    }
+
+    private int countItem(String itemId) {
+        int count = 0;
+        for (int i = 0; i < SIZE; i++) {
+            ItemStack st = slots[i];
+            if (!st.isEmpty() && Registries.ITEM.getId(st.getItem()).getPath().equals(itemId)) {
+                count += st.getCount();
+            }
+        }
+        return count;
+    }
+
+    public boolean hasInstalledRotor() {
+        for (int i : new int[]{FUEL_SLOT, EXTRA_SLOT_START}) {
+            if (slots[i].isEmpty()) continue;
+            String id = Registries.ITEM.getId(slots[i].getItem()).getPath();
+            if (RotorSpec.find(id) != null) return true;
+        }
+        return false;
+    }
+
+    public String installedRotorMaterial() {
+        for (int i : new int[]{FUEL_SLOT, EXTRA_SLOT_START}) {
+            if (slots[i].isEmpty()) continue;
+            String id = Registries.ITEM.getId(slots[i].getItem()).getPath();
+            if (RotorSpec.find(id) != null) {
+                if (id.contains("carbon")) return "carbon";
+                if (id.contains("steel")) return "steel";
+                if (id.contains("bronze")) return "bronze";
+                if (id.contains("wood")) return "wood";
+                return "iron";
+            }
+        }
+        return generatorId.contains("water") ? "wood" : "iron";
+    }
+
+    public float rotorRadius() {
+        RotorSpec rotor = findRotor(generatorId.contains("water") ? RotorSpec.Kind.WATER : RotorSpec.Kind.WIND);
+        if (rotor != null) {
+            return switch (rotor.radius()) {
+                case 5 -> 1.25f;
+                case 7 -> 1.65f;
+                case 9 -> 2.0f;
+                case 11 -> 2.4f;
+                default -> 1.5f;
+            };
+        }
+        return generatorId.contains("wind") ? 1.8f : 1.25f;
+    }
+
+    private RotorSpec findRotor(RotorSpec.Kind kind) {
+        for (int i : new int[]{FUEL_SLOT, EXTRA_SLOT_START}) {
+            if (slots[i].isEmpty()) continue;
+            String id = Registries.ITEM.getId(slots[i].getItem()).getPath();
+            if ("water_kinetic_generator".equals(generatorId) && "rotor_wood".equals(id)) continue;
+            RotorSpec r = RotorSpec.find(id);
+            if (r != null && (r.kind() == kind || (kind == RotorSpec.Kind.WATER && r.kind() == RotorSpec.Kind.WIND))) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private void damageRotorSlot(int amount) {
+        if (amount <= 0) return;
+        for (int i : new int[]{FUEL_SLOT, EXTRA_SLOT_START}) {
+            ItemStack st = slots[i];
+            if (st.isEmpty()) continue;
+            RotorSpec r = RotorSpec.find(Registries.ITEM.getId(st.getItem()).getPath());
+            if (r == null) continue;
+            int dmg = st.getOrCreateNbt().getInt("rotorDamage") + amount;
+            if (dmg >= r.maxDamage()) {
+                slots[i] = ItemStack.EMPTY;
+                if (world != null && !world.isClient) {
+                    world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+                }
+            } else st.getOrCreateNbt().putInt("rotorDamage", dmg);
+            break;
+        }
+    }
+
+    private static int scalePercent(double factor) {
+        return Math.max(0, (int) Math.round(100.0 * factor));
+    }
+
+    private void startFuel() {
+        ItemStack fuel = slots[FUEL_SLOT];
+        if (fuel.isEmpty()) return;
+        int rawTicks = fuelTicks(fuel.getItem());
+        if (rawTicks <= 0) return;
+        int duration = Math.max(1, rawTicks / 4);
+        Item remainder = fuel.getItem().getRecipeRemainder();
+        if (remainder != null && remainder != Items.AIR && !storeContainer(remainder)) return;
+        burnTicks = duration;
+        totalBurnTicks = duration;
+        fuel.decrement(1);
+        if (fuel.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+    }
+
+    private void startLava() {
+        ItemStack fuel = slots[FUEL_SLOT];
+        if (fuel.isEmpty() || fuel.getItem() != Items.LAVA_BUCKET) return;
+        if (!storeContainer(Items.BUCKET)) return;
+        burnTicks = 500;
+        totalBurnTicks = 500;
+        fuel.decrement(1);
+        if (fuel.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
+    }
+
+    private boolean storeContainer(Item item) {
+        if (item == null || item == Items.AIR) return false;
+        ItemStack sample = new ItemStack(item);
+        int limit = Math.min(getMaxCountPerStack(), sample.getMaxCount());
+        if (slots[CONTAINER_SLOT].isEmpty()) {
+            slots[CONTAINER_SLOT] = sample;
+            return true;
+        }
+        if (ItemStack.canCombine(slots[CONTAINER_SLOT], sample) && slots[CONTAINER_SLOT].getCount() < limit) {
+            slots[CONTAINER_SLOT].increment(1);
+            return true;
+        }
+        return false;
+    }
+
+    private void removeContainer(Item item) {
+        if (!slots[CONTAINER_SLOT].isEmpty() && slots[CONTAINER_SLOT].isOf(item)) {
+            slots[CONTAINER_SLOT].decrement(1);
+            if (slots[CONTAINER_SLOT].isEmpty()) slots[CONTAINER_SLOT] = ItemStack.EMPTY;
+        }
+    }
+
+    private static int fuelTicks(Item item) {
+        Integer ticks = FuelRegistry.INSTANCE.get(item);
+        return ticks == null ? 0 : ticks;
+    }
+
+    private static boolean isWaterAdjacent(World world, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = pos.offset(dir);
+            if (world.isChunkLoaded(adj) && world.getFluidState(adj).isIn(FluidTags.WATER)) return true;
+        }
+        return false;
+    }
+
+    private boolean acceptsFluidItem(ItemStack stack, boolean allowEmptyFillContainer) {
+        if (stack.getItem() instanceof BucketItem) {
+            Fluid f = resolveBucketFluid(stack);
+            if (f == Fluids.EMPTY) {
+                return allowEmptyFillContainer && stack.isOf(Items.BUCKET);
+            }
+            return acceptsFluidVariant(FluidVariant.of(f));
+        }
+        if (stack.isOf(ModItems1201.byId("biofuel_cell"))) {
+            Fluid biogas = Registries.FLUID.get(new Identifier("ic2port:biogas"));
+            return biogas != Fluids.EMPTY && acceptsFluidVariant(FluidVariant.of(biogas));
+        }
+        if (stack.getItem() instanceof FluidCellItem1201) {
+            FluidVariant fv = FluidCellItem1201.fluid(stack);
+            if (fv.isBlank()) {
+                return allowEmptyFillContainer && (stack.isOf(ModItems1201.byId("empty_cell"))
+                        || stack.isOf(ModItems1201.byId("universal_fluid_cell"))
+                        || stack.isOf(ModItems1201.byId("fluid_cell")));
+            }
+            return acceptsFluidVariant(fv);
+        }
+        return false;
+    }
+
+    private boolean acceptsFuel(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        return switch (generatorId) {
+            case "geothermal_generator", "semifluid_generator", "fluid_heat_generator", "steam_engine" ->
+                    acceptsFluidItem(stack, false);
+            case "steam_generator", "steam_repressurizer", "stirling_kinetic_generator" ->
+                    acceptsFluidItem(stack, true);
+            case "water_generator" -> stack.isOf(Items.WATER_BUCKET)
+                    || (stack.getItem() instanceof FluidCellItem1201 && FluidCellItem1201.fluid(stack).isOf(Fluids.WATER));
+            case "rt_generator", "rt_heat_generator" -> "radioisotope_heat_generator_pellet".equals(path);
+            case "electric_heat_generator" -> "coil".equals(path);
+            case "electric_kinetic_generator" -> "electric_motor".equals(path);
+            case "wind_kinetic_generator" -> {
+                RotorSpec rotor = RotorSpec.find(path);
+                yield rotor != null && rotor.kind() == RotorSpec.Kind.WIND;
+            }
+            case "water_kinetic_generator" -> {
+                if ("rotor_wood".equals(path)) yield false;
+                RotorSpec rotor = RotorSpec.find(path);
+                yield rotor != null && (rotor.kind() == RotorSpec.Kind.WATER || rotor.kind() == RotorSpec.Kind.WIND);
+            }
+            case "steam_kinetic_generator" -> {
+                RotorSpec rotor = RotorSpec.find(path);
+                yield (rotor != null && rotor.kind() == RotorSpec.Kind.STEAM) || acceptsFluidItem(stack, true);
+            }
+            case "generator", "solid_heat_generator" -> fuelTicks(stack.getItem()) > 0;
+            default -> false;
+        };
+    }
+
+    public boolean insertFuel(ItemStack stack) {
+        return insertFuelAmount(stack) > 0;
+    }
+
+    public int insertFuelAmount(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        if (!acceptsFuel(stack)) {
+            if (!isNonEuBlock() && ChargeableItem1201.capacityOf(stack) > 0 && slots[EXTRA_SLOT_START].isEmpty()) {
+                slots[EXTRA_SLOT_START] = stack.copyWithCount(1);
+                markDirty();
+                return 1;
+            }
+            return 0;
+        }
+        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        if ("radioisotope_heat_generator_pellet".equals(path) || "coil".equals(path)
+                || "electric_motor".equals(path) || "steam_turbine".equals(path)) {
+            int maxStack = "steam_turbine".equals(path) ? 1
+                    : ("radioisotope_heat_generator_pellet".equals(path) ? 6 : 10);
+            ItemStack cur = slots[EXTRA_SLOT_START];
+            if (cur.isEmpty()) {
+                int add = Math.min(maxStack, Math.min(stack.getMaxCount(), stack.getCount()));
+                if (add > 0) {
+                    slots[EXTRA_SLOT_START] = stack.copyWithCount(add);
+                    markDirty();
+                }
+                return add;
+            }
+            if (maxStack > 1 && ItemStack.canCombine(cur, stack) && cur.getCount() < maxStack) {
+                int add = Math.min(maxStack - cur.getCount(), stack.getCount());
+                cur.increment(add);
+                markDirty();
+                return add;
+            }
+            return 0;
+        }
+        int fuelLimit = Math.min(getMaxCountPerStack(), stack.getMaxCount());
+        if (slots[FUEL_SLOT].isEmpty()) slots[FUEL_SLOT] = stack.copyWithCount(1);
+        else if (ItemStack.canCombine(slots[FUEL_SLOT], stack) && slots[FUEL_SLOT].getCount() < fuelLimit) {
+            slots[FUEL_SLOT].increment(1);
+        } else return 0;
+        markDirty();
+        if (world != null && !world.isClient) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        }
+        return 1;
+    }
+
+    public float advanceClientRotorAngle(long worldTime, float tickDelta, float speed) {
+        double now = (double) (worldTime % 72000L) + tickDelta;
+        if (Double.isNaN(lastClientRenderTick)) {
+            lastClientRenderTick = now;
+            return 0.0f;
+        }
+        double delta = now - lastClientRenderTick;
+        if (delta < 0.0) delta += 72000.0;
+        if (delta > 20.0) delta = 1.0;
+        lastClientRenderTick = now;
+        return (float) delta;
+    }
+
+    public void resetClientRotorRenderTick(double now) {
+        lastClientRenderTick = now;
+    }
+
+    public int burnTicks() { return burnTicks; }
+
+    public float spinSpeedDegPerTick() {
+        boolean spinning = getCachedState().contains(GeneratorBlock1201.LIT)
+                && getCachedState().get(GeneratorBlock1201.LIT);
+        if (!spinning) return 0.0f;
+        int rate = kineticOutputRate > 0 ? kineticOutputRate : kineticNode.buffer();
+        return Math.min(18.0f, Math.max(3.5f, 3.5f + rate * 0.025f));
+    }
+
+    public ItemStack takeContainer() {
+        ItemStack result = slots[CONTAINER_SLOT].copy();
+        slots[CONTAINER_SLOT] = ItemStack.EMPTY;
+        markDirty();
+        return result;
+    }
+
+    public ItemStack takeFuel() {
+        ItemStack result = slots[FUEL_SLOT].copy();
+        slots[FUEL_SLOT] = ItemStack.EMPTY;
+        markDirty();
+        if (world != null && !world.isClient) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        }
+        return result;
+    }
+
+    public void dropExtraSlots(World world, BlockPos pos) {
+        for (int i = EXTRA_SLOT_START; i < SIZE; i++) {
+            if (!slots[i].isEmpty()) {
+                net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), slots[i].copy());
+                slots[i] = ItemStack.EMPTY;
+            }
+        }
+    }
+
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        nbt.putString("generator", generatorId);
+        nbt.putLong("available", node.available());
+        nbt.putLong("consumerStored", consumerNode.buffer().stored());
+        nbt.putInt("burnTicks", burnTicks);
+        nbt.putInt("totalBurnTicks", totalBurnTicks);
+        nbt.putBoolean("pendingAshes", pendingAshes);
+        nbt.putInt("fluidHeatRate", fluidHeatRate);
+        nbt.putInt("semifluidRate", semifluidRate);
+        nbt.putInt("heatBuffer", heatNode.buffer());
+        nbt.putInt("kineticBuffer", kineticNode.buffer());
+        nbt.putInt("kineticOutputRate", kineticOutputRate);
+        nbt.putDouble("boilerTemp", boiler.temperature());
+        nbt.putInt("boilerPressure", boiler.pressureSetting());
+        nbt.putInt("boilerRate", boiler.inputRateMb());
+        nbt.putInt("boilerCalc", boiler.calcification());
+        if (!slots[FUEL_SLOT].isEmpty()) nbt.put("fuel", slots[FUEL_SLOT].writeNbt(new NbtCompound()));
+        if (!slots[CONTAINER_SLOT].isEmpty()) nbt.put("container", slots[CONTAINER_SLOT].writeNbt(new NbtCompound()));
+        NbtList extras = new NbtList();
+        for (int i = EXTRA_SLOT_START; i < SIZE; i++) {
+            NbtCompound c = new NbtCompound();
+            if (!slots[i].isEmpty()) slots[i].writeNbt(c);
+            extras.add(c);
+        }
+        nbt.put("extras", extras);
+        NbtCompound inTank = new NbtCompound();
+        fluidTank.writeNbt(inTank);
+        nbt.put("fluidTank", inTank);
+        NbtCompound outTank = new NbtCompound();
+        fluidOutputTank.writeNbt(outTank);
+        nbt.put("fluidOutputTank", outTank);
+    }
+
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        node.restoreAvailable(nbt.getLong("available"));
+        consumerNode.buffer().setStored(Math.max(0, Math.min(consumerNode.buffer().capacity(), nbt.getLong("consumerStored"))));
+        burnTicks = Math.max(0, nbt.getInt("burnTicks"));
+        totalBurnTicks = Math.max(burnTicks, nbt.getInt("totalBurnTicks"));
+        pendingAshes = nbt.getBoolean("pendingAshes");
+        if (nbt.contains("fluidHeatRate")) fluidHeatRate = nbt.getInt("fluidHeatRate");
+        if (nbt.contains("semifluidRate") && nbt.getInt("semifluidRate") > 0) {
+            semifluidRate = nbt.getInt("semifluidRate");
+        }
+        heatNode.setBuffer(nbt.getInt("heatBuffer"));
+        kineticNode.setBuffer(nbt.getInt("kineticBuffer"));
+        kineticOutputRate = Math.max(0, nbt.getInt("kineticOutputRate"));
+        if (nbt.contains("boilerTemp")) {
+            boiler.restore(nbt.getDouble("boilerTemp"), nbt.getInt("boilerPressure"),
+                    Math.max(1, nbt.getInt("boilerRate")), nbt.getInt("boilerCalc"));
+        }
+        slots[FUEL_SLOT] = nbt.contains("fuel") ? ItemStack.fromNbt(nbt.getCompound("fuel")) : ItemStack.EMPTY;
+        slots[CONTAINER_SLOT] = nbt.contains("container") ? ItemStack.fromNbt(nbt.getCompound("container")) : ItemStack.EMPTY;
+        NbtList extras = nbt.getList("extras", 10);
+        for (int i = EXTRA_SLOT_START; i < SIZE; i++) {
+            int idx = i - EXTRA_SLOT_START;
+            slots[i] = idx < extras.size() && !extras.getCompound(idx).isEmpty()
+                    ? ItemStack.fromNbt(extras.getCompound(idx)) : ItemStack.EMPTY;
+        }
+        if (nbt.contains("fluidTank")) fluidTank.readNbt(nbt.getCompound("fluidTank"));
+        if (nbt.contains("fluidOutputTank")) fluidOutputTank.readNbt(nbt.getCompound("fluidOutputTank"));
+    }
+
+    @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }
+    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
+        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    }
+
+    public GeneratorNode node() { return node; }
+    public long storedEnergy() { return isEuConsumer() ? consumerNode.buffer().stored() : node.available(); }
+    public long energyCapacity() { return isEuConsumer() ? consumerNode.buffer().capacity() : spec.buffer(); }
+    public EnergyNode activeEnergyNode() { return isEuConsumer() ? consumerNode : node; }
+    public PropertyDelegate properties() { return properties; }
+
+    @Override public EnergyNode energyNode() { return isEuConsumer() ? consumerNode : node; }
+    @Override public EnergyNetwork.Role energyRole() {
+        return isEuConsumer() ? EnergyNetwork.Role.CONSUMER : EnergyNetwork.Role.PRODUCER;
+    }
+    @Override public int maxPacketsPerTick() { return "creative_generator".equals(generatorId) ? 10 : 1; }
+    @Override public boolean canEmitTo(Direction side) {
+        if (isNonEuBlock() || isEuConsumer()) return false;
+        if ("stirling_generator".equals(generatorId) || "kinetic_generator".equals(generatorId)) {
+            return side != facing();
+        }
+        return true;
+    }
+    @Override public boolean canAcceptFrom(Direction side) { return isEuConsumer(); }
+
+    @Override public int[] getAvailableSlots(Direction side) {
+        if (side == null) return NO_SLOTS;
+        return SidedAccessPolicy1201.isBottom(side.ordinal()) ? OUTPUT_SLOTS : INPUT_OUTPUT_SLOTS;
+    }
+    @Override public boolean canInsert(int slot, ItemStack stack, Direction side) {
+        return side != null && SidedAccessPolicy1201.canInsert(side.ordinal(), slot) && isValid(FUEL_SLOT, stack);
+    }
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
+        return side != null && SidedAccessPolicy1201.canExtract(side.ordinal(), slot);
+    }
+    @Override public int size() { return SIZE; }
+    @Override public boolean isEmpty() {
+        for (ItemStack s : slots) if (!s.isEmpty()) return false;
+        return true;
+    }
+    @Override public ItemStack getStack(int slot) { return slot >= 0 && slot < SIZE ? slots[slot] : ItemStack.EMPTY; }
+    @Override public ItemStack removeStack(int slot, int amount) {
+        if (slot < 0 || slot >= SIZE || amount <= 0) return ItemStack.EMPTY;
+        ItemStack stack = slots[slot];
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        ItemStack result = stack.split(amount);
+        if (stack.isEmpty()) slots[slot] = ItemStack.EMPTY;
+        markDirty();
+        if (world != null && !world.isClient && (slot == FUEL_SLOT || slot == EXTRA_SLOT_START)) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        }
+        return result;
+    }
+    @Override public ItemStack removeStack(int slot) {
+        if (slot < 0 || slot >= SIZE) return ItemStack.EMPTY;
+        ItemStack result = slots[slot].copy();
+        slots[slot] = ItemStack.EMPTY;
+        markDirty();
+        if (world != null && !world.isClient && (slot == FUEL_SLOT || slot == EXTRA_SLOT_START)) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        }
+        return result;
+    }
+    @Override public void setStack(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SIZE) return;
+        slots[slot] = stack;
+        if (!stack.isEmpty() && stack.getCount() > getMaxCountPerStack()) stack.setCount(getMaxCountPerStack());
+        markDirty();
+        if (world != null && !world.isClient && (slot == FUEL_SLOT || slot == EXTRA_SLOT_START)) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
+        }
+    }
+    @Override public boolean canPlayerUse(PlayerEntity player) {
+        return world != null && world.getBlockEntity(pos) == this
+                && player.squaredDistanceTo(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64.0;
+    }
+    @Override public boolean isValid(int slot, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        if (slot == FUEL_SLOT) {
+            return !"steam_turbine".equals(path) && acceptsFuel(stack);
+        }
+        if (slot == EXTRA_SLOT_START) {
+            return switch (generatorId) {
+                case "rt_generator", "rt_heat_generator" ->
+                        "radioisotope_heat_generator_pellet".equals(path) || ChargeableItem1201.capacityOf(stack) > 0;
+                case "electric_heat_generator" ->
+                        "coil".equals(path) || ChargeableItem1201.capacityOf(stack) > 0;
+                case "electric_kinetic_generator" ->
+                        "electric_motor".equals(path) || ChargeableItem1201.capacityOf(stack) > 0;
+                case "wind_kinetic_generator", "water_kinetic_generator" -> acceptsFuel(stack);
+                case "steam_kinetic_generator" -> {
+                    RotorSpec r = RotorSpec.find(path);
+                    yield r != null && r.kind() == RotorSpec.Kind.STEAM;
+                }
+                default -> !isNonEuBlock() && ChargeableItem1201.capacityOf(stack) > 0;
+            };
+        }
+        return false;
+    }
+    @Override public void clear() {
+        for (int i = 0; i < SIZE; i++) slots[i] = ItemStack.EMPTY;
+        markDirty();
+    }
+}

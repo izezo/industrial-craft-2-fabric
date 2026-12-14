@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#V#",
+    "#D#",
+    "#V#"
+  ],
+  "key": {
+    "V": {
+      "item": "ic2port:heat_vent"
+    },
+    "#": {
+      "item": "minecraft:iron_bars"
+    },
+    "D": {
+      "tag": "c:gems/diamond"
+    }
+  },
+  "result": {
+    "item": "ic2port:advanced_heat_vent",
+    "count": 1
+  }
+}

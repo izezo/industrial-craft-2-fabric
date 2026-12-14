@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/chunk_loader_side",
+    "down": "ic2port:block/ic2/machine/chunk_loader_bottom",
+    "up": "ic2port:block/ic2/machine/chunk_loader_top",
+    "north": "ic2port:block/ic2/machine/chunk_loader_side",
+    "east": "ic2port:block/ic2/machine/chunk_loader_side",
+    "south": "ic2port:block/ic2/machine/chunk_loader_side",
+    "west": "ic2port:block/ic2/machine/chunk_loader_side"
+  }
+}

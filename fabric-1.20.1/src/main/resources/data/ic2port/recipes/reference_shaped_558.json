@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "II",
+    " I",
+    " B"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "B": {
+      "item": "ic2port:small_power_unit"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_hoe",
+    "count": 1
+  }
+}

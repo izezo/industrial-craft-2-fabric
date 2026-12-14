@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "ITI"
+  ],
+  "key": {
+    "T": {
+      "item": "ic2port:plate_tin"
+    },
+    "I": {
+      "item": "ic2port:plate_iron"
+    },
+    "C": {
+      "item": "ic2port:electronic_circuit"
+    }
+  },
+  "result": {
+    "item": "ic2port:canner",
+    "count": 1
+  }
+}

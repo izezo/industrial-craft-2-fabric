@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CMC",
+    "RAR",
+    "RER"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:coil"
+    },
+    "R": {
+      "item": "minecraft:iron_ingot"
+    },
+    "A": {
+      "item": "ic2port:advanced_machine"
+    },
+    "M": {
+      "item": "ic2port:mining_laser"
+    },
+    "E": {
+      "item": "ic2port:electric_motor"
+    }
+  },
+  "result": {
+    "item": "ic2port:thermal_centrifuge",
+    "count": 1
+  }
+}

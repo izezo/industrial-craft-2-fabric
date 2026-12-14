@@ -1,0 +1,698 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.core.energy.EnergyNetwork;
+import com.ic2port.core.energy.EnergyNode;
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.core.machine.MachineCatalog;
+import com.ic2port.core.machine.MachineSpec;
+import com.ic2port.core.machine.UpgradeCatalog;
+import com.ic2port.core.recipe.MachineOutput;
+import com.ic2port.core.recipe.MultiMachineOutput;
+import com.ic2port.core.recipe.MultiOutputMachineNode;
+import com.ic2port.core.recipe.MultiOutputRecipe;
+import com.ic2port.core.recipe.MultiOutputRecipeBook;
+import com.ic2port.core.machine.MultiOutputRecipeBooks;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
+import com.ic2port.fabric.v1201.energy.WorldEnergyNetworks1201;
+import com.ic2port.fabric.v1201.inventory.SidedAccessPolicy1201;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.inventory.SidedInventory;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+/**
+ * Multi-output processing machine (Ore Washing Plant, Thermal Centrifuge).
+ * Slots: 0 input, 1-3 outputs, 4-7 upgrades.
+ */
+public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
+        implements SidedInventory, EnergyNodeProvider1201 {
+    public static final int INPUT_SLOT = 0;
+    public static final int PRIMARY_OUTPUT = 1;
+    public static final int SECONDARY_OUTPUT_1 = 2;
+    public static final int SECONDARY_OUTPUT_2 = 3;
+    public static final int UPGRADE_SLOT_START = 4;
+    public static final int UPGRADE_SLOTS = 4;
+    public static final int DISCHARGE_SLOT = 8;
+    public static final int SIZE = 9;
+    private static final int[] NO_SLOTS = new int[0];
+    private static final int[] OUTPUT_SLOTS = {PRIMARY_OUTPUT, SECONDARY_OUTPUT_1, SECONDARY_OUTPUT_2};
+    private static final int[] INPUT_OUTPUT_SLOTS = {INPUT_SLOT, PRIMARY_OUTPUT, SECONDARY_OUTPUT_1, SECONDARY_OUTPUT_2};
+
+    private final String machineId;
+    private final MachineSpec spec;
+    private final MultiOutputRecipeBook recipes;
+    private final MultiOutputMachineNode machine;
+    private ItemStack input = ItemStack.EMPTY;
+    private ItemStack primaryOutput = ItemStack.EMPTY;
+    private ItemStack secondaryOutput1 = ItemStack.EMPTY;
+    private ItemStack secondaryOutput2 = ItemStack.EMPTY;
+    private ItemStack dischargeSlot = ItemStack.EMPTY;
+    private final ItemStack[] upgrades = new ItemStack[UPGRADE_SLOTS];
+    private final net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage waterTank =
+            net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage.withFixedCapacity(
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET * 8, this::markDirty);
+    private int heat;
+    private int ejectorRange;
+    private int pullingRange;
+    private int fluidPullingRange;
+    private Direction itemEjectDir;
+    private Direction itemPullDir;
+    private Direction fluidPullDir;
+    private boolean redstoneInverter;
+    private final PropertyDelegate properties = new PropertyDelegate() {
+        @Override public int get(int index) {
+            if (index == 0) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(machine.storedEnergy());
+            if (index == 1) return machine.progress();
+            if (index == 2) return machine.activeDuration();
+            if (index == 3) return machine.overclockLevel();
+            if (index == 4) return heat;
+            if (index == 5) return 0;
+            if (index == 6) return (int) (waterTank.getAmount() * 1000L
+                    / net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET);
+            if (index == 7) return 0;
+            if (index == 8) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(machine.storedEnergy());
+            if (index == 9) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(machine.energyCapacity());
+            if (index == 10) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(machine.energyCapacity());
+            return 0;
+        }
+        @Override public void set(int index, int value) { }
+        @Override public int size() { return 11; }
+    };
+
+    public MultiOutputMachineBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.MULTI_OUTPUT_PROCESSING_ENTITY, pos, state);
+        this.machineId = ModBlocks1201.machineId(state);
+        this.spec = MachineCatalog.find(machineId);
+        if (spec == null) throw new IllegalStateException("unknown machine block: " + machineId);
+        // Load multi-output recipes
+        this.recipes = loadRecipes(machineId);
+        this.machine = new MultiOutputMachineNode(spec.tier(), spec.energyCapacity(), recipes);
+        for (int i = 0; i < UPGRADE_SLOTS; i++) upgrades[i] = ItemStack.EMPTY;
+    }
+
+    private static MultiOutputRecipeBook loadRecipes(String machineId) {
+        MultiOutputRecipeBook book = MultiOutputRecipeBooks.book(machineId);
+        if (book != null) return book;
+        throw new IllegalStateException("no multi-output recipes for: " + machineId);
+    }
+
+    public String machineId() { return machineId; }
+    public MachineSpec spec() { return spec; }
+    public int heat() { return heat; }
+    public net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage waterTank() { return waterTank; }
+    public net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> waterStorage() {
+        if (!"ore_washer".equals(machineId)) {
+            return net.fabricmc.fabric.api.transfer.v1.storage.Storage.empty();
+        }
+        return new net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage<>(waterTank) {
+            @Override protected boolean canInsert(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant resource) {
+                return resource.isOf(net.minecraft.fluid.Fluids.WATER);
+            }
+            @Override protected boolean canExtract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant resource) {
+                return false;
+            }
+            @Override public boolean supportsExtraction() {
+                return false;
+            }
+        };
+    }
+
+    public static void tick(World world, BlockPos pos, BlockState state, MultiOutputMachineBlockEntity1201 entity) {
+        if (world.isClient) return;
+        WorldEnergyNetworks1201.get(world).networkFor(pos);
+        entity.applyUpgrades();
+        boolean dirty = false;
+        if (!entity.dischargeSlot.isEmpty()) {
+            long room = Math.max(0L, entity.machine.energyCapacity() - entity.machine.storedEnergy());
+            if (room > 0L) {
+                long pull = com.ic2port.fabric.v1201.item.ChargeableItem1201.discharge(
+                        entity.dischargeSlot, entity.machine.packetLimit(), room, entity.machine.energyCapacity());
+                if (pull > 0L) {
+                    entity.machine.restoreEnergy(entity.machine.storedEnergy() + pull);
+                    if (entity.dischargeSlot.isEmpty()) entity.dischargeSlot = ItemStack.EMPTY;
+                    dirty = true;
+                }
+            }
+        }
+        entity.pullItems();
+        entity.pullWater();
+        if (!"thermal_centrifuge".equals(entity.machineId) && entity.redstoneInverter && world.isReceivingRedstonePower(pos)) {
+            entity.pushItems();
+            entity.updateLitState(world, pos, state, false);
+            if (dirty) entity.markDirty();
+            return;
+        }
+        boolean heating = false;
+        if ("thermal_centrifuge".equals(entity.machineId)) {
+            int prevHeat = entity.heat;
+            boolean rsSignal = entity.redstoneInverter != world.isReceivingRedstonePower(pos);
+            boolean wantsHeat = rsSignal || !entity.input.isEmpty() || entity.machine.active();
+            int needHu = Math.max(0, 5000 - entity.heat);
+            if (needHu > 0) {
+                int pulledHu = com.ic2port.fabric.v1201.energy.HeatSourceProvider1201.pullAdjacentHeat(
+                        world, pos, Math.min(50, needHu));
+                if (pulledHu > 0) {
+                    entity.heat = Math.min(5000, entity.heat + pulledHu);
+                    heating = true;
+                }
+            } else if (wantsHeat && (com.ic2port.fabric.v1201.energy.HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1) > 0
+                    || entity.machine.consumeEnergy(1))) {
+                heating = true;
+            }
+            if (wantsHeat && !heating && entity.heat < 5000 && entity.machine.consumeEnergy(1)) {
+                entity.heat = Math.min(5000, entity.heat + 2);
+                heating = true;
+            }
+            if (!heating && entity.heat > 0) {
+                entity.heat = Math.max(0, entity.heat - 1);
+            }
+            if (entity.heat != prevHeat) dirty = true;
+        }
+        String id = entity.machine.activeInput();
+        if (id == null && !entity.input.isEmpty()) {
+            String candidate = Registries.ITEM.getId(entity.input.getItem()).toString();
+            int required = entity.machine.requiredInputCount(candidate);
+            if (entity.input.getCount() >= required && entity.machine.canStart(candidate)
+                    && entity.canAcceptRecipeOutput(candidate)
+                    && entity.meetsMachineRequirements(candidate)) {
+                entity.input.decrement(required);
+                if (entity.input.isEmpty()) entity.input = ItemStack.EMPTY;
+                id = candidate;
+                dirty = true;
+            }
+        }
+        if (id == null || !entity.canAcceptRecipeOutput(id) || !entity.meetsMachineRequirements(id)) {
+            entity.pushItems();
+            entity.updateLitState(world, pos, state, heating);
+            if (dirty) entity.markDirty();
+            return;
+        }
+        int prevProgress = entity.machine.progress();
+        MultiMachineOutput result = entity.machine.tick(id);
+        boolean progressed = result != null || entity.machine.progress() != prevProgress;
+        if (result != null) {
+            entity.consumeFluidForRecipe(id);
+            entity.insertOutputs(result, id, entity.machine.requiredInputCount(id));
+            dirty = true;
+        } else if (progressed) {
+            dirty = true;
+        }
+        entity.pushItems();
+        entity.updateLitState(world, pos, state, progressed || heating);
+        if (dirty) entity.markDirty();
+    }
+
+    private void updateLitState(World world, BlockPos pos, BlockState state, boolean lit) {
+        if (state.contains(MultiOutputMachineBlock1201.LIT)
+                && state.get(MultiOutputMachineBlock1201.LIT) != lit) {
+            world.setBlockState(pos, state.with(MultiOutputMachineBlock1201.LIT, lit),
+                    net.minecraft.block.Block.NOTIFY_LISTENERS);
+        }
+    }
+
+    private boolean meetsMachineRequirements(String inputId) {
+        MultiOutputRecipe recipe = recipes.find(inputId);
+        if (recipe == null) return false;
+        if ("thermal_centrifuge".equals(machineId)) {
+            return heat >= recipe.minHeat();
+        }
+        if ("ore_washer".equals(machineId)) {
+            long needed = requiredWaterAmount(recipe);
+            return waterTank.getResource().isOf(net.minecraft.fluid.Fluids.WATER)
+                    && waterTank.getAmount() >= needed;
+        }
+        return true;
+    }
+
+    private long requiredWaterAmount(MultiOutputRecipe recipe) {
+        long mb = recipe != null && recipe.fluidRequired() > 0 ? recipe.fluidRequired() : 1000L;
+        return mb * net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET / 1000L;
+    }
+
+    private void consumeFluidForRecipe(String inputId) {
+        if (!"ore_washer".equals(machineId)) return;
+        MultiOutputRecipe recipe = recipes.find(inputId);
+        long needed = requiredWaterAmount(recipe);
+        try (net.fabricmc.fabric.api.transfer.v1.transaction.Transaction tx =
+                net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            waterTank.extract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(
+                    net.minecraft.fluid.Fluids.WATER), needed, tx);
+            tx.commit();
+        }
+    }
+
+    private void pullWater() {
+        if (fluidPullingRange == 0 || world == null || !"ore_washer".equals(machineId)) return;
+        Direction direction = fluidPullDir != null ? fluidPullDir : automationDirection();
+        net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant water =
+                net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER);
+        for (int distance = 1; distance <= fluidPullingRange; distance++) {
+            BlockPos adjPos = pos.offset(direction, distance);
+            if (!world.isChunkLoaded(adjPos)) continue;
+            var source = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(
+                    world, adjPos, direction.getOpposite());
+            if (source == null) continue;
+            if (net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(
+                    source, waterTank, fv -> fv.isOf(net.minecraft.fluid.Fluids.WATER),
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET * 4, null) > 0) {
+                break;
+            }
+        }
+    }
+
+    private void applyUpgrades() {
+        int overclocks = 0;
+        int transformers = 0;
+        int storage = 0;
+        int ejectors = 0;
+        int advancedEjectors = 0;
+        int pullers = 0;
+        int advancedPullers = 0;
+        int fluidPullers = 0;
+        int advancedFluidPullers = 0;
+        boolean inverter = false;
+        Direction fallback = world == null ? Direction.NORTH : automationDirection();
+        Direction ejDir = fallback;
+        Direction pullDir = fallback;
+        Direction fPullDir = fallback;
+        for (ItemStack stack : upgrades) {
+            if (stack.isEmpty()) continue;
+            String id = Registries.ITEM.getId(stack.getItem()).getPath();
+            UpgradeCatalog.UpgradeSpec upgrade = UpgradeCatalog.find(id);
+            if (upgrade == null) continue;
+            int count = stack.getCount();
+            switch (upgrade.type()) {
+                case OVERCLOCKER: overclocks += count; break;
+                case TRANSFORMER: transformers += count; break;
+                case ENERGY_STORAGE: storage += count; break;
+                case EJECTOR:
+                    ejectors += count;
+                    ejDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, ejDir);
+                    break;
+                case ADVANCED_EJECTOR:
+                    advancedEjectors += count;
+                    ejDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, ejDir);
+                    break;
+                case PULLING:
+                    pullers += count;
+                    pullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, pullDir);
+                    break;
+                case ADVANCED_PULLING:
+                    advancedPullers += count;
+                    pullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, pullDir);
+                    break;
+                case FLUID_PULLING:
+                    fluidPullers += count;
+                    fPullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, fPullDir);
+                    break;
+                case ADVANCED_FLUID_PULLING:
+                    advancedFluidPullers += count;
+                    fPullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, fPullDir);
+                    break;
+                case REDSTONE_INVERTER: inverter = true; break;
+                default: break;
+            }
+        }
+        machine.setOverclockLevel(Math.min(16, overclocks));
+        machine.setTierBonus(Math.min(4, transformers));
+        machine.setCapacityBonus(10_000L * storage);
+        ejectorRange = advancedEjectors > 0 ? 2 : (ejectors > 0 ? 1 : 0);
+        pullingRange = advancedPullers > 0 ? 2 : (pullers > 0 ? 1 : 0);
+        fluidPullingRange = advancedFluidPullers > 0 ? 2 : (fluidPullers > 0 ? 1 : 0);
+        itemEjectDir = ejDir;
+        itemPullDir = pullDir;
+        fluidPullDir = fPullDir;
+        redstoneInverter = inverter;
+    }
+
+    private Direction automationDirection() {
+        BlockState state = world.getBlockState(pos);
+        return state.contains(ProcessingMachineBlock1201.FACING)
+                ? state.get(ProcessingMachineBlock1201.FACING) : Direction.NORTH;
+    }
+
+    private void pullItems() {
+        if (pullingRange == 0 || world == null) return;
+        int inputMax = input.isEmpty() ? getMaxCountPerStack() : Math.min(getMaxCountPerStack(), input.getMaxCount());
+        if (!input.isEmpty() && input.getCount() >= inputMax) return;
+        Direction direction = itemPullDir != null ? itemPullDir : automationDirection();
+        for (int distance = 1; distance <= pullingRange && (input.isEmpty() || input.getCount() < inputMax); distance++) {
+            BlockPos adjPos = pos.offset(direction, distance);
+            if (!world.isChunkLoaded(adjPos)) continue;
+            BlockEntity adjacent = world.getBlockEntity(adjPos);
+            if (!(adjacent instanceof Inventory)) continue;
+            Inventory source = (Inventory) adjacent;
+            Direction side = direction.getOpposite();
+            int[] slots = source instanceof SidedInventory ? ((SidedInventory) source).getAvailableSlots(side) : allSlots(source);
+            for (int slot : slots) {
+                ItemStack candidate = source.getStack(slot);
+                if (candidate.isEmpty() || !isValid(INPUT_SLOT, candidate)
+                        || (source instanceof SidedInventory && !((SidedInventory) source).canExtract(slot, candidate, side))) continue;
+                if (!input.isEmpty() && !ItemStack.canCombine(input, candidate)) continue;
+                int maxAllowed = Math.min(getMaxCountPerStack(), candidate.getMaxCount());
+                int space = maxAllowed - (input.isEmpty() ? 0 : input.getCount());
+                int amount = Math.min(candidate.getCount(), space);
+                if (amount <= 0) continue;
+                if (input.isEmpty()) input = candidate.copyWithCount(amount); else input.increment(amount);
+                source.removeStack(slot, amount);
+                markDirty();
+                inputMax = maxAllowed;
+                if (input.getCount() >= inputMax) break;
+            }
+        }
+    }
+
+    private void pushItems() {
+        if (ejectorRange == 0 || world == null) return;
+        Direction direction = itemEjectDir != null ? itemEjectDir : automationDirection();
+        for (int distance = 1; distance <= ejectorRange; distance++) {
+            BlockPos adjPos = pos.offset(direction, distance);
+            if (!world.isChunkLoaded(adjPos)) continue;
+            BlockEntity adjacent = world.getBlockEntity(adjPos);
+            if (!(adjacent instanceof Inventory)) continue;
+            Inventory target = (Inventory) adjacent;
+            Direction side = direction.getOpposite();
+            for (int outputSlot : OUTPUT_SLOTS) {
+                ItemStack source = getStack(outputSlot);
+                if (source.isEmpty()) continue;
+                ItemStack moving = source.copy();
+                int moved = insertIntoInventory(target, side, moving);
+                if (moved > 0) {
+                    source.decrement(moved);
+                    if (source.isEmpty()) setStack(outputSlot, ItemStack.EMPTY);
+                    markDirty();
+                }
+            }
+        }
+    }
+
+    private static int[] allSlots(Inventory inventory) {
+        int[] slots = new int[inventory.size()];
+        for (int i = 0; i < slots.length; i++) slots[i] = i;
+        return slots;
+    }
+
+    private static int insertIntoInventory(Inventory target, Direction side, ItemStack moving) {
+        int moved = 0;
+        int[] slots = target instanceof SidedInventory ? ((SidedInventory) target).getAvailableSlots(side) : allSlots(target);
+        for (int slot : slots) {
+            if (moving.isEmpty()) break;
+            if (target instanceof SidedInventory && !((SidedInventory) target).canInsert(slot, moving, side)) continue;
+            if (!target.isValid(slot, moving)) continue;
+            ItemStack existing = target.getStack(slot);
+            if (!existing.isEmpty() && !ItemStack.canCombine(existing, moving)) continue;
+            int limit = Math.min(target.getMaxCountPerStack(), moving.getMaxCount());
+            int space = limit - (existing.isEmpty() ? 0 : existing.getCount());
+            if (space <= 0) continue;
+            int amount = Math.min(space, moving.getCount());
+            if (existing.isEmpty()) target.setStack(slot, moving.copyWithCount(amount)); else existing.increment(amount);
+            moving.decrement(amount);
+            moved += amount;
+        }
+        if (moved > 0) target.markDirty();
+        return moved;
+    }
+
+    private void insertOutputs(MultiMachineOutput result, String consumedInputId, int consumedInputCount) {
+        // Validate all outputs first
+        Item[] items = new Item[result.outputs().size()];
+        for (int i = 0; i < result.outputs().size(); i++) {
+            MachineOutput output = result.outputs().get(i);
+            Identifier id = Identifier.tryParse(output.itemId());
+            Item item = id == null ? null : Registries.ITEM.get(id);
+            if (item == null || item == net.minecraft.item.Items.AIR) {
+                restoreInput(consumedInputId, consumedInputCount);
+                return;
+            }
+            items[i] = item;
+        }
+
+        // Check if we can fit all outputs
+        boolean canFit = true;
+        for (int i = 0; i < result.outputs().size(); i++) {
+            MachineOutput output = result.outputs().get(i);
+            ItemStack targetSlot = getOutputSlot(i);
+            if (!targetSlot.isEmpty() && (!targetSlot.isOf(items[i])
+                    || targetSlot.getCount() + output.count() > targetSlot.getMaxCount())) {
+                canFit = false;
+                break;
+            }
+        }
+
+        if (!canFit) {
+            restoreInput(consumedInputId, consumedInputCount);
+            return;
+        }
+
+        // Insert all outputs
+        for (int i = 0; i < result.outputs().size(); i++) {
+            MachineOutput output = result.outputs().get(i);
+            int remaining = output.count();
+            int maxStack = items[i].getMaxCount();
+            ItemStack targetSlot = getOutputSlot(i);
+            if (targetSlot.isEmpty()) {
+                int add = Math.min(remaining, maxStack);
+                setOutputSlot(i, new ItemStack(items[i], add));
+                remaining -= add;
+            } else {
+                int space = maxStack - targetSlot.getCount();
+                int add = Math.min(remaining, Math.max(0, space));
+                targetSlot.increment(add);
+                remaining -= add;
+            }
+            if (remaining > 0 && world != null) {
+                while (remaining > 0) {
+                    int drop = Math.min(remaining, maxStack);
+                    net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                            new ItemStack(items[i], drop));
+                    remaining -= drop;
+                }
+            }
+        }
+    }
+
+    private ItemStack getOutputSlot(int index) {
+        if (index == 0) return primaryOutput;
+        if (index == 1) return secondaryOutput1;
+        if (index == 2) return secondaryOutput2;
+        return ItemStack.EMPTY;
+    }
+
+    private void setOutputSlot(int index, ItemStack stack) {
+        if (index == 0) primaryOutput = stack;
+        else if (index == 1) secondaryOutput1 = stack;
+        else if (index == 2) secondaryOutput2 = stack;
+    }
+
+    private void restoreInput(String inputId, int count) {
+        if (count <= 0) return;
+        Item inputItem = inputId == null ? null : Registries.ITEM.get(Identifier.tryParse(inputId));
+        if (inputItem == null || inputItem == net.minecraft.item.Items.AIR) return;
+        if (input.isEmpty()) {
+            input = new ItemStack(inputItem, count);
+        } else if (input.isOf(inputItem) && input.getCount() + count <= input.getMaxCount()) {
+            input.increment(count);
+        } else if (world != null) {
+            net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    new ItemStack(inputItem, count));
+        }
+    }
+
+    private boolean canAcceptRecipeOutput(String inputId) {
+        Identifier id = Identifier.tryParse(inputId);
+        if (id == null) return false;
+        MultiOutputRecipe recipe = recipes.find(inputId);
+        if (recipe == null) return false;
+
+        // Check all outputs can fit
+        for (int i = 0; i < recipe.outputs().size(); i++) {
+            MachineOutput output = recipe.outputs().get(i);
+            Item item = Registries.ITEM.get(Identifier.tryParse(output.itemId()));
+            if (item == null || item == net.minecraft.item.Items.AIR) return false;
+
+            ItemStack targetSlot = getOutputSlot(i);
+            if (!targetSlot.isEmpty() && (!targetSlot.isOf(item)
+                    || targetSlot.getCount() + output.count() > targetSlot.getMaxCount())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public MultiOutputMachineNode machine() { return machine; }
+    public PropertyDelegate properties() { return properties; }
+
+    public void dropInventory() {
+        if (world == null || world.isClient) return;
+        if (machine.active()) {
+            MultiOutputRecipe recipe = recipes.find(machine.activeInput());
+            if (recipe != null) {
+                Item item = Registries.ITEM.get(new Identifier(machine.activeInput()));
+                net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(),
+                        new ItemStack(item, recipe.inputCount()));
+            }
+            machine.restoreProgress(null, 0);
+        }
+        net.minecraft.util.ItemScatterer.spawn(world, pos, this);
+        clear();
+    }
+
+    @Override public EnergyNode energyNode() { return machine; }
+    @Override public EnergyNetwork.Role energyRole() { return EnergyNetwork.Role.CONSUMER; }
+    @Override public boolean canEmitTo(Direction side) { return false; }
+
+    // Inventory implementation
+    @Override public int[] getAvailableSlots(Direction side) {
+        if (side == null) return NO_SLOTS;
+        return SidedAccessPolicy1201.isBottom(side.ordinal()) ? OUTPUT_SLOTS : INPUT_OUTPUT_SLOTS;
+    }
+
+    @Override public boolean canInsert(int slot, ItemStack stack, Direction side) {
+        return side != null && SidedAccessPolicy1201.canInsert(side.ordinal(), slot) && isValid(INPUT_SLOT, stack);
+    }
+
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
+        return side != null && (slot == PRIMARY_OUTPUT || slot == SECONDARY_OUTPUT_1 || slot == SECONDARY_OUTPUT_2);
+    }
+
+    @Override public int size() { return SIZE; }
+    @Override public boolean isEmpty() {
+        if (!input.isEmpty() || !primaryOutput.isEmpty()
+                || !secondaryOutput1.isEmpty() || !secondaryOutput2.isEmpty() || !dischargeSlot.isEmpty()) return false;
+        for (ItemStack upgrade : upgrades) if (!upgrade.isEmpty()) return false;
+        return true;
+    }
+
+    @Override public ItemStack getStack(int slot) {
+        if (slot == INPUT_SLOT) return input;
+        if (slot == PRIMARY_OUTPUT) return primaryOutput;
+        if (slot == SECONDARY_OUTPUT_1) return secondaryOutput1;
+        if (slot == SECONDARY_OUTPUT_2) return secondaryOutput2;
+        if (slot == DISCHARGE_SLOT) return dischargeSlot;
+        int index = slot - UPGRADE_SLOT_START;
+        return index >= 0 && index < UPGRADE_SLOTS ? upgrades[index] : ItemStack.EMPTY;
+    }
+
+    @Override public ItemStack removeStack(int slot, int amount) {
+        if (slot < 0 || slot >= SIZE || amount <= 0) return ItemStack.EMPTY;
+        ItemStack current = getStack(slot);
+        if (current.isEmpty()) return ItemStack.EMPTY;
+        ItemStack removed = current.split(amount);
+        if (current.isEmpty()) setStack(slot, ItemStack.EMPTY);
+        else markDirty();
+        return removed;
+    }
+
+    @Override public ItemStack removeStack(int slot) {
+        if (slot < 0 || slot >= SIZE) return ItemStack.EMPTY;
+        ItemStack removed = getStack(slot).copy();
+        setStack(slot, ItemStack.EMPTY);
+        return removed;
+    }
+
+    @Override public void setStack(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SIZE) return;
+        if (slot == INPUT_SLOT) input = stack;
+        else if (slot == PRIMARY_OUTPUT) primaryOutput = stack;
+        else if (slot == SECONDARY_OUTPUT_1) secondaryOutput1 = stack;
+        else if (slot == SECONDARY_OUTPUT_2) secondaryOutput2 = stack;
+        else if (slot == DISCHARGE_SLOT) dischargeSlot = stack;
+        else upgrades[slot - UPGRADE_SLOT_START] = stack;
+        if (!stack.isEmpty() && stack.getCount() > getMaxCountPerStack()) stack.setCount(getMaxCountPerStack());
+        markDirty();
+    }
+
+    @Override public boolean canPlayerUse(net.minecraft.entity.player.PlayerEntity player) {
+        return world != null && world.getBlockEntity(pos) == this
+                && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+
+    @Override public boolean isValid(int slot, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (slot == INPUT_SLOT) {
+            return recipes.find(Registries.ITEM.getId(stack.getItem()).toString()) != null;
+        }
+        if (slot == DISCHARGE_SLOT) {
+            return com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack);
+        }
+        if (slot >= UPGRADE_SLOT_START && slot < UPGRADE_SLOT_START + UPGRADE_SLOTS) {
+            return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
+        }
+        return false;
+    }
+
+    @Override public void clear() {
+        input = ItemStack.EMPTY;
+        primaryOutput = ItemStack.EMPTY;
+        secondaryOutput1 = ItemStack.EMPTY;
+        secondaryOutput2 = ItemStack.EMPTY;
+        dischargeSlot = ItemStack.EMPTY;
+        for (int i = 0; i < UPGRADE_SLOTS; i++) upgrades[i] = ItemStack.EMPTY;
+        markDirty();
+    }
+
+    @Override public int getMaxCountPerStack() { return 64; }
+
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        nbt.putString("machine", machineId);
+        nbt.putLong("energy", machine.storedEnergy());
+        nbt.putInt("heat", heat);
+        NbtCompound waterNbt = new NbtCompound();
+        waterTank.writeNbt(waterNbt);
+        nbt.put("waterTank", waterNbt);
+        if (machine.active()) {
+            nbt.putString("activeInput", machine.activeInput());
+            nbt.putInt("progress", machine.progress());
+        }
+        if (!input.isEmpty()) nbt.put("input", input.writeNbt(new NbtCompound()));
+        if (!primaryOutput.isEmpty()) nbt.put("primary", primaryOutput.writeNbt(new NbtCompound()));
+        if (!secondaryOutput1.isEmpty()) nbt.put("secondary1", secondaryOutput1.writeNbt(new NbtCompound()));
+        if (!secondaryOutput2.isEmpty()) nbt.put("secondary2", secondaryOutput2.writeNbt(new NbtCompound()));
+        if (!dischargeSlot.isEmpty()) nbt.put("discharge", dischargeSlot.writeNbt(new NbtCompound()));
+        NbtList upgradeList = new NbtList();
+        for (ItemStack upgrade : upgrades) {
+            upgradeList.add(upgrade.isEmpty() ? new NbtCompound() : upgrade.writeNbt(new NbtCompound()));
+        }
+        nbt.put("upgrades", upgradeList);
+    }
+
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        input = nbt.contains("input") ? ItemStack.fromNbt(nbt.getCompound("input")) : ItemStack.EMPTY;
+        primaryOutput = nbt.contains("primary") ? ItemStack.fromNbt(nbt.getCompound("primary")) : ItemStack.EMPTY;
+        secondaryOutput1 = nbt.contains("secondary1") ? ItemStack.fromNbt(nbt.getCompound("secondary1")) : ItemStack.EMPTY;
+        secondaryOutput2 = nbt.contains("secondary2") ? ItemStack.fromNbt(nbt.getCompound("secondary2")) : ItemStack.EMPTY;
+        dischargeSlot = nbt.contains("discharge") ? ItemStack.fromNbt(nbt.getCompound("discharge")) : ItemStack.EMPTY;
+        NbtList upgradeList = nbt.getList("upgrades", 10);
+        for (int i = 0; i < UPGRADE_SLOTS; i++) {
+            upgrades[i] = i < upgradeList.size() && !upgradeList.getCompound(i).isEmpty()
+                    ? ItemStack.fromNbt(upgradeList.getCompound(i)) : ItemStack.EMPTY;
+        }
+        applyUpgrades();
+        machine.restoreEnergy(nbt.getLong("energy"));
+        heat = Math.max(0, Math.min(5000, nbt.getInt("heat")));
+        if (nbt.contains("waterTank")) {
+            waterTank.readNbt(nbt.getCompound("waterTank"));
+            waterTank.amount = Math.max(0, Math.min(
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET * 8, waterTank.amount));
+        }
+        String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
+        try {
+            machine.restoreProgress(activeInput, nbt.getInt("progress"));
+        } catch (IllegalArgumentException ignored) {
+            machine.restoreProgress(null, 0);
+        }
+    }
+}

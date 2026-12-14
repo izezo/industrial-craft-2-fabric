@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "III",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:tin_ingot"
+    }
+  },
+  "result": {
+    "item": "ic2port:tin_block",
+    "count": 1
+  }
+}

@@ -1,0 +1,750 @@
+{
+  "machines.macerator_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/macerator_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.compressor_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/compressor_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.extractor_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/extractor_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electro_furnace_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electro_furnace/electro_furnace_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electro_furnace_start": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electro_furnace/electro_furnace_start",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electro_furnace_stop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electro_furnace/electro_furnace_stop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.induction_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/induction_furnace/induction_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.recycler_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/recycler_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.canner_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/canner_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electrolyzer_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electrolyzer_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.iron_furnace_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/iron_furnace_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.machine_overload": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/machine_overload",
+        "stream": false
+      }
+    ]
+  },
+  "machines.interrupt_one": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/interrupt_one",
+        "stream": false
+      }
+    ]
+  },
+  "machines.miner_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/miner_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.pump_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/pump_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.tele_use": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/teleporter/tele_use",
+        "stream": false
+      }
+    ]
+  },
+  "generators.generator_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/generator_loop",
+        "stream": false
+      }
+    ]
+  },
+  "generators.geothermal_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/geothermal_loop",
+        "stream": false
+      }
+    ]
+  },
+  "generators.mass_fab_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/mass_fabricator/mass_fab_loop",
+        "stream": false
+      }
+    ]
+  },
+  "generators.mass_fab_scrap": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/mass_fabricator/mass_fab_scrap_solo",
+        "stream": false
+      }
+    ]
+  },
+  "generators.geiger_low": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/geiger_low_eu",
+        "stream": false
+      }
+    ]
+  },
+  "generators.geiger_med": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/geiger_med_eu",
+        "stream": false
+      }
+    ]
+  },
+  "generators.geiger_high": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/geiger_high_eu",
+        "stream": false
+      }
+    ]
+  },
+  "generators.nuclear_reactor_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/nuclear_reactor_loop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.wrench": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/wrench",
+        "stream": false
+      }
+    ]
+  },
+  "tools.treetap": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/treetap",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser_explosive": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_explosive",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser_long_range": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_long_range",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser_low_focus": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_low_focus",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser_scatter": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_scatter",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nano_saber_idle": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_idle",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nano_saber_powerup": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_powerup",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nano_saber_swing": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_swing1",
+        "stream": false
+      },
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_swing2",
+        "stream": false
+      },
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_swing3",
+        "stream": false
+      }
+    ]
+  },
+  "tools.chainsaw_use": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/chainsaw/chainsaw_use_one",
+        "stream": false
+      },
+      {
+        "name": "ic2port:tools/chainsaw/chainsaw_use_two",
+        "stream": false
+      }
+    ]
+  },
+  "tools.drill_use": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/drill/drill_use_loop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.drill_hard": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/drill/drill_hard",
+        "stream": false
+      }
+    ]
+  },
+  "tools.drill_soft": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/drill/drill_soft",
+        "stream": false
+      }
+    ]
+  },
+  "tools.jetpack_fire": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/jetpack/jetpack_fire",
+        "stream": false
+      }
+    ]
+  },
+  "tools.jetpack_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/jetpack/jetpack_loop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.od_scanner": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/od_scanner",
+        "stream": false
+      }
+    ]
+  },
+  "tools.painter": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/painter",
+        "stream": false
+      }
+    ]
+  },
+  "tools.battery_use": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/battery_use",
+        "stream": false
+      }
+    ]
+  },
+  "tools.insulation_cutters": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/insulation_cutters",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nuke_explosion": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nuke_explosion",
+        "stream": false
+      }
+    ]
+  },
+  "player.electroshock": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/interrupt_one",
+        "stream": false
+      }
+    ]
+  },
+  "generators.mass_fabricator.mass_fab_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/mass_fabricator/mass_fab_loop",
+        "stream": false
+      }
+    ]
+  },
+  "generators.mass_fabricator.mass_fab_scrap_solo": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/mass_fabricator/mass_fab_scrap_solo",
+        "stream": false
+      }
+    ]
+  },
+  "generators.nuclear_reactor.geiger_high_eu": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/geiger_high_eu",
+        "stream": false
+      }
+    ]
+  },
+  "generators.nuclear_reactor.geiger_low_eu": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/geiger_low_eu",
+        "stream": false
+      }
+    ]
+  },
+  "generators.nuclear_reactor.geiger_med_eu": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/geiger_med_eu",
+        "stream": false
+      }
+    ]
+  },
+  "generators.nuclear_reactor.nuclear_reactor_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/nuclear_reactor/nuclear_reactor_loop",
+        "stream": false
+      }
+    ]
+  },
+  "generators.watermill_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/watermill_loop",
+        "stream": false
+      }
+    ]
+  },
+  "generators.wind_gen_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:generators/wind_gen_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.canner_reverse_op": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/canner_reverse_op",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electro_furnace.electro_furnace_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electro_furnace/electro_furnace_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electro_furnace.electro_furnace_start": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electro_furnace/electro_furnace_start",
+        "stream": false
+      }
+    ]
+  },
+  "machines.electro_furnace.electro_furnace_stop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/electro_furnace/electro_furnace_stop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.forcefield_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/forcefield_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.induction_furnace.induction_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/induction_furnace/induction_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.induction_furnace.induction_start": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/induction_furnace/induction_start",
+        "stream": false
+      }
+    ]
+  },
+  "machines.induction_furnace.induction_stop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/induction_furnace/induction_stop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.magnetizer_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/magnetizer_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.teleporter.tele_charged_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/teleporter/tele_charged_loop",
+        "stream": false
+      }
+    ]
+  },
+  "machines.teleporter.tele_use": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/teleporter/tele_use",
+        "stream": false
+      }
+    ]
+  },
+  "machines.o_mat": {
+    "sounds": [
+      {
+        "name": "ic2port:machines/o_mat",
+        "stream": false
+      }
+    ]
+  },
+  "terraformers.terraformer_genericloop": {
+    "sounds": [
+      {
+        "name": "ic2port:terraformers/terraformer_genericloop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.chainsaw.chainsaw_idle": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/chainsaw/chainsaw_idle",
+        "stream": false
+      }
+    ]
+  },
+  "tools.chainsaw.chainsaw_stop": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/chainsaw/chainsaw_stop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.chainsaw.chainsaw_use_one": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/chainsaw/chainsaw_use_one",
+        "stream": false
+      }
+    ]
+  },
+  "tools.chainsaw.chainsaw_use_two": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/chainsaw/chainsaw_use_two",
+        "stream": false
+      }
+    ]
+  },
+  "tools.crowbar": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/crowbar",
+        "stream": false
+      }
+    ]
+  },
+  "tools.drill.drill_hard": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/drill/drill_hard",
+        "stream": false
+      }
+    ]
+  },
+  "tools.drill.drill_soft": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/drill/drill_soft",
+        "stream": false
+      }
+    ]
+  },
+  "tools.drill.drill_use_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/drill/drill_use_loop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.jetpack.jetpack_fire": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/jetpack/jetpack_fire",
+        "stream": false
+      }
+    ]
+  },
+  "tools.jetpack.jetpack_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/jetpack/jetpack_loop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser.mining_laser": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser.mining_laser_explosive": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_explosive",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser.mining_laser_long_range": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_long_range",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser.mining_laser_low_focus": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_low_focus",
+        "stream": false
+      }
+    ]
+  },
+  "tools.mining_laser.mining_laser_scatter": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/mining_laser/mining_laser_scatter",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nanosabre.nanosabre_idle": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_idle",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nanosabre.nanosabre_powerup": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_powerup",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nanosabre.nanosabre_swing1": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_swing1",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nanosabre.nanosabre_swing2": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_swing2",
+        "stream": false
+      }
+    ]
+  },
+  "tools.nanosabre.nanosabre_swing3": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/nanosabre/nanosabre_swing3",
+        "stream": false
+      }
+    ]
+  },
+  "tools.quantum_suit.helmet_loop": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/quantum_suit/helmet_loop",
+        "stream": false
+      }
+    ]
+  },
+  "tools.quantum_suit.quantumsuit_boots": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/quantum_suit/quantumsuit_boots",
+        "stream": false
+      }
+    ]
+  },
+  "tools.rubber_trampoline": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/rubber_trampoline",
+        "stream": false
+      }
+    ]
+  },
+  "tools.dynamiteomote": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/dynamiteomote",
+        "stream": false
+      }
+    ]
+  },
+  "tools.eat": {
+    "sounds": [
+      {
+        "name": "ic2port:tools/eat",
+        "stream": false
+      }
+    ]
+  }
+}

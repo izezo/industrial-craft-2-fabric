@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/resource/miner_leftright",
+    "down": "ic2port:block/ic2/machine/resource/miner_bottom",
+    "up": "ic2port:block/ic2/machine/resource/miner_top",
+    "north": "ic2port:block/ic2/machine/resource/miner_front",
+    "east": "ic2port:block/ic2/machine/resource/miner_leftright",
+    "south": "ic2port:block/ic2/machine/resource/miner_back",
+    "west": "ic2port:block/ic2/machine/resource/miner_leftright"
+  }
+}

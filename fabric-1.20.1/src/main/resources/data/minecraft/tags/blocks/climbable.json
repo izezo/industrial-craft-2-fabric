@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:scaffold_wood",
+    "ic2port:scaffold_iron",
+    "ic2port:scaffold_reinforced_wood",
+    "ic2port:scaffold_reinforced_iron"
+  ]
+}

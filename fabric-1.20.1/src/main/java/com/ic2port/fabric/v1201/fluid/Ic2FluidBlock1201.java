@@ -1,0 +1,107 @@
+package com.ic2port.fabric.v1201.fluid;
+
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.FluidBlock;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.fluid.FlowableFluid;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+/** Custom IC2 fluid world block with distinct physical/status effects for all IC2 fluids. */
+public final class Ic2FluidBlock1201 extends FluidBlock {
+    private final String fluidId;
+
+    public Ic2FluidBlock1201(String fluidId, FlowableFluid fluid, Settings settings) {
+        super(fluid, settings);
+        this.fluidId = fluidId;
+    }
+
+    @Override
+    public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+        super.onEntityCollision(state, world, pos, entity);
+        if (world.isClient) return;
+        switch (fluidId) {
+            case "pahoehoe_lava" -> {
+                entity.slowMovement(state, new Vec3d(0.5, 0.5, 0.5));
+                entity.setOnFireFor(5);
+                entity.damage(world.getDamageSources().lava(), 4.0f);
+            }
+            case "hot_coolant" -> {
+                entity.setOnFireFor(3);
+                if (world.getTime() % 10 == 0) entity.damage(world.getDamageSources().inFire(), 2.0f);
+            }
+            case "superheated_steam" -> {
+                if (world.getTime() % 10 == 0) entity.damage(world.getDamageSources().inFire(), 3.0f);
+            }
+            case "steam" -> {
+                if (world.getTime() % 15 == 0) entity.damage(world.getDamageSources().inFire(), 1.5f);
+            }
+            case "hot_water" -> {
+                entity.extinguish();
+                if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 60, 0, true, false));
+                }
+            }
+            case "coolant", "distilled_water" -> {
+                entity.extinguish();
+                if ("coolant".equals(fluidId) && entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, true, false));
+                }
+            }
+            case "construction_foam" -> entity.slowMovement(state, new Vec3d(0.25, 0.25, 0.25));
+            case "creosote", "biomass" -> {
+                entity.slowMovement(state, new Vec3d(0.6, 0.6, 0.6));
+                if ("creosote".equals(fluidId) && entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, true, false));
+                }
+            }
+            case "biogas" -> {
+                if (entity instanceof LivingEntity living && !RadiationStatusEffect1201.hasHazmatProtection(living)
+                        && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 80, 0, true, false));
+                }
+            }
+            case "weed_ex" -> {
+                if (entity instanceof LivingEntity living && !RadiationStatusEffect1201.hasHazmatProtection(living)
+                        && world.getTime() % 20 == 0) {
+                    living.damage(world.getDamageSources().magic(), 2.0f);
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 60, 0, true, false));
+                }
+            }
+            case "uu_matter" -> {
+                if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 60, 0, true, false));
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 100, 0, true, false));
+                }
+            }
+            case "milk" -> {
+                entity.extinguish();
+                if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.clearStatusEffects();
+                }
+            }
+            case "heavy_water" -> {
+                entity.slowMovement(state, new Vec3d(0.75, 0.75, 0.75));
+                if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 60, 0, true, false));
+                }
+            }
+            case "oxygen" -> {
+                if (entity instanceof LivingEntity living) {
+                    living.setAir(Math.min(living.getMaxAir(), living.getAir() + 4));
+                }
+            }
+            case "hydrogen" -> {
+                if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    living.addStatusEffect(new StatusEffectInstance(StatusEffects.LEVITATION, 20, 0, true, false));
+                }
+            }
+            default -> { }
+        }
+    }
+}

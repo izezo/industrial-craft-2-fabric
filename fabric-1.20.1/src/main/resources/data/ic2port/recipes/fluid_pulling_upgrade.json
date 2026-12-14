@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "PIP",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "P": {
+      "item": "ic2port:pulling_upgrade"
+    },
+    "I": {
+      "item": "ic2port:electronic_circuit"
+    }
+  },
+  "result": {
+    "item": "ic2port:fluid_pulling_upgrade",
+    "count": 1
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "IMI",
+    "ICI"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "tag": "c:chests/wooden"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:item_buffer",
+    "count": 1
+  }
+}

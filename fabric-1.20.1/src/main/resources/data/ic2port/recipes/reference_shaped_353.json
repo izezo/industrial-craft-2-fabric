@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "ic2port:small_lead_dust"
+    }
+  },
+  "result": {
+    "item": "ic2port:lead_dust",
+    "count": 1
+  }
+}

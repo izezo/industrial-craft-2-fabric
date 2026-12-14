@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IHI",
+    "ICI",
+    "III"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:generator"
+    },
+    "H": {
+      "item": "ic2port:heat_conductor"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:stirling_generator",
+    "count": 1
+  }
+}

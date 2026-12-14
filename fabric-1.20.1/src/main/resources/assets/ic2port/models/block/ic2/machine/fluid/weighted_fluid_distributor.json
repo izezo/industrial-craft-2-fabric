@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_out",
+    "down": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_out",
+    "up": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_out",
+    "north": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_in",
+    "east": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_out",
+    "south": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_out",
+    "west": "ic2port:block/ic2/machine/fluid/weighted_fluid_distributor_out"
+  }
+}

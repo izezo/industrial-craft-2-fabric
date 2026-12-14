@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PGP",
+    "CBC",
+    "ccc"
+  ],
+  "key": {
+    "B": {
+      "item": "ic2port:advanced_battery"
+    },
+    "c": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "P": {
+      "item": "ic2port:casing_gold"
+    }
+  },
+  "result": {
+    "item": "ic2port:od_scanner",
+    "count": 1
+  }
+}

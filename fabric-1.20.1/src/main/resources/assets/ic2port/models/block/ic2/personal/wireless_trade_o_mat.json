@@ -1,0 +1,7 @@
+{
+  "parent": "ic2port:block/ic2/personal/trade_o_mat",
+  "textures": {
+    "east": "ic2port:block/ic2/personal/wireless_trade_o_mat_side",
+    "west": "ic2port:block/ic2/personal/wireless_trade_o_mat_side"
+  }
+}

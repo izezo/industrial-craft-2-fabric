@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:iridium_drill"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_idrill.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_idrill.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_ddrill",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:iridium_drill"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

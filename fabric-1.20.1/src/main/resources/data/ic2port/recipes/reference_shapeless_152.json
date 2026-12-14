@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:uranium_235"
+    }
+  ],
+  "result": {
+    "item": "ic2port:small_uranium_235",
+    "count": 9
+  }
+}

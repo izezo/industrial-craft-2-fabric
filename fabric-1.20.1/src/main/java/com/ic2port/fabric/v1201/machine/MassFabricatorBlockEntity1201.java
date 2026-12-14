@@ -1,0 +1,176 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.block.BlockState;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+
+/** Fluid UU-Matter generator: converts EU (+ scrap amplifier) into liquid ic2port:uu_matter. */
+public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntity1201 {
+    public static final int SCRAP_SLOT = 0, OUTPUT_SLOT = 1, CELL_INPUT_SLOT = 2;
+    public static final int UPGRADE_START = 3, UPGRADE_SLOTS = 4, SIZE = 7;
+    private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L;
+    private final SingleFluidStorage uuTank = SingleFluidStorage.withFixedCapacity(
+            FluidConstants.BUCKET * 8, this::markDirty);
+    private long invested;
+    private long amplifierRemaining;
+    private boolean redstoneInverter;
+
+    public MassFabricatorBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.MASS_FABRICATOR_ENTITY, pos, state, VoltageTier.EV, 1_000_000);
+    }
+
+    public SingleFluidStorage uuTank() { return uuTank; }
+    public Storage<FluidVariant> uuStorage() { return FilteringStorage.extractOnlyOf(uuTank); }
+    @Override protected int extraMetric() { return (int) Math.min(Integer.MAX_VALUE, amplifierRemaining); }
+    @Override protected int machineKind() { return 0; }
+
+    @Override protected boolean processTick() {
+        applyUpgrades();
+        fillCellFromTank();
+        if (world != null && redstoneInverter != world.isReceivingRedstonePower(pos)) return false;
+        Fluid uuFluid = Registries.FLUID.get(new Identifier("ic2port:uu_matter"));
+        if (uuFluid == Fluids.EMPTY || uuTank.getAmount() + DROPLETS_PER_MB > uuTank.getCapacity()) return false;
+        if (energy.buffer().stored() <= 0) return false;
+        if (amplifierRemaining == 0 && isValid(SCRAP_SLOT, inventory[SCRAP_SLOT])) {
+            String id = Registries.ITEM.getId(inventory[SCRAP_SLOT].getItem()).getPath();
+            amplifierRemaining = "scrap_box".equals(id) ? 45_000 : 5_000;
+            inventory[SCRAP_SLOT].decrement(1);
+        }
+        long bucketCost = Math.max(1000L, Ic2Config1201.get().uuEnergyCost());
+        long costPerMb = Math.max(1L, bucketCost / 1000L);
+        long multiplier = amplifierRemaining > 0 ? 6 : 1;
+        long amount = Math.min(energy.packetLimit(), energy.buffer().stored());
+        if (amplifierRemaining > 0) amount = Math.min(amount, amplifierRemaining);
+        long spent = energy.buffer().extract(amount);
+        invested += spent * multiplier;
+        if (amplifierRemaining > 0) amplifierRemaining = Math.max(0, amplifierRemaining - spent);
+        if (invested >= costPerMb) {
+            long mb = invested / costPerMb;
+            FluidVariant variant = FluidVariant.of(uuFluid);
+            try (Transaction tx = Transaction.openOuter()) {
+                long inserted = uuTank.insert(variant, mb * DROPLETS_PER_MB, tx);
+                long insertedMb = inserted / DROPLETS_PER_MB;
+                if (insertedMb > 0) {
+                    tx.commit();
+                    invested -= insertedMb * costPerMb;
+                    if (world instanceof net.minecraft.server.world.ServerWorld sw) {
+                        com.ic2port.fabric.v1201.Ic2Advancements1201.grantNearby(sw, pos, 16.0, "acquire_matter");
+                    }
+                }
+            }
+        }
+        fillCellFromTank();
+        progress = computeDisplayProgress(costPerMb);
+        return spent > 0;
+    }
+
+    private int computeDisplayProgress(long costPerMb) {
+        long cycleCost = Math.max(1L, 100L * costPerMb);
+        long storedMbCycle = (uuTank.getAmount() / DROPLETS_PER_MB) % 100L;
+        long accumulated = storedMbCycle * costPerMb + invested;
+        return (int) Math.min(10_000L, (accumulated * 10_000L) / cycleCost);
+    }
+
+    private void fillCellFromTank() {
+        ItemStack cellIn = inventory[CELL_INPUT_SLOT];
+        if (cellIn.isEmpty()) return;
+        boolean isEmptyCell = cellIn.isOf(ModItems1201.byId("empty_cell"));
+        boolean isBlankUniversal = !isEmptyCell && cellIn.isOf(ModItems1201.byId("universal_fluid_cell"))
+                && FluidCellItem1201.fluid(cellIn).isBlank();
+        if (!isEmptyCell && !isBlankUniversal) return;
+        if (uuTank.isResourceBlank() || uuTank.getAmount() < FluidConstants.BUCKET) return;
+        FluidVariant res = uuTank.getResource();
+        ItemStack filled;
+        if (isBlankUniversal) {
+            filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
+            FluidCellItem1201.setFluid(filled, res);
+        } else {
+            filled = FluidCellItem1201.filledCell(res);
+        }
+        ItemStack out = inventory[OUTPUT_SLOT];
+        if (!out.isEmpty() && (!ItemStack.canCombine(out, filled) || out.getCount() >= out.getMaxCount())) return;
+        try (Transaction tx = Transaction.openOuter()) {
+            if (uuTank.extract(res, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                tx.commit();
+                cellIn.decrement(1);
+                if (cellIn.isEmpty()) inventory[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                if (out.isEmpty()) inventory[OUTPUT_SLOT] = filled;
+                else out.increment(1);
+            }
+        }
+    }
+
+    private void applyUpgrades() {
+        int transformers = 0;
+        int storage = 0;
+        boolean inverter = false;
+        for (int slot = UPGRADE_START; slot < SIZE; slot++) {
+            ItemStack stack = inventory[slot];
+            if (stack.isEmpty()) continue;
+            var spec = com.ic2port.core.machine.UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath());
+            if (spec == null) continue;
+            int count = stack.getCount();
+            if (spec.type() == com.ic2port.core.machine.UpgradeCatalog.Type.TRANSFORMER) transformers += count;
+            else if (spec.type() == com.ic2port.core.machine.UpgradeCatalog.Type.ENERGY_STORAGE) storage += count;
+            else if (spec.type() == com.ic2port.core.machine.UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
+        }
+        energy.setTierBonus(Math.min(4, transformers));
+        energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
+        redstoneInverter = inverter;
+    }
+
+    @Override protected int duration() { return 10_000; }
+    @Override protected int matterStored() { return (int) (uuTank.getAmount() / DROPLETS_PER_MB); }
+    @Override protected int outputSlot() { return OUTPUT_SLOT; }
+    @Override protected String[] inventoryKeys() {
+        return new String[]{"scrap", "output", "cellInput", "up0", "up1", "up2", "up3"};
+    }
+    @Override public boolean isValid(int slot, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (slot >= UPGRADE_START && slot < SIZE) {
+            return com.ic2port.core.machine.UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
+        }
+        if (slot == CELL_INPUT_SLOT) {
+            return stack.isOf(ModItems1201.byId("empty_cell"))
+                    || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank());
+        }
+        if (slot != SCRAP_SLOT) return false;
+        String id = Registries.ITEM.getId(stack.getItem()).getPath();
+        return id.equals("scrap") || id.equals("scrap_box");
+    }
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        nbt.putLong("invested", invested);
+        nbt.putLong("amplifier", amplifierRemaining);
+        NbtCompound tNbt = new NbtCompound();
+        uuTank.writeNbt(tNbt);
+        nbt.put("uuTank", tNbt);
+    }
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        applyUpgrades();
+        energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), nbt.getLong("energy"))));
+        invested = Math.max(0, nbt.getLong("invested"));
+        amplifierRemaining = Math.max(0, Math.min(45_000, nbt.getLong("amplifier")));
+        if (nbt.contains("uuTank")) uuTank.readNbt(nbt.getCompound("uuTank"));
+        long bucketCost = Math.max(1000L, Ic2Config1201.get().uuEnergyCost());
+        long costPerMb = Math.max(1L, bucketCost / 1000L);
+        progress = computeDisplayProgress(costPerMb);
+    }
+}

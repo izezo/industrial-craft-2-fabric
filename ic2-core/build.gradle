@@ -1,0 +1,52 @@
+// Tests in this clean-room foundation are dependency-free executable smoke tests.
+tasks.register('smokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.energy.EnergyBufferTest'
+}
+
+tasks.register('recipeSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.recipe.RecipeMachineTest'
+}
+
+tasks.register('networkSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.energy.EnergyNetworkTest'
+}
+
+tasks.register('lossSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.energy.EnergyLossTest'
+}
+
+tasks.register('fuelSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.fuel.FuelBookTest'
+}
+
+tasks.register('systemsSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.systems.SystemsSmokeTest'
+}
+
+tasks.register('catalogSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.catalog.CatalogTest'
+}
+
+tasks.register('reactorSmokeTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.core.catalog.ReactorTest'
+}
+
+tasks.named('check') {
+    dependsOn 'smokeTest', 'recipeSmokeTest', 'networkSmokeTest', 'lossSmokeTest', 'fuelSmokeTest', 'systemsSmokeTest', 'catalogSmokeTest', 'reactorSmokeTest'
+}

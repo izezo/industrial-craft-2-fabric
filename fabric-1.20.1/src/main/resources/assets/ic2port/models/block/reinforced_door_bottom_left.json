@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/door_bottom_left",
+  "textures": {
+    "bottom": "ic2port:block/ic2/reinforced_door_bottom",
+    "top": "ic2port:block/ic2/reinforced_door_top"
+  }
+}

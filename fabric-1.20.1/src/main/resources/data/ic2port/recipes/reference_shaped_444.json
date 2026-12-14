@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RRR",
+    "AAA",
+    "RRR"
+  ],
+  "key": {
+    "R": {
+      "tag": "c:plates/dense_iron"
+    },
+    "A": {
+      "item": "ic2port:plutonium"
+    }
+  },
+  "result": {
+    "item": "ic2port:radioisotope_heat_generator_pellet",
+    "count": 1
+  }
+}

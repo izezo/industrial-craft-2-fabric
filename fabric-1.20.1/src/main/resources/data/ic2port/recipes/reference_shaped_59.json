@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LCL",
+    "LML",
+    "LAL"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:wrench"
+    },
+    "A": {
+      "item": "ic2port:advanced_machine"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "L": {
+      "item": "ic2port:lapotron_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:upgrade_kit_mfsu",
+    "count": 1
+  }
+}

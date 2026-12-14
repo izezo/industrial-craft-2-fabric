@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/personal/trading_terminal_leftrightback",
+    "down": "ic2port:block/ic2/personal/trading_terminal_bottom",
+    "up": "ic2port:block/ic2/personal/trading_terminal_top",
+    "north": "ic2port:block/ic2/personal/trading_terminal_front",
+    "east": "ic2port:block/ic2/personal/trading_terminal_leftrightback",
+    "south": "ic2port:block/ic2/personal/trading_terminal_leftrightback",
+    "west": "ic2port:block/ic2/personal/trading_terminal_leftrightback"
+  }
+}

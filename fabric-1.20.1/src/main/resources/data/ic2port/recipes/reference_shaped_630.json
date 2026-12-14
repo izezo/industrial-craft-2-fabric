@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RRR",
+    "CIC",
+    "RRR"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:plates/dense_copper"
+    },
+    "R": {
+      "item": "ic2port:thick_neutron_reflector"
+    },
+    "I": {
+      "item": "ic2port:iridium_plate"
+    }
+  },
+  "result": {
+    "item": "ic2port:iridium_reflector",
+    "count": 1
+  }
+}

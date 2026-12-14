@@ -1,0 +1,20 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "CcC",
+    "C C",
+    "C C"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:carbon_plate"
+    },
+    "c": {
+      "item": "ic2port:energy_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:nano_leggings",
+    "count": 1
+  }
+}

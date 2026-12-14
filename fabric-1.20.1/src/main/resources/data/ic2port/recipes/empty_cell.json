@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "T T",
+    " T "
+  ],
+  "key": {
+    "T": {
+      "item": "ic2port:plate_tin"
+    }
+  },
+  "result": {
+    "item": "ic2port:empty_cell",
+    "count": 4
+  }
+}

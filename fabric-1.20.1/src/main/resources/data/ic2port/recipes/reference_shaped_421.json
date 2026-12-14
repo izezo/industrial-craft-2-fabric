@@ -1,0 +1,26 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "GA ",
+    "GA ",
+    "CcC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:carbon_plate"
+    },
+    "c": {
+      "item": "ic2port:energy_crystal"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "A": {
+      "item": "ic2port:advanced_alloy"
+    }
+  },
+  "result": {
+    "item": "ic2port:nano_saber",
+    "count": 1
+  }
+}

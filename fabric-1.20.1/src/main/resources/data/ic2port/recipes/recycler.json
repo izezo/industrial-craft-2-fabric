@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "IPI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_iron"
+    },
+    "C": {
+      "item": "ic2port:electronic_circuit"
+    },
+    "P": {
+      "item": "ic2port:plate_bronze"
+    }
+  },
+  "result": {
+    "item": "ic2port:recycler",
+    "count": 1
+  }
+}

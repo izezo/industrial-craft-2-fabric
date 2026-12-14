@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    " A ",
+    "R R"
+  ],
+  "key": {
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "A": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "ic2port:tfbp_base",
+    "count": 1
+  }
+}

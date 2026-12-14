@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " II",
+    "III",
+    "BI "
+  ],
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "B": {
+      "item": "ic2port:power_unit"
+    }
+  },
+  "result": {
+    "item": "ic2port:chainsaw",
+    "count": 1
+  }
+}

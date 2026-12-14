@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:tfbp_cultivation"
+    },
+    "title": {
+      "translate": "advancement.ic2port.terraform_end_cultivation.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.terraform_end_cultivation.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_terraformer",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,130 @@
+package com.ic2port.core.reactor;
+
+/**
+ * Deterministic reactor state machine; adapters provide structure and block
+ * updates.
+ *
+ * <p>When a {@link ReactorLayout} is supplied, the layout's fuel rods, vents and
+ * plating drive heat and output. Without one, the fixed {@link ReactorSpec}
+ * values are used, which keeps the simple contract testable.</p>
+ */
+public final class ReactorState {
+    private final ReactorSpec spec;
+    private final ReactorLayout layout;
+    private long heat;
+    private int fuelRemaining;
+    private boolean melted;
+    private boolean fluidMode;
+    private long lastFluidHeat;
+
+    public ReactorState(ReactorSpec spec) {
+        this(spec, null);
+    }
+
+    public ReactorState(ReactorSpec spec, ReactorLayout layout) {
+        if (spec == null) throw new NullPointerException("spec is required");
+        this.spec = spec;
+        this.layout = layout;
+    }
+
+    public ReactorSpec spec() { return spec; }
+    public ReactorLayout layout() { return layout; }
+    public long heat() { return heat; }
+    public int fuelRemaining() { return fuelRemaining; }
+    public boolean melted() { return melted; }
+    public boolean fluidMode() { return fluidMode; }
+    public void setFluidMode(boolean fluidMode) { this.fluidMode = fluidMode; }
+    public long lastFluidHeat() { return lastFluidHeat; }
+    public boolean active() { return !melted && (fuelRemaining > 0 || hasFuelRod()); }
+
+    private boolean hasFuelRod() { return layout != null && layout.fuelRodCount() > 0; }
+
+    public long maxHeat() {
+        return spec.maxHeat() + (layout == null ? 0 : layout.maxHeatBonus());
+    }
+
+    public long euPerTick() {
+        return layout == null ? spec.euPerTick() : layout.euPerTick(heat, maxHeat());
+    }
+
+    public long heatPerTick() {
+        return layout == null ? spec.heatPerTick() : layout.heatPerTick(heat, maxHeat(), fluidMode);
+    }
+
+    public long coolingPerTick() {
+        return layout == null ? spec.coolingPerTick() : layout.coolingPerTick();
+    }
+
+    public boolean addFuel() {
+        if (melted || fuelRemaining > 0) return false;
+        fuelRemaining = spec.fuelTicks();
+        return true;
+    }
+
+    /** Advances one server tick and returns EU generated during that tick (0 in fluid mode). */
+    public long tick(boolean coolingAvailable) {
+        lastFluidHeat = 0;
+        if (!active()) return 0;
+
+        if (layout != null) {
+            HeatDistribution.distributeFuelHeat(layout, this, fluidMode);
+            long emitted = HeatDistribution.distributeTwoPhase(layout, this, coolingAvailable);
+            if (fluidMode && coolingAvailable) {
+                lastFluidHeat = emitted * 2L;
+            }
+            long max = maxHeat();
+            if (fuelRemaining > 0) fuelRemaining--;
+            if (heat >= max) {
+                melted = true;
+                layout.tickComponents();
+                return 0;
+            }
+            long eu = fluidMode ? 0 : euPerTick();
+            layout.tickComponents();
+            return eu;
+        } else {
+            long cooling = coolingAvailable ? coolingPerTick() : 0;
+            long production = heatPerTick() * (fluidMode ? 2 : 1);
+            if (fluidMode && coolingAvailable) {
+                lastFluidHeat = production;
+                cooling += production;
+            }
+            long netHeat = production > cooling ? production - cooling : 0;
+            long max = maxHeat();
+            heat = heat >= max - netHeat ? max : heat + netHeat;
+            if (fuelRemaining > 0) fuelRemaining--;
+            if (heat >= max) {
+                melted = true;
+                return 0;
+            }
+            return fluidMode ? 0 : euPerTick();
+        }
+    }
+
+    public long cool(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("amount must not be negative");
+        long removed = Math.min(amount, heat);
+        heat -= removed;
+        return removed;
+    }
+
+    public long addHeat(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("amount must not be negative");
+        long added = Math.min(amount, maxHeat() - heat);
+        heat += added;
+        return added;
+    }
+
+    public void restore(long restoredHeat, int restoredFuel, boolean restoredMelted) {
+        if (restoredHeat < 0 || restoredHeat > maxHeat() || restoredFuel < 0
+                || restoredFuel > spec.fuelTicks()) {
+            throw new IllegalArgumentException("reactor state outside bounds");
+        }
+        if (restoredMelted && restoredHeat < maxHeat()) {
+            throw new IllegalArgumentException("melted reactor must be at maximum heat");
+        }
+        heat = restoredHeat;
+        fuelRemaining = restoredFuel;
+        melted = restoredMelted;
+    }
+}

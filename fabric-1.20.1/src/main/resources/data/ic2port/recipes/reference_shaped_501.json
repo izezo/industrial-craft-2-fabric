@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " c ",
+    "GCG",
+    "TTT"
+  ],
+  "key": {
+    "c": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "T": {
+      "item": "minecraft:tnt"
+    }
+  },
+  "result": {
+    "item": "ic2port:remote",
+    "count": 1
+  }
+}

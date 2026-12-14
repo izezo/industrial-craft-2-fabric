@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "EIE",
+    " B "
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "E": {
+      "item": "ic2port:ejector_upgrade"
+    },
+    "I": {
+      "item": "ic2port:electronic_circuit"
+    }
+  },
+  "result": {
+    "item": "ic2port:fluid_ejector_upgrade",
+    "count": 1
+  }
+}

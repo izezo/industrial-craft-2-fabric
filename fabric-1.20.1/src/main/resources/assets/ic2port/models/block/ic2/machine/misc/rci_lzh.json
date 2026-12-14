@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/misc/rci_lzh_sides",
+    "down": "ic2port:block/ic2/machine/misc/rci_lzh_sides",
+    "up": "ic2port:block/ic2/machine/misc/rci_lzh_sides",
+    "north": "ic2port:block/ic2/machine/misc/rci_lzh_sides",
+    "east": "ic2port:block/ic2/machine/misc/rci_lzh_sides",
+    "south": "ic2port:block/ic2/machine/misc/rci_lzh_back",
+    "west": "ic2port:block/ic2/machine/misc/rci_lzh_sides"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SMS"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "S": {
+      "item": "ic2port:iron_shaft"
+    }
+  },
+  "result": {
+    "item": "ic2port:wind_kinetic_generator",
+    "count": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "ABA",
+    " A "
+  ],
+  "key": {
+    "A": {
+      "item": "ic2port:bronze_rotor_blade"
+    },
+    "B": {
+      "item": "ic2port:bronze_shaft"
+    }
+  },
+  "result": {
+    "item": "ic2port:rotor_bronze",
+    "count": 1
+  }
+}

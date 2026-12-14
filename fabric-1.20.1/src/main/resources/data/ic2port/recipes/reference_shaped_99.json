@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ECE",
+    "CMC",
+    "EBE"
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:ejector_upgrade"
+    },
+    "C": {
+      "item": "ic2port:lzh_condensator"
+    },
+    "M": {
+      "item": "ic2port:advanced_machine"
+    },
+    "B": {
+      "item": "ic2port:item_buffer"
+    }
+  },
+  "result": {
+    "item": "ic2port:rci_lzh",
+    "count": 1
+  }
+}

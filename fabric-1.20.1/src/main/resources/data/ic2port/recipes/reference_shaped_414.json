@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "UUU",
+    "CCC",
+    "UUU"
+  ],
+  "key": {
+    "U": {
+      "item": "ic2port:uranium_238"
+    },
+    "C": {
+      "tag": "c:ingots/plutonium"
+    }
+  },
+  "result": {
+    "item": "ic2port:mox_fuel_ingot",
+    "count": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:uranium_235"
+    },
+    {
+      "item": "ic2port:uranium_235"
+    },
+    {
+      "item": "ic2port:uranium_235"
+    },
+    {
+      "item": "ic2port:tin_can"
+    }
+  ],
+  "result": {
+    "item": "ic2port:uranium_fuel_rod",
+    "count": 1
+  }
+}

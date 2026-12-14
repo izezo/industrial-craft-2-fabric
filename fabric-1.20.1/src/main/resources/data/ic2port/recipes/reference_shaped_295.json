@@ -1,0 +1,26 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "ICI",
+    "IBI",
+    "G G"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "B": {
+      "item": "ic2port:batbox"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_jetpack",
+    "count": 1
+  }
+}

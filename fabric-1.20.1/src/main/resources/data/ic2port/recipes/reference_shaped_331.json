@@ -1,0 +1,23 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "ECE",
+    "COC",
+    "ECE"
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:component_heat_exchanger"
+    },
+    "C": {
+      "item": "ic2port:energy_crystal"
+    },
+    "O": {
+      "item": "ic2port:advanced_charging_re_battery"
+    }
+  },
+  "result": {
+    "item": "ic2port:charging_energy_crystal",
+    "count": 1
+  }
+}

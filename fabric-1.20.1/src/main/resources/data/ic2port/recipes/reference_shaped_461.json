@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "C C",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:casing_copper"
+    }
+  },
+  "result": {
+    "item": "ic2port:copper_boiler",
+    "count": 1
+  }
+}

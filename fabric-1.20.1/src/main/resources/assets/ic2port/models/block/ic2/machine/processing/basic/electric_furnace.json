@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/processing/basic/electric_furnace_leftrightback",
+    "down": "ic2port:block/ic2/machine/processing/basic/electric_furnace_bottom",
+    "up": "ic2port:block/ic2/machine/processing/basic/electric_furnace_top",
+    "north": "ic2port:block/ic2/machine/processing/basic/electric_furnace_front",
+    "east": "ic2port:block/ic2/machine/processing/basic/electric_furnace_leftrightback",
+    "south": "ic2port:block/ic2/machine/processing/basic/electric_furnace_leftrightback",
+    "west": "ic2port:block/ic2/machine/processing/basic/electric_furnace_leftrightback"
+  }
+}

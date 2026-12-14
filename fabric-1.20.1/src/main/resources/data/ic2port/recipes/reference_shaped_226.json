@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "cCc",
+    "cMc",
+    "PTP"
+  ],
+  "key": {
+    "c": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "T": {
+      "item": "ic2port:treetap"
+    },
+    "P": {
+      "item": "ic2port:mining_pipe"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:pump",
+    "count": 1
+  }
+}

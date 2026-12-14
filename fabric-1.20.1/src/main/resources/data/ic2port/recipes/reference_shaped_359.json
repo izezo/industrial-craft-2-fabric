@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "ic2port:small_gold_dust"
+    }
+  },
+  "result": {
+    "item": "ic2port:gold_dust",
+    "count": 1
+  }
+}

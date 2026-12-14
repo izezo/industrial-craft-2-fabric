@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/fluid/tank_side",
+    "down": "ic2port:block/ic2/machine/fluid/tank_bottom",
+    "up": "ic2port:block/ic2/machine/fluid/tank_bottom",
+    "north": "ic2port:block/ic2/machine/fluid/tank_side",
+    "east": "ic2port:block/ic2/machine/fluid/tank_side",
+    "south": "ic2port:block/ic2/machine/fluid/tank_side",
+    "west": "ic2port:block/ic2/machine/fluid/tank_side"
+  }
+}

@@ -1,0 +1,46 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** Access hatch for the 3x3x3 Coke Kiln multiblock; opening it delegates to the nearby Coke Kiln controller GUI. */
+public final class CokeKilnHatchBlock1201 extends Block {
+    public CokeKilnHatchBlock1201(Settings settings) {
+        super(settings);
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        Block controller = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln"));
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos p = pos.add(dx, dy, dz);
+                    if (!world.isChunkLoaded(p)) continue;
+                    if (world.getBlockEntity(p) instanceof ProcessingMachineBlockEntity1201 machine
+                            && "coke_kiln".equals(machine.machineId())) {
+                        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                                (syncId, inv, ignored) -> new OreProcessorScreenHandler1201(syncId, inv, machine, machine.properties()),
+                                controller.getName()));
+                        return ActionResult.CONSUME;
+                    }
+                }
+            }
+        }
+        return ActionResult.PASS;
+    }
+}

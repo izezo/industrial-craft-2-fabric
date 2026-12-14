@@ -1,0 +1,29 @@
+package com.ic2port.fabric.v1201.mixin;
+
+import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.GrindstoneScreenHandler;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Prevents stripping innate Fortune/Silk Touch off IC2 electric drills in a Grindstone for infinite XP. */
+@Mixin(GrindstoneScreenHandler.class)
+public abstract class GrindstoneScreenHandlerMixin {
+    @Shadow @Final Inventory input;
+    @Shadow @Final private Inventory result;
+
+    @Inject(method = "updateResult", at = @At("TAIL"))
+    private void ic2port$blockElectricToolGrindstone(CallbackInfo ci) {
+        for (int i = 0; i < input.size(); i++) {
+            if (input.getStack(i).getItem() instanceof ElectricToolItem1201) {
+                result.setStack(0, ItemStack.EMPTY);
+                return;
+            }
+        }
+    }
+}

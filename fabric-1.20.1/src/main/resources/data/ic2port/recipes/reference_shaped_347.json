@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "cc ",
+    "RGR",
+    "RCR"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "c": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:cropnalyzer",
+    "count": 1
+  }
+}

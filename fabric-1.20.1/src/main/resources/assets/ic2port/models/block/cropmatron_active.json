@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/resource/cropmatron_front_active",
+    "down": "ic2port:block/ic2/machine/resource/cropmatron_bottom",
+    "up": "ic2port:block/ic2/machine/resource/cropmatron_top",
+    "north": "ic2port:block/ic2/machine/resource/cropmatron_front_active",
+    "south": "ic2port:block/ic2/machine/resource/cropmatron_back_active",
+    "east": "ic2port:block/ic2/machine/resource/cropmatron_leftright_active",
+    "west": "ic2port:block/ic2/machine/resource/cropmatron_leftright_active"
+  }
+}

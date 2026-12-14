@@ -1,0 +1,23 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "cCc",
+    "CMC",
+    "cCc"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "c": {
+      "item": "ic2port:double_insulated_gold_cable"
+    },
+    "C": {
+      "item": "ic2port:energy_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:mfe",
+    "count": 1
+  }
+}

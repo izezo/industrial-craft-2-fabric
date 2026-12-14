@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:electronic_circuit"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "ic2port:plate_iron"
+    }
+  ],
+  "result": {
+    "item": "ic2port:personal_safe_card",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/resource/advanced_machine",
+    "down": "ic2port:block/ic2/machine/misc/industrial_workbench_bottom",
+    "up": "ic2port:block/ic2/machine/misc/industrial_workbench_top",
+    "north": "ic2port:block/ic2/machine/misc/industrial_workbench_front",
+    "east": "ic2port:block/ic2/machine/misc/industrial_workbench_right",
+    "south": "ic2port:block/ic2/machine/misc/industrial_workbench_back",
+    "west": "ic2port:block/ic2/machine/misc/industrial_workbench_left"
+  }
+}

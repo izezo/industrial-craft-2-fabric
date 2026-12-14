@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "tag": "c:rubber"
+    },
+    {
+      "tag": "c:rubber"
+    },
+    {
+      "item": "ic2port:gold_cable"
+    }
+  ],
+  "result": {
+    "item": "ic2port:double_insulated_gold_cable",
+    "count": 1
+  }
+}

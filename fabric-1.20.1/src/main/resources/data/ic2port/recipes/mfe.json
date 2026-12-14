@@ -1,0 +1,26 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "IGI",
+    "ECE",
+    "IGI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_bronze"
+    },
+    "G": {
+      "item": "ic2port:gold_cable"
+    },
+    "E": {
+      "item": "ic2port:energy_crystal"
+    },
+    "C": {
+      "item": "ic2port:electronic_circuit"
+    }
+  },
+  "result": {
+    "item": "ic2port:mfe",
+    "count": 1
+  }
+}

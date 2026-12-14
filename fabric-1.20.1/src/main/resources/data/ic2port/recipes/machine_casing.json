@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "ic2port:plate_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:machine",
+    "count": 1
+  }
+}

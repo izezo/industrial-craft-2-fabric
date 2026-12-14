@@ -1,0 +1,23 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "CLC",
+    "LOL",
+    "CLC"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:advanced_heat_exchanger"
+    },
+    "L": {
+      "item": "ic2port:lapotron_crystal"
+    },
+    "O": {
+      "item": "ic2port:charging_energy_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:charging_lapotron_crystal",
+    "count": 1
+  }
+}

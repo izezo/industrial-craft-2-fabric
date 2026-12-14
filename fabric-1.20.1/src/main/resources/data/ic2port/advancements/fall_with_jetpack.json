@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:electric_jetpack"
+    },
+    "title": {
+      "translate": "advancement.ic2port.fall_with_jetpack.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.fall_with_jetpack.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_jetpack",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,121 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.screen.MatterScreenHandler1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** World, inventory and menu bindings for the three distinct matter machines. */
+public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
+    private final String machineId;
+
+    public MatterMachineBlock1201(String machineId, Settings settings) {
+        super(settings);
+        this.machineId = machineId;
+        setDefaultState(getStateManager().getDefaultState().with(Properties.HORIZONTAL_FACING, net.minecraft.util.math.Direction.NORTH).with(Properties.LIT, false));
+    }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(Properties.HORIZONTAL_FACING, Properties.LIT);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        return getDefaultState().with(Properties.HORIZONTAL_FACING,
+                context.getHorizontalPlayerFacing().getOpposite()).with(Properties.LIT, false);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return switch (machineId) {
+            case "mass_fabricator" -> new MassFabricatorBlockEntity1201(pos, state);
+            case "scanner" -> new ScannerBlockEntity1201(pos, state);
+            case "replicator" -> new ReplicatorBlockEntity1201(pos, state);
+            default -> throw new IllegalStateException("Unknown matter machine: " + machineId);
+        };
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            World world, BlockState state, BlockEntityType<T> type) {
+        if (world.isClient) return null;
+        boolean supported = switch (machineId) {
+            case "mass_fabricator" -> type == ModBlocks1201.MASS_FABRICATOR_ENTITY;
+            case "scanner" -> type == ModBlocks1201.SCANNER_ENTITY;
+            case "replicator" -> type == ModBlocks1201.REPLICATOR_ENTITY;
+            default -> false;
+        };
+        if (!supported) return null;
+        return (w, p, s, entity) -> {
+            if (entity instanceof MassFabricatorBlockEntity1201 machine) MassFabricatorBlockEntity1201.tick(w, p, s, machine);
+            else if (entity instanceof ScannerBlockEntity1201 machine) ScannerBlockEntity1201.tick(w, p, s, machine);
+            else if (entity instanceof ReplicatorBlockEntity1201 machine) ReplicatorBlockEntity1201.tick(w, p, s, machine);
+        };
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (player.getStackInHand(hand).getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, player.getStackInHand(hand), hit.getSide());
+        }
+        BlockEntity entity = world.getBlockEntity(pos);
+        if (!(entity instanceof Inventory inventory)) return ActionResult.PASS;
+        if (player.getStackInHand(hand).getItem() instanceof net.minecraft.item.BucketItem) {
+            if (entity instanceof MassFabricatorBlockEntity1201 massFab
+                    && net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil.interactWithFluidStorage(
+                            massFab.uuStorage(), player, hand)) {
+                return ActionResult.CONSUME;
+            }
+            if (entity instanceof ReplicatorBlockEntity1201 rep
+                    && net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil.interactWithFluidStorage(
+                            rep.uuStorage(), player, hand)) {
+                return ActionResult.CONSUME;
+            }
+        }
+        PropertyDelegate properties;
+        if (entity instanceof MassFabricatorBlockEntity1201 machine) properties = machine.properties();
+        else if (entity instanceof ScannerBlockEntity1201 machine) properties = machine.properties();
+        else if (entity instanceof ReplicatorBlockEntity1201 machine) properties = machine.properties();
+        else return ActionResult.PASS;
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, playerInventory, ignored) -> new MatterScreenHandler1201(
+                        syncId, playerInventory, inventory, properties), state.getBlock().getName()));
+        return ActionResult.CONSUME;
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof Inventory inventory) {
+            ItemScatterer.spawn(world, pos, inventory);
+            inventory.clear();
+        }
+        EnergyNetworkHooks1201.invalidate(world, pos);
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block source, BlockPos sourcePos, boolean notify) {
+        super.neighborUpdate(state, world, pos, source, sourcePos, notify);
+        EnergyNetworkHooks1201.invalidate(world, pos);
+    }
+}

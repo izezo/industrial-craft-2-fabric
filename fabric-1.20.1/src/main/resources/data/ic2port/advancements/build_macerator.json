@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:macerator"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_macerator.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_macerator.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_generator",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:macerator"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

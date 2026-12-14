@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "#I#",
+    "IMI",
+    "#I#"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:electric_motor"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "#": {
+      "item": "minecraft:iron_bars"
+    }
+  },
+  "result": {
+    "item": "ic2port:heat_vent",
+    "count": 1
+  }
+}

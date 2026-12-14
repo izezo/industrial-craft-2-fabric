@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TXT",
+    " E ",
+    "T T"
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:electric_motor"
+    },
+    "T": {
+      "tag": "c:plates/dense_tin"
+    },
+    "X": {
+      "item": "ic2port:treetap"
+    }
+  },
+  "result": {
+    "item": "ic2port:fluid_pulling_upgrade",
+    "count": 9
+  }
+}

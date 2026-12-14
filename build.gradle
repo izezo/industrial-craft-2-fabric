@@ -1,0 +1,22 @@
+allprojects {
+    group = 'com.ic2port'
+    version = '0.1.0-beta'
+
+    repositories {
+        mavenCentral()
+        maven { url = 'https://maven.fabricmc.net/' }
+    }
+}
+
+subprojects {
+    apply plugin: 'java-library'
+
+    java {
+        withSourcesJar()
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = project.name == 'fabric-1.20.1' ? 17 : 8
+    }
+}

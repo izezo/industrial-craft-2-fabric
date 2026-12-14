@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "ic2port:item/ic2_derived/iridium_chainsaw"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:wrench"
+    },
+    "title": {
+      "translate": "advancement.ic2port.root.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.root.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "ic2port:textures/block/ic2/resource/reinforced_stone.png"
+  },
+  "criteria": {
+    "has_ic2_start": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:raw_copper",
+              "minecraft:copper_ingot",
+              "minecraft:copper_ore",
+              "minecraft:deepslate_copper_ore",
+              "ic2port:copper_ore",
+              "ic2port:tin_ore",
+              "ic2port:deepslate_tin_ore",
+              "ic2port:lead_ore",
+              "ic2port:deepslate_lead_ore",
+              "ic2port:uranium_ore",
+              "ic2port:deepslate_uranium_ore",
+              "ic2port:silver_ore",
+              "ic2port:deepslate_silver_ore",
+              "ic2port:iridium_ore",
+              "ic2port:deepslate_iridium_ore",
+              "ic2port:raw_tin",
+              "ic2port:raw_lead",
+              "ic2port:raw_silver",
+              "ic2port:raw_uranium",
+              "ic2port:rubber_log",
+              "ic2port:rubber_sapling",
+              "ic2port:resin",
+              "ic2port:treetap",
+              "ic2port:forge_hammer",
+              "ic2port:cutter",
+              "ic2port:wrench",
+              "ic2port:copper_cable",
+              "ic2port:insulated_copper_cable",
+              "ic2port:generator"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

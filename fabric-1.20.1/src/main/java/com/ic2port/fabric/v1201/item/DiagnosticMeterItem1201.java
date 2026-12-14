@@ -1,0 +1,168 @@
+package com.ic2port.fabric.v1201.item;
+
+import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemUsageContext;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * Diagnostic meters:
+ * - {@code WIND_METER}: electric (10k EU, LV, 50 EU/use) measuring local wind & inspecting Wind Generators.
+ * - {@code THERMOMETER}: inspects heat/temperature/coolant on reactors, boilers, and machines.
+ */
+public final class DiagnosticMeterItem1201 extends Item {
+    public enum Kind { WIND_METER, THERMOMETER }
+
+    public static final long WIND_METER_CAPACITY = 10_000L;
+    public static final long WIND_METER_EU_USE = 50L;
+
+    private final Kind kind;
+
+    public DiagnosticMeterItem1201(Kind kind, Settings settings) {
+        super(settings.maxCount(1).maxDamage(-1));
+        this.kind = kind;
+    }
+
+    public Kind kind() { return kind; }
+
+    public static double measureWindStrength(World world, BlockPos pos) {
+        if (world == null || pos == null || !world.getDimension().hasSkyLight()) return 0.0;
+        double base = 14.0 + Math.min(66.0, Math.max(0.0, pos.getY() - 60) * 0.6);
+        double weather = world.isThundering() ? 1.5 : (world.isRaining() ? 1.25 : 1.0);
+        double obstructed = world.isSkyVisible(pos.up()) ? 1.0 : 0.25;
+        return Math.round(base * weather * obstructed * 10.0) / 10.0;
+    }
+
+    @Override
+    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+        ItemStack stack = user.getStackInHand(hand);
+        if (kind != Kind.WIND_METER) return TypedActionResult.pass(stack);
+        if (!world.isClient) {
+            if (!user.getAbilities().creativeMode && ChargeableItem1201.charge(stack) < WIND_METER_EU_USE) {
+                user.sendMessage(Text.translatable("message.ic2port.wind_meter_needs_eu", WIND_METER_EU_USE), true);
+                return TypedActionResult.fail(stack);
+            }
+            if (!user.getAbilities().creativeMode) {
+                ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
+            }
+            double wind = measureWindStrength(world, user.getBlockPos());
+            user.sendMessage(Text.translatable("message.ic2port.wind_meter",
+                    String.format(java.util.Locale.ROOT, "%.1f", wind)), true);
+        }
+        return TypedActionResult.success(stack, world.isClient);
+    }
+
+    @Override
+    public ActionResult useOnBlock(ItemUsageContext context) {
+        World world = context.getWorld();
+        PlayerEntity player = context.getPlayer();
+        BlockPos pos = context.getBlockPos();
+        BlockEntity be = world.getBlockEntity(pos);
+        if (world.isClient || player == null) {
+            if (kind == Kind.WIND_METER) return ActionResult.SUCCESS;
+            boolean thermometerTarget = be instanceof ReactorBlockEntity1201
+                    || be instanceof com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201
+                    || be instanceof com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201
+                    || be instanceof GeneratorBlockEntity1201
+                    || be instanceof ProcessingMachineBlockEntity1201;
+            return thermometerTarget ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
+
+        if (kind == Kind.WIND_METER) {
+            ItemStack stack = context.getStack();
+            if (!player.getAbilities().creativeMode && ChargeableItem1201.charge(stack) < WIND_METER_EU_USE) {
+                player.sendMessage(Text.translatable("message.ic2port.wind_meter_needs_eu", WIND_METER_EU_USE), true);
+                return ActionResult.FAIL;
+            }
+            if (!player.getAbilities().creativeMode) {
+                ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
+            }
+            if (be instanceof GeneratorBlockEntity1201 gen && ("wind_generator".equals(gen.spec().id())
+                    || "kinetic_wind_generator".equals(gen.spec().id()))) {
+                int obstructed = 0;
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dy = -2; dy <= 2; dy++) {
+                        for (int dz = -4; dz <= 4; dz++) {
+                            if (dx == 0 && dy == 0 && dz == 0) continue;
+                            BlockPos check = pos.add(dx, dy, dz);
+                            if (world.isChunkLoaded(check) && world.getBlockState(check).isOpaqueFullCube(world, check)) {
+                                obstructed++;
+                            }
+                        }
+                    }
+                }
+                double wind = measureWindStrength(world, pos.up());
+                boolean hasRotor = gen.rotorRadius() > 0.0f || "wind_generator".equals(gen.spec().id());
+                player.sendMessage(Text.translatable("message.ic2port.wind_meter_gen",
+                        String.format(java.util.Locale.ROOT, "%.1f", wind),
+                        Text.translatable(hasRotor ? "message.ic2port.on" : "message.ic2port.off"),
+                        obstructed), true);
+                return ActionResult.CONSUME;
+            }
+            double wind = measureWindStrength(world, pos.up());
+            player.sendMessage(Text.translatable("message.ic2port.wind_meter",
+                    String.format(java.util.Locale.ROOT, "%.1f", wind)), true);
+            return ActionResult.CONSUME;
+        }
+        ReactorBlockEntity1201 reactor = null;
+        if (be instanceof ReactorBlockEntity1201 r) {
+            reactor = r;
+        } else if (be instanceof com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201) {
+            reactor = com.ic2port.fabric.v1201.reactor.ReactorChamberBlock1201.findAdjacentReactor(world, pos);
+        } else if (be instanceof com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201) {
+            reactor = com.ic2port.fabric.v1201.reactor.ReactorPortBlock1201.findCoreReactor(world, pos);
+        }
+        if (reactor != null) {
+            player.sendMessage(Text.translatable("message.ic2port.thermometer_reactor",
+                    reactor.state().heat(), reactor.state().maxHeat(),
+                    Text.translatable(reactor.isFluidReactor()
+                            ? "screen.ic2port.reactor_fluid_mode" : "screen.ic2port.reactor_eu_mode")), true);
+            return ActionResult.CONSUME;
+        }
+        if (be instanceof GeneratorBlockEntity1201 gen) {
+            if ("steam_generator".equals(gen.spec().id()) || gen.properties().get(5) > 25) {
+                player.sendMessage(Text.translatable("message.ic2port.thermometer_boiler",
+                        gen.properties().get(5), gen.boiler().calcification() * 100 / com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION), true);
+            } else {
+                player.sendMessage(Text.translatable("message.ic2port.thermometer_machine", gen.heatNode().buffer()), true);
+            }
+            return ActionResult.CONSUME;
+        }
+        if (be instanceof ProcessingMachineBlockEntity1201 machine) {
+            player.sendMessage(Text.translatable("message.ic2port.thermometer_machine",
+                    machine.properties().get(4)), true);
+            return ActionResult.CONSUME;
+        }
+        return ActionResult.PASS;
+    }
+
+    @Override public boolean isItemBarVisible(ItemStack stack) { return kind == Kind.WIND_METER; }
+    @Override public int getItemBarStep(ItemStack stack) {
+        return kind == Kind.WIND_METER
+                ? (int) Math.min(13L, ChargeableItem1201.charge(stack) * 13L / WIND_METER_CAPACITY) : 0;
+    }
+    @Override public int getItemBarColor(ItemStack stack) { return 0x4AA3FF; }
+
+    @Override
+    public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
+        if (kind == Kind.WIND_METER) {
+            tooltip.add(Text.translatable("tooltip.ic2port.charge",
+                    ChargeableItem1201.charge(stack), WIND_METER_CAPACITY));
+            tooltip.add(Text.translatable("tooltip.ic2port.tier", "LV"));
+        }
+    }
+}

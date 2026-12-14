@@ -1,0 +1,49 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:tin_ore"
+    },
+    "title": {
+      "translate": "advancement.ic2port.mine_ore.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.mine_ore.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:root",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:raw_copper",
+              "minecraft:copper_ore",
+              "minecraft:deepslate_copper_ore",
+              "ic2port:copper_ore",
+              "ic2port:tin_ore",
+              "ic2port:deepslate_tin_ore",
+              "ic2port:uranium_ore",
+              "ic2port:deepslate_uranium_ore",
+              "ic2port:lead_ore",
+              "ic2port:deepslate_lead_ore",
+              "ic2port:silver_ore",
+              "ic2port:deepslate_silver_ore",
+              "ic2port:iridium_ore",
+              "ic2port:deepslate_iridium_ore",
+              "ic2port:raw_tin",
+              "ic2port:raw_lead",
+              "ic2port:raw_silver",
+              "ic2port:raw_uranium"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

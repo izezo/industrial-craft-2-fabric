@@ -1,0 +1,119 @@
+package com.ic2port.core.energy;
+
+/**
+ * IC2 Experimental steam boiler state machine (temperature, pressure valve,
+ * calcification, normal vs superheated steam, and dry-boiler explosion hazard).
+ */
+public final class SteamBoilerState {
+    public static final int MAX_CALCIFICATION = 100_000;
+    public static final int MAX_PRESSURE = 300;
+    public static final double MAX_TEMP = 500.0;
+
+    private double temperature = 20.0;
+    private int pressureSetting = 0; // bar (0..300)
+    private int inputRateMb = 10;    // 1..1000 mB/t
+    private int calcification = 0;
+    private double heatBuffer = 0.0;
+
+    public double temperature() { return temperature; }
+    public int pressureSetting() { return pressureSetting; }
+    public int inputRateMb() { return inputRateMb; }
+    public int calcification() { return calcification; }
+
+    public void setPressureSetting(int bar) {
+        this.pressureSetting = Math.max(0, Math.min(MAX_PRESSURE, bar));
+    }
+
+    public void setInputRateMb(int rate) {
+        this.inputRateMb = Math.max(1, Math.min(1000, rate));
+    }
+
+    public void restore(double temperature, int pressureSetting, int inputRateMb, int calcification) {
+        this.temperature = Math.max(0.0, temperature);
+        setPressureSetting(pressureSetting);
+        setInputRateMb(inputRateMb);
+        this.calcification = Math.max(0, Math.min(MAX_CALCIFICATION, calcification));
+        this.heatBuffer = 0.0;
+    }
+
+    public boolean isSuperheated() {
+        return pressureSetting >= 220 && temperature >= 374.0;
+    }
+
+    public double boilingPoint() {
+        // Boiling point rises with configured pressure (100C at 0 bar up to 374C at 220+ bar)
+        return 100.0 + Math.min(274.0, pressureSetting * 274.0 / 220.0);
+    }
+
+    public static final class StepResult {
+        private final long waterConsumed;
+        private final long steamProduced;
+        private final boolean superheated;
+        private final boolean explosion;
+
+        public StepResult(long waterConsumed, long steamProduced, boolean superheated, boolean explosion) {
+            this.waterConsumed = waterConsumed;
+            this.steamProduced = steamProduced;
+            this.superheated = superheated;
+            this.explosion = explosion;
+        }
+
+        public long waterConsumed() { return waterConsumed; }
+        public long steamProduced() { return steamProduced; }
+        public boolean superheated() { return superheated; }
+        public boolean explosion() { return explosion; }
+    }
+
+    /**
+     * Advances one server tick given incoming hU and available water in tank.
+     */
+    public StepResult tick(int heatInputHu, long waterAvailableMb, boolean distilledWater) {
+        if (calcification >= MAX_CALCIFICATION) {
+            if (heatInputHu <= 0) {
+                temperature = Math.max(20.0, temperature - 0.1);
+            }
+            return new StepResult(0, 0, false, false);
+        }
+        if (waterAvailableMb <= 0) {
+            if (heatInputHu > 0) {
+                temperature += heatInputHu * 0.0005;
+            } else {
+                temperature = Math.max(20.0, temperature - 0.1);
+            }
+            boolean explode = heatInputHu > 0 && temperature > MAX_TEMP;
+            return new StepResult(0, 0, false, explode);
+        }
+
+        if (heatInputHu > 0) {
+            temperature = Math.min(MAX_TEMP, temperature + heatInputHu * 0.05);
+        } else {
+            temperature = Math.max(20.0, temperature - 0.1);
+        }
+
+        double boil = boilingPoint();
+        if (temperature < boil || heatInputHu <= 0) {
+            return new StepResult(0, 0, false, false);
+        }
+
+        heatBuffer += heatInputHu;
+        double huPerMb = 100.0 + (pressureSetting / 220.0) * 100.0;
+        long maxByWater = Math.min(waterAvailableMb, inputRateMb);
+        long maxByHeat = (long) (heatBuffer / huPerMb);
+        long consumed = Math.min(maxByWater, maxByHeat);
+        if (consumed <= 0) {
+            return new StepResult(0, 0, false, false);
+        }
+        heatBuffer = Math.max(0.0, heatBuffer - consumed * huPerMb);
+        if (!distilledWater) {
+            calcification = (int) Math.min(MAX_CALCIFICATION, calcification + consumed);
+            if (calcification >= MAX_CALCIFICATION) {
+                return new StepResult(consumed, 0, false, false);
+            }
+        }
+        boolean superheated = isSuperheated();
+        long steam = consumed * 100L;
+        // Boiling cools the boiler slightly
+        temperature = Math.max(20.0, temperature - consumed * 0.02);
+        return new StepResult(consumed, steam, superheated, false);
+    }
+}

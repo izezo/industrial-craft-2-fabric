@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "IFI",
+    "R R"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "F": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "ic2port:jetpack",
+    "count": 1
+  }
+}

@@ -1,0 +1,136 @@
+package com.ic2port.fabric.v1201.block;
+
+import net.minecraft.block.*;
+import net.minecraft.block.entity.*;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.World;
+
+/** Powered light block supporting LV 0.25 EU/t draw, click toggle, redstone off, and 6-way flat placement. */
+public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
+    public static final BooleanProperty LIT = Properties.LIT;
+    public static final BooleanProperty POWERED = Properties.POWERED;
+    public static final DirectionProperty FACING = Properties.FACING;
+    private static final VoxelShape SHAPE_UP = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0);
+    private static final VoxelShape SHAPE_DOWN = Block.createCuboidShape(0.0, 14.0, 0.0, 16.0, 16.0, 16.0);
+    private static final VoxelShape SHAPE_NORTH = Block.createCuboidShape(0.0, 0.0, 14.0, 16.0, 16.0, 16.0);
+    private static final VoxelShape SHAPE_SOUTH = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 2.0);
+    private static final VoxelShape SHAPE_WEST = Block.createCuboidShape(14.0, 0.0, 0.0, 16.0, 16.0, 16.0);
+    private static final VoxelShape SHAPE_EAST = Block.createCuboidShape(0.0, 0.0, 0.0, 2.0, 16.0, 16.0);
+
+    public LuminatorBlock1201(boolean flat, Settings settings) {
+        super(settings.luminance(state -> state.get(LIT) ? 15 : 0));
+        BlockState def = getStateManager().getDefaultState().with(LIT, true).with(POWERED, false);
+        if (isFlat()) def = def.with(FACING, Direction.UP);
+        setDefaultState(def);
+    }
+
+    public static LuminatorBlock1201 create(boolean flat, Settings settings) {
+        return flat ? new Flat(settings) : new LuminatorBlock1201(false, settings);
+    }
+
+    protected boolean isFlat() { return false; }
+
+    @Override
+    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(LIT, POWERED);
+        if (isFlat()) builder.add(FACING);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new LuminatorBlockEntity1201(pos, state);
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient || type != com.ic2port.fabric.v1201.ModBlocks1201.LUMINATOR_ENTITY ? null
+                : (w, p, s, be) -> LuminatorBlockEntity1201.tick(w, p, s, (LuminatorBlockEntity1201) be);
+    }
+
+    @Override
+    public BlockState getPlacementState(ItemPlacementContext ctx) {
+        boolean powered = ctx.getWorld().isReceivingRedstonePower(ctx.getBlockPos());
+        BlockState st = getDefaultState().with(LIT, false).with(POWERED, powered);
+        return isFlat() ? st.with(FACING, ctx.getSide()) : st;
+    }
+
+    @Override
+    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        if (!isFlat()) return super.getOutlineShape(state, world, pos, context);
+        return switch (state.get(FACING)) {
+            case DOWN -> SHAPE_DOWN;
+            case NORTH -> SHAPE_NORTH;
+            case SOUTH -> SHAPE_SOUTH;
+            case WEST -> SHAPE_WEST;
+            case EAST -> SHAPE_EAST;
+            default -> SHAPE_UP;
+        };
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (player.isSneaking()) return ActionResult.PASS;
+        if (!world.isClient) {
+            boolean next = !state.get(LIT);
+            if (world.getBlockEntity(pos) instanceof LuminatorBlockEntity1201 lum) {
+                lum.setManualOff(!next);
+            }
+            world.setBlockState(pos, state.with(LIT, next), Block.NOTIFY_LISTENERS);
+            world.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.BLOCKS, 0.4f, next ? 1.15f : 0.85f);
+        }
+        return ActionResult.success(world.isClient);
+    }
+
+    @Override
+    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock())) {
+            com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override
+    public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        if (!world.isClient && !oldState.isOf(this)) {
+            com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+            boolean nowPowered = world.isReceivingRedstonePower(pos);
+            if (state.get(POWERED) != nowPowered) {
+                world.setBlockState(pos, state.with(POWERED, nowPowered).with(LIT, false), Block.NOTIFY_LISTENERS);
+            }
+        }
+        super.onBlockAdded(state, world, pos, oldState, notify);
+    }
+
+    @Override
+    public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        if (!world.isClient) {
+            com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+            boolean nowPowered = world.isReceivingRedstonePower(pos);
+            if (nowPowered != state.get(POWERED)) {
+                world.setBlockState(pos, state.with(POWERED, nowPowered).with(LIT, false), Block.NOTIFY_LISTENERS);
+            }
+        }
+        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
+    }
+
+    private static final class Flat extends LuminatorBlock1201 {
+        Flat(Settings settings) { super(true, settings); }
+        @Override protected boolean isFlat() { return true; }
+    }
+}

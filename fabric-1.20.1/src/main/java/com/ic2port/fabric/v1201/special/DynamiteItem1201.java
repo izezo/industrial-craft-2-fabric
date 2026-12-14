@@ -1,0 +1,54 @@
+package com.ic2port.fabric.v1201.special;
+
+import net.minecraft.item.*;
+import net.minecraft.util.*;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+/** Dynamite throws a primed charge; the sticky variant attaches on block use. */
+public final class DynamiteItem1201 extends Item {
+    private final boolean sticky;
+    public DynamiteItem1201(boolean sticky) { super(new Settings()); this.sticky = sticky; }
+    private static TypedActionResult<ItemStack> throwCharge(World world, PlayerEntity player, Hand hand,
+            boolean sticky, boolean underwater) {
+        ItemStack stack = player.getStackInHand(hand);
+        if (!player.canModifyBlocks()) return TypedActionResult.fail(stack);
+        if (!world.isClient) {
+            Item item = stack.getItem();
+            ExplosiveBlock1201.spawn(world, player.getEyePos().add(player.getRotationVec(1).multiply(.5)),
+                    player.getRotationVec(1).multiply(.9), 2, 40, sticky, false, underwater);
+            if (!player.isCreative()) stack.decrement(1);
+            player.getItemCooldownManager().set(item, 10);
+        }
+        return TypedActionResult.success(stack, world.isClient);
+    }
+    @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
+        return throwCharge(world, player, hand, sticky, false);
+    }
+    public static final class Placeable extends BlockItem {
+        private final boolean underwater;
+        public Placeable(net.minecraft.block.Block block) {
+            super(block, new Settings());
+            this.underwater = "fluid_dynamite".equals(net.minecraft.registry.Registries.BLOCK.getId(block).getPath());
+        }
+        @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
+            return throwCharge(world, player, hand, false, underwater);
+        }
+    }
+    @Override public ActionResult useOnBlock(ItemUsageContext context) {
+        if (!sticky) return ActionResult.PASS;
+        World world = context.getWorld();
+        PlayerEntity player = context.getPlayer();
+        var placePos = context.getBlockPos().offset(context.getSide());
+        if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, placePos))) {
+            return ActionResult.FAIL;
+        }
+        if (!world.isClient) {
+            Vec3d point = context.getHitPos().add(Vec3d.of(context.getSide().getVector()).multiply(.1));
+            ExplosiveBlock1201.spawn(world, point, Vec3d.ZERO, 2, 40, true, true, false);
+            if (player == null || !player.isCreative()) context.getStack().decrement(1);
+        }
+        return ActionResult.success(world.isClient);
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IBI",
+    "ICI",
+    "IRI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_iron"
+    },
+    "B": {
+      "item": "minecraft:water_bucket"
+    },
+    "C": {
+      "item": "ic2port:electronic_circuit"
+    },
+    "R": {
+      "item": "ic2port:copper_cable"
+    }
+  },
+  "result": {
+    "item": "ic2port:water_generator",
+    "count": 1
+  }
+}

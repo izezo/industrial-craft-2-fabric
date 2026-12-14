@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GFG",
+    "CMC",
+    "GDG"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:advanced_machine"
+    },
+    "C": {
+      "item": "ic2port:glass_fiber_cable"
+    },
+    "F": {
+      "item": "ic2port:frequency_transmitter"
+    },
+    "G": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "D": {
+      "tag": "c:gems/diamond"
+    }
+  },
+  "result": {
+    "item": "ic2port:teleporter",
+    "count": 1
+  }
+}

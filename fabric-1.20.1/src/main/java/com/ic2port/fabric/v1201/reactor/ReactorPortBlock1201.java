@@ -1,0 +1,72 @@
+package com.ic2port.fabric.v1201.reactor;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.screen.ReactorScreenHandler1201;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** Multiblock shell ports for the 5x5 Fluid Reactor (Fluid Port, Redstone Port, Access Hatch). */
+public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
+    private final String portId;
+
+    public ReactorPortBlock1201(String portId, Settings settings) {
+        super(settings);
+        this.portId = portId;
+    }
+
+    public String portId() { return portId; }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new ReactorPortBlockEntity1201(pos, state);
+    }
+
+    public static ReactorBlockEntity1201 findCoreReactor(World world, BlockPos portPos) {
+        if (world == null) return null;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos p = portPos.add(dx, dy, dz);
+                    if (!world.isChunkLoaded(p)) continue;
+                    if (world.getBlockEntity(p) instanceof ReactorBlockEntity1201 reactor) return reactor;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
+            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
+        if (reactor == null) return ActionResult.PASS;
+        if ("reactor_access_hatch".equals(portId)) {
+            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                    (syncId, inventory, ignored) -> new ReactorScreenHandler1201(
+                            syncId, inventory, reactor, reactor.properties()),
+                    ModBlocks1201.REACTOR.getName()));
+            return ActionResult.CONSUME;
+        }
+        player.sendMessage(Text.translatable("message.ic2port.reactor_port_heat",
+                reactor.state().heat(), reactor.state().maxHeat(),
+                Text.translatable(reactor.isFluidReactor()
+                        ? "screen.ic2port.reactor_fluid_mode" : "screen.ic2port.reactor_eu_mode")), true);
+        return ActionResult.CONSUME;
+    }
+}

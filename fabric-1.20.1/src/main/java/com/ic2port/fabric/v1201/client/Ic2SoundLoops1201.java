@@ -1,0 +1,295 @@
+package com.ic2port.fabric.v1201.client;
+
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
+import com.ic2port.fabric.v1201.machine.GeneratorBlock1201;
+import com.ic2port.fabric.v1201.machine.IronFurnaceBlock1201;
+import com.ic2port.fabric.v1201.machine.MatterMachineBlock1201;
+import com.ic2port.fabric.v1201.machine.MinerBlock1201;
+import com.ic2port.fabric.v1201.machine.MultiOutputMachineBlock1201;
+import com.ic2port.fabric.v1201.machine.ProcessingMachineBlock1201;
+import com.ic2port.fabric.v1201.machine.PumpBlock1201;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import com.ic2port.fabric.v1201.reactor.ReactorBlock1201;
+import com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.sound.MovingSoundInstance;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.client.sound.SoundManager;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Client-side moving & looping audio manager: player-tracking loops (Jetpack, Nano Saber),
+ * non-positional Geiger clicks, and bounded single-instance machine loops.
+ */
+public final class Ic2SoundLoops1201 {
+    private static final int MAX_ACTIVE_MACHINE_LOOPS = 6;
+    private static int tickCounter;
+    private static World lastWorld;
+    private static PlayerTrackingLoopSound jetpackLoop;
+    private static PlayerTrackingLoopSound saberLoop;
+    private static final Map<BlockPos, MachineLoopSound> ACTIVE_MACHINES = new HashMap<>();
+
+    @FunctionalInterface
+    private interface FloatSupplier {
+        float getAsFloat();
+    }
+
+    private Ic2SoundLoops1201() { }
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null || client.world == null || client.world != lastWorld) {
+                SoundManager smCleanup = client.getSoundManager();
+                if (jetpackLoop != null) { smCleanup.stop(jetpackLoop); jetpackLoop = null; }
+                if (saberLoop != null) { smCleanup.stop(saberLoop); saberLoop = null; }
+                for (MachineLoopSound m : ACTIVE_MACHINES.values()) smCleanup.stop(m);
+                ACTIVE_MACHINES.clear();
+                com.ic2port.fabric.v1201.network.Ic2ClientPackets1201.clearBeams();
+                lastWorld = client.world;
+            }
+            if (client.player == null || client.world == null || client.isPaused()) {
+                return;
+            }
+            tickCounter++;
+            var player = client.player;
+            SoundManager sm = client.getSoundManager();
+            boolean masterAudible = client.options.getSoundVolume(SoundCategory.MASTER) > 0.0f;
+            boolean playersAudible = masterAudible && client.options.getSoundVolume(SoundCategory.PLAYERS) > 0.0f;
+            boolean blocksAudible = masterAudible && client.options.getSoundVolume(SoundCategory.BLOCKS) > 0.0f;
+
+            // Geiger counter clicks when irradiated or carrying unprotected radioactive materials
+            if (playersAudible && tickCounter % 15 == 0
+                    && !player.isCreative() && !player.isSpectator()
+                    && (player.hasStatusEffect(RadiationStatusEffect1201.RADIATION)
+                    || (!RadiationStatusEffect1201.hasHazmatProtection(player)
+                    && RadiationStatusEffect1201.carriesRadioactive(player)))) {
+                var sound = player.hasStatusEffect(RadiationStatusEffect1201.RADIATION)
+                        ? ModSounds1201.GEIGER_HIGH : ModSounds1201.GEIGER_LOW;
+                sm.play(new PositionedSoundInstance(sound, SoundCategory.PLAYERS, 0.35f, 1.0f,
+                        net.minecraft.util.math.random.Random.create(),
+                        player.getX(), player.getY(), player.getZ()));
+            }
+
+            // Active Nano Saber idle hum (tracks player smoothly)
+            if (playersAudible && isSaberActive(player)) {
+                if (saberLoop == null || saberLoop.isDone() || !sm.isPlaying(saberLoop)) {
+                    saberLoop = new PlayerTrackingLoopSound(
+                            player,
+                            ModSounds1201.NANO_SABER_IDLE,
+                            SoundCategory.PLAYERS,
+                            () -> isSaberActive(player),
+                            () -> 0.25f,
+                            () -> 1.0f);
+                    sm.play(saberLoop);
+                }
+            } else if (saberLoop != null) {
+                sm.stop(saberLoop);
+                saberLoop = null;
+            }
+
+            // Jetpack thrust/hover loop (tracks player smoothly, stops on landing/release/empty)
+            if (playersAudible && isJetpackAudioActive(player, client.options.jumpKey.isPressed())) {
+                if (jetpackLoop == null || jetpackLoop.isDone() || !sm.isPlaying(jetpackLoop)) {
+                    jetpackLoop = new PlayerTrackingLoopSound(
+                            player,
+                            ModSounds1201.JETPACK_LOOP,
+                            SoundCategory.PLAYERS,
+                            () -> isJetpackAudioActive(player, client.options.jumpKey.isPressed()),
+                            () -> client.options.jumpKey.isPressed() ? 0.35f : 0.18f,
+                            () -> client.options.jumpKey.isPressed() ? 1.0f : 0.82f);
+                    sm.play(jetpackLoop);
+                }
+            } else if (jetpackLoop != null) {
+                sm.stop(jetpackLoop);
+                jetpackLoop = null;
+            }
+
+            // Managed single-instance machine loops within 8 blocks (no overlapping duplicates)
+            if (!blocksAudible) {
+                if (!ACTIVE_MACHINES.isEmpty()) {
+                    for (MachineLoopSound m : ACTIVE_MACHINES.values()) sm.stop(m);
+                    ACTIVE_MACHINES.clear();
+                }
+            } else if (tickCounter % 5 == 0) {
+                Iterator<Map.Entry<BlockPos, MachineLoopSound>> it = ACTIVE_MACHINES.entrySet().iterator();
+                while (it.hasNext()) {
+                    MachineLoopSound m = it.next().getValue();
+                    if (m.isDone() || !sm.isPlaying(m)) {
+                        it.remove();
+                    }
+                }
+                if (ACTIVE_MACHINES.size() < MAX_ACTIVE_MACHINE_LOOPS) {
+                    for (BlockPos p : BlockPos.iterateOutwards(player.getBlockPos(), 8, 4, 8)) {
+                        if (ACTIVE_MACHINES.size() >= MAX_ACTIVE_MACHINE_LOOPS) break;
+                        if (ACTIVE_MACHINES.containsKey(p)) continue;
+                        BlockState state = client.world.getBlockState(p);
+                        SoundEvent sound = activeMachineSound(client.world, p, state);
+                        if (sound != null) {
+                            BlockPos key = p.toImmutable();
+                            MachineLoopSound loop = new MachineLoopSound(player, client.world, key, sound);
+                            ACTIVE_MACHINES.put(key, loop);
+                            sm.play(loop);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    private static boolean isSaberActive(PlayerEntity player) {
+        if (!player.isAlive()) return false;
+        ItemStack main = player.getMainHandStack();
+        return main.getItem() instanceof NanoSaberItem1201 && NanoSaberItem1201.isActive(main);
+    }
+
+    private static boolean isJetpackAudioActive(PlayerEntity player, boolean jumpPressed) {
+        if (!player.isAlive() || player.isCreative() || player.isSpectator()
+                || player.hasVehicle() || player.isFallFlying()) return false;
+        ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
+        if (!ElectricArmorItem1201.canUseJetpack(chest)) return false;
+        if (jumpPressed && chest.getItem() instanceof ElectricArmorItem1201 armor) {
+            return player.getY() < ElectricArmorItem1201.jetpackCeiling(player.getWorld(), armor.spec().id());
+        }
+        return ElectricArmorItem1201.isHoverMode(chest) && !player.isOnGround() && !player.isSneaking();
+    }
+
+    private static SoundEvent activeMachineSound(World world, BlockPos pos, BlockState state) {
+        Block block = state.getBlock();
+        String path = Registries.BLOCK.getId(block).getPath();
+        if (block instanceof ReactorBlock1201
+                && ((state.contains(Properties.LIT) && state.get(Properties.LIT))
+                || (world.getBlockEntity(pos) instanceof ReactorBlockEntity1201 reactor
+                && (reactor.state().euPerTick() > 0 || reactor.state().heat() > 0)))) {
+            return ModSounds1201.NUCLEAR_REACTOR_LOOP;
+        }
+        boolean lit = state.contains(Properties.LIT) && state.get(Properties.LIT);
+        if (!lit) return null;
+        if (block instanceof MatterMachineBlock1201) {
+            return "mass_fabricator".equals(path) ? ModSounds1201.MASS_FAB_LOOP : ModSounds1201.ELECTRO_FURNACE_LOOP;
+        }
+        if (block instanceof GeneratorBlock1201) {
+            if ("solar_generator".equals(path) || "solar_panel".equals(path)
+                    || "water_generator".equals(path) || "wind_generator".equals(path)
+                    || "wind_kinetic_generator".equals(path) || "water_kinetic_generator".equals(path)
+                    || "manual_kinetic_generator".equals(path)
+                    || "rt_generator".equals(path) || "rt_heat_generator".equals(path)
+                    || "creative_generator".equals(path)) {
+                return null;
+            }
+            return "geothermal_generator".equals(path)
+                    ? ModSounds1201.GEOTHERMAL_LOOP : ModSounds1201.GENERATOR_LOOP;
+        }
+        if (block instanceof MultiOutputMachineBlock1201) {
+            return "ore_washer".equals(path) ? ModSounds1201.MACERATOR_OP : ModSounds1201.EXTRACTOR_OP;
+        }
+        if (block instanceof MinerBlock1201) {
+            return ModSounds1201.MINER_OP;
+        }
+        if (block instanceof PumpBlock1201) {
+            return ModSounds1201.PUMP_OP;
+        }
+        if (block instanceof IronFurnaceBlock1201) {
+            return ModSounds1201.IRON_FURNACE_OP;
+        }
+        if (block instanceof ProcessingMachineBlock1201) {
+            if ("solar_distiller".equals(path)) return null;
+            if ("macerator".equals(path)) return ModSounds1201.MACERATOR_OP;
+            if ("compressor".equals(path)) return ModSounds1201.COMPRESSOR_OP;
+            if ("extractor".equals(path)) return ModSounds1201.EXTRACTOR_OP;
+            if ("recycler".equals(path)) return ModSounds1201.RECYCLER_OP;
+            if ("induction_furnace".equals(path)) return ModSounds1201.INDUCTION_LOOP;
+            if ("canner".equals(path) || "solid_canner".equals(path) || "fluid_bottler".equals(path)) {
+                return ModSounds1201.CANNER_OP;
+            }
+            if ("electrolyzer".equals(path)) return ModSounds1201.ELECTROLYZER_LOOP;
+            return ModSounds1201.ELECTRO_FURNACE_LOOP;
+        }
+        return null;
+    }
+
+    private static final class PlayerTrackingLoopSound extends MovingSoundInstance {
+        private final PlayerEntity player;
+        private final BooleanSupplier keepPlaying;
+        private final FloatSupplier volumeFn;
+        private final FloatSupplier pitchFn;
+
+        PlayerTrackingLoopSound(PlayerEntity player, SoundEvent sound, SoundCategory category,
+                BooleanSupplier keepPlaying, FloatSupplier volumeFn, FloatSupplier pitchFn) {
+            super(sound, category, SoundInstance.createRandom());
+            this.player = player;
+            this.keepPlaying = keepPlaying;
+            this.volumeFn = volumeFn;
+            this.pitchFn = pitchFn;
+            this.repeat = true;
+            this.repeatDelay = 0;
+            this.x = player.getX();
+            this.y = player.getY();
+            this.z = player.getZ();
+            this.volume = volumeFn.getAsFloat();
+            this.pitch = pitchFn.getAsFloat();
+        }
+
+        @Override
+        public void tick() {
+            if (player.isRemoved() || !player.isAlive() || !keepPlaying.getAsBoolean()) {
+                setDone();
+                return;
+            }
+            this.x = player.getX();
+            this.y = player.getY();
+            this.z = player.getZ();
+            this.volume = volumeFn.getAsFloat();
+            this.pitch = pitchFn.getAsFloat();
+        }
+    }
+
+    private static final class MachineLoopSound extends MovingSoundInstance {
+        private final PlayerEntity player;
+        private final World world;
+        private final BlockPos pos;
+        private final SoundEvent expectedSound;
+
+        MachineLoopSound(PlayerEntity player, World world, BlockPos pos, SoundEvent sound) {
+            super(sound, SoundCategory.BLOCKS, SoundInstance.createRandom());
+            this.player = player;
+            this.world = world;
+            this.pos = pos;
+            this.expectedSound = sound;
+            this.repeat = true;
+            this.repeatDelay = 0;
+            this.x = pos.getX() + 0.5;
+            this.y = pos.getY() + 0.5;
+            this.z = pos.getZ() + 0.5;
+            this.volume = 0.28f;
+            this.pitch = 1.0f;
+        }
+
+        @Override
+        public void tick() {
+            if (player.isRemoved() || !player.isAlive()
+                    || net.minecraft.client.MinecraftClient.getInstance().world != world
+                    || player.squaredDistanceTo(this.x, this.y, this.z) > 144.0
+                    || activeMachineSound(world, pos, world.getBlockState(pos)) != expectedSound) {
+                setDone();
+            }
+        }
+    }
+}

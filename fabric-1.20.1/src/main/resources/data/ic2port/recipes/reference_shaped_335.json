@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X X",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "ic2port:carbon_plate"
+    }
+  },
+  "result": {
+    "item": "ic2port:carbon_boat",
+    "count": 1
+  }
+}

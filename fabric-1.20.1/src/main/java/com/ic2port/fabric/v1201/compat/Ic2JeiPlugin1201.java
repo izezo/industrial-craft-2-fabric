@@ -1,0 +1,740 @@
+package com.ic2port.fabric.v1201.compat;
+
+import com.ic2port.core.machine.MultiOutputRecipeBooks;
+import com.ic2port.core.machine.RecipeBooks;
+import com.ic2port.core.recipe.MachineOutput;
+import com.ic2port.core.recipe.MachineRecipe;
+import com.ic2port.core.recipe.MultiOutputRecipe;
+import com.ic2port.core.recipe.MultiOutputRecipeBook;
+import com.ic2port.core.recipe.RecipeBook;
+import com.ic2port.core.recipe.ReplicationRecipes;
+import com.ic2port.fabric.v1201.CreativeTabFilter1201;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import com.ic2port.fabric.v1201.screen.GuiWidgets1201;
+import com.ic2port.fabric.v1201.screen.LatheScreen1201;
+import com.ic2port.fabric.v1201.screen.MatterScreen1201;
+import com.ic2port.fabric.v1201.screen.OreProcessorScreen1201;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Optional JEI Mod Plugin exposing all IC2 Experimental machine TSV recipe books,
+ * fluid/heat chains, lathe profiles, and UU-Matter replication recipes.
+ * EMI on Fabric also loads JEI plugins automatically via its JEI compatibility bridge.
+ */
+@JeiPlugin
+public final class Ic2JeiPlugin1201 implements IModPlugin {
+    private static final Identifier PLUGIN_UID = new Identifier(Ic2PortFabric1201.MOD_ID, "jei_plugin");
+    private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L;
+    private static final int CATEGORY_WIDTH = 136;
+    private static final int CATEGORY_HEIGHT = 54;
+
+    private static final RecipeType<JeiMachineRecipe> MACERATOR = type("macerator");
+    private static final RecipeType<JeiMachineRecipe> COMPRESSOR = type("compressor");
+    private static final RecipeType<JeiMachineRecipe> EXTRACTOR = type("extractor");
+    private static final RecipeType<JeiMachineRecipe> METAL_FORMER_ROLLING = type("metal_former_rolling");
+    private static final RecipeType<JeiMachineRecipe> METAL_FORMER_EXTRUDING = type("metal_former_extruding");
+    private static final RecipeType<JeiMachineRecipe> METAL_FORMER_CUTTING = type("metal_former_cutting");
+    private static final RecipeType<JeiMachineRecipe> BLOCK_CUTTER = type("block_cutter");
+    private static final RecipeType<JeiMachineRecipe> ELECTRIC_FURNACE = type("electric_furnace");
+    private static final RecipeType<JeiMachineRecipe> ORE_WASHER = type("ore_washer");
+    private static final RecipeType<JeiMachineRecipe> THERMAL_CENTRIFUGE = type("thermal_centrifuge");
+    private static final RecipeType<JeiMachineRecipe> BLAST_FURNACE = type("blast_furnace");
+    private static final RecipeType<JeiMachineRecipe> CANNER = type("canner");
+    private static final RecipeType<JeiMachineRecipe> FERMENTER = type("fermenter");
+    private static final RecipeType<JeiMachineRecipe> ELECTROLYZER = type("electrolyzer");
+    private static final RecipeType<JeiMachineRecipe> CONDENSER = type("condenser");
+    private static final RecipeType<JeiMachineRecipe> SOLAR_DISTILLER = type("solar_distiller");
+    private static final RecipeType<JeiMachineRecipe> COKE_KILN = type("coke_kiln");
+    private static final RecipeType<JeiMachineRecipe> LATHE = type("lathe");
+    private static final RecipeType<JeiMachineRecipe> REPLICATOR = type("replicator");
+    private static final RecipeType<JeiMachineRecipe> MASS_FABRICATOR = type("mass_fabricator");
+
+    private static RecipeType<JeiMachineRecipe> type(String path) {
+        return RecipeType.create(Ic2PortFabric1201.MOD_ID, path, JeiMachineRecipe.class);
+    }
+
+    @Override
+    public Identifier getPluginUid() {
+        return PLUGIN_UID;
+    }
+
+    @Override
+    public void registerCategories(IRecipeCategoryRegistration registration) {
+        IGuiHelper guiHelper = registration.getJeiHelpers().getGuiHelper();
+        registration.addRecipeCategories(
+                cat(guiHelper, MACERATOR, "macerator", "block.ic2port.macerator"),
+                cat(guiHelper, COMPRESSOR, "compressor", "block.ic2port.compressor"),
+                cat(guiHelper, EXTRACTOR, "extractor", "block.ic2port.extractor"),
+                cat(guiHelper, METAL_FORMER_ROLLING, "metal_former", "jei.ic2port.metal_former_rolling"),
+                cat(guiHelper, METAL_FORMER_EXTRUDING, "metal_former", "jei.ic2port.metal_former_extruding"),
+                cat(guiHelper, METAL_FORMER_CUTTING, "metal_former", "jei.ic2port.metal_former_cutting"),
+                cat(guiHelper, BLOCK_CUTTER, "block_cutter", "block.ic2port.block_cutter"),
+                cat(guiHelper, ELECTRIC_FURNACE, "electric_furnace", "block.ic2port.electric_furnace"),
+                cat(guiHelper, ORE_WASHER, "ore_washer", "block.ic2port.ore_washer"),
+                cat(guiHelper, THERMAL_CENTRIFUGE, "thermal_centrifuge", "block.ic2port.thermal_centrifuge"),
+                cat(guiHelper, BLAST_FURNACE, "blast_furnace", "block.ic2port.blast_furnace"),
+                cat(guiHelper, CANNER, "canner", "block.ic2port.canner"),
+                cat(guiHelper, FERMENTER, "fermenter", "block.ic2port.fermenter"),
+                cat(guiHelper, ELECTROLYZER, "electrolyzer", "block.ic2port.electrolyzer"),
+                cat(guiHelper, CONDENSER, "condenser", "block.ic2port.condenser"),
+                cat(guiHelper, SOLAR_DISTILLER, "solar_distiller", "block.ic2port.solar_distiller"),
+                cat(guiHelper, COKE_KILN, "coke_kiln", "block.ic2port.coke_kiln"),
+                cat(guiHelper, LATHE, "lathe", "block.ic2port.lathe"),
+                cat(guiHelper, REPLICATOR, "replicator", "block.ic2port.replicator"),
+                cat(guiHelper, MASS_FABRICATOR, "mass_fabricator", "block.ic2port.mass_fabricator")
+        );
+    }
+
+    private static Ic2JeiCategory cat(IGuiHelper guiHelper, RecipeType<JeiMachineRecipe> type,
+            String iconBlockId, String titleKey) {
+        return new Ic2JeiCategory(guiHelper, type, iconBlockId, titleKey);
+    }
+
+    @Override
+    public void registerRecipes(IRecipeRegistration registration) {
+        registerSingleBook(registration, MACERATOR, "macerator");
+        registerSingleBook(registration, COMPRESSOR, "compressor");
+        registerSingleBook(registration, EXTRACTOR, "extractor");
+        registerSingleBook(registration, METAL_FORMER_ROLLING, "metal_former_rolling");
+        registerSingleBook(registration, METAL_FORMER_EXTRUDING, "metal_former_extruding");
+        registerSingleBook(registration, METAL_FORMER_CUTTING, "metal_former_cutting");
+        registerSingleBook(registration, ELECTRIC_FURNACE, "electric_furnace");
+        registerBlockCutterRecipes(registration);
+        registerOreWasherRecipes(registration);
+        registerCentrifugeRecipes(registration);
+        registerBlastFurnaceRecipes(registration);
+        registerCannerRecipes(registration);
+        registerFluidChainRecipes(registration);
+        registerLatheRecipes(registration);
+        registerReplicatorRecipes(registration);
+        registerMassFabricatorRecipes(registration);
+    }
+
+    private static void registerSingleBook(IRecipeRegistration reg, RecipeType<JeiMachineRecipe> type, String bookId) {
+        RecipeBook book = RecipeBooks.book(bookId);
+        if (book == null) return;
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        for (MachineRecipe recipe : book.all()) {
+            if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
+            Item in = findItem(recipe.input());
+            Item out = findItem(recipe.output());
+            if (in == Items.AIR || out == Items.AIR) continue;
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(in, recipe.inputCount()))),
+                    Collections.emptyList(),
+                    List.of(new ItemStack(out, recipe.outputCount())),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_eu_ticks", recipe.energyCost(), recipe.duration())
+            ));
+        }
+        reg.addRecipes(type, list);
+    }
+
+    private static void registerBlockCutterRecipes(IRecipeRegistration reg) {
+        RecipeBook book = RecipeBooks.book("block_cutter");
+        if (book == null) return;
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        for (MachineRecipe recipe : book.all()) {
+            if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
+            Item in = findItem(recipe.input());
+            Item out = findItem(recipe.output());
+            if (in == Items.AIR || out == Items.AIR) continue;
+            int reqHardness = recipe.hardness() > 0 ? recipe.hardness() : 2;
+            List<ItemStack> blades = validBlades(reqHardness);
+            List<List<ItemStack>> inputs = blades.isEmpty()
+                    ? List.of(List.of(new ItemStack(in, recipe.inputCount())))
+                    : List.of(List.of(new ItemStack(in, recipe.inputCount())), blades);
+            list.add(new JeiMachineRecipe(
+                    inputs,
+                    Collections.emptyList(),
+                    List.of(new ItemStack(out, recipe.outputCount())),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_cutter", recipe.energyCost(), reqHardness)
+            ));
+        }
+        reg.addRecipes(BLOCK_CUTTER, list);
+    }
+
+    private static List<ItemStack> validBlades(int reqHardness) {
+        List<ItemStack> blades = new ArrayList<>();
+        if (reqHardness <= 2) addIfPresent(blades, "ic2port:cutting_blade_iron");
+        if (reqHardness <= 5) {
+            addIfPresent(blades, "ic2port:cutting_blade_steel");
+            addIfPresent(blades, "ic2port:cutting_blade_refined_iron");
+        }
+        if (reqHardness <= 8) {
+            addIfPresent(blades, "ic2port:cutting_blade_diamond");
+            addIfPresent(blades, "ic2port:diamond_block_cutting_blade");
+        }
+        return blades;
+    }
+
+    private static void registerOreWasherRecipes(IRecipeRegistration reg) {
+        MultiOutputRecipeBook book = MultiOutputRecipeBooks.book("ore_washer");
+        if (book == null) return;
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        for (MultiOutputRecipe recipe : book.all()) {
+            Item in = findItem(recipe.input());
+            if (in == Items.AIR) continue;
+            List<ItemStack> outs = toOutputStacks(recipe.outputs());
+            if (outs.isEmpty()) continue;
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(in, recipe.inputCount()))),
+                    List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
+                    outs,
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_eu_ticks", recipe.energyCost(), recipe.duration())
+            ));
+        }
+        reg.addRecipes(ORE_WASHER, list);
+    }
+
+    private static void registerCentrifugeRecipes(IRecipeRegistration reg) {
+        MultiOutputRecipeBook book = MultiOutputRecipeBooks.book("thermal_centrifuge");
+        if (book == null) return;
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        for (MultiOutputRecipe recipe : book.all()) {
+            Item in = findItem(recipe.input());
+            if (in == Items.AIR) continue;
+            List<ItemStack> outs = toOutputStacks(recipe.outputs());
+            if (outs.isEmpty()) continue;
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(in, recipe.inputCount()))),
+                    Collections.emptyList(),
+                    outs,
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_centrifuge", recipe.energyCost(), recipe.minHeat())
+            ));
+        }
+        reg.addRecipes(THERMAL_CENTRIFUGE, list);
+    }
+
+    private static void registerBlastFurnaceRecipes(IRecipeRegistration reg) {
+        MultiOutputRecipeBook book = MultiOutputRecipeBooks.book("blast_furnace");
+        if (book == null) return;
+        Item airCell = findItem("ic2port:air_cell");
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        for (MultiOutputRecipe recipe : book.all()) {
+            Item in = findItem(recipe.input());
+            if (in == Items.AIR) continue;
+            List<ItemStack> outs = toOutputStacks(recipe.outputs());
+            if (outs.isEmpty()) continue;
+            List<List<ItemStack>> inputs = new ArrayList<>();
+            inputs.add(List.of(new ItemStack(in, recipe.inputCount())));
+            if (airCell != Items.AIR) inputs.add(List.of(new ItemStack(airCell)));
+            list.add(new JeiMachineRecipe(
+                    inputs,
+                    Collections.emptyList(),
+                    outs,
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_heat_ticks", Math.max(100, recipe.minHeat()), recipe.duration())
+            ));
+        }
+        reg.addRecipes(BLAST_FURNACE, list);
+    }
+
+    private static void registerCannerRecipes(IRecipeRegistration reg) {
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        List<ItemStack> emptyRods = new ArrayList<>();
+        addIfPresent(emptyRods, "ic2port:fuel_rod");
+        addIfPresent(emptyRods, "ic2port:empty_fuel_rod");
+        List<ItemStack> uraniumFuels = new ArrayList<>();
+        addIfPresent(uraniumFuels, "ic2port:enriched_uranium_nuclear_fuel");
+        addIfPresent(uraniumFuels, "ic2port:uranium_fuel_ingot");
+        List<ItemStack> moxFuels = new ArrayList<>();
+        addIfPresent(moxFuels, "ic2port:mox_nuclear_fuel");
+        addIfPresent(moxFuels, "ic2port:mox_fuel");
+        addIfPresent(moxFuels, "ic2port:mox_fuel_ingot");
+
+        Item uRod = findItem("ic2port:uranium_fuel_rod");
+        if (!emptyRods.isEmpty() && !uraniumFuels.isEmpty() && uRod != Items.AIR) {
+            list.add(new JeiMachineRecipe(List.of(emptyRods, uraniumFuels), Collections.emptyList(),
+                    List.of(new ItemStack(uRod)), Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Item mRod = findItem("ic2port:mox_fuel_rod");
+        if (!emptyRods.isEmpty() && !moxFuels.isEmpty() && mRod != Items.AIR) {
+            list.add(new JeiMachineRecipe(List.of(emptyRods, moxFuels), Collections.emptyList(),
+                    List.of(new ItemStack(mRod)), Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+
+        Item tinCan = findItem("ic2port:tin_can");
+        Item filledCan = findItem("ic2port:filled_tin_can");
+        if (tinCan != Items.AIR && filledCan != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(tinCan, 4)), List.of(new ItemStack(Items.COOKED_BEEF))),
+                    Collections.emptyList(),
+                    List.of(new ItemStack(filledCan, 4)),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+
+        Item bioChaff = findItem("ic2port:bio_chaff");
+        Fluid biomass = findFluid("ic2port:biomass");
+        if (bioChaff != Items.AIR && biomass != Fluids.EMPTY) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(bioChaff))),
+                    List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(biomass, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        List<ItemStack> cfPowders = new ArrayList<>();
+        addIfPresent(cfPowders, "ic2port:cf_powder");
+        addIfPresent(cfPowders, "ic2port:construction_foam_powder");
+        Fluid cfFluid = findFluid("ic2port:construction_foam");
+        if (!cfPowders.isEmpty() && cfFluid != Fluids.EMPTY) {
+            list.add(new JeiMachineRecipe(
+                    List.of(cfPowders),
+                    List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(cfFluid, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Fluid distilledWater = findFluid("ic2port:distilled_water");
+        Fluid coolant = findFluid("ic2port:coolant");
+        if (distilledWater != Fluids.EMPTY && coolant != Fluids.EMPTY) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(Items.LAPIS_LAZULI))),
+                    List.of(new FluidSpec(distilledWater, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(coolant, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+
+        Item emptyCell = findItem("ic2port:empty_cell");
+        Item waterCell = findItem("ic2port:water_cell");
+        if (emptyCell != Items.AIR && waterCell != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(emptyCell))),
+                    List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
+                    List.of(new ItemStack(waterCell)),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+
+        RecipeBook book = RecipeBooks.book("canner");
+        if (book != null) {
+            for (MachineRecipe recipe : book.all()) {
+                Item in = findItem(recipe.input());
+                Item out = findItem(recipe.output());
+                if (in == Items.AIR || out == Items.AIR) continue;
+                if (in == emptyCell && out == waterCell) continue;
+                list.add(new JeiMachineRecipe(
+                        List.of(List.of(new ItemStack(in, recipe.inputCount()))),
+                        Collections.emptyList(),
+                        List.of(new ItemStack(out, recipe.outputCount())),
+                        Collections.emptyList(),
+                        Text.translatable("jei.ic2port.info_eu_ticks", recipe.energyCost(), recipe.duration())));
+            }
+        }
+        reg.addRecipes(CANNER, list);
+    }
+
+    private static void registerFluidChainRecipes(IRecipeRegistration reg) {
+        Fluid biomass = findFluid("ic2port:biomass");
+        Fluid biogas = findFluid("ic2port:biogas");
+        Item fertilizer = findItem("ic2port:fertilizer");
+        if (biomass != Fluids.EMPTY && biogas != Fluids.EMPTY) {
+            List<ItemStack> outs = fertilizer != Items.AIR ? List.of(new ItemStack(fertilizer)) : Collections.emptyList();
+            reg.addRecipes(FERMENTER, List.of(new JeiMachineRecipe(
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(biomass, FluidConstants.BUCKET)),
+                    outs,
+                    List.of(new FluidSpec(biogas, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100))));
+        }
+
+        Fluid distilled = findFluid("ic2port:distilled_water");
+        Fluid hydrogen = findFluid("ic2port:hydrogen");
+        Fluid oxygen = findFluid("ic2port:oxygen");
+        if (distilled != Fluids.EMPTY && hydrogen != Fluids.EMPTY && oxygen != Fluids.EMPTY) {
+            reg.addRecipes(ELECTROLYZER, List.of(new JeiMachineRecipe(
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(distilled, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(hydrogen, FluidConstants.BUCKET / 2),
+                            new FluidSpec(oxygen, FluidConstants.BUCKET / 2)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100))));
+        }
+
+        Fluid steam = findFluid("ic2port:steam");
+        if (steam != Fluids.EMPTY && distilled != Fluids.EMPTY) {
+            reg.addRecipes(CONDENSER, List.of(new JeiMachineRecipe(
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(steam, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(distilled, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100))));
+        }
+
+        if (distilled != Fluids.EMPTY) {
+            reg.addRecipes(SOLAR_DISTILLER, List.of(new JeiMachineRecipe(
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(distilled, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_sunlight", 200))));
+        }
+
+        Item coke = findItem("ic2port:coke");
+        Fluid creosote = findFluid("ic2port:creosote");
+        if (coke != Items.AIR && creosote != Fluids.EMPTY) {
+            List<ItemStack> fuels = List.of(
+                    new ItemStack(Items.COAL),
+                    new ItemStack(Items.CHARCOAL),
+                    new ItemStack(Items.OAK_LOG)
+            );
+            reg.addRecipes(COKE_KILN, List.of(new JeiMachineRecipe(
+                    List.of(fuels),
+                    Collections.emptyList(),
+                    List.of(new ItemStack(coke)),
+                    List.of(new FluidSpec(creosote, FluidConstants.BUCKET / 4)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100))));
+        }
+    }
+
+    private static void registerLatheRecipes(IRecipeRegistration reg) {
+        List<ItemStack> blanks = new ArrayList<>();
+        addIfPresent(blanks, "ic2port:turning_blank");
+        addIfPresent(blanks, "ic2port:iron_turning_blank");
+        List<ItemStack> tools = new ArrayList<>();
+        addIfPresent(tools, "ic2port:forge_hammer");
+        addIfPresent(tools, "ic2port:cutter");
+        addIfPresent(tools, "ic2port:lathing_tool");
+        addIfPresent(tools, "ic2port:lathe_tool");
+        if (blanks.isEmpty()) return;
+
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        Item ironShaft = findItem("ic2port:iron_shaft");
+        if (ironShaft == Items.AIR) ironShaft = findItem("ic2port:lathe_iron_shaft");
+        if (ironShaft != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    tools.isEmpty() ? List.of(blanks) : List.of(blanks, tools),
+                    Collections.emptyList(),
+                    List.of(new ItemStack(ironShaft)),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_lathe", "5-4-3-4-5", 400)));
+        }
+        Item bronzeShaft = findItem("ic2port:bronze_shaft");
+        if (bronzeShaft == Items.AIR) bronzeShaft = findItem("ic2port:lathe_bronze_shaft");
+        if (bronzeShaft != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    tools.isEmpty() ? List.of(blanks) : List.of(blanks, tools),
+                    Collections.emptyList(),
+                    List.of(new ItemStack(bronzeShaft)),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_lathe", "4-3-2-3-4", 900)));
+        }
+        reg.addRecipes(LATHE, list);
+    }
+
+    private static void registerReplicatorRecipes(IRecipeRegistration reg) {
+        Fluid uuFluid = findFluid("ic2port:uu_matter");
+        Item uuCell = findItem("ic2port:uu_matter_cell");
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        for (String itemId : ReplicationRecipes.allReplicatable()) {
+            Item out = findItem(itemId);
+            if (out == Items.AIR) continue;
+            int mb = ReplicationRecipes.getCost(itemId);
+            long eu = ReplicationRecipes.getEnergyCost(itemId);
+            List<FluidSpec> fluidIns = uuFluid != Fluids.EMPTY
+                    ? List.of(new FluidSpec(uuFluid, Math.max(1L, mb) * DROPLETS_PER_MB))
+                    : Collections.emptyList();
+            List<List<ItemStack>> itemIns = (uuFluid == Fluids.EMPTY && uuCell != Items.AIR)
+                    ? List.of(List.of(new ItemStack(uuCell)))
+                    : Collections.emptyList();
+            list.add(new JeiMachineRecipe(
+                    itemIns,
+                    fluidIns,
+                    List.of(new ItemStack(out)),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_replicator", mb, eu / 1000L)));
+        }
+        reg.addRecipes(REPLICATOR, list);
+    }
+
+    private static void registerMassFabricatorRecipes(IRecipeRegistration reg) {
+        Fluid uuFluid = findFluid("ic2port:uu_matter");
+        Item uuCell = findItem("ic2port:uu_matter_cell");
+        if (uuFluid == Fluids.EMPTY && uuCell == Items.AIR) return;
+        List<FluidSpec> fluidOuts = uuFluid != Fluids.EMPTY
+                ? List.of(new FluidSpec(uuFluid, FluidConstants.BUCKET))
+                : Collections.emptyList();
+        List<ItemStack> itemOuts = (uuFluid == Fluids.EMPTY && uuCell != Items.AIR)
+                ? List.of(new ItemStack(uuCell))
+                : Collections.emptyList();
+        List<JeiMachineRecipe> list = new ArrayList<>();
+        Item scrap = findItem("ic2port:scrap");
+        if (scrap != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(scrap))),
+                    Collections.emptyList(),
+                    itemOuts,
+                    fluidOuts,
+                    Text.translatable("jei.ic2port.info_amplifier", 5000)));
+        }
+        Item scrapBox = findItem("ic2port:scrap_box");
+        if (scrapBox != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(scrapBox))),
+                    Collections.emptyList(),
+                    itemOuts,
+                    fluidOuts,
+                    Text.translatable("jei.ic2port.info_amplifier", 45000)));
+        }
+        reg.addRecipes(MASS_FABRICATOR, list);
+    }
+
+    @Override
+    public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        addCatalyst(registration, "macerator", MACERATOR);
+        addCatalyst(registration, "compressor", COMPRESSOR);
+        addCatalyst(registration, "extractor", EXTRACTOR);
+        addCatalyst(registration, "metal_former",
+                METAL_FORMER_ROLLING, METAL_FORMER_EXTRUDING, METAL_FORMER_CUTTING);
+        addCatalyst(registration, "block_cutter", BLOCK_CUTTER);
+        addCatalyst(registration, "electric_furnace", ELECTRIC_FURNACE);
+        addCatalyst(registration, "induction_furnace", ELECTRIC_FURNACE);
+        addCatalyst(registration, "ore_washer", ORE_WASHER);
+        addCatalyst(registration, "thermal_centrifuge", THERMAL_CENTRIFUGE);
+        addCatalyst(registration, "blast_furnace", BLAST_FURNACE);
+        addCatalyst(registration, "canner", CANNER);
+        addCatalyst(registration, "solid_canner", CANNER);
+        addCatalyst(registration, "fluid_bottler", CANNER);
+        addCatalyst(registration, "fermenter", FERMENTER);
+        addCatalyst(registration, "electrolyzer", ELECTROLYZER);
+        addCatalyst(registration, "condenser", CONDENSER);
+        addCatalyst(registration, "solar_distiller", SOLAR_DISTILLER);
+        addCatalyst(registration, "coke_kiln", COKE_KILN);
+        addCatalyst(registration, "lathe", LATHE);
+        addCatalyst(registration, "replicator", REPLICATOR);
+        addCatalyst(registration, "mass_fabricator", MASS_FABRICATOR);
+
+        // Allow vanilla Furnace recipes lookup via IC2 electric/induction/iron furnaces
+        addCatalyst(registration, "iron_furnace", RecipeTypes.SMELTING);
+        addCatalyst(registration, "electric_furnace", RecipeTypes.SMELTING);
+        addCatalyst(registration, "induction_furnace", RecipeTypes.SMELTING);
+    }
+
+    @SafeVarargs
+    private static void addCatalyst(IRecipeCatalystRegistration registration, String blockId,
+            RecipeType<?>... recipeTypes) {
+        Item item = findItem(Ic2PortFabric1201.MOD_ID + ":" + blockId);
+        if (item != Items.AIR) {
+            registration.addRecipeCatalyst(new ItemStack(item), recipeTypes);
+        }
+    }
+
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        Map<String, List<RecipeType<?>>> machineMap = new LinkedHashMap<>();
+        machineMap.put("macerator", List.of(MACERATOR));
+        machineMap.put("compressor", List.of(COMPRESSOR));
+        machineMap.put("extractor", List.of(EXTRACTOR));
+        machineMap.put("metal_former", List.of(METAL_FORMER_ROLLING, METAL_FORMER_EXTRUDING, METAL_FORMER_CUTTING));
+        machineMap.put("block_cutter", List.of(BLOCK_CUTTER));
+        machineMap.put("electric_furnace", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
+        machineMap.put("induction_furnace", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
+        machineMap.put("ore_washer", List.of(ORE_WASHER));
+        machineMap.put("thermal_centrifuge", List.of(THERMAL_CENTRIFUGE));
+        machineMap.put("blast_furnace", List.of(BLAST_FURNACE));
+        machineMap.put("canner", List.of(CANNER));
+        machineMap.put("solid_canner", List.of(CANNER));
+        machineMap.put("fluid_bottler", List.of(CANNER));
+        machineMap.put("fermenter", List.of(FERMENTER));
+        machineMap.put("electrolyzer", List.of(ELECTROLYZER));
+        machineMap.put("condenser", List.of(CONDENSER));
+        machineMap.put("solar_distiller", List.of(SOLAR_DISTILLER));
+        machineMap.put("coke_kiln", List.of(COKE_KILN));
+
+        registration.addGenericGuiContainerHandler(OreProcessorScreen1201.class,
+                new IGuiContainerHandler<OreProcessorScreen1201<?>>() {
+                    @Override
+                    public Collection<IGuiClickableArea> getGuiClickableAreas(
+                            OreProcessorScreen1201<?> screen, double guiMouseX, double guiMouseY) {
+                        List<RecipeType<?>> types = machineMap.get(screen.machineKey());
+                        if (types == null || types.isEmpty()) return Collections.emptyList();
+                        return List.of(IGuiClickableArea.createBasic(80, 35, 24, 17,
+                                types.toArray(RecipeType<?>[]::new)));
+                    }
+                });
+
+        registration.addGenericGuiContainerHandler(MatterScreen1201.class,
+                new IGuiContainerHandler<MatterScreen1201>() {
+                    @Override
+                    public Collection<IGuiClickableArea> getGuiClickableAreas(
+                            MatterScreen1201 screen, double guiMouseX, double guiMouseY) {
+                        if (screen.isReplicator()) {
+                            return List.of(IGuiClickableArea.createBasic(98, 20, 12, 50, REPLICATOR));
+                        }
+                        if (!screen.isScanner()) {
+                            return List.of(IGuiClickableArea.createBasic(100, 26, 12, 47, MASS_FABRICATOR));
+                        }
+                        return Collections.emptyList();
+                    }
+                });
+
+        registration.addRecipeClickArea(LatheScreen1201.class, 44, 15, 88, 24, LATHE);
+    }
+
+    private static List<ItemStack> toOutputStacks(List<MachineOutput> outputs) {
+        List<ItemStack> stacks = new ArrayList<>();
+        for (MachineOutput entry : outputs) {
+            Item out = findItem(entry.itemId());
+            if (out != Items.AIR) stacks.add(new ItemStack(out, entry.count()));
+        }
+        return stacks;
+    }
+
+    private static void addIfPresent(List<ItemStack> list, String id) {
+        Item item = findItem(id);
+        if (item != Items.AIR) list.add(new ItemStack(item));
+    }
+
+    private static boolean isHiddenRecipeItem(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        return parsed != null && Ic2PortFabric1201.MOD_ID.equals(parsed.getNamespace())
+                && CreativeTabFilter1201.isHiddenItem(parsed.getPath());
+    }
+
+    private static Item findItem(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        if (parsed == null) return Items.AIR;
+        return Registries.ITEM.get(parsed);
+    }
+
+    private static Fluid findFluid(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        if (parsed == null) return Fluids.EMPTY;
+        return Registries.FLUID.get(parsed);
+    }
+
+    public record FluidSpec(Fluid fluid, long droplets) { }
+
+    public record JeiMachineRecipe(
+            List<List<ItemStack>> itemInputs,
+            List<FluidSpec> fluidInputs,
+            List<ItemStack> itemOutputs,
+            List<FluidSpec> fluidOutputs,
+            Text info
+    ) { }
+
+    private static final class Ic2JeiCategory implements IRecipeCategory<JeiMachineRecipe> {
+        private final RecipeType<JeiMachineRecipe> recipeType;
+        private final String arrowKey;
+        private final Text title;
+        private final IDrawable background;
+        private final IDrawable slotDrawable;
+        private final IDrawable icon;
+
+        private Ic2JeiCategory(IGuiHelper guiHelper, RecipeType<JeiMachineRecipe> recipeType,
+                String iconBlockId, String titleKey) {
+            this.recipeType = recipeType;
+            this.arrowKey = iconBlockId;
+            this.title = Text.translatable(titleKey);
+            this.background = guiHelper.createBlankDrawable(CATEGORY_WIDTH, CATEGORY_HEIGHT);
+            this.slotDrawable = guiHelper.getSlotDrawable();
+            Item iconItem = findItem(Ic2PortFabric1201.MOD_ID + ":" + iconBlockId);
+            this.icon = guiHelper.createDrawableItemStack(
+                    new ItemStack(iconItem != Items.AIR ? iconItem : Items.IRON_INGOT));
+        }
+
+        @Override public RecipeType<JeiMachineRecipe> getRecipeType() { return recipeType; }
+        @Override public Text getTitle() { return title; }
+        @SuppressWarnings("removal")
+        @Override public IDrawable getBackground() { return background; }
+        @Override public IDrawable getIcon() { return icon; }
+        @Override public int getWidth() { return CATEGORY_WIDTH; }
+        @Override public int getHeight() { return CATEGORY_HEIGHT; }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, JeiMachineRecipe recipe, IFocusGroup focuses) {
+            int inSlot = 0;
+            for (FluidSpec f : recipe.fluidInputs()) {
+                int sx = 6 + (inSlot % 2) * 20;
+                int sy = 10 + (inSlot / 2) * 18;
+                builder.addSlot(RecipeIngredientRole.INPUT, sx, sy)
+                        .addFluidStack(f.fluid(), f.droplets())
+                        .setFluidRenderer(Math.max(FluidConstants.BUCKET, f.droplets()), false, 16, 16);
+                inSlot++;
+            }
+            for (List<ItemStack> variants : recipe.itemInputs()) {
+                int sx = 6 + (inSlot % 2) * 20;
+                int sy = 10 + (inSlot / 2) * 18;
+                builder.addSlot(RecipeIngredientRole.INPUT, sx, sy).addItemStacks(variants);
+                inSlot++;
+            }
+
+            int outSlot = 0;
+            for (ItemStack out : recipe.itemOutputs()) {
+                int sx = 86 + (outSlot % 3) * 18;
+                int sy = 10 + (outSlot / 3) * 18;
+                builder.addSlot(RecipeIngredientRole.OUTPUT, sx, sy).addItemStack(out);
+                outSlot++;
+            }
+            for (FluidSpec f : recipe.fluidOutputs()) {
+                int sx = 86 + (outSlot % 3) * 18;
+                int sy = 10 + (outSlot / 3) * 18;
+                builder.addSlot(RecipeIngredientRole.OUTPUT, sx, sy)
+                        .addFluidStack(f.fluid(), f.droplets())
+                        .setFluidRenderer(Math.max(FluidConstants.BUCKET, f.droplets()), false, 16, 16);
+                outSlot++;
+            }
+        }
+
+        @Override
+        public void draw(JeiMachineRecipe recipe, IRecipeSlotsView recipeSlotsView,
+                DrawContext drawContext, double mouseX, double mouseY) {
+            int totalIn = recipe.fluidInputs().size() + recipe.itemInputs().size();
+            for (int i = 0; i < totalIn; i++) {
+                slotDrawable.draw(drawContext, 5 + (i % 2) * 20, 9 + (i / 2) * 18);
+            }
+            int totalOut = recipe.itemOutputs().size() + recipe.fluidOutputs().size();
+            for (int i = 0; i < totalOut; i++) {
+                slotDrawable.draw(drawContext, 85 + (i % 3) * 18, 9 + (i / 3) * 18);
+            }
+            double cycle = ((System.currentTimeMillis() % 2000L) / 2000.0);
+            GuiWidgets1201.drawProgressArrow(drawContext, 53, 10, cycle, arrowKey);
+            TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+            int w = tr.getWidth(recipe.info());
+            drawContext.drawText(tr, recipe.info(), Math.max(4, (CATEGORY_WIDTH - w) / 2), 40, 0x404040, false);
+        }
+    }
+}

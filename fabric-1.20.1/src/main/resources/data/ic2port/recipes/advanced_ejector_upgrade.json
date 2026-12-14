@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "A A",
+    " E ",
+    "A A"
+  ],
+  "key": {
+    "A": {
+      "item": "ic2port:advanced_circuit"
+    },
+    "E": {
+      "item": "ic2port:ejector_upgrade"
+    }
+  },
+  "result": {
+    "item": "ic2port:advanced_ejector_upgrade",
+    "count": 1
+  }
+}

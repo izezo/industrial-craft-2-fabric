@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/resource/rubber_wood_dry_leftrightback",
+    "down": "ic2port:block/ic2/resource/rubber_wood_dry_bottomtop",
+    "up": "ic2port:block/ic2/resource/rubber_wood_dry_bottomtop",
+    "north": "ic2port:block/ic2/resource/rubber_wood_dry_front",
+    "east": "ic2port:block/ic2/resource/rubber_wood_dry_leftrightback",
+    "south": "ic2port:block/ic2/resource/rubber_wood_dry_leftrightback",
+    "west": "ic2port:block/ic2/resource/rubber_wood_dry_leftrightback"
+  }
+}

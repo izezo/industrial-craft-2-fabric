@@ -1,0 +1,780 @@
+package com.ic2port.fabric.v1201.item;
+
+import com.ic2port.core.armor.ArmorCatalog;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import com.ic2port.fabric.v1201.network.PlayerKeyState1201;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ArmorItem;
+import net.minecraft.item.ArmorMaterial;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.LightType;
+import net.minecraft.world.World;
+
+/**
+ * IC2 armor & wearable packs: Nano 90% absorption, Quantum 100% + utilities, Hazmat/Rubber Boots
+ * chemical/fall immunity, and Jetpack/Batpack/Solar/Static/Nightvision gear.
+ */
+public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets1201.ModeSwitchableItem {
+    private static final ThreadLocal<Boolean> REDUCING_NANO_HIT = ThreadLocal.withInitial(() -> false);
+    private static final java.util.Map<java.util.UUID, Long> LAST_FIRE_DRAIN_TICK = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, StaticPos> LAST_STATIC_POS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, Float> LAST_PRE_ABSORB_DAMAGE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, Double> LAST_PLAYER_Y = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record StaticPos(net.minecraft.registry.RegistryKey<World> dim, double x, double z) { }
+
+    public static void clearPlayerState(java.util.UUID playerId) {
+        if (playerId != null) {
+            LAST_FIRE_DRAIN_TICK.remove(playerId);
+            LAST_STATIC_POS.remove(playerId);
+            LAST_PRE_ABSORB_DAMAGE.remove(playerId);
+            LAST_PLAYER_Y.remove(playerId);
+        }
+    }
+    private static final java.util.Map<EquipmentSlot, java.util.UUID> HUD_MODIFIER_UUIDS = java.util.Map.of(
+            EquipmentSlot.HEAD, java.util.UUID.fromString("2AD3F246-FEE1-4E67-B886-69FD380BB150"),
+            EquipmentSlot.CHEST, java.util.UUID.fromString("9F3D476D-C118-4544-8365-64846904B48E"),
+            EquipmentSlot.LEGS, java.util.UUID.fromString("D8499B04-0E66-4726-AB29-64469D734E0D"),
+            EquipmentSlot.FEET, java.util.UUID.fromString("845DB27C-C624-495F-8C9F-6020A9A58B6B"));
+
+    private final ArmorCatalog.ArmorSpec spec;
+
+    public ElectricArmorItem1201(Settings settings, ArmorMaterial material, Type type, ArmorCatalog.ArmorSpec spec) {
+        super(material, type, (spec.isElectric() || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
+                || spec.hasEffect(ArmorCatalog.Effect.STATIC_CHARGE)
+                || spec.hasEffect(ArmorCatalog.Effect.SOLAR_CHARGE)) ? settings.maxDamage(-1) : settings);
+        this.spec = spec;
+    }
+
+    public ArmorCatalog.ArmorSpec spec() { return spec; }
+
+    public static long charge(ItemStack stack) {
+        return stack.getNbt() == null ? 0 : Math.max(0L, Math.min(capacity(stack), stack.getNbt().getLong("charge")));
+    }
+
+    public static void setCharge(ItemStack stack, long amount) {
+        stack.getOrCreateNbt().putLong("charge", Math.max(0, Math.min(amount, capacity(stack))));
+    }
+
+    private static long capacity(ItemStack stack) {
+        if (stack.getItem() instanceof ElectricArmorItem1201 armor && armor.spec.energyCapacity() > 0L) {
+            return armor.spec.energyCapacity();
+        }
+        if (isAttachedElectricJetpack(stack)) return 30_000L;
+        return 0;
+    }
+
+    public static boolean consume(ItemStack stack, long amount) {
+        long stored = charge(stack);
+        if (stored < amount) return false;
+        setCharge(stack, stored - amount);
+        return true;
+    }
+
+    public static boolean isModeActive(ItemStack stack) {
+        if (stack.getItem() instanceof ElectricArmorItem1201 armor
+                && armor.spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)) {
+            return stack.getNbt() != null && stack.getNbt().getBoolean("nvActive");
+        }
+        return stack.getNbt() == null || !stack.getNbt().contains("modeDisabled")
+                || !stack.getNbt().getBoolean("modeDisabled");
+    }
+
+    public boolean hasToggleableMode(ItemStack stack) {
+        return spec.hasEffect(ArmorCatalog.Effect.FLIGHT) || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || isJetpackAttached(stack)
+                || spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)
+                || spec.hasEffect(ArmorCatalog.Effect.JUMP_BOOST);
+    }
+
+    public static boolean isAttachedElectricJetpack(ItemStack stack) {
+        if (stack.isEmpty() || stack.getNbt() == null || !stack.getNbt().getBoolean("jetpackAttached")) return false;
+        if (stack.getNbt().getBoolean("jetpackElectric")) return true;
+        return !(stack.getItem() instanceof ElectricArmorItem1201 armor && armor.spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT))
+                && getFuel(stack) <= 0;
+    }
+
+    public static boolean isHoverMode(ItemStack stack) {
+        return stack.getNbt() != null && stack.getNbt().getBoolean("hoverMode");
+    }
+
+    public static void setHoverMode(ItemStack stack, boolean active) {
+        stack.getOrCreateNbt().putBoolean("hoverMode", active);
+    }
+
+    public static void toggleHoverMode(ItemStack stack) {
+        setHoverMode(stack, !isHoverMode(stack));
+    }
+
+    public static void toggleHoverModeMessage(ServerPlayerEntity player, ItemStack stack) {
+        toggleHoverMode(stack);
+        if (player != null) {
+            player.sendMessage(Text.translatable("message.ic2port.hover_mode",
+                    Text.translatable(isHoverMode(stack) ? "message.ic2port.on" : "message.ic2port.off")), true);
+        }
+    }
+
+    public static boolean hasChargedQuantumSuit(PlayerEntity player) {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack st = player.getEquippedStack(slot);
+            if (!(st.getItem() instanceof ElectricArmorItem1201 armor)
+                    || !armor.spec.id().startsWith("quantum_") || charge(st) <= 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean canUseJetpack(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.getItem() instanceof ElectricArmorItem1201 armor) {
+            boolean hasJetpack = armor.spec.hasEffect(ArmorCatalog.Effect.FLIGHT)
+                    || armor.spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                    || isJetpackAttached(stack);
+            if (!hasJetpack) return false;
+            long stored = charge(stack);
+            if (armor.spec.hasEffect(ArmorCatalog.Effect.FLIGHT)) return stored >= 7L;
+            if (armor.spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)) return getFuel(stack) > 0;
+            if (isAttachedElectricJetpack(stack)) return stored >= 7L;
+            return (armor.spec.isElectric() && stored >= 7L) || getFuel(stack) > 0;
+        }
+        return isJetpackAttached(stack) && (isAttachedElectricJetpack(stack) ? charge(stack) >= 7L : getFuel(stack) > 0);
+    }
+
+    public static double jetpackCeiling(World world, String id) {
+        int topY = world == null ? 320 : world.getTopY();
+        if ("jetpack".equals(id)) return topY;
+        if ("electric_jetpack".equals(id) || (id != null && !id.startsWith("nano_") && !id.startsWith("quantum_"))) {
+            return topY / 1.28;
+        }
+        return topY / 0.9;
+    }
+
+    public static boolean isJetpackAttached(ItemStack stack) {
+        return stack.getNbt() != null && stack.getNbt().getBoolean("jetpackAttached");
+    }
+
+    public static void setJetpackAttached(ItemStack stack, boolean attached) {
+        stack.getOrCreateNbt().putBoolean("jetpackAttached", attached);
+    }
+
+    public static boolean shouldBlindNightVision(World world, BlockPos pos) {
+        return world != null && ((world.getDimension().hasSkyLight()
+                && world.isDay() && world.getLightLevel(LightType.SKY, pos) >= 13 && world.isSkyVisible(pos))
+                || world.getLightLevel(LightType.BLOCK, pos) > 8);
+    }
+
+    @Override public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
+        if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION) && (player.isSneaking()
+                || !(spec.hasEffect(ArmorCatalog.Effect.FLIGHT) || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || isJetpackAttached(stack)))) {
+            boolean next = !isModeActive(stack);
+            stack.getOrCreateNbt().putBoolean("nvActive", next);
+            if (!next) {
+                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+            }
+            player.sendMessage(Text.translatable("message.ic2port.nv_mode",
+                    Text.translatable(next ? "message.ic2port.on" : "message.ic2port.off")), true);
+            return;
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.FLIGHT) || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || isJetpackAttached(stack)) {
+            toggleHoverMode(stack);
+            player.sendMessage(Text.translatable("message.ic2port.hover_mode",
+                    Text.translatable(isHoverMode(stack) ? "message.ic2port.on" : "message.ic2port.off")), true);
+            return;
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.JUMP_BOOST)) {
+            boolean next = !isModeActive(stack);
+            stack.getOrCreateNbt().putBoolean("modeDisabled", !next);
+            player.sendMessage(Text.translatable("message.ic2port.item_mode", stack.getName(),
+                    Text.translatable(next ? "message.ic2port.on" : "message.ic2port.off")), true);
+        }
+    }
+
+    /** Fabric ALLOW_DAMAGE callback: returns {@code false} to cancel absorbed damage, {@code true} to allow. */
+    public static boolean absorbHit(LivingEntity entity, DamageSource source, float amount) {
+        if (REDUCING_NANO_HIT.get()) return true;
+        if (!(entity instanceof PlayerEntity player) || amount <= 0 || player.isCreative() || player.isSpectator()) {
+            return true;
+        }
+        if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return true;
+        }
+
+        // Fall damage negation via boots (Quantum, Nano, Rubber, Hazmat)
+        if (source.isIn(DamageTypeTags.IS_FALL)) {
+            ItemStack boots = player.getEquippedStack(EquipmentSlot.FEET);
+            if (boots.getItem() instanceof ElectricArmorItem1201 armor
+                    && armor.spec.hasEffect(ArmorCatalog.Effect.FALL_DAMAGE_NEGATION)) {
+                String bootId = armor.spec.id();
+                if ("quantum_boots".equals(bootId)) {
+                    if (amount <= 7.0f && charge(boots) > 0L) {
+                        player.timeUntilRegen = 20;
+                        return false;
+                    }
+                    long cost = Math.max(100L, (long) (amount * 100.0f));
+                    if (consume(boots, cost)) {
+                        player.timeUntilRegen = 20;
+                        return false;
+                    }
+                } else if ("nano_boots".equals(bootId)) {
+                    long cost = Math.max(100L, (long) (amount * 120.0f));
+                    if (consume(boots, cost)) {
+                        if (amount <= 5.0f) {
+                            player.timeUntilRegen = 20;
+                            return false;
+                        }
+                        applyReducedDamage(player, source, amount * 0.125f);
+                        return false;
+                    }
+                } else if ("rubber_boots".equals(bootId)) {
+                    int wear = Math.max(1, Math.round(amount * 0.5f));
+                    boots.damage(wear, player, p -> p.sendEquipmentBreakStatus(EquipmentSlot.FEET));
+                    if (amount < 8.0f) {
+                        player.timeUntilRegen = 20;
+                        return false;
+                    }
+                    applyReducedDamage(player, source, amount * 0.125f);
+                    return false;
+                } else {
+                    int wear = (int) Math.max(1, Math.ceil(amount));
+                    boots.damage(wear, player, p -> p.sendEquipmentBreakStatus(EquipmentSlot.FEET));
+                    if (amount <= 5.0f) {
+                        player.timeUntilRegen = 20;
+                        return false;
+                    }
+                    applyReducedDamage(player, source, amount * 0.125f);
+                    return false;
+                }
+            }
+        }
+
+        // Fire immunity via Electric Boat, Quantum Chestplate, or full Hazmat set (0 durability loss on Hazmat; 0 EU on Quantum extinguish)
+        if (source.isIn(DamageTypeTags.IS_FIRE)) {
+            if (player.getVehicle() instanceof com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201 boat
+                    && com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201.KIND_ELECTRIC.equals(boat.boatKind())) {
+                player.extinguish();
+                return false;
+            }
+            ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
+            boolean quantumChest = chest.getItem() instanceof ElectricArmorItem1201 armor
+                    && armor.spec.isElectric() && armor.spec.hasEffect(ArmorCatalog.Effect.FIRE_IMMUNITY)
+                    && charge(chest) > 0L;
+            boolean hazmat = com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasFullHazmatOnly(player);
+            if (quantumChest || hazmat) {
+                if (hazmat) {
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 40, 0, false, false, false));
+                }
+                player.extinguish();
+                return false;
+            }
+        }
+
+        // Hazmat Suit suffocation (in_wall) immunity with 0 durability loss
+        if (source.isOf(net.minecraft.entity.damage.DamageTypes.IN_WALL)
+                && com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasFullHazmatOnly(player)) {
+            return false;
+        }
+
+        boolean bypassesArmor = source.isIn(DamageTypeTags.BYPASSES_ARMOR);
+        if (bypassesArmor && source.isOf(net.minecraft.entity.damage.DamageTypes.STARVE)) {
+            return true;
+        }
+        boolean bypassCooldown = source.isIn(DamageTypeTags.BYPASSES_COOLDOWN);
+        boolean inIFrame = !bypassCooldown && player.timeUntilRegen > 10;
+        if (!inIFrame) {
+            LAST_PRE_ABSORB_DAMAGE.remove(player.getUuid());
+        }
+        float prevPreAbsorb = inIFrame ? LAST_PRE_ABSORB_DAMAGE.getOrDefault(player.getUuid(), 0.0f) : 0.0f;
+        float effectiveAmount = amount;
+        if (inIFrame && prevPreAbsorb > 0.0f) {
+            if (amount <= prevPreAbsorb) {
+                return false;
+            }
+            effectiveAmount = amount - prevPreAbsorb;
+        }
+
+        double absorption = 0.0;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack stack = player.getEquippedStack(slot);
+            if (!(stack.getItem() instanceof ElectricArmorItem1201 armor) || !armor.spec.isElectric()) continue;
+            if (armor.spec.energyPerHit() <= 0) continue;
+            String id = armor.spec.id();
+            boolean isNano = id.startsWith("nano_");
+            boolean isQuantum = id.startsWith("quantum_");
+            if (!isNano && !isQuantum) continue;
+            if (bypassesArmor && !isQuantum) continue;
+            double slotWeight = switch (slot) {
+                case HEAD, FEET -> 0.15;
+                case CHEST -> 0.40;
+                case LEGS -> 0.30;
+                default -> 0.0;
+            };
+            double pieceRatio = slotWeight * (isNano ? 0.9 : 1.0);
+            float pieceAbsorbed = (float) (effectiveAmount * pieceRatio);
+            long cost = Math.max(100L, (long) Math.ceil(pieceAbsorbed * (isNano ? 1600.0 : 1000.0)));
+            if (charge(stack) >= cost && consume(stack, cost)) {
+                absorption += pieceRatio;
+            }
+        }
+        if (absorption > 0.0) {
+            if (!bypassCooldown) {
+                LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), Math.max(prevPreAbsorb, amount));
+            }
+            float residual = effectiveAmount * (float) Math.max(0.0, 1.0 - absorption);
+            if (residual >= 0.05f) {
+                int savedRegen = player.timeUntilRegen;
+                if (inIFrame) player.timeUntilRegen = 0;
+                applyReducedDamage(player, source, residual);
+                if (inIFrame) player.timeUntilRegen = savedRegen;
+            } else if (!inIFrame) {
+                player.timeUntilRegen = 20;
+                player.hurtTime = 10;
+            }
+            return false;
+        }
+        if (inIFrame && prevPreAbsorb > 0.0f) {
+            LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), amount);
+            int savedRegen = player.timeUntilRegen;
+            player.timeUntilRegen = 0;
+            applyReducedDamage(player, source, effectiveAmount);
+            player.timeUntilRegen = savedRegen;
+            return false;
+        }
+        return true;
+    }
+
+    private static void applyReducedDamage(PlayerEntity player, DamageSource source, float residual) {
+        REDUCING_NANO_HIT.set(true);
+        try {
+            player.damage(source, residual);
+        } finally {
+            REDUCING_NANO_HIT.set(false);
+        }
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
+        if (world.isClient || !(entity instanceof PlayerEntity player)) return;
+        EquipmentSlot equipSlot = getSlotForType(spec.type());
+        if (player.getEquippedStack(equipSlot) != stack) return;
+
+        applyPieceEffects(world, player, stack);
+    }
+
+    /** Server-side tick for non-IC2 chestplates carrying an attached jetpack. */
+    public static void tickPlayerArmorServer(ServerPlayerEntity player) {
+        ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
+        if (!chest.isEmpty() && !(chest.getItem() instanceof ElectricArmorItem1201) && isJetpackAttached(chest)) {
+            tickJetpackServer(player.getWorld(), player, chest,
+                    net.minecraft.registry.Registries.ITEM.getId(chest.getItem()).getPath(),
+                    isAttachedElectricJetpack(chest));
+        }
+    }
+
+    private static void tickJetpackServer(World world, PlayerEntity player, ItemStack stack, String id, boolean hasElectricPool) {
+        if (!canUseJetpack(stack)) return;
+        if (player.isCreative() || player.isSpectator() || player.hasVehicle() || player.isFallFlying()) return;
+        boolean jumping = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isJumpDown(sp);
+        boolean boostKey = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isBoostDown(sp);
+        double ceiling = jetpackCeiling(world, id);
+        boolean belowCeiling = player.getY() < ceiling;
+        boolean hover = isHoverMode(stack);
+        long stored = charge(stack);
+        boolean electricUse = hasElectricPool && stored >= 7L;
+        if (hover && player.isOnGround() && !jumping) {
+            setHoverMode(stack, false);
+            hover = false;
+        }
+        boolean activeFlight = false;
+        if (jumping && belowCeiling) {
+            player.fallDistance = 0;
+            activeFlight = true;
+            long thrustCost = (boostKey && electricUse && stored >= 12L) ? 12L : 7L;
+            if (electricUse) consume(stack, thrustCost);
+            else addFuel(stack, -1);
+            if (world instanceof ServerWorld sw && player.age % 2 == 0) {
+                var particle = !electricUse ? ParticleTypes.FLAME : ParticleTypes.CLOUD;
+                sw.spawnParticles(particle, player.getX(), player.getY() + 0.2, player.getZ(),
+                        2, 0.15, 0.05, 0.15, 0.02);
+            }
+        } else if (!belowCeiling && jumping && player.getY() >= ceiling + 2.0) {
+            Vec3d vel = player.getVelocity();
+            player.setVelocity(vel.x, 0.0, vel.z);
+            player.velocityModified = true;
+            player.fallDistance = 0;
+            activeFlight = true;
+        } else if (hover && !player.isOnGround()) {
+            player.fallDistance = 0;
+            activeFlight = true;
+            if (!player.isSneaking()) {
+                if (electricUse) consume(stack, 7L);
+                else addFuel(stack, -1);
+            }
+        }
+        if (activeFlight && player instanceof ServerPlayerEntity sp && sp.networkHandler != null) {
+            ((com.ic2port.fabric.v1201.mixin.ServerPlayNetworkHandlerAccessor) sp.networkHandler).ic2port$setFloatingTicks(0);
+        }
+    }
+
+    private void applyPieceEffects(World world, PlayerEntity player, ItemStack stack) {
+        long stored = charge(stack);
+        boolean jumping = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isJumpDown(sp);
+        boolean boostKey = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isBoostDown(sp);
+
+        // Jetpack / Quantum Chestplate / Attached-Jetpack server tracking: EU/fuel consumption, fallDistance=0, particles, hard ceiling & fly-kick suppression
+        boolean electricCapable = (spec.isElectric() && !spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT))
+                || isAttachedElectricJetpack(stack);
+        tickJetpackServer(world, player, stack, spec.id(), electricCapable);
+
+        // Solar Helmet: recharges chestplate when in clear daylight under open sky
+        if (spec.hasEffect(ArmorCatalog.Effect.SOLAR_CHARGE) && world.getDimension().hasSkyLight()
+                && world.isDay() && !world.isRaining() && world.isSkyVisible(player.getBlockPos().up())) {
+            ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
+            if (ChargeableItem1201.capacityOf(chest) > 0) {
+                int gen = Math.max(1, (int) Math.round(Ic2Config1201.get().solarFactor()));
+                ChargeableItem1201.insert(chest, gen);
+            }
+        }
+
+        // Static Boots: recharges worn pack only while walking on ground (1 EU per 5 blocks)
+        if (spec.hasEffect(ArmorCatalog.Effect.STATIC_CHARGE)) {
+            StaticPos prev = LAST_STATIC_POS.put(player.getUuid(),
+                    new StaticPos(world.getRegistryKey(), player.getX(), player.getZ()));
+            if (prev != null && prev.dim().equals(world.getRegistryKey())
+                    && player.isOnGround() && !player.hasVehicle() && !player.isTouchingWater()) {
+                double dx = player.getX() - prev.x();
+                double dz = player.getZ() - prev.z();
+                double step = Math.hypot(dx, dz);
+                if (step > 0.01 && step < 4.0) {
+                    double dist = stack.getOrCreateNbt().getDouble("staticDist") + step;
+                    if (dist >= 5.0) {
+                        int gain = (int) (dist / 5.0);
+                        dist -= gain * 5.0;
+                        ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
+                        if (ChargeableItem1201.capacityOf(chest) > 0) {
+                            ChargeableItem1201.insert(chest, gain);
+                        }
+                    }
+                    stack.getOrCreateNbt().putDouble("staticDist", dist);
+                }
+            }
+        }
+
+        // Pack charging: charges held items + worn electric armor slots respecting voltage tier & pack transfer limit
+        if (spec.hasEffect(ArmorCatalog.Effect.PACK_CHARGE) && stored > 0) {
+            long transferLimit = packTransferRate(spec);
+            ItemStack[] targets = new ItemStack[]{
+                    player.getMainHandStack(), player.getOffHandStack(),
+                    player.getEquippedStack(EquipmentSlot.HEAD),
+                    player.getEquippedStack(EquipmentSlot.LEGS),
+                    player.getEquippedStack(EquipmentSlot.FEET)
+            };
+            long budget = transferLimit;
+            for (ItemStack target : targets) {
+                if (budget <= 0 || target.isEmpty() || target == stack) continue;
+                var targetTier = ChargeableItem1201.tierOf(target);
+                if (targetTier.level() > spec.tier().level()) continue;
+                long cap = ChargeableItem1201.capacityOf(target);
+                if (cap > 0 && ChargeableItem1201.charge(target) < cap) {
+                    long send = Math.min(budget, Math.min(charge(stack), cap - ChargeableItem1201.charge(target)));
+                    if (send > 0) {
+                        long acc = ChargeableItem1201.insert(target, send);
+                        if (consume(stack, acc)) budget -= acc;
+                    }
+                }
+            }
+        }
+
+        // Per-tick Quantum Leggings sprint & swim boost
+        if (spec.hasEffect(ArmorCatalog.Effect.SPEED) && stored >= 50L) {
+            if (player.isOnGround() && !player.isTouchingWater()
+                    && (player.isSprinting() || (!Ic2Config1201.get().quantumSpeedOnSprint() && boostKey))) {
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 6, boostKey ? 4 : 3, false, false, false));
+                consume(stack, boostKey ? 100L : 50L);
+            } else if (player.isTouchingWater() && (player.isSwimming() || jumping || Math.abs(player.forwardSpeed) > 0.01f)) {
+                consume(stack, 50L);
+            }
+        }
+
+        // Per-tick Quantum Boots active Boost+Jump (no passive Jump Boost III indoors!)
+        if (spec.hasEffect(ArmorCatalog.Effect.JUMP_BOOST)) {
+            Double prevY = LAST_PLAYER_Y.put(player.getUuid(), player.getY());
+            boolean rising = prevY != null && player.getY() > prevY + 0.15;
+            if (stored >= 200L && isModeActive(stack)) {
+                if (boostKey && player.isOnGround()) {
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.JUMP_BOOST, 6, 4, false, false, false));
+                    stack.getOrCreateNbt().putBoolean("jumpCharged", true);
+                } else if (!player.isOnGround() && stack.getNbt() != null && stack.getNbt().getBoolean("jumpCharged")
+                        && (jumping || rising)) {
+                    consume(stack, 200L);
+                    stack.getOrCreateNbt().putBoolean("jumpCharged", false);
+                }
+            }
+        }
+
+        // Per-tick Quantum Helmet poison/wither/radiation cure, air refill & auto-feed
+        if ("quantum_helmet".equals(spec.id()) && stored > 0) {
+            if (player.hasStatusEffect(StatusEffects.POISON) && consume(stack, 10_000L)) {
+                player.removeStatusEffect(StatusEffects.POISON);
+            }
+            if (player.hasStatusEffect(com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION)
+                    && consume(stack, 10_000L)) {
+                player.removeStatusEffect(com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION);
+            }
+            if (player.hasStatusEffect(StatusEffects.WITHER) && consume(stack, 25_000L)) {
+                player.removeStatusEffect(StatusEffects.WITHER);
+            }
+            if (player.getAir() < 100 && consume(stack, 1_000L)) {
+                player.setAir(player.getMaxAir());
+            }
+            if (player.getHungerManager().getFoodLevel() < 20 && charge(stack) >= 500L) {
+                for (int i = 0; i < player.getInventory().size(); i++) {
+                    ItemStack invStack = player.getInventory().getStack(i);
+                    if (invStack.isOf(ModItems1201.byId("filled_tin_can"))) {
+                        invStack.decrement(1);
+                        ItemStack empty = new ItemStack(ModItems1201.byId("tin_can"));
+                        if (!player.getInventory().insertStack(empty)) player.dropItem(empty, false);
+                        player.getHungerManager().add(2, 0.6f);
+                        consume(stack, 500L);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Hazmat/Scuba Helmet compressed air cell refill & full Hazmat poison cure
+        if (("hazmat_helmet".equals(spec.id()) || "scuba_helmet".equals(spec.id()))) {
+            if (player.getAir() < 100) {
+                for (int i = 0; i < player.getInventory().size(); i++) {
+                    ItemStack invStack = player.getInventory().getStack(i);
+                    boolean isLegacyAir = invStack.isOf(ModItems1201.byId("compressed_air_cell"));
+                    boolean isAirCell = invStack.isOf(ModItems1201.byId("air_cell"));
+                    boolean isUniversalAir = false;
+                    if (invStack.isOf(ModItems1201.byId("universal_fluid_cell"))) {
+                        var fv = com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(invStack);
+                        isUniversalAir = !fv.isBlank() && "ic2port:air".equals(
+                                net.minecraft.registry.Registries.FLUID.getId(fv.getFluid()).toString());
+                    }
+                    if (isLegacyAir || isAirCell || isUniversalAir) {
+                        if (isUniversalAir) {
+                            ItemStack emptyCell = invStack.copyWithCount(1);
+                            invStack.decrement(1);
+                            com.ic2port.fabric.v1201.item.FluidCellItem1201.clearFluid(emptyCell);
+                            if (!player.getInventory().insertStack(emptyCell)) player.dropItem(emptyCell, false);
+                        } else {
+                            invStack.decrement(1);
+                            ItemStack empty = new ItemStack(ModItems1201.byId("empty_cell"));
+                            if (!player.getInventory().insertStack(empty)) player.dropItem(empty, false);
+                        }
+                        player.setAir(player.getMaxAir());
+                        break;
+                    }
+                }
+            }
+            if (player.hasStatusEffect(StatusEffects.POISON)
+                    && com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasFullHazmatOnly(player)) {
+                player.removeStatusEffect(StatusEffects.POISON);
+            }
+        }
+
+        // Night vision (1 EU/t while active; refresh at 300 ticks to avoid vanilla flicker; blind Nano, Quantum & Goggles on bright light > 8)
+        if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION) && stored > 0 && isModeActive(stack)) {
+            boolean blinds = shouldBlindNightVision(world, player.getBlockPos().up());
+            if (blinds) {
+                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                if (player.age % 10 == 0) {
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0, false, false));
+                }
+            } else if (player.age % 10 == 0) {
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 300, 0, false, false));
+            }
+            consume(stack, 1L);
+        }
+
+        // Extinguish fire (Quantum Chestplate, 0 EU)
+        if (spec.hasEffect(ArmorCatalog.Effect.FIRE_IMMUNITY) && stored > 0L && player.isOnFire()) {
+            player.extinguish();
+        }
+    }
+
+    public static long packTransferRate(ArmorCatalog.ArmorSpec spec) {
+        return switch (spec.id()) {
+            case "batpack" -> 100L;
+            case "advanced_batpack", "batpack_advanced", "energy_pack", "lappack_advanced" -> 1_000L;
+            case "lappack" -> 2_500L;
+            default -> spec.tier().packetLimit();
+        };
+    }
+
+    public static int getCfFoam(ItemStack stack) {
+        return stack.getNbt() == null ? 0 : stack.getNbt().getInt("cfFoam");
+    }
+
+    public static void addCfFoam(ItemStack stack, int delta) {
+        int next = Math.max(0, Math.min(2560, getCfFoam(stack) + delta));
+        stack.getOrCreateNbt().putInt("cfFoam", next);
+    }
+
+    public static int getFuel(ItemStack stack) {
+        return stack.getNbt() == null ? 0 : stack.getNbt().getInt("fuel");
+    }
+
+    public static void addFuel(ItemStack stack, int delta) {
+        int next = Math.max(0, Math.min(30_000, getFuel(stack) + delta));
+        stack.getOrCreateNbt().putInt("fuel", next);
+    }
+
+    private static EquipmentSlot getSlotForType(ArmorCatalog.ArmorType type) {
+        switch (type) {
+            case HELMET: return EquipmentSlot.HEAD;
+            case CHESTPLATE: return EquipmentSlot.CHEST;
+            case LEGGINGS: return EquipmentSlot.LEGS;
+            case BOOTS: return EquipmentSlot.FEET;
+            default: return EquipmentSlot.HEAD;
+        }
+    }
+
+    @Override
+    public com.google.common.collect.Multimap<net.minecraft.entity.attribute.EntityAttribute, net.minecraft.entity.attribute.EntityAttributeModifier> getAttributeModifiers(
+            ItemStack stack, EquipmentSlot slot) {
+        if (slot == getSlotForType(spec.type())
+                && (spec.id().startsWith("nano_") || spec.id().startsWith("quantum_"))) {
+            if (charge(stack) <= 0L) {
+                return com.google.common.collect.ImmutableMultimap.of();
+            }
+            boolean quantum = spec.id().startsWith("quantum_");
+            int armorPts = switch (slot) {
+                case HEAD -> 3;
+                case CHEST -> 8;
+                case LEGS -> quantum ? 6 : 5;
+                case FEET -> quantum ? 3 : 2;
+                default -> 0;
+            };
+            var builder = com.google.common.collect.ImmutableMultimap.<net.minecraft.entity.attribute.EntityAttribute, net.minecraft.entity.attribute.EntityAttributeModifier>builder();
+            java.util.UUID uuid = HUD_MODIFIER_UUIDS.get(slot);
+            if (uuid != null && armorPts > 0) {
+                builder.put(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ARMOR,
+                        new net.minecraft.entity.attribute.EntityAttributeModifier(uuid, "IC2 armor",
+                                armorPts, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADDITION));
+                if (quantum) {
+                    builder.put(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ARMOR_TOUGHNESS,
+                            new net.minecraft.entity.attribute.EntityAttributeModifier(uuid, "IC2 armor toughness",
+                                    2.0, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADDITION));
+                }
+            }
+            return builder.build();
+        }
+        return super.getAttributeModifiers(stack, slot);
+    }
+
+    @Override
+    public int getProtection() {
+        return spec.baseProtection();
+    }
+
+    @Override
+    public float getToughness() {
+        return spec.baseToughness();
+    }
+
+    private boolean usesCustomBar(ItemStack stack) {
+        return spec.isElectric() || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
+                || isAttachedElectricJetpack(stack);
+    }
+
+    @Override
+    public boolean isItemBarVisible(ItemStack stack) {
+        return usesCustomBar(stack) || super.isItemBarVisible(stack);
+    }
+
+    @Override
+    public int getItemBarStep(ItemStack stack) {
+        if (spec.isElectric() || isAttachedElectricJetpack(stack)) {
+            long cap = capacity(stack);
+            return (int) Math.min(13, charge(stack) * 13 / Math.max(1, cap));
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)) {
+            return Math.min(13, getFuel(stack) * 13 / 30_000);
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) {
+            return Math.min(13, getCfFoam(stack) * 13 / 2560);
+        }
+        return super.getItemBarStep(stack);
+    }
+
+    @Override
+    public int getItemBarColor(ItemStack stack) {
+        if (spec.isElectric() || isAttachedElectricJetpack(stack)) return 0x4AA3FF;
+        if (spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) return 0xB8C0C8;
+        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)) return 0xFF9922;
+        return super.getItemBarColor(stack);
+    }
+
+    @Override
+    public void appendTooltip(ItemStack stack, World world, java.util.List<Text> tooltip,
+            net.minecraft.client.item.TooltipContext context) {
+        if (spec.isElectric() || isAttachedElectricJetpack(stack)) {
+            long cap = capacity(stack);
+            tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), cap));
+            tooltip.add(Text.translatable("tooltip.ic2port.tier",
+                    isAttachedElectricJetpack(stack) && !spec.isElectric() ? "LV" : spec.tier().label()));
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) {
+            tooltip.add(Text.translatable("tooltip.ic2port.cf_foam", getCfFoam(stack), 2560));
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT) || (isJetpackAttached(stack) && getFuel(stack) > 0)) {
+            tooltip.add(Text.translatable("tooltip.ic2port.fuel", getFuel(stack), 30_000));
+        }
+        if (isJetpackAttached(stack)) {
+            tooltip.add(Text.translatable("tooltip.ic2port.jetpack_attached"));
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.FLIGHT) || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || isJetpackAttached(stack)) {
+            tooltip.add(Text.translatable("message.ic2port.hover_mode",
+                    Text.translatable(isHoverMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+        }
+        if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)) {
+            tooltip.add(Text.translatable("message.ic2port.nv_mode",
+                    Text.translatable(isModeActive(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+        }
+    }
+
+    @Override
+    public boolean canRepair(ItemStack stack, ItemStack ingredient) {
+        if (spec.isElectric() || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
+                || spec.hasEffect(ArmorCatalog.Effect.SOLAR_CHARGE)
+                || spec.hasEffect(ArmorCatalog.Effect.STATIC_CHARGE)) {
+            return false;
+        }
+        String id = spec.id();
+        if (id.startsWith("bronze_")) return ingredient.isOf(ModItems1201.byId("bronze_ingot"));
+        if ("alloy_chestplate".equals(id) || "composite_vest".equals(id)) {
+            return ingredient.isOf(ModItems1201.byId("advanced_alloy"));
+        }
+        if (id.startsWith("hazmat_") || id.startsWith("scuba_") || id.startsWith("rubber_")) {
+            return ingredient.isOf(ModItems1201.byId("rubber"));
+        }
+        return false;
+    }
+}

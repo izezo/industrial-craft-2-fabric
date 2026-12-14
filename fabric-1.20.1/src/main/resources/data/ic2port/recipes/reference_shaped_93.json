@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "I I",
+    " G ",
+    "I I"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "G": {
+      "item": "ic2port:generator"
+    }
+  },
+  "result": {
+    "item": "ic2port:wind_generator",
+    "count": 1
+  }
+}

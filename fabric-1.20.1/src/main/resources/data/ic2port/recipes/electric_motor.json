@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CIC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:copper_cable"
+    },
+    "I": {
+      "item": "ic2port:plate_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_motor",
+    "count": 1
+  }
+}

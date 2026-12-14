@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:plutonium"
+    }
+  ],
+  "result": {
+    "item": "ic2port:small_plutonium",
+    "count": 9
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "TXT",
+    " C "
+  ],
+  "key": {
+    "X": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "ic2port:coil"
+    },
+    "T": {
+      "item": "ic2port:casing_tin"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_motor",
+    "count": 1
+  }
+}

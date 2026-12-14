@@ -1,0 +1,112 @@
+package com.ic2port.fabric.v1201.reactor;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.screen.ReactorScreenHandler1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockWithEntity;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+/** Nuclear reactor block: a 3x9 component grid that produces HV power and heat. */
+public final class ReactorBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+    public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
+    public static final BooleanProperty LIT = Properties.LIT;
+
+    public ReactorBlock1201(Settings settings) {
+        super(settings);
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
+    }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override public BlockState getPlacementState(net.minecraft.item.ItemPlacementContext context) {
+        return getDefaultState().with(FACING, context.getHorizontalPlayerFacing().getOpposite()).with(LIT, false);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new ReactorBlockEntity1201(pos, state);
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && !moved
+                && world.getBlockEntity(pos) instanceof ReactorBlockEntity1201) {
+            ((ReactorBlockEntity1201) world.getBlockEntity(pos)).dropComponents();
+        }
+        EnergyNetworkHooks1201.invalidate(world, pos);
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient || type != ModBlocks1201.REACTOR_ENTITY ? null :
+                (world2, pos2, state2, entity) -> ReactorBlockEntity1201.tick(
+                        world2, pos2, state2, (ReactorBlockEntity1201) entity);
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(world.getBlockEntity(pos) instanceof ReactorBlockEntity1201)) return ActionResult.PASS;
+        ReactorBlockEntity1201 reactor = (ReactorBlockEntity1201) world.getBlockEntity(pos);
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held);
+        }
+        if (held.isEmpty()) {
+            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                    (syncId, inventory, ignored) -> new ReactorScreenHandler1201(
+                            syncId, inventory, reactor, reactor.properties()),
+                    state.getBlock().getName()));
+            return ActionResult.CONSUME;
+        }
+        // Right-click with a reactor component installs it in the first free slot.
+        String id = net.minecraft.registry.Registries.ITEM.getId(held.getItem()).getPath();
+        if (com.ic2port.core.reactor.ReactorComponents.find(id) != null) {
+            for (int slot = 0; slot < ReactorBlockEntity1201.SLOTS; slot++) {
+                if (reactor.layout().isSlotActive(slot) && reactor.layout().get(slot) == null) {
+                    reactor.layout().set(slot, id);
+                    net.minecraft.nbt.NbtCompound componentNbt = held.getNbt();
+                    if (componentNbt != null) {
+                        reactor.layout().restoreComponentState(slot,
+                                Math.max(0, Math.min(1_000_000, componentNbt.getInt("reactorDamage"))),
+                                Math.max(0, Math.min(1_000_000, componentNbt.getLong("reactorHeat"))));
+                    }
+                    if (!player.getAbilities().creativeMode) held.decrement(1);
+                    reactor.markDirty();
+                    return ActionResult.CONSUME;
+                }
+            }
+        }
+        if (!player.isSneaking()) {
+            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                    (syncId, inventory, ignored) -> new ReactorScreenHandler1201(
+                            syncId, inventory, reactor, reactor.properties()),
+                    state.getBlock().getName()));
+            return ActionResult.CONSUME;
+        }
+        return ActionResult.PASS;
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    "XXX",
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "ic2port:small_sulfur_dust"
+    }
+  },
+  "result": {
+    "item": "ic2port:sulfur_dust",
+    "count": 1
+  }
+}

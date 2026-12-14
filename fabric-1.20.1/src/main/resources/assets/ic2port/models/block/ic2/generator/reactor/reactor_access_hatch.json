@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ic2port:block/ic2/generator/reactor/reactor_access_hatch"
+  }
+}

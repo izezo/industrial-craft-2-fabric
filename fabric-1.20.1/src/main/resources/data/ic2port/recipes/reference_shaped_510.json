@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PDP",
+    "GCG",
+    "cSc"
+  ],
+  "key": {
+    "S": {
+      "item": "ic2port:od_scanner"
+    },
+    "c": {
+      "item": "ic2port:double_insulated_gold_cable"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "P": {
+      "item": "ic2port:casing_gold"
+    },
+    "D": {
+      "item": "ic2port:energy_crystal"
+    }
+  },
+  "result": {
+    "item": "ic2port:advanced_scanner",
+    "count": 1
+  }
+}

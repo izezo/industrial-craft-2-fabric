@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "ic2port:block/ic2/barrel_sides",
+    "end": "ic2port:block/ic2/barrel_bottomtop"
+  }
+}

@@ -1,0 +1,139 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.screen.GeneratorScreenHandler1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockWithEntity;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityTicker;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandlerContext;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
+
+/** Generic generator block; the generator id selects its core spec. */
+public final class GeneratorBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+    public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
+    public static final BooleanProperty LIT = Properties.LIT;
+
+    private final String generatorId;
+
+    public GeneratorBlock1201(String generatorId, Settings settings) {
+        super(settings);
+        this.generatorId = generatorId;
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
+    }
+
+    public String generatorId() { return generatorId; }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        return getDefaultState()
+                .with(FACING, context.getHorizontalPlayerFacing().getOpposite())
+                .with(LIT, false);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new GeneratorBlockEntity1201(pos, state);
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && !moved
+                && world.getBlockEntity(pos) instanceof GeneratorBlockEntity1201 generator) {
+            net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeFuel());
+            net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeContainer());
+            generator.dropExtraSlots(world, pos);
+        }
+        EnergyNetworkHooks1201.invalidate(world, pos);
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
+        EnergyNetworkHooks1201.invalidate(world, pos);
+    }
+
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient || type != ModBlocks1201.GENERATOR_ENTITY ? null :
+                (world2, pos2, state2, entity) -> GeneratorBlockEntity1201.tick(
+                        world2, pos2, state2, (GeneratorBlockEntity1201) entity);
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(world.getBlockEntity(pos) instanceof GeneratorBlockEntity1201)) return ActionResult.PASS;
+        GeneratorBlockEntity1201 generator = (GeneratorBlockEntity1201) world.getBlockEntity(pos);
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        if ("manual_kinetic_generator".equals(generatorId) && !player.isSneaking()) {
+            if (!player.isCreative() && player.getHungerManager().getFoodLevel() <= 6) {
+                player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.manual_crank_hungry"), true);
+                return ActionResult.FAIL;
+            }
+            generator.manualCrank();
+            if (!player.isCreative()) {
+                player.addExhaustion(0.25f);
+            }
+            world.playSound(null, pos, net.minecraft.sound.SoundEvents.BLOCK_PISTON_EXTEND,
+                    net.minecraft.sound.SoundCategory.BLOCKS, 0.4f, 1.25f);
+            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.manual_crank",
+                    generator.kineticNode().buffer()), true);
+            return ActionResult.CONSUME;
+        }
+        if (!player.isSneaking()) {
+            int insertedFuel = generator.insertFuelAmount(held);
+            if (insertedFuel > 0) {
+                if (!player.getAbilities().creativeMode) held.decrement(insertedFuel);
+                return ActionResult.CONSUME;
+            }
+        }
+        boolean openGui = "manual_kinetic_generator".equals(generatorId)
+                ? player.isSneaking()
+                : !player.isSneaking();
+        if (openGui) {
+            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                    (syncId, inventory, ignored) -> new GeneratorScreenHandler1201(
+                            syncId, inventory, generator, generator.properties(),
+                            ScreenHandlerContext.create(world, pos)),
+                    state.getBlock().getName()));
+            return ActionResult.CONSUME;
+        }
+        return ActionResult.PASS;
+    }
+
+    public static void rotateFacing(World world, BlockPos pos, PlayerEntity player) {
+        BlockState state = world.getBlockState(pos);
+        if (!state.contains(FACING)) return;
+        Direction next = player.isSneaking()
+                ? state.get(FACING).rotateYCounterclockwise()
+                : state.get(FACING).rotateYClockwise();
+        world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_LISTENERS);
+    }
+}

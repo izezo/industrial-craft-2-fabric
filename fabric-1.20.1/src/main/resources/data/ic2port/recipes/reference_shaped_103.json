@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "CGC",
+    "ICI"
+  ],
+  "key": {
+    "G": {
+      "item": "ic2port:geothermal_generator"
+    },
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:semifluid_generator",
+    "count": 1
+  }
+}

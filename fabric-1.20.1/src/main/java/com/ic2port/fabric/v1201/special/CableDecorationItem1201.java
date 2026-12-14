@@ -1,0 +1,160 @@
+package com.ic2port.fabric.v1201.special;
+
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import net.minecraft.block.*;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.*;
+import net.minecraft.nbt.NbtHelper;
+import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
+import net.minecraft.util.*;
+import net.minecraft.world.World;
+
+import java.util.List;
+
+public final class CableDecorationItem1201 extends Item {
+    public static final long OBSCURATOR_CAPACITY = 100_000L;
+    public static final long OBSCURATOR_COST = 500L;
+
+    private final boolean obscurator;
+    private final int color;
+
+    public CableDecorationItem1201(boolean obscurator, int color) {
+        super(obscurator || color == 0xffffff
+                ? new Settings().maxCount(1)
+                : new Settings().maxCount(1).maxDamage(32));
+        this.obscurator = obscurator;
+        this.color = color;
+    }
+
+    public boolean isElectric() { return obscurator; }
+
+    @Override public boolean allowContinuingBlockBreaking(PlayerEntity player, ItemStack oldStack, ItemStack newStack) {
+        return true;
+    }
+
+    @Override public boolean allowNbtUpdateAnimation(PlayerEntity player, Hand hand, ItemStack oldStack, ItemStack newStack) {
+        return false;
+    }
+
+    @Override public boolean isItemBarVisible(ItemStack stack) {
+        return obscurator || super.isItemBarVisible(stack);
+    }
+
+    @Override public int getItemBarStep(ItemStack stack) {
+        if (!obscurator) return super.getItemBarStep(stack);
+        return Math.round(13.0f * (float) ChargeableItem1201.charge(stack) / (float) OBSCURATOR_CAPACITY);
+    }
+
+    @Override public int getItemBarColor(ItemStack stack) {
+        return obscurator ? 0x3BA6FF : super.getItemBarColor(stack);
+    }
+
+    @Override public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+        if (obscurator) {
+            tooltip.add(Text.translatable("tooltip.ic2port.charge",
+                    ChargeableItem1201.charge(stack), OBSCURATOR_CAPACITY));
+        }
+    }
+
+    @Override public ActionResult useOnBlock(ItemUsageContext context) {
+        var world = context.getWorld(); var player = context.getPlayer(); var pos = context.getBlockPos();
+        if (player == null) return ActionResult.PASS;
+        BlockState targetState = world.getBlockState(pos);
+        String targetPath = Registries.BLOCK.getId(targetState.getBlock()).getPath();
+        boolean isCable = world.getBlockEntity(pos) instanceof CableAppearance1201;
+        com.ic2port.core.energy.CableSpec cableSpec = isCable
+                ? com.ic2port.fabric.v1201.ModBlocks1201.cableSpec(targetState) : null;
+        boolean canPaintCable = cableSpec != null
+                && cableSpec != com.ic2port.core.energy.CableTypes.DETECTOR
+                && cableSpec != com.ic2port.core.energy.CableTypes.SPLITTER
+                && (cableSpec.insulated()
+                || cableSpec == com.ic2port.core.energy.CableTypes.INSULATED_GOLD
+                || cableSpec == com.ic2port.core.energy.CableTypes.INSULATED_HV
+                || cableSpec == com.ic2port.core.energy.CableTypes.DOUBLE_INSULATED_IRON);
+        boolean isCfWall = world.getBlockEntity(pos) instanceof CfWallBlockEntity1201 || targetPath.startsWith("construction_foam_wall");
+        boolean canSample = obscurator && !isCable && !isCfWall && targetState.isOpaqueFullCube(world, pos) && !targetState.hasBlockEntity();
+        if (world.isClient) {
+            return ((obscurator && (isCable || isCfWall)) || (!obscurator && (canPaintCable || isCfWall)) || canSample)
+                    ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (obscurator && world.getBlockEntity(pos) instanceof CfWallBlockEntity1201 wallBe) {
+            if (player.isSneaking()) {
+                wallBe.cover = null;
+            } else if (context.getStack().getOrCreateNbt().contains("cover")) {
+                BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
+                if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
+                if (!player.isCreative() && ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
+                    player.sendMessage(Text.translatable("message.ic2port.scanner_needs_eu", OBSCURATOR_COST), true);
+                    return ActionResult.FAIL;
+                }
+                if (!player.isCreative()) ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);
+                wallBe.cover = sampled;
+            } else return ActionResult.FAIL;
+            wallBe.update();
+            return ActionResult.CONSUME;
+        }
+        if (isCable && world.getBlockEntity(pos) instanceof CableAppearance1201 cable) {
+            if (!obscurator) {
+                if (!canPaintCable || cable.color == color) return ActionResult.PASS;
+                cable.color = color;
+                consumePainterUse(context, player);
+            } else if (player.isSneaking()) {
+                cable.cover = null;
+            } else if (context.getStack().getOrCreateNbt().contains("cover")) {
+                BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
+                if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
+                if (!player.isCreative() && ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
+                    player.sendMessage(Text.translatable("message.ic2port.scanner_needs_eu", OBSCURATOR_COST), true);
+                    return ActionResult.FAIL;
+                }
+                if (!player.isCreative()) ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);
+                cable.cover = sampled;
+            } else return ActionResult.FAIL;
+            cable.update();
+            if (!obscurator) {
+                com.ic2port.fabric.v1201.energy.CableBlock1201.refreshConnections(world, pos);
+                com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+            }
+            return ActionResult.CONSUME;
+        }
+        if (!obscurator && isCfWall) {
+            String itemPath = Registries.ITEM.getId(context.getStack().getItem()).getPath();
+            String nextWallId = itemPath.startsWith("painter_")
+                    ? "ic2port:construction_foam_wall_" + itemPath.substring("painter_".length())
+                    : "ic2port:construction_foam_wall";
+            Block nextBlock = Registries.BLOCK.get(new Identifier(nextWallId));
+            if (nextBlock != Blocks.AIR && nextBlock != targetState.getBlock()) {
+                world.setBlockState(pos, nextBlock.getDefaultState(), Block.NOTIFY_ALL);
+                consumePainterUse(context, player);
+                return ActionResult.CONSUME;
+            }
+            return ActionResult.PASS;
+        }
+        if (canSample) {
+            if (!player.isCreative() && ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
+                player.sendMessage(Text.translatable("message.ic2port.scanner_needs_eu", OBSCURATOR_COST), true);
+                return ActionResult.FAIL;
+            }
+            if (!player.isCreative()) ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);
+            context.getStack().getOrCreateNbt().put("cover", NbtHelper.fromBlockState(targetState));
+            player.sendMessage(Text.translatable("message.ic2port.cover_sampled"), true); return ActionResult.CONSUME;
+        }
+        return ActionResult.PASS;
+    }
+
+    private void consumePainterUse(ItemUsageContext context, PlayerEntity player) {
+        if (color == 0xffffff || player.isCreative()) return;
+        ItemStack stack = context.getStack();
+        if (stack.getMaxDamage() <= 0) return;
+        int nextDamage = stack.getDamage() + 1;
+        if (nextDamage >= stack.getMaxDamage()) {
+            Item plain = Registries.ITEM.get(new Identifier("ic2port:painter"));
+            player.setStackInHand(context.getHand(), plain != Items.AIR ? new ItemStack(plain) : ItemStack.EMPTY);
+        } else {
+            stack.setDamage(nextDamage);
+        }
+    }
+}

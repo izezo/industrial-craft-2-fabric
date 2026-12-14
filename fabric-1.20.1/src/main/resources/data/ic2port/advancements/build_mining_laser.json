@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:mining_laser"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_mining_laser.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_mining_laser.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_mfe",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:mining_laser",
+              "ic2port:advanced_mining_laser"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

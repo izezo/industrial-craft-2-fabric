@@ -1,0 +1,33 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:uu_matter"
+    },
+    "title": {
+      "translate": "advancement.ic2port.acquire_matter.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.acquire_matter.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_mass_fab",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:uu_matter",
+              "ic2port:uu_matter_cell"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

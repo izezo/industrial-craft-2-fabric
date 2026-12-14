@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "T T",
+    "T T",
+    "TTT"
+  ],
+  "key": {
+    "T": { "item": "ic2port:casing_tin" }
+  },
+  "result": {
+    "item": "ic2port:fuel_can_empty",
+    "count": 1
+  }
+}

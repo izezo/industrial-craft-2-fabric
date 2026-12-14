@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/processing/basic/solid_canner_leftrightback",
+    "down": "ic2port:block/ic2/machine/processing/basic/solid_canner_bottom",
+    "up": "ic2port:block/ic2/machine/processing/basic/solid_canner_top",
+    "north": "ic2port:block/ic2/machine/processing/basic/solid_canner_front_active",
+    "east": "ic2port:block/ic2/machine/processing/basic/solid_canner_leftrightback",
+    "south": "ic2port:block/ic2/machine/processing/basic/solid_canner_leftrightback",
+    "west": "ic2port:block/ic2/machine/processing/basic/solid_canner_leftrightback"
+  }
+}

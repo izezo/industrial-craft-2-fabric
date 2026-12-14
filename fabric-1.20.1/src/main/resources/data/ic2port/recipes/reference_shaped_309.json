@@ -1,0 +1,32 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "GnG",
+    "ILI",
+    "CNC"
+  ],
+  "key": {
+    "N": {
+      "item": "ic2port:hazmat_helmet"
+    },
+    "n": {
+      "item": "ic2port:nano_helmet"
+    },
+    "I": {
+      "item": "ic2port:iridium_plate"
+    },
+    "L": {
+      "item": "ic2port:lapotron_crystal"
+    },
+    "G": {
+      "item": "ic2port:reinforced_glass"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    }
+  },
+  "result": {
+    "item": "ic2port:quantum_helmet",
+    "count": 1
+  }
+}

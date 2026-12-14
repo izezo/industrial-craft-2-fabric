@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_left",
+    "down": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_bottom",
+    "up": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_top",
+    "north": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_front",
+    "east": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_left",
+    "south": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_back",
+    "west": "ic2port:block/ic2/machine/processing/advanced/ore_washing_plant_right"
+  }
+}

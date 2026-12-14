@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:copper_cable"
+    },
+    "title": {
+      "translate": "advancement.ic2port.get_zapped.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.get_zapped.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_cable",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

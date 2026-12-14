@@ -1,0 +1,121 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.core.recipe.ReplicationRecipes;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.Registries;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+
+/** Scans samples into an encoded Memory Crystal and/or adjacent Pattern Storage. */
+public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
+        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.MachineActionHandler {
+    public static final int INPUT_SLOT = 0, CRYSTAL_SLOT = 1, OUTPUT_SLOT = 2, SIZE = 3;
+    public static final int ACTION_SCANNER_SAVE = 10, ACTION_SCANNER_DELETE = 11;
+    private String lastScannedId = "";
+
+    public ScannerBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.SCANNER_ENTITY, pos, state, VoltageTier.MV, 100_000);
+    }
+
+    @Override protected int extraMetric() { return lastScannedId.isEmpty() ? 0 : 1; }
+    @Override protected int machineKind() { return 1; }
+
+    @Override public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
+        if (actionId == ACTION_SCANNER_SAVE && !lastScannedId.isEmpty()) {
+            PatternStorageBlockEntity1201 adjacentStorage = findAdjacentPatternStorage();
+            boolean hasCrystal = isValid(CRYSTAL_SLOT, inventory[CRYSTAL_SLOT]) && inventory[OUTPUT_SLOT].isEmpty();
+            boolean saved = false;
+            if (adjacentStorage != null) {
+                adjacentStorage.addPattern(lastScannedId);
+                saved = true;
+            }
+            if (hasCrystal) {
+                ItemStack pattern = new ItemStack(ModItems1201.MEMORY_CRYSTAL);
+                pattern.getOrCreateNbt().putString("scanned", lastScannedId);
+                inventory[OUTPUT_SLOT] = pattern;
+                inventory[CRYSTAL_SLOT].decrement(1);
+                saved = true;
+            }
+            if (saved) {
+                lastScannedId = "";
+                markDirty();
+            }
+        } else if (actionId == ACTION_SCANNER_DELETE) {
+            lastScannedId = "";
+            resetProgress();
+            markDirty();
+        }
+    }
+
+    private PatternStorageBlockEntity1201 findAdjacentPatternStorage() {
+        if (world == null) return null;
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = pos.offset(dir);
+            if (!world.isChunkLoaded(adj)) continue;
+            BlockEntity be = world.getBlockEntity(adj);
+            if (be instanceof PatternStorageBlockEntity1201 ps) return ps;
+        }
+        return null;
+    }
+
+    @Override protected boolean processTick() {
+        PatternStorageBlockEntity1201 adjacentStorage = findAdjacentPatternStorage();
+        boolean hasCrystal = isValid(CRYSTAL_SLOT, inventory[CRYSTAL_SLOT]);
+        boolean directTarget = hasCrystal || adjacentStorage != null;
+        if (!isValid(INPUT_SLOT, inventory[INPUT_SLOT]) || (!directTarget && !lastScannedId.isEmpty())) {
+            resetProgress();
+            return false;
+        }
+        trackInput(inventory[INPUT_SLOT]);
+        if (hasCrystal && !inventory[OUTPUT_SLOT].isEmpty()) return false;
+        if (energy.buffer().stored() < 50) return false;
+        energy.buffer().extract(50);
+        if (++progress >= duration()) {
+            String id = Registries.ITEM.getId(inventory[INPUT_SLOT].getItem()).toString();
+            if (directTarget) {
+                if (adjacentStorage != null) {
+                    adjacentStorage.addPattern(id);
+                }
+                if (hasCrystal) {
+                    ItemStack pattern = new ItemStack(ModItems1201.MEMORY_CRYSTAL);
+                    pattern.getOrCreateNbt().putString("scanned", id);
+                    inventory[OUTPUT_SLOT] = pattern;
+                    inventory[CRYSTAL_SLOT].decrement(1);
+                }
+            } else {
+                lastScannedId = id;
+            }
+            inventory[INPUT_SLOT].decrement(1);
+            resetProgress();
+        }
+        return true;
+    }
+
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        if (!lastScannedId.isEmpty()) nbt.putString("lastScanned", lastScannedId);
+    }
+
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        lastScannedId = nbt.getString("lastScanned");
+    }
+
+    @Override protected int duration() { return 200; }
+    @Override protected int outputSlot() { return OUTPUT_SLOT; }
+    @Override protected String[] inventoryKeys() { return new String[]{"input", "crystal", "output"}; }
+    @Override public boolean isValid(int slot, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (slot == CRYSTAL_SLOT) return stack.isOf(ModItems1201.MEMORY_CRYSTAL)
+                && (stack.getNbt() == null || !stack.getNbt().contains("scanned"));
+        return slot == INPUT_SLOT && (stack.getNbt() == null || stack.getNbt().isEmpty())
+                && ReplicationRecipes.canReplicate(Registries.ITEM.getId(stack.getItem()).toString());
+    }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "IBI",
+    "IGI"
+  ],
+  "key": {
+    "G": {
+      "item": "ic2port:heat_conductor"
+    },
+    "B": {
+      "item": "ic2port:machine"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:blast_furnace",
+    "count": 1
+  }
+}

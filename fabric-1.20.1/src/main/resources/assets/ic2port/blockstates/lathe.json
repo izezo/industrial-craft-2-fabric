@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "model": "ic2port:block/lathe",
+      "y": 0
+    }
+  }
+}

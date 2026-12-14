@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "tag": "c:plates/iron"
+    },
+    {
+      "tag": "ic2port:tools/forgehammer"
+    }
+  ],
+  "result": {
+    "item": "ic2port:casing_iron",
+    "count": 2
+  }
+}

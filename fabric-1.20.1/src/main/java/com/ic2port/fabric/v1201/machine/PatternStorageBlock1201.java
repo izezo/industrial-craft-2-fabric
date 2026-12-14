@@ -1,0 +1,108 @@
+package com.ic2port.fabric.v1201.machine;
+
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+
+/** Pattern Storage block: stores scanned replication patterns for adjacent Scanner & Replicator. */
+public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
+    public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
+    public static final BooleanProperty LIT = Properties.LIT;
+
+    public PatternStorageBlock1201(Settings settings) {
+        super(settings);
+        setDefaultState(getStateManager().getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH).with(LIT, false));
+    }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        return getDefaultState()
+                .with(FACING, context.getHorizontalPlayerFacing().getOpposite())
+                .with(LIT, false);
+    }
+
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+        return new PatternStorageBlockEntity1201(pos, state);
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.isOf(newState.getBlock()) && !moved
+                && world.getBlockEntity(pos) instanceof PatternStorageBlockEntity1201 ps) {
+            ps.dropInventory();
+        }
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(world.getBlockEntity(pos) instanceof PatternStorageBlockEntity1201 ps)) return ActionResult.PASS;
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held);
+        }
+        if (!held.isEmpty() && held.isOf(ModItems1201.MEMORY_CRYSTAL)) {
+            if (held.getNbt() != null && held.getNbt().contains("scanned")) {
+                if (ps.addPattern(held.getNbt().getString("scanned"))) {
+                    player.sendMessage(Text.translatable("message.ic2port.pattern_import",
+                            held.getNbt().getString("scanned")), true);
+                    return ActionResult.CONSUME;
+                }
+            } else if (!ps.selectedPattern().isEmpty()) {
+                held.getOrCreateNbt().putString("scanned", ps.selectedPattern());
+                player.sendMessage(Text.translatable("message.ic2port.pattern_export", ps.selectedPattern()), true);
+                return ActionResult.CONSUME;
+            }
+        }
+        if (player.isSneaking()) {
+            ps.selectNext();
+            player.sendMessage(Text.translatable("message.ic2port.pattern_select", ps.patternCount(),
+                    ps.selectedPattern().isEmpty()
+                            ? Text.translatable("screen.ic2port.unknown")
+                            : Text.literal(ps.selectedPattern())), true);
+            return ActionResult.CONSUME;
+        }
+        var props = new net.minecraft.screen.PropertyDelegate() {
+            @Override public int get(int i) {
+                String sel = ps.selectedPattern();
+                return switch (i) {
+                    case 0 -> ps.patternCount();
+                    case 1 -> ps.selectedIndex();
+                    case 2 -> sel.isEmpty() ? 0 : com.ic2port.core.recipe.ReplicationRecipes.getCost(sel);
+                    case 3 -> sel.isEmpty() ? 0 : (int) (com.ic2port.core.recipe.ReplicationRecipes.getEnergyCost(sel) / 1000L);
+                    default -> 0;
+                };
+            }
+            @Override public void set(int i, int v) { }
+            @Override public int size() { return 4; }
+        };
+        player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.PatternStorageScreenHandler1201(syncId, inv, ps, props, ps),
+                state.getBlock().getName()));
+        return ActionResult.CONSUME;
+    }
+}

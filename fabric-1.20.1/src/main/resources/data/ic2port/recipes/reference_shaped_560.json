@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "CAC",
+    " CB"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:casing_tin"
+    },
+    "A": {
+      "item": "ic2port:casing_bronze"
+    },
+    "B": {
+      "item": "ic2port:small_power_unit"
+    }
+  },
+  "result": {
+    "item": "ic2port:wind_meter",
+    "count": 1
+  }
+}

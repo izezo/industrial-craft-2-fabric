@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:machine"
+    },
+    "title": {
+      "translate": "advancement.ic2port.explode_machine.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.explode_machine.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_generator",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

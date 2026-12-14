@@ -1,0 +1,16 @@
+.gradle/
+.gradle-user/
+.toolchain/
+build/
+out/
+bin/
+.idea/
+.vscode/
+*.iml
+run/
+logs/
+crash-reports/
+*.log
+*.hprof
+__pycache__/
+*.pyc

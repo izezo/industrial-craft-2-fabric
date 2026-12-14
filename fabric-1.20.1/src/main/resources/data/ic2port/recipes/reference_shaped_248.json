@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RCR",
+    "RMR",
+    "RCR"
+  ],
+  "key": {
+    "R": {
+      "item": "ic2port:thick_neutron_reflector"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "M": {
+      "item": "ic2port:advanced_machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:nuke",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/glass_pane_noside",
+  "textures": {
+    "edge": "ic2port:block/ic2/reinforced_glass",
+    "pane": "ic2port:block/ic2/reinforced_glass"
+  }
+}

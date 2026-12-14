@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:generator"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_generator.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_generator.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_cable",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:generator"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

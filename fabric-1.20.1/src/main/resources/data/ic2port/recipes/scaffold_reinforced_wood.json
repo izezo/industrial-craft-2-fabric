@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "R R",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "ic2port:scaffold_wood"
+    },
+    "R": {
+      "item": "ic2port:rubber"
+    }
+  },
+  "result": {
+    "item": "ic2port:scaffold_reinforced_wood",
+    "count": 6
+  }
+}

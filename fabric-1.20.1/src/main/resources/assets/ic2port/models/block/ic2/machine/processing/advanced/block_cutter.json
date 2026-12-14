@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/machine/processing/advanced/block_cutter_leftright",
+    "down": "ic2port:block/ic2/machine/processing/advanced/block_cutter_bottomtop",
+    "up": "ic2port:block/ic2/machine/processing/advanced/block_cutter_bottomtop",
+    "north": "ic2port:block/ic2/machine/processing/advanced/block_cutter_front",
+    "east": "ic2port:block/ic2/machine/processing/advanced/block_cutter_leftright",
+    "south": "ic2port:block/ic2/machine/processing/advanced/block_cutter_back",
+    "west": "ic2port:block/ic2/machine/processing/advanced/block_cutter_leftright"
+  }
+}

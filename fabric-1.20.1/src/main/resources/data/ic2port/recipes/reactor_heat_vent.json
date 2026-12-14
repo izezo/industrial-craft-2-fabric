@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "P P",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "ic2port:plate_lead"
+    }
+  },
+  "result": {
+    "item": "ic2port:reactor_heat_vent",
+    "count": 1
+  }
+}

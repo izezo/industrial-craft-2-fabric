@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "ic2port:block/luminator"
+    },
+    "lit=true": {
+      "model": "ic2port:block/luminator_active"
+    }
+  }
+}

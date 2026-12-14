@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:mfsu"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_mfs.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_mfs.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_mfe",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:mfsu"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

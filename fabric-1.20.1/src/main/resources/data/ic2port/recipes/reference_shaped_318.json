@@ -1,0 +1,23 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    "LCL",
+    "LDL",
+    "LCL"
+  ],
+  "key": {
+    "D": {
+      "item": "ic2port:energy_crystal"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    },
+    "L": {
+      "tag": "c:dusts/lapis"
+    }
+  },
+  "result": {
+    "item": "ic2port:lapotron_crystal",
+    "count": 1
+  }
+}

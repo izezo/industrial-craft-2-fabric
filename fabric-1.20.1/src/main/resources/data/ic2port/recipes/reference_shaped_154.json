@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CIC",
+    "CAC",
+    "IBI"
+  ],
+  "key": {
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "B": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "A": {
+      "item": "ic2port:machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:condenser",
+    "count": 1
+  }
+}

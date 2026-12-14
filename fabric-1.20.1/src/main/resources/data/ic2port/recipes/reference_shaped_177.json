@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "cBc",
+    "UMU",
+    "CCC"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "item": "ic2port:crop_sticks"
+    },
+    "c": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "B": {
+      "tag": "c:chests/wooden"
+    },
+    "U": {
+      "item": "ic2port:universal_fluid_cell"
+    }
+  },
+  "result": {
+    "item": "ic2port:cropmatron",
+    "count": 1
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:quantum_helmet"
+    },
+    "title": {
+      "translate": "advancement.ic2port.starve_with_qhelmet.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.starve_with_qhelmet.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:build_qarmor",
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

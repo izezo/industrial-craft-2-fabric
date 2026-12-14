@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+      "item": "ic2port:quantum_chestplate"
+    },
+    "title": {
+      "translate": "advancement.ic2port.build_qarmor.title"
+    },
+    "description": {
+      "translate": "advancement.ic2port.build_qarmor.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "ic2port:acquire_matter",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:quantum_helmet",
+              "ic2port:quantum_chestplate",
+              "ic2port:quantum_leggings",
+              "ic2port:quantum_boots"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

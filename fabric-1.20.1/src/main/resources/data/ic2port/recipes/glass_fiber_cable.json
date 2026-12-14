@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:glass"
+    },
+    {
+      "item": "minecraft:glass"
+    },
+    {
+      "item": "ic2port:silver_dust"
+    },
+    {
+      "item": "ic2port:silver_dust"
+    }
+  ],
+  "result": {
+    "item": "ic2port:glass_fiber_cable",
+    "count": 4
+  }
+}

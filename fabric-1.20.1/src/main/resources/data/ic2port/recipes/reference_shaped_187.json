@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "TMT",
+    "KKK"
+  ],
+  "key": {
+    "E": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "T": {
+      "item": "ic2port:tool_box"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "K": {
+      "item": "ic2port:coil"
+    }
+  },
+  "result": {
+    "item": "ic2port:metal_former",
+    "count": 1
+  }
+}

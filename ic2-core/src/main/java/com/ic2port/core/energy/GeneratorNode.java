@@ -1,0 +1,104 @@
+package com.ic2port.core.energy;
+
+/**
+ * A minimal deterministic generator. Fuel and recipes will be added as separate
+ * core services; this class only models EU production and output limits.
+ */
+public final class GeneratorNode implements EnergyNode {
+    private final VoltageTier tier;
+    private final long productionPerTick;
+    private final long capacity;
+    private long available;
+    private int productionMultiplier = 100; // percentage: 100 = normal, 150 = +50% bonus
+    private long packetLimitOverride;
+
+    public GeneratorNode(VoltageTier tier, long productionPerTick) {
+        this(tier, productionPerTick, tier == null ? 0 : tier.packetLimit());
+    }
+
+    /**
+     * Creates a generator with a packet limit and an independent internal
+     * buffer. A larger buffer lets a machine build charge while disconnected
+     * without changing the amount emitted in one network transfer.
+     */
+    public GeneratorNode(VoltageTier tier, long productionPerTick, long capacity) {
+        if (tier == null) throw new NullPointerException("tier is required");
+        if (productionPerTick < 0) {
+            throw new IllegalArgumentException("productionPerTick must not be negative");
+        }
+        if (capacity <= 0) {
+            throw new IllegalArgumentException("capacity must be positive");
+        }
+        this.tier = tier;
+        this.productionPerTick = productionPerTick;
+        this.capacity = capacity;
+    }
+
+    public void tick() { tick(true); }
+
+    /** Produces one tick of energy only when the platform fuel handler is active. */
+    public void tick(boolean enabled) {
+        if (enabled) {
+            long production;
+            if (productionMultiplier == 0) {
+                production = 0;
+            } else if (productionPerTick == Long.MAX_VALUE || productionMultiplier == 100) {
+                production = productionPerTick;
+            } else {
+                // Avoid overflow: check if multiplication would overflow
+                if (productionPerTick > Long.MAX_VALUE / productionMultiplier) {
+                    production = Long.MAX_VALUE;
+                } else {
+                    production = productionPerTick * productionMultiplier / 100;
+                }
+            }
+            available = production >= capacity - available ? capacity : available + production;
+        }
+    }
+
+    public long available() { return available; }
+    public long capacity() { return capacity; }
+
+    public void restoreAvailable(long amount) {
+        available = Math.max(0, Math.min(capacity, amount));
+    }
+
+    public void setProductionMultiplier(int percentage) {
+        if (percentage < 0 || percentage > 100_000) {
+            throw new IllegalArgumentException("production multiplier outside bounds");
+        }
+        this.productionMultiplier = percentage;
+    }
+
+    public void produce(long amount) {
+        if (amount <= 0) return;
+        available = amount >= capacity - available ? capacity : available + amount;
+    }
+
+    public void setPacketLimitOverride(long limit) {
+        this.packetLimitOverride = Math.max(0L, limit);
+    }
+
+    @Override
+    public VoltageTier tier() { return tier; }
+
+    @Override
+    public long packetLimit() { return packetLimitOverride > 0L ? packetLimitOverride : tier.packetLimit(); }
+
+    @Override
+    public long offer(long requested) {
+        if (requested < 0) throw new IllegalArgumentException("requested must not be negative");
+        long result = Math.min(available, Math.min(requested, packetLimit()));
+        available -= result;
+        return result;
+    }
+
+    @Override
+    public long accept(long offered) { return 0; }
+
+    @Override
+    public void refund(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("amount must not be negative");
+        available = amount >= capacity - available ? capacity : available + amount;
+    }
+}

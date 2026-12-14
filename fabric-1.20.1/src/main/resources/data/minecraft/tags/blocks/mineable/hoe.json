@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:rubber_leaves",
+    "ic2port:sheet_resin",
+    "ic2port:sheet_rubber",
+    "ic2port:sheet_wool"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SCS",
+    "FTF",
+    "F F"
+  ],
+  "key": {
+    "T": {
+      "item": "ic2port:casing_iron"
+    },
+    "C": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "F": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "S": {
+      "item": "ic2port:foam_sprayer"
+    }
+  },
+  "result": {
+    "item": "ic2port:cf_pack",
+    "count": 1
+  }
+}

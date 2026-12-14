@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "TBT",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "T": {
+      "item": "ic2port:iron_tank"
+    },
+    "B": {
+      "item": "ic2port:copper_boiler"
+    },
+    "C": {
+      "item": "ic2port:heat_conductor"
+    }
+  },
+  "result": {
+    "item": "ic2port:steam_repressurizer",
+    "count": 1
+  }
+}

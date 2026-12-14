@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "CME",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "ic2port:plate_iron"
+    },
+    "C": {
+      "item": "ic2port:coil"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "E": {
+      "item": "ic2port:electric_motor"
+    }
+  },
+  "result": {
+    "item": "ic2port:lathe",
+    "count": 1
+  }
+}

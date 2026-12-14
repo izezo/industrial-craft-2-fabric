@@ -1,0 +1,20 @@
+{
+  "type": "ic2port:charge_transfer_shaped",
+  "pattern": [
+    " D ",
+    "DMD",
+    " D "
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "M": {
+      "item": "ic2port:chainsaw"
+    }
+  },
+  "result": {
+    "item": "ic2port:diamond_chainsaw",
+    "count": 1
+  }
+}

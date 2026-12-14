@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "ICI",
+    "III"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:chests/wooden"
+    },
+    "I": {
+      "item": "ic2port:casing_lead"
+    }
+  },
+  "result": {
+    "item": "ic2port:containment_box",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:iron_dust"
+    },
+    {
+      "item": "ic2port:coal_dust"
+    },
+    {
+      "item": "ic2port:coal_dust"
+    }
+  ],
+  "result": {
+    "item": "ic2port:steel_dust",
+    "count": 1
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "cBc",
+    "UMU",
+    "PAP"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "P": {
+      "tag": "c:plates/iron"
+    },
+    "c": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "B": {
+      "tag": "c:chests/wooden"
+    },
+    "U": {
+      "item": "minecraft:shears"
+    },
+    "A": {
+      "item": "ic2port:cropnalyzer"
+    }
+  },
+  "result": {
+    "item": "ic2port:crop_harvester",
+    "count": 1
+  }
+}

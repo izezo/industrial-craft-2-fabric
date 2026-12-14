@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ICI",
+    "C C",
+    "ICI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:plate_bronze"
+    },
+    "C": {
+      "item": "ic2port:coil"
+    }
+  },
+  "result": {
+    "item": "ic2port:mv_transformer",
+    "count": 1
+  }
+}

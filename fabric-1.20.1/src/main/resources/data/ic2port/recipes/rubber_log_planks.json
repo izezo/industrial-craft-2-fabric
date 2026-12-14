@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      { "item": "ic2port:rubber_log" },
+      { "item": "ic2port:rubber_log_wet" },
+      { "item": "ic2port:rubber_log_dry" }
+    ]
+  ],
+  "result": {
+    "item": "minecraft:oak_planks",
+    "count": 3
+  }
+}

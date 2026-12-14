@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "CGC",
+    "IBI"
+  ],
+  "key": {
+    "I": {
+      "item": "ic2port:casing_iron"
+    },
+    "C": {
+      "item": "ic2port:universal_fluid_cell"
+    },
+    "G": {
+      "item": "ic2port:electric_motor"
+    },
+    "B": {
+      "tag": "ic2port:circuits/basic"
+    }
+  },
+  "result": {
+    "item": "ic2port:fluid_regulator",
+    "count": 1
+  }
+}

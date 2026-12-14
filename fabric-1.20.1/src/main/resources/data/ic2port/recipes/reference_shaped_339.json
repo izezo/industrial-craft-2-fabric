@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "XmX",
+    "XrX"
+  ],
+  "key": {
+    "X": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "item": "ic2port:insulated_copper_cable"
+    },
+    "m": {
+      "item": "ic2port:electric_motor"
+    },
+    "r": {
+      "item": "ic2port:rotor_iron"
+    }
+  },
+  "result": {
+    "item": "ic2port:electric_boat",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "ic2port:block/cable_arm_up",
+  "textures": {
+    "particle": "ic2port:block/ic2/wiring/cable/tin_cable_1_white",
+    "cable": "ic2port:block/ic2/wiring/cable/tin_cable_1_white"
+  }
+}

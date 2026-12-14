@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ic2port:block/ic2/wiring/cable/tin_cable_1_light_blue"
+  }
+}

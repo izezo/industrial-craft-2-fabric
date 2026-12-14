@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "c",
+    "M",
+    "C"
+  ],
+  "key": {
+    "c": {
+      "tag": "ic2port:circuits/basic"
+    },
+    "C": {
+      "tag": "c:chests/wooden"
+    },
+    "M": {
+      "item": "ic2port:machine"
+    }
+  },
+  "result": {
+    "item": "ic2port:personal_chest",
+    "count": 1
+  }
+}

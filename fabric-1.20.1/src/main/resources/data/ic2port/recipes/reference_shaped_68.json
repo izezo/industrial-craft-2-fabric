@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " c ",
+    "CED",
+    " c "
+  ],
+  "key": {
+    "E": {
+      "item": "ic2port:hv_transformer"
+    },
+    "c": {
+      "item": "ic2port:triple_insulated_iron_cable"
+    },
+    "D": {
+      "item": "ic2port:lapotron_crystal"
+    },
+    "C": {
+      "tag": "ic2port:circuits/advanced"
+    }
+  },
+  "result": {
+    "item": "ic2port:ev_transformer",
+    "count": 1
+  }
+}

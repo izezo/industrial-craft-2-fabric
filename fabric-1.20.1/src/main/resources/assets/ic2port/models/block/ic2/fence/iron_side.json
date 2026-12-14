@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/fence_side",
+  "textures": {
+    "texture": "ic2port:block/ic2/fence_iron"
+  }
+}

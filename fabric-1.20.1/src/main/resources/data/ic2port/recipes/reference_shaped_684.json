@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CUC",
+    "UMU",
+    "CIC"
+  ],
+  "key": {
+    "M": {
+      "item": "ic2port:machine"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    },
+    "U": {
+      "item": "ic2port:ejector_upgrade"
+    },
+    "I": {
+      "item": "ic2port:pulling_upgrade"
+    }
+  },
+  "result": {
+    "item": "ic2port:weighted_item_distributor",
+    "count": 1
+  }
+}

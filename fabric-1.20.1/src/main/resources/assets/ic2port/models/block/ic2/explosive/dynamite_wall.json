@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/torch_wall",
+  "textures": {
+    "torch": "ic2port:block/ic2/explosive/dynamite"
+  }
+}

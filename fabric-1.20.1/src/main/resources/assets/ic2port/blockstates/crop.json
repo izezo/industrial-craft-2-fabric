@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "stage=0": {
+      "model": "ic2port:block/crop_stage_0"
+    },
+    "stage=1": {
+      "model": "ic2port:block/crop_stage_1"
+    },
+    "stage=2": {
+      "model": "ic2port:block/crop_stage_2"
+    },
+    "stage=3": {
+      "model": "ic2port:block/crop_stage_3"
+    },
+    "stage=4": {
+      "model": "ic2port:block/crop_stage_4"
+    },
+    "stage=5": {
+      "model": "ic2port:block/crop_stage_5"
+    },
+    "stage=6": {
+      "model": "ic2port:block/crop_stage_6"
+    },
+    "stage=7": {
+      "model": "ic2port:block/crop_stage_7"
+    }
+  }
+}

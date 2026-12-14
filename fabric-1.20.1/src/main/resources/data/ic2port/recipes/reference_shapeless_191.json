@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:bronze_pipe_medium"
+    },
+    {
+      "item": "minecraft:piston"
+    },
+    {
+      "item": "ic2port:insulated_copper_cable"
+    }
+  ],
+  "result": {
+    "item": "ic2port:cover_pump_lv",
+    "count": 1
+  }
+}

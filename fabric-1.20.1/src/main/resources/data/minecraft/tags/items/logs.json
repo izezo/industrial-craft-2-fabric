@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:rubber_log",
+    "ic2port:rubber_log_wet",
+    "ic2port:rubber_log_dry"
+  ]
+}

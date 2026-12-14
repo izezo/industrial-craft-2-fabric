@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ic2port:block/ic2/steam/casing_side",
+    "down": "ic2port:block/ic2/steam/casing_side",
+    "up": "ic2port:block/ic2/steam/burning_box_top_active",
+    "north": "ic2port:block/ic2/steam/burning_box_front_active",
+    "east": "ic2port:block/ic2/steam/casing_side",
+    "south": "ic2port:block/ic2/steam/casing_side",
+    "west": "ic2port:block/ic2/steam/casing_side"
+  }
+}

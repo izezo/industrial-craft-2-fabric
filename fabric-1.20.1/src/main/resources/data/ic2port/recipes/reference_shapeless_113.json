@@ -1,0 +1,62 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      {
+        "item": "ic2port:painter"
+      },
+      {
+        "item": "ic2port:painter_black"
+      },
+      {
+        "item": "ic2port:painter_blue"
+      },
+      {
+        "item": "ic2port:painter_brown"
+      },
+      {
+        "item": "ic2port:painter_cyan"
+      },
+      {
+        "item": "ic2port:painter_gray"
+      },
+      {
+        "item": "ic2port:painter_green"
+      },
+      {
+        "item": "ic2port:painter_light_blue"
+      },
+      {
+        "item": "ic2port:painter_light_gray"
+      },
+      {
+        "item": "ic2port:painter_lime"
+      },
+      {
+        "item": "ic2port:painter_magenta"
+      },
+      {
+        "item": "ic2port:painter_orange"
+      },
+      {
+        "item": "ic2port:painter_pink"
+      },
+      {
+        "item": "ic2port:painter_purple"
+      },
+      {
+        "item": "ic2port:painter_red"
+      },
+      {
+        "item": "ic2port:painter_white"
+      },
+      {
+        "item": "ic2port:painter_yellow"
+      }
+    ]
+  ],
+  "result": {
+    "item": "ic2port:painter",
+    "count": 1
+  }
+}
