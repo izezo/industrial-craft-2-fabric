@@ -1,8 +1,22 @@
 ![Industrial Craft 2 — Unofficial Fabric 1.20.1 Port](docs/banner.png)
 
+<p align="center">
+  <a href="https://github.com/izezo/industrial-craft-2-fabric/releases/latest">
+    <img src="https://img.shields.io/github/v/release/izezo/industrial-craft-2-fabric?style=for-the-badge&label=Latest%20Release&color=2EA043" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/izezo/industrial-craft-2-fabric/releases/latest">
+    <img src="https://img.shields.io/github/downloads/izezo/industrial-craft-2-fabric/total?style=for-the-badge&color=1F6FEB" alt="Downloads" />
+  </a>
+  <img src="https://img.shields.io/badge/Minecraft-1.20.1-3C8527?style=for-the-badge" alt="Minecraft 1.20.1" />
+  <img src="https://img.shields.io/badge/Loader-Fabric-DBD0B4?style=for-the-badge" alt="Fabric" />
+  <a href="https://boosty.to/ic2port">
+    <img src="https://img.shields.io/badge/Support_on-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Support on Boosty" />
+  </a>
+</p>
+
 # Industrial Craft 2 — Fabric 1.20.1 Port (`ic2port`)
 
-[English](#english) | [Русский](#русский) | [Support (Boosty)](https://boosty.to/ic2port)
+[English](#english) | [Русский](#русский) | [Boosty](https://boosty.to/ic2port)
 
 ---
 
@@ -53,6 +67,8 @@ gradle :ic2-core:check :fabric-1.20.1:check :fabric-1.20.1:build
 The built JAR is output to `fabric-1.20.1/build/libs/`.
 
 ### Support & Disclaimer
+
+[![Support on Boosty](https://img.shields.io/badge/Support_on-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white)](https://boosty.to/ic2port)
 
 - **Support the Port Author (Voluntary Donations):** [Boosty — boosty.to/ic2port](https://boosty.to/ic2port)
 - **Disclaimer:** This is an unofficial community fan port not affiliated with the original IndustrialCraft 2 Development Team. All original IC2 textures, sounds, and classic design concepts belong to the original IC2 authors.
@@ -106,6 +122,8 @@ gradle :ic2-core:check :fabric-1.20.1:check :fabric-1.20.1:build
 Собранный JAR находится в `fabric-1.20.1/build/libs/`.
 
 ### Поддержка и дисклеймер
+
+[![Поддержать на Boosty](https://img.shields.io/badge/%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C_%D0%BD%D0%B0-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white)](https://boosty.to/ic2port)
 
 - **Поддержать автора порта (добровольно):** [Boosty — boosty.to/ic2port](https://boosty.to/ic2port)
 - **Дисклеймер:** Это неофициальный фанатский порт, не связанный с оригинальной командой IndustrialCraft 2. Все права на оригинальные текстуры, звуки и концепцию IC2 принадлежат их авторам.
