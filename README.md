@@ -31,6 +31,10 @@ A faithful port of **IndustrialCraft 2 Experimental (`2.8.222-ex112`, Minecraft 
   - **37 IC2 Advancements** on a dedicated advancement tab.
 - **Mod Integrations & Localization:** Native **JEI**, **REI 12**, and **Jade 11** plugins, authentic IC2 sounds & 3D renderers, and complete **English + Russian** localization.
 
+### Version Roadmap
+
+- **Multi-Version Adaptation:** Following this `1.20.1 (Fabric)` beta, adaptation is planned for **all Minecraft versions starting from `1.13` up to the latest release**.
+
 ### Requirements
 
 - **Minecraft:** `1.20.1`
@@ -79,6 +83,10 @@ The built JAR is output to `fabric-1.20.1/build/libs/`.
   - **Справочник инженера IC2 (`ic2port:guide_book`):** выдаётся при первом входе (или крафтится из книги и медного слитка) — 12 глав / 36 страниц с поиском, сетками крафта 3×3, схемами цепочек, таблицами параметров, схемой безопасного реактора Mark-I и послойной схемой коксовой батареи 3×3×3.
   - **37 достижений IC2** в отдельной вкладке.
 - **Интеграции и локализация:** встроенные плагины для **JEI**, **REI 12** и **Jade 11**, аутентичные звуки и 3D-рендереры, каноническая русская и английская локализация.
+
+### Планы по версиям (Roadmap)
+
+- **Поддержка разных версий Minecraft:** после стабилизации текущей беты для `1.20.1 (Fabric)` планируется адаптация мода под **все версии Minecraft, начиная с `1.13` и до самой последней**.
 
 ### Требования
 
