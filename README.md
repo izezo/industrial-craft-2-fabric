@@ -47,7 +47,7 @@ A faithful port of **IndustrialCraft 2 Experimental (`2.8.222-ex112`, Minecraft 
 
 ### Version Roadmap
 
-- **Multi-Version Adaptation:** Following this `1.20.1 (Fabric)` beta, adaptation is planned for **all Minecraft versions starting from `1.13` up to the latest release**.
+- **Multi-Version Adaptation:** Following this `1.20.1 (Fabric)` beta, adaptation is planned for **all Minecraft versions starting from `1.14` up to the latest release**.
 
 ### Requirements
 
@@ -102,7 +102,7 @@ The built JAR is output to `fabric-1.20.1/build/libs/`.
 
 ### Планы по версиям (Roadmap)
 
-- **Поддержка разных версий Minecraft:** после стабилизации текущей беты для `1.20.1 (Fabric)` планируется адаптация мода под **все версии Minecraft, начиная с `1.13` и до самой последней**.
+- **Поддержка разных версий Minecraft:** после стабилизации текущей беты для `1.20.1 (Fabric)` планируется адаптация мода под **все версии Minecraft, начиная с `1.14` и до самой последней**.
 
 ### Требования
 
