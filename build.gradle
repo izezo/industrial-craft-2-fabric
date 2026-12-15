@@ -1,6 +1,6 @@
 allprojects {
     group = 'com.ic2port'
-    version = '0.1.0-beta'
+    version = findProperty('releaseVersion') ?: '0.1.0-SNAPSHOT'
 
     repositories {
         mavenCentral()
@@ -11,12 +11,23 @@ allprojects {
 subprojects {
     apply plugin: 'java-library'
 
+    // The 1.21.1 adapter needs a real Java 21 toolchain; the other modules
+    // compile from JDK 17 and use --release for their bytecode target.
     java {
-        withSourcesJar()
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(project.name == 'fabric-1.21.1' ? 21 : 17)
+        }
+        // The tools module is a dev-only scratch project whose source set is the
+        // whole tools directory, so a sources jar would also archive its own
+        // compile output. Ship sources only for the mod modules.
+        if (project.name != 'tools') {
+            withSourcesJar()
+        }
     }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        options.release = project.name == 'fabric-1.20.1' ? 17 : 8
+        options.release = project.name == 'fabric-1.21.1' ? 21
+                : project.name == 'fabric-1.20.1' ? 17 : 8
     }
 }

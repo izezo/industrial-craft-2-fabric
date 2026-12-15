@@ -3,7 +3,14 @@
   "id": "ic2port",
   "version": "${version}",
   "name": "Industrial Craft 2",
-  "description": "Independent Fabric foundation for an industrial energy mod.",
+  "description": "Unofficial faithful port of IndustrialCraft 2 Experimental (1.12.2) to Fabric 1.20.1.",
+  "authors": ["izezo"],
+  "contact": {
+    "homepage": "https://github.com/izezo/industrial-craft-2-fabric",
+    "sources": "https://github.com/izezo/industrial-craft-2-fabric",
+    "issues": "https://github.com/izezo/industrial-craft-2-fabric/issues"
+  },
+  "icon": "assets/ic2port/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["com.ic2port.fabric.v1201.Ic2PortFabric1201"],

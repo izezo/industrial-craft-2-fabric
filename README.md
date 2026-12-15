@@ -1,6 +1,8 @@
+![Industrial Craft 2 — Unofficial Fabric 1.20.1 Port](docs/banner.png)
+
 # Industrial Craft 2 — Fabric 1.20.1 Port (`ic2port`)
 
-[English](#english) | [Русский](#русский)
+[English](#english) | [Русский](#русский) | [Support (Boosty)](https://boosty.to/ic2port)
 
 ---
 
@@ -46,6 +48,11 @@ gradle :ic2-core:check :fabric-1.20.1:check :fabric-1.20.1:build
 
 The built JAR is output to `fabric-1.20.1/build/libs/`.
 
+### Support & Disclaimer
+
+- **Support the Port Author (Voluntary Donations):** [Boosty — boosty.to/ic2port](https://boosty.to/ic2port)
+- **Disclaimer:** This is an unofficial community fan port not affiliated with the original IndustrialCraft 2 Development Team. All original IC2 textures, sounds, and classic design concepts belong to the original IC2 authors.
+
 ---
 
 ## Русский
@@ -89,3 +96,8 @@ gradle :ic2-core:check :fabric-1.20.1:check :fabric-1.20.1:build
 ```
 
 Собранный JAR находится в `fabric-1.20.1/build/libs/`.
+
+### Поддержка и дисклеймер
+
+- **Поддержать автора порта (добровольно):** [Boosty — boosty.to/ic2port](https://boosty.to/ic2port)
+- **Дисклеймер:** Это неофициальный фанатский порт, не связанный с оригинальной командой IndustrialCraft 2. Все права на оригинальные текстуры, звуки и концепцию IC2 принадлежат их авторам.
