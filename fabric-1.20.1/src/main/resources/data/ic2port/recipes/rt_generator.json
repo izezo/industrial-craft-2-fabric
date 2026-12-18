@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_lead"
+      "tag": "c:plates/lead"
     },
     "U": {
       "item": "ic2port:uranium_238"

@@ -10,6 +10,48 @@ import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.ic2port.fabric.v1201.block.Ic2SheetBlock1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.energy.CableBlock1201;
+import com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201;
+import com.ic2port.fabric.v1201.fluid.ModFluids1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import com.ic2port.fabric.v1201.network.PlayerKeyState1201;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import com.ic2port.fabric.v1201.special.ExplosiveBlock1201;
+import com.ic2port.fabric.v1201.special.NukeBlock1201;
+import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.world.Ic2LootTables1201;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.registry.CompostingChanceRegistry;
+import net.fabricmc.fabric.api.registry.FlammableBlockRegistry;
+import net.fabricmc.fabric.api.registry.FuelRegistry;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.DispenserBlock;
+import net.minecraft.block.dispenser.ItemDispenserBehavior;
+import net.minecraft.item.FluidModificationItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.recipe.RecipeManager;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.util.math.BlockPointer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Position;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 
 /** Fabric-only registration layer for the 1.20.1 adapter. */
 public final class Ic2PortFabric1201 implements ModInitializer {
@@ -17,22 +59,22 @@ public final class Ic2PortFabric1201 implements ModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     public void onInitialize() {
-        com.ic2port.fabric.v1201.config.Ic2Config1201.initialize();
-        com.ic2port.fabric.v1201.ModSounds1201.initialize();
-        com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.initialize();
+        Ic2Config1201.initialize();
+        ModSounds1201.initialize();
+        RadiationStatusEffect1201.initialize();
         ModBlocks1201.initialize();
-        for (net.minecraft.item.Item item : ModItems1201.ALL_ITEMS) {
-            if (item instanceof com.ic2port.fabric.v1201.item.FluidCellItem1201) {
-                net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.ITEM.registerForItems(
-                        com.ic2port.fabric.v1201.item.FluidCellItem1201::storageFor, item);
+        for (Item item : ModItems1201.ALL_ITEMS) {
+            if (item instanceof FluidCellItem1201) {
+                FluidStorage.ITEM.registerForItems(
+                        FluidCellItem1201::storageFor, item);
             }
         }
-        com.ic2port.fabric.v1201.network.Ic2Packets1201.registerServerReceivers();
-        net.minecraft.registry.Registry.register(Registries.RECIPE_SERIALIZER, new Identifier(MOD_ID, "condensator_repair"),
+        Ic2Packets1201.registerServerReceivers();
+        Registry.register(Registries.RECIPE_SERIALIZER, new Identifier(MOD_ID, "condensator_repair"),
                 CondensatorRepairRecipe1201.SERIALIZER);
-        net.minecraft.registry.Registry.register(Registries.RECIPE_SERIALIZER, new Identifier(MOD_ID, "charge_transfer_shaped"),
+        Registry.register(Registries.RECIPE_SERIALIZER, new Identifier(MOD_ID, "charge_transfer_shaped"),
                 ChargeTransferRecipe1201.SERIALIZER);
-        net.minecraft.registry.Registry.register(Registries.RECIPE_SERIALIZER, new Identifier(MOD_ID, "jetpack_attach"),
+        Registry.register(Registries.RECIPE_SERIALIZER, new Identifier(MOD_ID, "jetpack_attach"),
                 JetpackAttachRecipe1201.SERIALIZER);
         registerFuel("fuel_can_full", 4000);
         registerFuel("filled_fuel_can", 4000);
@@ -46,17 +88,19 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerFuel("rubber_log", 300);
         registerFuel("rubber_log_dry", 300);
         registerFuel("rubber_log_wet", 300);
-        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, entity) -> {
-            if (entity instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 machine
+        registerVanillaWorldIntegration();
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, entity) -> {
+            boolean adminBypass = player != null && player.isCreative() && player.hasPermissionLevel(2);
+            if (entity instanceof SpecialMachineBlockEntity1201 machine
                     && (machine.isSafe() || machine.isTrade() || machine.isWirelessTrade())) {
-                return machine.ownedBy(player);
+                return adminBypass || machine.ownedBy(player);
             }
-            if (entity instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+            if (entity instanceof LogisticsBlockEntity1201 log
                     && "energy_o_mat".equals(log.machineId())) {
-                return log.ownedBy(player);
+                return adminBypass || log.ownedBy(player);
             }
-            if (state.getBlock() instanceof com.ic2port.fabric.v1201.energy.CableBlock1201
-                    && entity instanceof com.ic2port.fabric.v1201.special.CableAppearance1201 cable
+            if (state.getBlock() instanceof CableBlock1201
+                    && entity instanceof CableAppearance1201 cable
                     && cable.foamed) {
                 if (!world.isClient) {
                     cable.foamed = false;
@@ -68,31 +112,40 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             return true;
         });
         OreGeneration1201.registerFeatures();
-        if (com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableWorldGeneration()) {
-            OreGeneration1201.initialize();
-        }
-        com.ic2port.fabric.v1201.world.Ic2LootTables1201.initialize();
+        OreGeneration1201.initialize();
+        Ic2LootTables1201.initialize();
         Ic2Advancements1201.initialize();
-        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
-                com.ic2port.fabric.v1201.block.Ic2SheetBlock1201::onAllowDamage);
-        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register(
-                com.ic2port.fabric.v1201.item.ElectricArmorItem1201::absorbHit);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                Ic2SheetBlock1201::onAllowDamage);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(
+                ElectricArmorItem1201::absorbHit);
         // One EU transfer pass per world tick, after every machine has produced
         // or spent energy. Keeping it here avoids a per-machine cable walk.
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             WorldEnergyNetworks1201.get(world).tickAll();
-            com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.tickWorldRadiation(world);
+            RadiationStatusEffect1201.tickWorldRadiation(world);
             for (var player : world.getPlayers()) {
-                com.ic2port.fabric.v1201.item.ElectricArmorItem1201.tickPlayerArmorServer(player);
+                ElectricArmorItem1201.tickPlayerArmorServer(player);
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> reportContent(server.getRecipeManager()));
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            WorldEnergyNetworks1201.clearAll();
+            PlayerKeyState1201.clearAll();
+            ElectricArmorItem1201.clearAllState();
+            NukeBlock1201.clearAllState();
+            LogisticsBlockEntity1201.clearAllStaticState();
+        });
+        ServerWorldEvents.UNLOAD.register((server, world) ->
+                WorldEnergyNetworks1201.clearWorld(world));
+        ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) ->
+                WorldEnergyNetworks1201.invalidateChunk(world, chunk.getPos()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (!handler.player.getCommandTags().contains("ic2port_guide_given")) {
                 handler.player.addCommandTag("ic2port_guide_given");
-                net.minecraft.item.Item guideItem = ModItems1201.byId("guide_book");
+                Item guideItem = ModItems1201.byId("guide_book");
                 if (guideItem != null) {
-                    net.minecraft.item.ItemStack book = new net.minecraft.item.ItemStack(guideItem);
+                    ItemStack book = new ItemStack(guideItem);
                     if (!handler.player.getInventory().insertStack(book)) {
                         handler.player.dropItem(book, false);
                     }
@@ -103,14 +156,134 @@ public final class Ic2PortFabric1201 implements ModInitializer {
     }
 
     private static void registerFuel(String itemId, int burnTime) {
-        net.minecraft.item.Item item = net.minecraft.registry.Registries.ITEM.get(new Identifier(MOD_ID, itemId));
-        if (item == net.minecraft.item.Items.AIR) item = ModItems1201.byId(itemId);
-        if (item != null && item != net.minecraft.item.Items.AIR) {
-            net.fabricmc.fabric.api.registry.FuelRegistry.INSTANCE.add(item, burnTime);
+        Item item = Registries.ITEM.get(new Identifier(MOD_ID, itemId));
+        if (item == Items.AIR) item = ModItems1201.byId(itemId);
+        if (item != null && item != Items.AIR) {
+            FuelRegistry.INSTANCE.add(item, burnTime);
         }
     }
 
-    private static void reportContent(net.minecraft.recipe.RecipeManager recipes) {
+    private static void registerVanillaWorldIntegration() {
+        registerCompostable("rubber_sapling", 0.3f);
+        registerCompostable("rubber_leaves", 0.3f);
+        registerCompostable("hops", 0.65f);
+        registerCompostable("coffee_beans", 0.65f);
+        registerCompostable("terra_wart", 0.65f);
+        registerCompostable("bio_chaff", 0.85f);
+        registerCompostable("plant_ball", 0.85f);
+
+        FlammableBlockRegistry fire = FlammableBlockRegistry.getDefaultInstance();
+        registerFlammable(fire, "rubber_log", 5, 5);
+        registerFlammable(fire, "rubber_log_dry", 5, 5);
+        registerFlammable(fire, "rubber_log_wet", 5, 5);
+        registerFlammable(fire, "rubber_leaves", 30, 60);
+        registerFlammable(fire, "scaffold_wood", 5, 20);
+        registerFlammable(fire, "scaffold_reinforced_wood", 5, 20);
+        registerFlammable(fire, "sheet_wool", 30, 60);
+
+        // Fluid bucket dispenser behavior matching vanilla buckets
+        ItemDispenserBehavior bucketBehavior = new ItemDispenserBehavior() {
+            private final ItemDispenserBehavior fallback = new ItemDispenserBehavior();
+
+            @Override
+            protected ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
+                if (stack.getItem() instanceof FluidModificationItem fmi) {
+                    BlockPos target = pointer.getPos().offset(pointer.getBlockState().get(DispenserBlock.FACING));
+                    World world = pointer.getWorld();
+                    if (fmi.placeFluid(null, world, target, null)) {
+                        fmi.onEmptied(null, world, stack, target);
+                        return new ItemStack(Items.BUCKET);
+                    }
+                }
+                return fallback.dispense(pointer, stack);
+            }
+        };
+        for (Item bucket : ModFluids1201.BUCKETS.values()) {
+            DispenserBlock.registerBehavior(bucket, bucketBehavior);
+        }
+
+        // Dynamite & Sticky Dynamite dispenser throwing
+        registerDynamiteDispenser("dynamite", false);
+        registerDynamiteDispenser("sticky_dynamite", true);
+
+        // IC2 Boats dispenser launching
+        registerBoatDispenser("rubber_boat", "rubber");
+        registerBoatDispenser("carbon_boat", "carbon");
+        registerBoatDispenser("electric_boat", "electric");
+    }
+
+    private static void registerCompostable(String itemId, float chance) {
+        Item item = Registries.ITEM.get(new Identifier(MOD_ID, itemId));
+        if (item == Items.AIR) item = ModItems1201.byId(itemId);
+        if (item != null && item != Items.AIR) {
+            CompostingChanceRegistry.INSTANCE.add(item, chance);
+        }
+    }
+
+    private static void registerFlammable(FlammableBlockRegistry registry, String blockId, int burn, int spread) {
+        Block block = Registries.BLOCK.get(new Identifier(MOD_ID, blockId));
+        if (block != Blocks.AIR) {
+            registry.add(block, burn, spread);
+        }
+    }
+
+    private static void registerDynamiteDispenser(String itemId, boolean sticky) {
+        Item item = Registries.ITEM.get(new Identifier(MOD_ID, itemId));
+        if (item == Items.AIR) item = ModItems1201.byId(itemId);
+        if (item == null || item == Items.AIR) return;
+        DispenserBlock.registerBehavior(item, new ItemDispenserBehavior() {
+            @Override
+            protected ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
+                Direction dir = pointer.getBlockState().get(DispenserBlock.FACING);
+                Position loc = DispenserBlock.getOutputLocation(pointer);
+                ExplosiveBlock1201.spawn(pointer.getWorld(),
+                        new Vec3d(loc.getX(), loc.getY(), loc.getZ()),
+                        new Vec3d(dir.getOffsetX(), dir.getOffsetY() + 0.1, dir.getOffsetZ()).multiply(0.9),
+                        2, 40, sticky, false, false);
+                stack.decrement(1);
+                return stack;
+            }
+        });
+    }
+
+    private static void registerBoatDispenser(String itemId, String kind) {
+        Item item = Registries.ITEM.get(new Identifier(MOD_ID, itemId));
+        if (item == Items.AIR) item = ModItems1201.byId(itemId);
+        if (item == null || item == Items.AIR) return;
+        DispenserBlock.registerBehavior(item, new ItemDispenserBehavior() {
+            private final ItemDispenserBehavior fallback = new ItemDispenserBehavior();
+
+            @Override
+            protected ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
+                Direction dir = pointer.getBlockState().get(DispenserBlock.FACING);
+                World world = pointer.getWorld();
+                double d = world.random.nextDouble() * 0.1 + 0.2;
+                double x = pointer.getX() + (double) dir.getOffsetX() * (1.125 + d);
+                double y = pointer.getY() + (double) dir.getOffsetY() * 1.125;
+                double z = pointer.getZ() + (double) dir.getOffsetZ() * (1.125 + d);
+                BlockPos targetPos = pointer.getPos().offset(dir);
+                double yOffset;
+                if (world.getFluidState(targetPos).isIn(FluidTags.WATER)) {
+                    yOffset = 1.0;
+                } else {
+                    if (!world.getBlockState(targetPos).isAir()
+                            || !world.getFluidState(targetPos.down()).isIn(FluidTags.WATER)) {
+                        return fallback.dispense(pointer, stack);
+                    }
+                    yOffset = 0.0;
+                }
+                Ic2BoatEntity1201 boat = new Ic2BoatEntity1201(ModBlocks1201.IC2_BOAT_ENTITY, world);
+                boat.setBoatKind(kind);
+                boat.setPosition(x, y + yOffset, z);
+                boat.setYaw(dir.asRotation());
+                world.spawnEntity(boat);
+                stack.decrement(1);
+                return stack;
+            }
+        });
+    }
+
+    private static void reportContent(RecipeManager recipes) {
         int modRecipes = 0;
         for (Recipe<?> recipe : recipes.values()) {
             if (MOD_ID.equals(recipe.getId().getNamespace())) modRecipes++;

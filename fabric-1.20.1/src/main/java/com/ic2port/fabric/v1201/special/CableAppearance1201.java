@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.registry.Registries;
 
 /** Cosmetic cable data plus transient redstone activity state for detector cables. */
 public final class CableAppearance1201 extends BlockEntity {
@@ -36,7 +37,7 @@ public final class CableAppearance1201 extends BlockEntity {
         color = nbt.contains("color") ? nbt.getInt("color") & 0xffffff : 0xffffff;
         foamed = nbt.getBoolean("foamed");
         cover = nbt.contains("cover") ? NbtHelper.toBlockState(
-                net.minecraft.registry.Registries.BLOCK.getReadOnlyWrapper(), nbt.getCompound("cover")) : null;
+                Registries.BLOCK.getReadOnlyWrapper(), nbt.getCompound("cover")) : null;
         if (world != null && world.isClient) {
             world.updateListeners(pos, getCachedState(), getCachedState(), Block.REDRAW_ON_MAIN_THREAD);
         }

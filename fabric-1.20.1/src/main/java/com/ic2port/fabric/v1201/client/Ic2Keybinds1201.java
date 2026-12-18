@@ -5,6 +5,7 @@ import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import com.ic2port.fabric.v1201.network.PlayerKeyState1201;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.option.KeyBinding;
@@ -14,6 +15,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
+import com.ic2port.core.armor.ArmorCatalog;
+import net.minecraft.registry.Registries;
 
 /** Client keybinds for IC2 Mode Switch (M), Boost (Ctrl), and Alt/Hover (Alt). */
 public final class Ic2Keybinds1201 {
@@ -31,6 +34,8 @@ public final class Ic2Keybinds1201 {
                 "key.ic2port.boost", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.ic2port"));
         altKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.ic2port.alt", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.ic2port"));
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> lastMask = -1);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.getNetworkHandler() == null) {
@@ -61,7 +66,7 @@ public final class Ic2Keybinds1201 {
                     && !player.hasVehicle() && !player.isFallFlying()) {
                 ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
                 if (ElectricArmorItem1201.canUseJetpack(chest)) {
-                    String chestId = net.minecraft.registry.Registries.ITEM.getId(chest.getItem()).getPath();
+                    String chestId = Registries.ITEM.getId(chest.getItem()).getPath();
                     boolean hover = ElectricArmorItem1201.isHoverMode(chest);
                     double ceiling = ElectricArmorItem1201.jetpackCeiling(client.world, chestId);
                     if (client.options.jumpKey.isPressed() && player.getY() < ceiling) {
@@ -102,7 +107,7 @@ public final class Ic2Keybinds1201 {
                 }
                 ItemStack legs = player.getEquippedStack(EquipmentSlot.LEGS);
                 if (legs.getItem() instanceof ElectricArmorItem1201 lArmor
-                        && lArmor.spec().hasEffect(com.ic2port.core.armor.ArmorCatalog.Effect.SPEED)
+                        && lArmor.spec().hasEffect(ArmorCatalog.Effect.SPEED)
                         && ElectricArmorItem1201.charge(legs) >= 50L
                         && player.isTouchingWater()) {
                     Vec3d look = player.getRotationVec(1.0f);

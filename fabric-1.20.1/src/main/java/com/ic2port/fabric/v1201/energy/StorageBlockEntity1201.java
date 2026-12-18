@@ -24,6 +24,9 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.List;
+import net.minecraft.block.Block;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.server.world.ServerWorld;
 
 /**
  * Generic EU storage block (BatBox, CESU, MFE, MFSU, and Chargepads) driven by
@@ -201,8 +204,8 @@ public final class StorageBlockEntity1201 extends BlockEntity
                         : (storage.node.buffer().stored() > 0 && storage.chargePlayerInventory(player, rate));
                 if (transferred) {
                     changed = true;
-                    if (world instanceof net.minecraft.server.world.ServerWorld sw && world.getTime() % 5 == 0) {
-                        sw.spawnParticles(net.minecraft.particle.ParticleTypes.ELECTRIC_SPARK,
+                    if (world instanceof ServerWorld sw && world.getTime() % 5 == 0) {
+                        sw.spawnParticles(ParticleTypes.ELECTRIC_SPARK,
                                 pos.getX() + 0.5, pos.getY() + 1.05, pos.getZ() + 0.5,
                                 4, 0.25, 0.08, 0.25, 0.02);
                     }
@@ -210,7 +213,7 @@ public final class StorageBlockEntity1201 extends BlockEntity
             }
         }
         if (state.contains(StorageBlock1201.LIT) && state.get(StorageBlock1201.LIT) != chargepadLit) {
-            world.setBlockState(pos, state.with(StorageBlock1201.LIT, chargepadLit), net.minecraft.block.Block.NOTIFY_LISTENERS);
+            world.setBlockState(pos, state.with(StorageBlock1201.LIT, chargepadLit), Block.NOTIFY_LISTENERS);
         }
 
         boolean allowsOut = storage.redstoneAllowsOutput();
@@ -317,12 +320,12 @@ public final class StorageBlockEntity1201 extends BlockEntity
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (slot < 0 || slot >= SIZE || stack.isEmpty()) return false;
         if (slot == DISCHARGE_SLOT) {
-            return com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack)
-                    && (com.ic2port.fabric.v1201.item.ChargeableItem1201.consumableEnergyOf(stack) > 0
-                    || com.ic2port.fabric.v1201.item.ChargeableItem1201.tierOf(stack).level() <= node.tier().level());
+            return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.consumableEnergyOf(stack) > 0
+                    || ChargeableItem1201.tierOf(stack).level() <= node.tier().level());
         }
-        if (com.ic2port.fabric.v1201.item.ChargeableItem1201.capacityOf(stack) <= 0) return false;
-        if (com.ic2port.fabric.v1201.item.ChargeableItem1201.tierOf(stack).level() > node.tier().level()) return false;
+        if (ChargeableItem1201.capacityOf(stack) <= 0) return false;
+        if (ChargeableItem1201.tierOf(stack).level() > node.tier().level()) return false;
         if (slot >= ARMOR_SLOT_START) return stack.getItem() instanceof ArmorItem;
         return true;
     }

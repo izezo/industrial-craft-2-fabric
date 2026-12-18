@@ -23,9 +23,16 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.core.reactor.ReactorComponents;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.Registries;
 
 /** Nuclear reactor block: a 3x9 component grid that produces HV power and heat. */
-public final class ReactorBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = Properties.LIT;
 
@@ -38,12 +45,23 @@ public final class ReactorBlock1201 extends com.ic2port.fabric.v1201.block.Model
         builder.add(FACING, LIT);
     }
 
-    @Override public BlockState getPlacementState(net.minecraft.item.ItemPlacementContext context) {
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
         return getDefaultState().with(FACING, context.getHorizontalPlayerFacing().getOpposite()).with(LIT, false);
     }
 
     @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new ReactorBlockEntity1201(pos, state);
+    }
+
+    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+
+    @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        if (world.getBlockEntity(pos) instanceof ReactorBlockEntity1201 reactor) {
+            long heat = reactor.state().heat();
+            long maxHeat = Math.max(1L, reactor.state().maxHeat());
+            return heat > 0L ? (int) Math.min(15L, 1L + (heat * 14L) / maxHeat) : 0;
+        }
+        return 0;
     }
 
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
@@ -65,7 +83,7 @@ public final class ReactorBlock1201 extends com.ic2port.fabric.v1201.block.Model
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -83,12 +101,14 @@ public final class ReactorBlock1201 extends com.ic2port.fabric.v1201.block.Model
             return ActionResult.CONSUME;
         }
         // Right-click with a reactor component installs it in the first free slot.
-        String id = net.minecraft.registry.Registries.ITEM.getId(held.getItem()).getPath();
-        if (com.ic2port.core.reactor.ReactorComponents.find(id) != null) {
+        var heldId = Registries.ITEM.getId(held.getItem());
+        String id = heldId.getPath();
+        if (Ic2PortFabric1201.MOD_ID.equals(heldId.getNamespace())
+                && ReactorComponents.find(id) != null) {
             for (int slot = 0; slot < ReactorBlockEntity1201.SLOTS; slot++) {
                 if (reactor.layout().isSlotActive(slot) && reactor.layout().get(slot) == null) {
                     reactor.layout().set(slot, id);
-                    net.minecraft.nbt.NbtCompound componentNbt = held.getNbt();
+                    NbtCompound componentNbt = held.getNbt();
                     if (componentNbt != null) {
                         reactor.layout().restoreComponentState(slot,
                                 Math.max(0, Math.min(1_000_000, componentNbt.getInt("reactorDamage"))),

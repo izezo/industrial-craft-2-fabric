@@ -7,7 +7,11 @@ import com.ic2port.fabric.v1201.special.CableAppearance1201;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.block.Waterloggable;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
@@ -18,12 +22,16 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
 
 /**
  * EU cable supporting 6-way connections, detector redstone output, and splitter
  * redstone cutoff.
  */
-public final class CableBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Waterloggable {
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     /** Indexed by {@link Direction#ordinal()}: DOWN, UP, NORTH, SOUTH, WEST, EAST. */
     public static final BooleanProperty[] CONNECTIONS = {
             Properties.DOWN, Properties.UP, Properties.NORTH,
@@ -57,7 +65,7 @@ public final class CableBlock1201 extends com.ic2port.fabric.v1201.block.ModelBl
     public CableBlock1201(CableSpec spec, Settings settings) {
         super(settings);
         this.spec = spec;
-        BlockState def = getStateManager().getDefaultState();
+        BlockState def = getStateManager().getDefaultState().with(WATERLOGGED, false);
         for (BooleanProperty property : CONNECTIONS) def = def.with(property, false);
         setDefaultState(def);
     }
@@ -88,10 +96,38 @@ public final class CableBlock1201 extends com.ic2port.fabric.v1201.block.ModelBl
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
         for (BooleanProperty property : CONNECTIONS) builder.add(property);
+        builder.add(WATERLOGGED);
     }
 
     @Override public BlockState getPlacementState(ItemPlacementContext context) {
-        return withConnections(getDefaultState(), context.getWorld(), context.getBlockPos());
+        boolean water = context.getWorld().getFluidState(context.getBlockPos()).getFluid() == Fluids.WATER;
+        return withConnections(getDefaultState(), context.getWorld(), context.getBlockPos()).with(WATERLOGGED, water);
+    }
+
+    @Override public FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
+
+    @Override public boolean canFillWithFluid(BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
+        if (world.getBlockEntity(pos) instanceof CableAppearance1201 app && (app.cover != null || app.foamed)) {
+            return false;
+        }
+        return Waterloggable.super.canFillWithFluid(world, pos, state, fluid);
+    }
+
+    @Override public boolean tryFillWithFluid(WorldAccess world, BlockPos pos, BlockState state, FluidState fluidState) {
+        if (!canFillWithFluid(world, pos, state, fluidState.getFluid())) {
+            return false;
+        }
+        return Waterloggable.super.tryFillWithFluid(world, pos, state, fluidState);
+    }
+
+    @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
+            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (state.get(WATERLOGGED)) {
+            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+        }
+        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
     }
 
     @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
@@ -159,7 +195,7 @@ public final class CableBlock1201 extends com.ic2port.fabric.v1201.block.ModelBl
     private static boolean connectsTo(World world, BlockPos from, BlockPos neighbor) {
         if (!world.isChunkLoaded(neighbor)) return false;
         BlockEntity entity = world.getBlockEntity(neighbor);
-        if (entity instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 sp
+        if (entity instanceof SpecialMachineBlockEntity1201 sp
                 && (sp.isSafe() || sp.isTrade() || sp.isWirelessTrade())) {
             return false;
         }

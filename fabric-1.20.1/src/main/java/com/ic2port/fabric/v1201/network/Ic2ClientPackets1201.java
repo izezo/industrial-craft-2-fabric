@@ -9,6 +9,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
 /** Client-side networking helpers and laser beam storage. */
 public final class Ic2ClientPackets1201 {
@@ -26,20 +27,27 @@ public final class Ic2ClientPackets1201 {
         }
     }
 
+    private static final int MAX_ACTIVE_BEAMS = 128;
     private static final List<LaserBeam> ACTIVE_BEAMS = new ArrayList<>();
 
     private Ic2ClientPackets1201() { }
 
     public static void registerClientReceivers() {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 clearBeams());
         ClientPlayNetworking.registerGlobalReceiver(Ic2Packets1201.S2C_LASER_BEAM, (client, handler, buf, responseSender) -> {
             Vec3d start = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
             Vec3d end = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
             int color = buf.readInt();
             client.execute(() -> {
+                if (client.world == null) return;
+                long now = System.currentTimeMillis();
                 synchronized (ACTIVE_BEAMS) {
-                    ACTIVE_BEAMS.add(new LaserBeam(start, end, color, System.currentTimeMillis() + 250L));
+                    ACTIVE_BEAMS.removeIf(b -> now >= b.expiresAtMs);
+                    if (ACTIVE_BEAMS.size() >= MAX_ACTIVE_BEAMS) {
+                        ACTIVE_BEAMS.remove(0);
+                    }
+                    ACTIVE_BEAMS.add(new LaserBeam(start, end, color, now + 250L));
                 }
             });
         });

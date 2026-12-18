@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#c:uranium_nuggets",
+    "#c:iridium_nuggets",
+    "#c:uranium_235_nuggets",
+    "#c:uranium_238_nuggets",
+    "#c:plutonium_nuggets"
+  ]
+}

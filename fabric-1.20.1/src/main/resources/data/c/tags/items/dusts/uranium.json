@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:uranium_dust"
+    "#c:uranium_dusts"
   ]
 }

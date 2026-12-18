@@ -5,87 +5,162 @@ import com.ic2port.fabric.v1201.screen.MachineStatusScreen1201;
 import com.ic2port.fabric.v1201.screen.GeneratorStatusScreen1201;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import com.ic2port.core.energy.GeneratorCatalog;
+import com.ic2port.core.energy.RotorSpec;
+import com.ic2port.core.energy.StorageCatalog;
+import com.ic2port.core.energy.TransformerCatalog;
+import com.ic2port.core.machine.MachineCatalog;
+import com.ic2port.core.reactor.ReactorComponents;
+import com.ic2port.fabric.v1201.client.ClientSelfTest1201;
+import com.ic2port.fabric.v1201.client.ExplosiveEntityRenderer1201;
+import com.ic2port.fabric.v1201.client.Ic2BoatRenderer1201;
+import com.ic2port.fabric.v1201.client.Ic2HudOverlay1201;
+import com.ic2port.fabric.v1201.client.Ic2Keybinds1201;
+import com.ic2port.fabric.v1201.client.Ic2SoundLoops1201;
+import com.ic2port.fabric.v1201.client.MiningLaserRenderer1201;
+import com.ic2port.fabric.v1201.client.PersonalSafeRenderer1201;
+import com.ic2port.fabric.v1201.client.RotorBlockEntityRenderer1201;
+import com.ic2port.fabric.v1201.client.TankFluidRenderer1201;
+import com.ic2port.fabric.v1201.energy.CableBlock1201;
+import com.ic2port.fabric.v1201.fluid.Ic2FluidType1201;
+import com.ic2port.fabric.v1201.fluid.ModFluids1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.ElectricHoeItem1201;
+import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.item.GuideBookItem1201;
+import com.ic2port.fabric.v1201.item.MiningLaserItem1201;
+import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
+import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import com.ic2port.fabric.v1201.screen.CondensatorInjectorScreen1201;
+import com.ic2port.fabric.v1201.screen.ContainmentBoxScreen1201;
+import com.ic2port.fabric.v1201.screen.CropMachineScreen1201;
+import com.ic2port.fabric.v1201.screen.CropnalyzerScreen1201;
+import com.ic2port.fabric.v1201.screen.GuideBookScreen1201;
+import com.ic2port.fabric.v1201.screen.IndustrialWorkbenchScreen1201;
+import com.ic2port.fabric.v1201.screen.LatheScreen1201;
+import com.ic2port.fabric.v1201.screen.LogisticsScreen1201;
+import com.ic2port.fabric.v1201.screen.MatterScreen1201;
+import com.ic2port.fabric.v1201.screen.MinerScreen1201;
+import com.ic2port.fabric.v1201.screen.MultiOutputScreenHandler1201;
+import com.ic2port.fabric.v1201.screen.NukeScreen1201;
+import com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201;
+import com.ic2port.fabric.v1201.screen.PatternStorageScreen1201;
+import com.ic2port.fabric.v1201.screen.PumpScreen1201;
+import com.ic2port.fabric.v1201.screen.ReactorScreen1201;
+import com.ic2port.fabric.v1201.screen.StorageBoxScreen1201;
+import com.ic2port.fabric.v1201.screen.TransformerScreen1201;
+import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import com.ic2port.fabric.v1201.special.CableCoverRenderer1201;
+import com.ic2port.fabric.v1201.special.CfWallRenderer1201;
+import com.ic2port.fabric.v1201.special.SpecialScreen1201;
+import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
+import net.fabricmc.fabric.api.client.render.fluid.v1.SimpleFluidRenderHandler;
+import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.block.Block;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.color.world.FoliageColors;
+import net.minecraft.client.item.ModelPredicateProviderRegistry;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
+import net.minecraft.client.resource.language.I18n;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
+import java.util.Locale;
+import java.util.Set;
 
 public final class Ic2PortFabric1201Client implements ClientModInitializer {
     @Override public void onInitializeClient() {
-        com.ic2port.fabric.v1201.network.Ic2ClientPackets1201.registerClientReceivers();
-        com.ic2port.fabric.v1201.client.Ic2Keybinds1201.register();
-        com.ic2port.fabric.v1201.client.MiningLaserRenderer1201.register();
-        com.ic2port.fabric.v1201.client.Ic2SoundLoops1201.register();
-        com.ic2port.fabric.v1201.client.Ic2HudOverlay1201.register();
-        com.ic2port.fabric.v1201.client.ClientSelfTest1201.install();
-        com.ic2port.fabric.v1201.item.GuideBookItem1201.clientOpener = () ->
-                net.minecraft.client.MinecraftClient.getInstance().setScreen(
-                        new com.ic2port.fabric.v1201.screen.GuideBookScreen1201());
+        Ic2ClientPackets1201.registerClientReceivers();
+        Ic2Keybinds1201.register();
+        MiningLaserRenderer1201.register();
+        Ic2SoundLoops1201.register();
+        Ic2HudOverlay1201.register();
+        ClientSelfTest1201.install();
+        GuideBookItem1201.clientOpener = () ->
+                MinecraftClient.getInstance().setScreen(
+                        new GuideBookScreen1201());
         registerFluidRenderers();
         registerTooltips();
-        HandledScreens.register(ModBlocks1201.SPECIAL_SCREEN, com.ic2port.fabric.v1201.special.SpecialScreen1201::new);
-        net.minecraft.client.render.block.entity.BlockEntityRendererFactories.register(ModBlocks1201.CABLE_APPEARANCE_ENTITY,
-                com.ic2port.fabric.v1201.special.CableCoverRenderer1201::new);
-        net.minecraft.client.render.block.entity.BlockEntityRendererFactories.register(ModBlocks1201.CF_WALL_ENTITY,
-                com.ic2port.fabric.v1201.special.CfWallRenderer1201::new);
-        net.minecraft.client.render.block.entity.BlockEntityRendererFactories.register(ModBlocks1201.TANK_ENTITY,
-                com.ic2port.fabric.v1201.client.TankFluidRenderer1201::new);
-        net.minecraft.client.render.block.entity.BlockEntityRendererFactories.register(ModBlocks1201.GENERATOR_ENTITY,
-                com.ic2port.fabric.v1201.client.RotorBlockEntityRenderer1201::new);
-        net.minecraft.client.render.block.entity.BlockEntityRendererFactories.register(ModBlocks1201.SPECIAL_ENTITY,
-                com.ic2port.fabric.v1201.client.PersonalSafeRenderer1201::new);
-        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModBlocks1201.EXPLOSIVE_ENTITY,
-                com.ic2port.fabric.v1201.client.ExplosiveEntityRenderer1201::new);
-        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModBlocks1201.IC2_BOAT_ENTITY,
-                com.ic2port.fabric.v1201.client.Ic2BoatRenderer1201::new);
-        for (net.minecraft.block.Block block : ModBlocks1201.ALL_BLOCKS) if (block instanceof com.ic2port.fabric.v1201.energy.CableBlock1201)
-            net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register((state, view, pos, tint) ->
-                    view != null && pos != null && view.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.special.CableAppearance1201 cable
+        HandledScreens.register(ModBlocks1201.SPECIAL_SCREEN, SpecialScreen1201::new);
+        BlockEntityRendererFactories.register(ModBlocks1201.CABLE_APPEARANCE_ENTITY,
+                CableCoverRenderer1201::new);
+        BlockEntityRendererFactories.register(ModBlocks1201.CF_WALL_ENTITY,
+                CfWallRenderer1201::new);
+        BlockEntityRendererFactories.register(ModBlocks1201.TANK_ENTITY,
+                TankFluidRenderer1201::new);
+        BlockEntityRendererFactories.register(ModBlocks1201.GENERATOR_ENTITY,
+                RotorBlockEntityRenderer1201::new);
+        BlockEntityRendererFactories.register(ModBlocks1201.SPECIAL_ENTITY,
+                PersonalSafeRenderer1201::new);
+        EntityRendererRegistry.register(ModBlocks1201.EXPLOSIVE_ENTITY,
+                ExplosiveEntityRenderer1201::new);
+        EntityRendererRegistry.register(ModBlocks1201.IC2_BOAT_ENTITY,
+                Ic2BoatRenderer1201::new);
+        for (Block block : ModBlocks1201.ALL_BLOCKS) if (block instanceof CableBlock1201)
+            ColorProviderRegistry.BLOCK.register((state, view, pos, tint) ->
+                    view != null && pos != null && view.getBlockEntity(pos) instanceof CableAppearance1201 cable
                             ? cable.color : 0xffffff, block);
-        HandledScreens.<com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201,
-                OreProcessorScreen1201<com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201>>register(ModBlocks1201.ORE_PROCESSOR_SCREEN,
+        HandledScreens.<OreProcessorScreenHandler1201,
+                OreProcessorScreen1201<OreProcessorScreenHandler1201>>register(ModBlocks1201.ORE_PROCESSOR_SCREEN,
                 (handler, inventory, title) -> new OreProcessorScreen1201<>(handler, inventory, title));
-        HandledScreens.<com.ic2port.fabric.v1201.screen.MultiOutputScreenHandler1201,
-                OreProcessorScreen1201<com.ic2port.fabric.v1201.screen.MultiOutputScreenHandler1201>>register(ModBlocks1201.MULTI_OUTPUT_SCREEN,
+        HandledScreens.<MultiOutputScreenHandler1201,
+                OreProcessorScreen1201<MultiOutputScreenHandler1201>>register(ModBlocks1201.MULTI_OUTPUT_SCREEN,
                 (handler, inventory, title) -> new OreProcessorScreen1201<>(handler, inventory, title));
         HandledScreens.register(ModBlocks1201.STORAGE_SCREEN, MachineStatusScreen1201::new);
         HandledScreens.register(ModBlocks1201.GENERATOR_SCREEN, GeneratorStatusScreen1201::new);
         HandledScreens.register(ModBlocks1201.REACTOR_SCREEN,
-                com.ic2port.fabric.v1201.screen.ReactorScreen1201::new);
+                ReactorScreen1201::new);
         HandledScreens.register(ModBlocks1201.MATTER_SCREEN,
-                com.ic2port.fabric.v1201.screen.MatterScreen1201::new);
+                MatterScreen1201::new);
         HandledScreens.register(ModBlocks1201.MINER_SCREEN,
-                com.ic2port.fabric.v1201.screen.MinerScreen1201::new);
+                MinerScreen1201::new);
         HandledScreens.register(ModBlocks1201.PUMP_SCREEN,
-                com.ic2port.fabric.v1201.screen.PumpScreen1201::new);
+                PumpScreen1201::new);
         HandledScreens.register(ModBlocks1201.CROP_MACHINE_SCREEN,
-                com.ic2port.fabric.v1201.screen.CropMachineScreen1201::new);
+                CropMachineScreen1201::new);
         HandledScreens.register(ModBlocks1201.PATTERN_STORAGE_SCREEN,
-                com.ic2port.fabric.v1201.screen.PatternStorageScreen1201::new);
+                PatternStorageScreen1201::new);
         HandledScreens.register(ModBlocks1201.LOGISTICS_SCREEN,
-                com.ic2port.fabric.v1201.screen.LogisticsScreen1201::new);
+                LogisticsScreen1201::new);
         HandledScreens.register(ModBlocks1201.INDUSTRIAL_WORKBENCH_SCREEN,
-                com.ic2port.fabric.v1201.screen.IndustrialWorkbenchScreen1201::new);
+                IndustrialWorkbenchScreen1201::new);
         HandledScreens.register(ModBlocks1201.CROPNALYZER_SCREEN,
-                com.ic2port.fabric.v1201.screen.CropnalyzerScreen1201::new);
+                CropnalyzerScreen1201::new);
         HandledScreens.register(ModBlocks1201.LATHE_SCREEN,
-                com.ic2port.fabric.v1201.screen.LatheScreen1201::new);
+                LatheScreen1201::new);
         HandledScreens.register(ModBlocks1201.CONTAINMENT_BOX_SCREEN,
-                com.ic2port.fabric.v1201.screen.ContainmentBoxScreen1201::new);
+                ContainmentBoxScreen1201::new);
         HandledScreens.register(ModBlocks1201.NUKE_SCREEN,
-                com.ic2port.fabric.v1201.screen.NukeScreen1201::new);
+                NukeScreen1201::new);
         HandledScreens.register(ModBlocks1201.STORAGE_BOX_SCREEN,
-                com.ic2port.fabric.v1201.screen.StorageBoxScreen1201::new);
+                StorageBoxScreen1201::new);
         HandledScreens.register(ModBlocks1201.RCI_SCREEN,
-                com.ic2port.fabric.v1201.screen.CondensatorInjectorScreen1201::new);
+                CondensatorInjectorScreen1201::new);
         HandledScreens.register(ModBlocks1201.TRANSFORMER_SCREEN,
-                com.ic2port.fabric.v1201.screen.TransformerScreen1201::new);
+                TransformerScreen1201::new);
         registerRenderLayers();
         registerColorProviders();
         registerModelPredicates();
     }
 
     private static void registerRenderLayers() {
-        var blockMap = net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE;
-        var cutout = net.minecraft.client.render.RenderLayer.getCutout();
-        var cutoutMipped = net.minecraft.client.render.RenderLayer.getCutoutMipped();
-        var translucent = net.minecraft.client.render.RenderLayer.getTranslucent();
+        var blockMap = BlockRenderLayerMap.INSTANCE;
+        var cutout = RenderLayer.getCutout();
+        var cutoutMipped = RenderLayer.getCutoutMipped();
+        var translucent = RenderLayer.getTranslucent();
 
         blockMap.putBlock(blockById("rubber_leaves"), cutoutMipped);
         for (String id : new String[]{
@@ -100,12 +175,12 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
         }) {
             blockMap.putBlock(blockById(id), cutout);
         }
-        for (net.minecraft.block.Block b : ModBlocks1201.ALL_BLOCKS) {
-            if (b instanceof com.ic2port.fabric.v1201.energy.CableBlock1201) {
+        for (Block b : ModBlocks1201.ALL_BLOCKS) {
+            if (b instanceof CableBlock1201) {
                 blockMap.putBlock(b, cutout);
             }
         }
-        for (net.minecraft.fluid.Fluid f : com.ic2port.fabric.v1201.fluid.ModFluids1201.ALL_FLUIDS.values()) {
+        for (Fluid f : ModFluids1201.ALL_FLUIDS.values()) {
             blockMap.putFluids(translucent, f);
         }
         for (String id : new String[]{
@@ -118,21 +193,21 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
 
     private static void registerColorProviders() {
         var leaves = blockById("rubber_leaves");
-        net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.BLOCK.register(
-                (state, world, pos, tintIndex) -> net.minecraft.client.color.world.FoliageColors.getBirchColor(),
+        ColorProviderRegistry.BLOCK.register(
+                (state, world, pos, tintIndex) -> FoliageColors.getBirchColor(),
                 leaves);
-        net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.ITEM.register(
-                (stack, tintIndex) -> net.minecraft.client.color.world.FoliageColors.getBirchColor(),
+        ColorProviderRegistry.ITEM.register(
+                (stack, tintIndex) -> FoliageColors.getBirchColor(),
                 leaves.asItem());
         var uCell = ModItems1201.byId("universal_fluid_cell");
         if (uCell != null) {
-            net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
+            ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
                 if (tintIndex != 1) return 0xFFFFFF;
-                var fv = com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(stack);
+                var fv = FluidCellItem1201.fluid(stack);
                 if (fv.isBlank()) return 0xFFFFFF;
-                if (fv.isOf(net.minecraft.fluid.Fluids.WATER)) return 0x3F76E4;
-                if (fv.isOf(net.minecraft.fluid.Fluids.LAVA)) return 0xE86A17;
-                if (fv.getFluid() instanceof com.ic2port.fabric.v1201.fluid.Ic2FluidType1201 type) {
+                if (fv.isOf(Fluids.WATER)) return 0x3F76E4;
+                if (fv.isOf(Fluids.LAVA)) return 0xE86A17;
+                if (fv.getFluid() instanceof Ic2FluidType1201 type) {
                     return type.getColor();
                 }
                 return 0xFFFFFF;
@@ -144,12 +219,12 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
         for (String saberId : new String[]{"nano_saber", "quantum_saber"}) {
             var saber = ModItems1201.byId(saberId);
             if (saber != null) {
-                net.minecraft.client.item.ModelPredicateProviderRegistry.register(saber,
-                        new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, "active"),
-                        (stack, world, entity, seed) -> com.ic2port.fabric.v1201.item.NanoSaberItem1201.isActive(stack) ? 1.0f : 0.0f);
+                ModelPredicateProviderRegistry.register(saber,
+                        new Identifier(Ic2PortFabric1201.MOD_ID, "active"),
+                        (stack, world, entity, seed) -> NanoSaberItem1201.isActive(stack) ? 1.0f : 0.0f);
             }
         }
-        var chargePredId = new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, "charge");
+        var chargePredId = new Identifier(Ic2PortFabric1201.MOD_ID, "charge");
         for (String batId : new String[]{
                 "battery", "re_battery", "advanced_battery", "advanced_re_battery",
                 "charging_re_battery", "advanced_charging_re_battery",
@@ -158,9 +233,9 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
         }) {
             var bat = ModItems1201.byId(batId);
             if (bat != null) {
-                net.minecraft.client.item.ModelPredicateProviderRegistry.register(bat, chargePredId, (stack, world, entity, seed) -> {
-                    long cap = com.ic2port.fabric.v1201.item.ChargeableItem1201.capacityOf(stack);
-                    long ch = com.ic2port.fabric.v1201.item.ChargeableItem1201.charge(stack);
+                ModelPredicateProviderRegistry.register(bat, chargePredId, (stack, world, entity, seed) -> {
+                    long cap = ChargeableItem1201.capacityOf(stack);
+                    long ch = ChargeableItem1201.charge(stack);
                     if (cap <= 0 || ch <= 0) return 0.0f;
                     if (ch >= cap) return 1.0f;
                     int step = Math.max(1, Math.min(3, (int) ((ch * 4L) / cap)));
@@ -170,39 +245,39 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
         }
         var uCell = ModItems1201.byId("universal_fluid_cell");
         if (uCell != null) {
-            net.minecraft.client.item.ModelPredicateProviderRegistry.register(uCell,
-                    new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, "filled"),
-                    (stack, world, entity, seed) -> com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(stack).isBlank() ? 0.0f : 1.0f);
+            ModelPredicateProviderRegistry.register(uCell,
+                    new Identifier(Ic2PortFabric1201.MOD_ID, "filled"),
+                    (stack, world, entity, seed) -> FluidCellItem1201.fluid(stack).isBlank() ? 0.0f : 1.0f);
         }
     }
 
-    private static net.minecraft.block.Block blockById(String id) {
-        return net.minecraft.registry.Registries.BLOCK.get(new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, id));
+    private static Block blockById(String id) {
+        return Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, id));
     }
 
-    private static final java.util.Set<String> FLOWING_TEXTURES = java.util.Set.of(
+    private static final Set<String> FLOWING_TEXTURES = Set.of(
             "biomass", "construction_foam", "coolant", "creosote",
             "distilled_water", "heavy_water", "hot_coolant", "hot_water", "milk", "uu_matter");
-    private static final java.util.Set<String> STILL_ONLY_TEXTURES = java.util.Set.of(
+    private static final Set<String> STILL_ONLY_TEXTURES = Set.of(
             "air", "biogas", "hydrogen", "oxygen", "pahoehoe_lava", "steam", "superheated_steam", "weed_ex");
 
     private static void registerFluidRenderers() {
-        net.minecraft.util.Identifier vanillaStill = new net.minecraft.util.Identifier("minecraft", "block/water_still");
-        net.minecraft.util.Identifier vanillaFlow = new net.minecraft.util.Identifier("minecraft", "block/water_flow");
-        net.minecraft.util.Identifier overlay = new net.minecraft.util.Identifier("minecraft", "block/water_overlay");
-        for (var entry : com.ic2port.fabric.v1201.fluid.ModFluids1201.ALL_FLUIDS.entrySet()) {
+        Identifier vanillaStill = new Identifier("minecraft", "block/water_still");
+        Identifier vanillaFlow = new Identifier("minecraft", "block/water_flow");
+        Identifier overlay = new Identifier("minecraft", "block/water_overlay");
+        for (var entry : ModFluids1201.ALL_FLUIDS.entrySet()) {
             String path = entry.getKey();
-            net.minecraft.fluid.Fluid fluid = entry.getValue();
-            if (!(fluid instanceof com.ic2port.fabric.v1201.fluid.Ic2FluidType1201 type) || !type.isStillFluid()) continue;
-            net.minecraft.util.Identifier still;
-            net.minecraft.util.Identifier flowing;
+            Fluid fluid = entry.getValue();
+            if (!(fluid instanceof Ic2FluidType1201 type) || !type.isStillFluid()) continue;
+            Identifier still;
+            Identifier flowing;
             int tint;
             if (FLOWING_TEXTURES.contains(path)) {
-                still = new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, "block/fluid/" + path + "_still");
-                flowing = new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, "block/fluid/" + path + "_flow");
+                still = new Identifier(Ic2PortFabric1201.MOD_ID, "block/fluid/" + path + "_still");
+                flowing = new Identifier(Ic2PortFabric1201.MOD_ID, "block/fluid/" + path + "_flow");
                 tint = 0xFFFFFFFF;
             } else if (STILL_ONLY_TEXTURES.contains(path)) {
-                still = new net.minecraft.util.Identifier(Ic2PortFabric1201.MOD_ID, "block/fluid/" + path + "_still");
+                still = new Identifier(Ic2PortFabric1201.MOD_ID, "block/fluid/" + path + "_still");
                 flowing = still;
                 tint = 0xFFFFFFFF;
             } else {
@@ -210,79 +285,177 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                 flowing = vanillaFlow;
                 tint = 0xFF000000 | type.getColor();
             }
-            var handler = new net.fabricmc.fabric.api.client.render.fluid.v1.SimpleFluidRenderHandler(
+            var handler = new SimpleFluidRenderHandler(
                     still, flowing, overlay, tint);
-            net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry.INSTANCE
+            FluidRenderHandlerRegistry.INSTANCE
                     .register(type.getStill(), type.getFlowing(), handler);
         }
     }
 
     private static void registerTooltips() {
-        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
-            net.minecraft.item.Item item = stack.getItem();
-            if (item instanceof com.ic2port.fabric.v1201.item.ElectricHoeItem1201) {
-                long cap = com.ic2port.fabric.v1201.item.ChargeableItem1201.capacityOf(stack);
+        ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
+            Item item = stack.getItem();
+            if (item instanceof ElectricHoeItem1201) {
+                long cap = ChargeableItem1201.capacityOf(stack);
                 if (cap > 0) {
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.energy",
-                            com.ic2port.fabric.v1201.item.ChargeableItem1201.charge(stack), cap));
+                    lines.add(Text.translatable("tooltip.ic2port.charge",
+                            ChargeableItem1201.charge(stack), cap));
+                    lines.add(Text.translatable("tooltip.ic2port.tier", "LV"));
                 }
-            } else if (!(item instanceof com.ic2port.fabric.v1201.item.ElectricArmorItem1201)
-                    && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.isJetpackAttached(stack)) {
-                lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.jetpack_attached"));
-                if (com.ic2port.fabric.v1201.item.ElectricArmorItem1201.isAttachedElectricJetpack(stack)) {
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.charge",
-                            com.ic2port.fabric.v1201.item.ChargeableItem1201.charge(stack), 30_000L));
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.tier", "LV"));
+            } else if (!(item instanceof ElectricArmorItem1201)
+                    && ElectricArmorItem1201.isJetpackAttached(stack)) {
+                lines.add(Text.translatable("tooltip.ic2port.jetpack_attached"));
+                if (ElectricArmorItem1201.isAttachedElectricJetpack(stack)) {
+                    lines.add(Text.translatable("tooltip.ic2port.charge",
+                            ChargeableItem1201.charge(stack), 30_000L));
+                    lines.add(Text.translatable("tooltip.ic2port.tier", "LV"));
                 }
-                lines.add(net.minecraft.text.Text.translatable("message.ic2port.hover_mode",
-                        net.minecraft.text.Text.translatable(
-                                com.ic2port.fabric.v1201.item.ElectricArmorItem1201.isHoverMode(stack)
+                lines.add(Text.translatable("message.ic2port.hover_mode",
+                        Text.translatable(
+                                ElectricArmorItem1201.isHoverMode(stack)
                                         ? "message.ic2port.on" : "message.ic2port.off")));
             }
-            if (item instanceof com.ic2port.fabric.v1201.item.MiningLaserItem1201) {
-                var mode = com.ic2port.fabric.v1201.item.MiningLaserItem1201.getMode(stack);
-                lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.laser_mode", mode.name, mode.energyCost));
-            } else if (item instanceof com.ic2port.fabric.v1201.item.ElectricToolItem1201 tool
+            if (item instanceof MiningLaserItem1201) {
+                var mode = MiningLaserItem1201.getMode(stack);
+                lines.add(Text.translatable("tooltip.ic2port.laser_mode",
+                        Text.translatable(mode.translationKey()), mode.energyCost));
+            } else if (item instanceof ElectricToolItem1201 tool
                     && "iridium_drill".equals(tool.spec().id())) {
-                boolean silk = com.ic2port.fabric.v1201.item.ElectricToolItem1201.isSilkMode(stack);
-                lines.add(net.minecraft.text.Text.translatable(silk
+                boolean silk = ElectricToolItem1201.isSilkMode(stack);
+                lines.add(Text.translatable(silk
                         ? "message.ic2port.drill_silk" : "message.ic2port.drill_fortune"));
             }
-            String itemPath = net.minecraft.registry.Registries.ITEM.getId(item).getPath();
+            if (item instanceof BlockItem blockItem) {
+                var defState = blockItem.getBlock().getDefaultState();
+                var cableSpec = ModBlocks1201.cableSpec(defState);
+                if (cableSpec != null) {
+                    double lossEu = cableSpec.lossPerBlockMilliEu() / 1000.0;
+                    String lossText = cableSpec.lossPerBlockMilliEu() % 10 == 0
+                            ? String.format(Locale.ROOT, "%.2f", lossEu)
+                            : String.format(Locale.ROOT, "%.3f", lossEu);
+                    lines.add(Text.translatable("tooltip.ic2port.cable_stats",
+                                    cableSpec.tier().label(), cableSpec.packetSize(), lossText)
+                            .formatted(Formatting.GRAY));
+                    if (!cableSpec.insulated()) {
+                        lines.add(Text.translatable("tooltip.ic2port.cable_uninsulated")
+                                .formatted(Formatting.GOLD));
+                    }
+                }
+                String mId = ModBlocks1201.machineId(defState);
+                if (mId != null) {
+                    var ms = MachineCatalog.find(mId);
+                    if (ms != null) {
+                        lines.add(Text.translatable("tooltip.ic2port.machine_tier",
+                                        ms.tier().label(), ms.tier().packetLimit(), ms.energyCapacity())
+                                .formatted(Formatting.GRAY));
+                    }
+                }
+                String gId = ModBlocks1201.generatorId(defState);
+                if (gId != null) {
+                    var gs = GeneratorCatalog.find(gId);
+                    if (gs != null) {
+                        lines.add(Text.translatable("tooltip.ic2port.generator_stats",
+                                        gs.tier().label(), gs.euPerTick(), gs.buffer())
+                                .formatted(Formatting.GRAY));
+                    }
+                }
+                String sId = ModBlocks1201.storageId(defState);
+                if (sId != null) {
+                    var ss = StorageCatalog.find(sId);
+                    if (ss != null) {
+                        lines.add(Text.translatable("tooltip.ic2port.storage_stats",
+                                        ss.tier().label(), ss.tier().packetLimit(), ss.capacity())
+                                .formatted(Formatting.GRAY));
+                    }
+                }
+                String tId = ModBlocks1201.transformerId(defState);
+                if (tId != null) {
+                    var ts = TransformerCatalog.find(tId);
+                    if (ts != null) {
+                        lines.add(Text.translatable("tooltip.ic2port.transformer_stats",
+                                        ts.inputTier().label(), ts.inputTier().packetLimit(),
+                                        ts.outputTier().label(), ts.outputTier().packetLimit())
+                                .formatted(Formatting.GRAY));
+                    }
+                }
+            }
+            String itemPath = Registries.ITEM.getId(item).getPath();
             var nbt = stack.getNbt();
             if ("crop_seed_bag".equals(itemPath) && nbt != null && nbt.contains("crop")) {
                 int scan = nbt.getInt("scan");
                 if (scan <= 0) {
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.seed_unscanned"));
+                    lines.add(Text.translatable("tooltip.ic2port.seed_unscanned"));
                 } else {
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.seed_species", nbt.getString("crop")));
+                    String cropId = nbt.getString("crop");
+                    String cropKey = "crop.ic2port." + cropId;
+                    Text cropName = I18n.hasTranslation(cropKey)
+                            ? Text.translatable(cropKey)
+                            : Text.literal(cropId);
+                    lines.add(Text.translatable("tooltip.ic2port.seed_species", cropName));
                     if (scan >= 4) {
-                        lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.seed_stats",
+                        lines.add(Text.translatable("tooltip.ic2port.seed_stats",
                                 nbt.getInt("growth"), nbt.getInt("gain"), nbt.getInt("resistance")));
                     }
                 }
             } else if ("crystal_memory".equals(itemPath) && nbt != null && nbt.contains("scanned")) {
-                lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.scanned_pattern", nbt.getString("scanned")));
+                String scanned = nbt.getString("scanned");
+                Identifier sid = Identifier.tryParse(scanned);
+                Item sItem = sid == null ? Items.AIR
+                        : Registries.ITEM.get(sid);
+                Text sName = sItem != Items.AIR
+                        ? sItem.getName() : Text.literal(scanned);
+                lines.add(Text.translatable("tooltip.ic2port.scanned_pattern", sName));
             }
-            var comp = com.ic2port.core.reactor.ReactorComponents.find(itemPath);
-            if (comp != null && nbt != null) {
-                int max = Math.max(comp.durability(), comp.maxDamage());
-                if (max > 0 && nbt.getInt("reactorDamage") > 0) {
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.reactor_damage",
-                            nbt.getInt("reactorDamage"), max));
+            var comp = ReactorComponents.find(itemPath);
+            if (comp != null) {
+                switch (comp.kind()) {
+                    case FUEL -> lines.add(Text.translatable("tooltip.ic2port.reactor_fuel_stats",
+                            comp.euPerTick(), comp.heatPerTick(), comp.durability())
+                            .formatted(Formatting.GRAY));
+                    case VENT, EXCHANGER -> lines.add(Text.translatable("tooltip.ic2port.reactor_cooling_stats",
+                            comp.coolingPerTick())
+                            .formatted(Formatting.GRAY));
+                    case PLATING -> lines.add(Text.translatable("tooltip.ic2port.reactor_plating_stats",
+                            comp.maxHeatBonus())
+                            .formatted(Formatting.GRAY));
+                    case REFLECTOR -> lines.add(Text.translatable("tooltip.ic2port.reactor_reflector_stats",
+                            comp.maxDamage() > 0 ? String.valueOf(comp.maxDamage()) : "∞")
+                            .formatted(Formatting.GRAY));
+                    case CONDENSATOR -> lines.add(Text.translatable("tooltip.ic2port.reactor_condensator_stats",
+                            comp.maxDamage())
+                            .formatted(Formatting.GRAY));
+                    case COOLANT -> lines.add(Text.translatable("tooltip.ic2port.reactor_coolant_stats",
+                            comp.maxDamage())
+                            .formatted(Formatting.GRAY));
+                    default -> { }
                 }
-                if (nbt.getLong("reactorHeat") > 0) {
-                    lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.reactor_heat", nbt.getLong("reactorHeat")));
+                if (nbt != null) {
+                    int max = Math.max(comp.durability(), comp.maxDamage());
+                    if (max > 0 && nbt.getInt("reactorDamage") > 0) {
+                        lines.add(Text.translatable("tooltip.ic2port.reactor_damage",
+                                nbt.getInt("reactorDamage"), max));
+                    }
+                    if (nbt.getLong("reactorHeat") > 0) {
+                        lines.add(Text.translatable("tooltip.ic2port.reactor_heat", nbt.getLong("reactorHeat")));
+                    }
                 }
             }
-            var rotorSpec = com.ic2port.core.energy.RotorSpec.find(itemPath);
-            if (rotorSpec != null && nbt != null && nbt.getInt("rotorDamage") > 0) {
-                lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.reactor_damage",
-                        nbt.getInt("rotorDamage"), rotorSpec.maxDamage()));
+            var rotorSpec = RotorSpec.find(itemPath);
+            if (rotorSpec != null) {
+                int dmg = nbt != null ? nbt.getInt("rotorDamage") : 0;
+                lines.add(Text.translatable("tooltip.ic2port.rotor_stats",
+                                rotorSpec.radius() * 2,
+                                (int) Math.round(rotorSpec.minWind()),
+                                (int) Math.round(rotorSpec.maxWind()),
+                                (int) Math.round(rotorSpec.efficiency() * 100.0))
+                        .formatted(Formatting.GRAY));
+                lines.add(Text.translatable("tooltip.ic2port.rotor_durability",
+                                Math.max(0, rotorSpec.maxDamage() - dmg), rotorSpec.maxDamage())
+                        .formatted(Formatting.GRAY));
             }
-            if (com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.isRadioactiveItem(stack)) {
-                lines.add(net.minecraft.text.Text.translatable("tooltip.ic2port.radioactive")
-                        .formatted(net.minecraft.util.Formatting.RED));
+            if (RadiationStatusEffect1201.isRadioactiveItem(stack)) {
+                lines.add(Text.translatable("tooltip.ic2port.radioactive")
+                        .formatted(Formatting.RED));
             }
         });
     }

@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:scuba_helmet",
+    "ic2port:hazmat_helmet",
+    "ic2port:hazmat_chestplate",
+    "ic2port:hazmat_leggings",
+    "ic2port:hazmat_boots",
+    "ic2port:rubber_boots",
+    "ic2port:nano_helmet",
+    "ic2port:nano_chestplate",
+    "ic2port:nano_leggings",
+    "ic2port:nano_boots",
+    "ic2port:quantum_helmet",
+    "ic2port:quantum_chestplate",
+    "ic2port:quantum_leggings",
+    "ic2port:quantum_boots",
+    "ic2port:solar_helmet",
+    "ic2port:nightvision_goggles",
+    "ic2port:static_boots"
+  ]
+}

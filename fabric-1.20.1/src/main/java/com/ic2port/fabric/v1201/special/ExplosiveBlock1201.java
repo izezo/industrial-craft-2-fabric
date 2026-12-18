@@ -12,12 +12,14 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.*;
 import net.minecraft.world.World;
 import net.minecraft.world.explosion.Explosion;
+import net.minecraft.registry.Registries;
+import java.util.Set;
 
 public class ExplosiveBlock1201 extends Block {
     private final float power;
     private final int fuse;
     public ExplosiveBlock1201(Settings settings, float power, int fuse) { super(settings); this.power = power; this.fuse = fuse; }
-    public static boolean supports(String id) { return java.util.Set.of("dynamite", "fluid_dynamite", "itnt", "industrial_tnt", "nuke").contains(id); }
+    public static boolean supports(String id) { return Set.of("dynamite", "fluid_dynamite", "itnt", "industrial_tnt", "nuke").contains(id); }
     public static ExplosiveEntity1201 spawn(World world, Vec3d position, Vec3d velocity, float power, int fuse, boolean sticky) {
         return spawn(world, position, velocity, power, fuse, sticky, sticky, false);
     }
@@ -31,10 +33,10 @@ public class ExplosiveBlock1201 extends Block {
         return entity;
     }
     protected boolean isFluidDynamite() {
-        return "fluid_dynamite".equals(net.minecraft.registry.Registries.BLOCK.getId(this).getPath());
+        return "fluid_dynamite".equals(Registries.BLOCK.getId(this).getPath());
     }
     protected byte blockKind() {
-        String path = net.minecraft.registry.Registries.BLOCK.getId(this).getPath();
+        String path = Registries.BLOCK.getId(this).getPath();
         if ("fluid_dynamite".equals(path)) return ExplosiveEntity1201.KIND_FLUID_DYNAMITE;
         if ("dynamite".equals(path)) return ExplosiveEntity1201.KIND_DYNAMITE;
         return ExplosiveEntity1201.KIND_ITNT;

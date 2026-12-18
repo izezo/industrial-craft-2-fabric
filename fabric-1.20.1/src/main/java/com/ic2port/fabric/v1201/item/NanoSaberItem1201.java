@@ -12,6 +12,17 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttribute;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.math.BlockPos;
+import java.util.List;
 
 /**
  * Nano Saber: toggleable energy sword (4 inactive damage vs 20 active damage, continuous EU drain).
@@ -66,10 +77,10 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
             // Play sound
             if (wasActive) {
                 world.playSound(null, user.getBlockPos(), SoundEvents.BLOCK_BEACON_DEACTIVATE,
-                        net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 0.8f);
+                        SoundCategory.PLAYERS, 0.55f, 0.8f);
             } else {
-                world.playSound(null, user.getBlockPos(), com.ic2port.fabric.v1201.ModSounds1201.NANO_SABER_POWERUP,
-                        net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 1.0f);
+                world.playSound(null, user.getBlockPos(), ModSounds1201.NANO_SABER_POWERUP,
+                        SoundCategory.PLAYERS, 0.55f, 1.0f);
             }
 
             user.sendMessage(Text.translatable(isActive(stack) ? "message.ic2port.saber_on" : "message.ic2port.saber_off"), true);
@@ -88,8 +99,8 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
         setActive(stack, next);
         if (next) setCharge(stack, charge(stack) - TOGGLE_COST);
         player.getWorld().playSound(null, player.getBlockPos(),
-                next ? com.ic2port.fabric.v1201.ModSounds1201.NANO_SABER_POWERUP : SoundEvents.BLOCK_BEACON_DEACTIVATE,
-                net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, next ? 1.0f : 0.8f);
+                next ? ModSounds1201.NANO_SABER_POWERUP : SoundEvents.BLOCK_BEACON_DEACTIVATE,
+                SoundCategory.PLAYERS, 0.8f, next ? 1.0f : 0.8f);
         player.sendMessage(Text.translatable(next ? "message.ic2port.saber_on" : "message.ic2port.saber_off"), true);
     }
 
@@ -111,16 +122,16 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     }
 
     @Override
-    public float getMiningSpeedMultiplier(ItemStack stack, net.minecraft.block.BlockState state) {
+    public float getMiningSpeedMultiplier(ItemStack stack, BlockState state) {
         if (isActive(stack) && charge(stack) >= ENERGY_PER_BLOCK) {
-            return state.isOf(net.minecraft.block.Blocks.COBWEB) ? 50.0f : 4.0f;
+            return state.isOf(Blocks.COBWEB) ? 50.0f : 4.0f;
         }
         return super.getMiningSpeedMultiplier(stack, state);
     }
 
     @Override
-    public boolean postMine(ItemStack stack, World world, net.minecraft.block.BlockState state,
-            net.minecraft.util.math.BlockPos pos, LivingEntity miner) {
+    public boolean postMine(ItemStack stack, World world, BlockState state,
+            BlockPos pos, LivingEntity miner) {
         if (!world.isClient && isActive(stack) && state.getHardness(world, pos) != 0.0f
                 && !(miner instanceof PlayerEntity p && p.getAbilities().creativeMode)) {
             long stored = charge(stack);
@@ -134,17 +145,17 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     }
 
     @Override
-    public com.google.common.collect.Multimap<net.minecraft.entity.attribute.EntityAttribute, net.minecraft.entity.attribute.EntityAttributeModifier> getAttributeModifiers(
-            ItemStack stack, net.minecraft.entity.EquipmentSlot slot) {
-        if (slot == net.minecraft.entity.EquipmentSlot.MAINHAND) {
-            var builder = com.google.common.collect.ImmutableMultimap.<net.minecraft.entity.attribute.EntityAttribute, net.minecraft.entity.attribute.EntityAttributeModifier>builder();
+    public com.google.common.collect.Multimap<EntityAttribute, EntityAttributeModifier> getAttributeModifiers(
+            ItemStack stack, EquipmentSlot slot) {
+        if (slot == EquipmentSlot.MAINHAND) {
+            var builder = com.google.common.collect.ImmutableMultimap.<EntityAttribute, EntityAttributeModifier>builder();
             double dmg = Math.max(0.0, currentDamage(stack) - 1.0);
-            builder.put(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ATTACK_DAMAGE,
-                    new net.minecraft.entity.attribute.EntityAttributeModifier(ATTACK_DAMAGE_MODIFIER_ID,
-                            "Weapon modifier", dmg, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADDITION));
-            builder.put(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ATTACK_SPEED,
-                    new net.minecraft.entity.attribute.EntityAttributeModifier(ATTACK_SPEED_MODIFIER_ID,
-                            "Weapon modifier", -2.4, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADDITION));
+            builder.put(EntityAttributes.GENERIC_ATTACK_DAMAGE,
+                    new EntityAttributeModifier(ATTACK_DAMAGE_MODIFIER_ID,
+                            "Weapon modifier", dmg, EntityAttributeModifier.Operation.ADDITION));
+            builder.put(EntityAttributes.GENERIC_ATTACK_SPEED,
+                    new EntityAttributeModifier(ATTACK_SPEED_MODIFIER_ID,
+                            "Weapon modifier", -2.4, EntityAttributeModifier.Operation.ADDITION));
             return builder.build();
         }
         return super.getAttributeModifiers(stack, slot);
@@ -158,9 +169,9 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
         if (stored >= ENERGY_PER_HIT) {
             setCharge(stack, stored - ENERGY_PER_HIT);
             // Drain charged Nano (48k EU) and Quantum (300k EU) armor pieces on active saber hit
-            for (net.minecraft.entity.EquipmentSlot eq : new net.minecraft.entity.EquipmentSlot[]{
-                    net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST,
-                    net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET}) {
+            for (EquipmentSlot eq : new EquipmentSlot[]{
+                    EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                    EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
                 ItemStack armor = target.getEquippedStack(eq);
                 if (armor.getItem() instanceof ElectricArmorItem1201 ea) {
                     String aid = ea.spec().id();
@@ -170,8 +181,8 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
                 }
             }
             attacker.getWorld().playSound(null, attacker.getBlockPos(),
-                    com.ic2port.fabric.v1201.ModSounds1201.NANO_SABER_SWING,
-                    net.minecraft.sound.SoundCategory.PLAYERS, 0.7f, 1.0f);
+                    ModSounds1201.NANO_SABER_SWING,
+                    SoundCategory.PLAYERS, 0.7f, 1.0f);
         } else {
             setActive(stack, false);
             if (attacker instanceof PlayerEntity player) {
@@ -221,8 +232,9 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
 
     @Override
     public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world,
-            java.util.List<Text> tooltip, net.minecraft.client.item.TooltipContext context) {
+            List<Text> tooltip, TooltipContext context) {
         tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), CAPACITY));
+        tooltip.add(Text.translatable("tooltip.ic2port.tier", "HV"));
         tooltip.add(Text.translatable("tooltip.ic2port.saber_active",
                 Text.translatable(isActive(stack) ? "message.ic2port.on" : "message.ic2port.off")));
     }

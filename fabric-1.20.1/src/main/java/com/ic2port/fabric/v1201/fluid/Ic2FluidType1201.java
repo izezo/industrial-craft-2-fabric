@@ -14,6 +14,8 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
+import net.minecraft.block.Blocks;
+import net.minecraft.world.World;
 
 /** Paired still/flowing fluid implementation with a registered source block. */
 public final class Ic2FluidType1201 extends FlowableFluid {
@@ -38,7 +40,7 @@ public final class Ic2FluidType1201 extends FlowableFluid {
 
     @Override public Fluid getFlowing() { return flowingFluid; }
     @Override public Fluid getStill() { return stillFluid; }
-    @Override protected boolean isInfinite(net.minecraft.world.World world) { return false; }
+    @Override protected boolean isInfinite(World world) { return false; }
 
     @Override protected void beforeBreakingBlock(WorldAccess world, BlockPos pos, BlockState state) {
         BlockEntity blockEntity = state.hasBlockEntity() ? world.getBlockEntity(pos) : null;
@@ -59,7 +61,7 @@ public final class Ic2FluidType1201 extends FlowableFluid {
 
     @Override protected BlockState toBlockState(FluidState state) {
         FluidBlock block = ModFluids1201.blockFor(this);
-        if (block == null) return net.minecraft.block.Blocks.AIR.getDefaultState();
+        if (block == null) return Blocks.AIR.getDefaultState();
         return block.getDefaultState().with(FluidBlock.LEVEL, FlowableFluid.getBlockStateLevel(state));
     }
 

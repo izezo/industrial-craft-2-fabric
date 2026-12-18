@@ -10,7 +10,7 @@
       "item": "ic2port:uranium_238"
     },
     "C": {
-      "item": "ic2port:plutonium"
+      "tag": "c:ingots/plutonium"
     }
   },
   "result": {

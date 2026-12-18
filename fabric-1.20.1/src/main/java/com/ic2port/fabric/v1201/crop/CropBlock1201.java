@@ -16,6 +16,12 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.*;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.StateManager;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.nbt.NbtCompound;
 
 /** Crop sticks with server-authoritative planting, harvesting and breeding. */
 public final class CropBlock1201 extends BlockWithEntity {
@@ -120,7 +126,7 @@ public final class CropBlock1201 extends BlockWithEntity {
         String species = species(held);
         if (!crop.hasCrop() && species != null) {
             if (!world.isClient) {
-                net.minecraft.nbt.NbtCompound data = held.getNbt();
+                NbtCompound data = held.getNbt();
                 crop.setState(new CropState(species, data == null ? 1 : data.getInt("growth"),
                         data == null ? 1 : data.getInt("gain"), data == null ? 1 : data.getInt("resistance")));
                 crop.setCrossStick(false);
@@ -171,15 +177,15 @@ public final class CropBlock1201 extends BlockWithEntity {
         if ("redwheat".equals(species)) species = "red_wheat";
         return CropRegistry.find(species) == null ? null : species;
     }
-    @Override public void onEntityCollision(BlockState state, World world, BlockPos pos, net.minecraft.entity.Entity entity) {
+    @Override public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
         if (!world.isClient && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop && crop.hasCrop()) {
             if ("venomilia".equals(crop.state().cropId()) && crop.state().isMature()
-                    && entity instanceof net.minecraft.entity.LivingEntity living
-                    && !com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasHazmatProtection(living)) {
-                living.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                        net.minecraft.entity.effect.StatusEffects.POISON, 100, 0));
+                    && entity instanceof LivingEntity living
+                    && !RadiationStatusEffect1201.hasHazmatProtection(living)) {
+                living.addStatusEffect(new StatusEffectInstance(
+                        StatusEffects.POISON, 100, 0));
             }
-            if (entity instanceof net.minecraft.entity.LivingEntity living && living.isSprinting()
+            if (entity instanceof LivingEntity living && living.isSprinting()
                     && world.random.nextInt(31) + 1 > crop.state().resistance()) {
                 crop.removeCrop();
                 world.breakBlock(pos, true);

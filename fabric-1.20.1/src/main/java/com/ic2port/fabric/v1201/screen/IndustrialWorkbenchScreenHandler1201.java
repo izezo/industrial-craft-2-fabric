@@ -83,9 +83,16 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
         // Result preview slot (handler index 29)
         addSlot(new Slot(resultInv, 0, 114, 35) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
+            @Override public boolean canTakeItems(PlayerEntity player) {
+                updateResultPreview();
+                return !resultInv.getStack(0).isEmpty();
+            }
             @Override public void onTakeItem(PlayerEntity player, ItemStack stack) {
-                if (player instanceof ServerPlayerEntity sp && entity != null) {
-                    entity.consumeWorkbenchGridOnce();
+                if (player instanceof ServerPlayerEntity && entity != null) {
+                    if (!entity.consumeWorkbenchGridOnce()) {
+                        updateResultPreview();
+                        return;
+                    }
                     updateResultPreview();
                 }
                 super.onTakeItem(player, stack);
@@ -118,6 +125,12 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
     }
 
     @Override
+    public void sendContentUpdates() {
+        updateResultPreview();
+        super.sendContentUpdates();
+    }
+
+    @Override
     public void onContentChanged(Inventory inv) {
         super.onContentChanged(inv);
         updateResultPreview();
@@ -140,7 +153,9 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
         ItemStack copy = stack.copy();
         int playerStart = MACHINE_SLOTS + 1;
         if (index == MACHINE_SLOTS) {
-            // Shift-click result slot: craft batch via entity if present
+            // Shift-click result slot: craft batch via entity if recipe still valid
+            updateResultPreview();
+            if (resultInv.getStack(0).isEmpty()) return ItemStack.EMPTY;
             if (entity != null && player instanceof ServerPlayerEntity sp) {
                 entity.craftWorkbenchToPlayer(sp, true);
                 updateResultPreview();

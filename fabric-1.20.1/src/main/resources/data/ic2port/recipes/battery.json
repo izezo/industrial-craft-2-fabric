@@ -7,7 +7,7 @@
   ],
   "key": {
     "T": {
-      "item": "ic2port:tin_ingot"
+      "tag": "c:ingots/tin"
     },
     "R": {
       "item": "minecraft:redstone"

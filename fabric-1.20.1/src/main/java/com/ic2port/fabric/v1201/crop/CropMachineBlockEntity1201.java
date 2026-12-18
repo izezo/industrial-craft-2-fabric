@@ -29,6 +29,8 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.List;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
 
 /**
  * Shared block entity for Crop Harvester (9x9x3 automatic harvest) and Crop Matron (fertilize/hydrate/weed-ex).
@@ -60,8 +62,8 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
 
     public SingleFluidStorage waterTank() { return waterTank; }
 
-    public net.fabricmc.fabric.api.transfer.v1.storage.Storage<FluidVariant> waterFluidStorage() {
-        return new net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage<>(waterTank) {
+    public Storage<FluidVariant> waterFluidStorage() {
+        return new FilteringStorage<>(waterTank) {
             @Override protected boolean canInsert(FluidVariant resource) {
                 return resource.isOf(Fluids.WATER);
             }
@@ -121,6 +123,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos targetPos = origin.add(dx, dy, dz);
+                    if (!world.isChunkLoaded(targetPos)) continue;
                     if (!(world.getBlockEntity(targetPos) instanceof CropBlockEntity1201 crop)) continue;
                     if (!crop.hasCrop() || !crop.state().isMature() || crop.state().isWeed()) continue;
                     if (!tryConsume(100)) return worked;
@@ -145,6 +148,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos targetPos = origin.add(dx, dy, dz);
+                    if (!world.isChunkLoaded(targetPos)) continue;
                     if (!(world.getBlockEntity(targetPos) instanceof CropBlockEntity1201 crop)) continue;
                     if (crop.hasCrop() && !crop.state().isWeed() && !crop.state().isMature()
                             && crop.fertilizerTicks() <= 20 && energyBuffer.stored() >= 32) {
@@ -253,7 +257,9 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     private int pushToAdjacentOrSelf(World world, BlockPos origin, ItemStack stack) {
         int remaining = stack.getCount();
         for (Direction dir : Direction.values()) {
-            BlockEntity adj = world.getBlockEntity(origin.offset(dir));
+            BlockPos adjPos = origin.offset(dir);
+            if (!world.isChunkLoaded(adjPos)) continue;
+            BlockEntity adj = world.getBlockEntity(adjPos);
             if (adj instanceof Inventory inv && !(adj instanceof CropMachineBlockEntity1201)) {
                 ItemStack copy = stack.copy();
                 copy.setCount(remaining);

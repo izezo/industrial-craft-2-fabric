@@ -13,6 +13,7 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
@@ -24,9 +25,19 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.screen.MultiOutputScreenHandler1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.Items;
 
 /** Multi-output processing machine block (Ore Washing Plant, Thermal Centrifuge). */
-public final class MultiOutputMachineBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = Properties.LIT;
 
@@ -54,6 +65,12 @@ public final class MultiOutputMachineBlock1201 extends com.ic2port.fabric.v1201.
         return new MultiOutputMachineBlockEntity1201(pos, state);
     }
 
+    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+
+    @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !moved
@@ -79,7 +96,7 @@ public final class MultiOutputMachineBlock1201 extends com.ic2port.fabric.v1201.
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -90,25 +107,25 @@ public final class MultiOutputMachineBlock1201 extends com.ic2port.fabric.v1201.
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         boolean isUniversalWater = !held.isEmpty()
-                && held.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("universal_fluid_cell"))
-                && com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(held).isOf(net.minecraft.fluid.Fluids.WATER);
+                && held.isOf(ModItems1201.byId("universal_fluid_cell"))
+                && FluidCellItem1201.fluid(held).isOf(Fluids.WATER);
         if (!held.isEmpty() && "ore_washer".equals(machineId)
-                && (held.isOf(net.minecraft.item.Items.WATER_BUCKET)
-                || held.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("water_cell"))
+                && (held.isOf(Items.WATER_BUCKET)
+                || held.isOf(ModItems1201.byId("water_cell"))
                 || isUniversalWater)) {
-            try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
-                long bucket = net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET;
+            try (var tx = Transaction.openOuter()) {
+                long bucket = FluidConstants.BUCKET;
                 long inserted = machine.waterTank().insert(
-                        net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER),
+                        FluidVariant.of(Fluids.WATER),
                         bucket, tx);
                 if (inserted == bucket) {
                     tx.commit();
                     if (!player.getAbilities().creativeMode) {
-                        ItemStack replacement = held.isOf(net.minecraft.item.Items.WATER_BUCKET)
-                                ? new ItemStack(net.minecraft.item.Items.BUCKET)
+                        ItemStack replacement = held.isOf(Items.WATER_BUCKET)
+                                ? new ItemStack(Items.BUCKET)
                                 : isUniversalWater
-                                ? new ItemStack(com.ic2port.fabric.v1201.ModItems1201.byId("universal_fluid_cell"))
-                                : new ItemStack(com.ic2port.fabric.v1201.ModItems1201.byId("empty_cell"));
+                                ? new ItemStack(ModItems1201.byId("universal_fluid_cell"))
+                                : new ItemStack(ModItems1201.byId("empty_cell"));
                         held.decrement(1);
                         if (held.isEmpty()) player.setStackInHand(hand, replacement);
                         else if (!player.getInventory().insertStack(replacement)) player.dropItem(replacement, false);
@@ -119,7 +136,7 @@ public final class MultiOutputMachineBlock1201 extends com.ic2port.fabric.v1201.
         }
         if (held.isEmpty() && !player.isSneaking()) {
             player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                    (syncId, inventory, ignored) -> new com.ic2port.fabric.v1201.screen.MultiOutputScreenHandler1201(
+                    (syncId, inventory, ignored) -> new MultiOutputScreenHandler1201(
                             syncId, inventory, machine, machine.properties()),
                     state.getBlock().getName()));
             return ActionResult.CONSUME;
@@ -167,7 +184,7 @@ public final class MultiOutputMachineBlock1201 extends com.ic2port.fabric.v1201.
             return ActionResult.PASS;
         }
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, inventory, ignored) -> new com.ic2port.fabric.v1201.screen.MultiOutputScreenHandler1201(
+                (syncId, inventory, ignored) -> new MultiOutputScreenHandler1201(
                         syncId, inventory, machine, machine.properties()),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;

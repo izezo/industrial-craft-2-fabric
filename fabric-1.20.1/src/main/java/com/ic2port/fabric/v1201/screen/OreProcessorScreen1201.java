@@ -163,6 +163,9 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         String key = machineKey();
         if (!isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 56, y + 36, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 80, y + 35, 24, 17)) {
+            int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
         } else if (hasHeatBar(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 34, y + 36, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
         } else if ((handler.inputFluidMb() > 0 || "ore_washer".equals(key) || "fermenter".equals(key)
@@ -172,16 +175,20 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
                 || "blast_furnace".equals(key) || "uu_assembly_bench".equals(key))
                 && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 17, 12, 50)) {
             int maxMb = handler.outputCount() == 3 ? 8000 : 4000;
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount", handler.inputFluidMb(), maxMb), mouseX, mouseY);
+            Fluid inFluid = resolveInputFluid(key, handler.inputFluidRawId());
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(inFluid, handler.inputFluidMb(), maxMb), mouseX, mouseY);
         } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 135, y + 17, 7, 50)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount", handler.outputFluidMb(), 4000), mouseX, mouseY);
+            Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(outFluid, handler.outputFluidMb(), 4000), mouseX, mouseY);
         } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 143, y + 17, 7, 50)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount", handler.byproductFluidMb(), 4000), mouseX, mouseY);
+            Fluid byFluid = resolveByproductFluid(handler.byproductFluidRawId());
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(byFluid, handler.byproductFluidMb(), 4000), mouseX, mouseY);
         } else if (!"electrolyzer".equals(key) && (handler.outputFluidMb() > 0 || "coke_kiln".equals(key) || "fermenter".equals(key)
                 || "solar_distiller".equals(key) || "liquid_heat_exchanger".equals(key)
                 || "condenser".equals(key) || "canner".equals(key) || "fluid_bottler".equals(key))
                 && GuiWidgets1201.inRect(mouseX, mouseY, x + 136, y + 17, 10, 50)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount", handler.outputFluidMb(), 4000), mouseX, mouseY);
+            Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(outFluid, handler.outputFluidMb(), 4000), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

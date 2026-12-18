@@ -24,12 +24,29 @@ import net.minecraft.server.world.ServerWorld;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import com.ic2port.fabric.v1201.Ic2Advancements1201;
+import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import com.ic2port.fabric.v1201.special.ExplosiveEntity1201;
+import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
+import java.util.Locale;
 
 /**
  * Mining Laser: multi-mode energy weapon/tool.
  */
 public final class MiningLaserItem1201 extends Item
-        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ModeSwitchableItem {
+        implements Ic2Packets1201.ModeSwitchableItem {
     private static final long CAPACITY = 300_000;
 
     public static long capacity() { return CAPACITY; }
@@ -54,6 +71,10 @@ public final class MiningLaserItem1201 extends Item
             this.energyCost = energyCost;
             this.range = range;
             this.mobDamage = mobDamage;
+        }
+
+        public String translationKey() {
+            return "laser_mode.ic2port." + name().toLowerCase(Locale.ROOT);
         }
     }
 
@@ -88,7 +109,7 @@ public final class MiningLaserItem1201 extends Item
     }
 
     @Override
-    public void toggleItemMode(net.minecraft.server.network.ServerPlayerEntity player, ItemStack stack) {
+    public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
         cycleMode(stack);
         LaserMode mode = getMode(stack);
         if (player != null) {
@@ -136,19 +157,19 @@ public final class MiningLaserItem1201 extends Item
         }
 
         if (!(user instanceof PlayerEntity player) || !player.canModifyBlocks()) return;
-        net.minecraft.util.math.Vec3d start = player.getEyePos();
-        net.minecraft.util.math.Vec3d look = player.getRotationVec(1.0f);
+        Vec3d start = player.getEyePos();
+        Vec3d look = player.getRotationVec(1.0f);
         HitResult raycast;
         if (mode == LaserMode.HORIZONTAL) {
-            net.minecraft.util.math.Vec3d hDir = new net.minecraft.util.math.Vec3d(look.x, 0.0, look.z);
+            Vec3d hDir = new Vec3d(look.x, 0.0, look.z);
             if (hDir.lengthSquared() < 1e-4) {
                 var horiz = player.getHorizontalFacing();
-                hDir = new net.minecraft.util.math.Vec3d(horiz.getOffsetX(), 0.0, horiz.getOffsetZ());
+                hDir = new Vec3d(horiz.getOffsetX(), 0.0, horiz.getOffsetZ());
             } else {
                 hDir = hDir.normalize();
             }
-            raycast = world.raycast(new net.minecraft.world.RaycastContext(start, start.add(hDir.multiply(mode.range)),
-                    net.minecraft.world.RaycastContext.ShapeType.OUTLINE, net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+            raycast = world.raycast(new RaycastContext(start, start.add(hDir.multiply(mode.range)),
+                    RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, player));
         } else {
             raycast = player.raycast(mode.range, 1.0f, false);
         }
@@ -158,29 +179,30 @@ public final class MiningLaserItem1201 extends Item
             setCharge(stack, stored - mode.energyCost);
         }
 
-        net.minecraft.sound.SoundEvent laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER;
-        if (mode == LaserMode.EXPLOSIVE) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_EXPLOSIVE;
-        else if (mode == LaserMode.LONG_RANGE) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_LONG_RANGE;
-        else if (mode == LaserMode.LOW_FOCUS) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_LOW_FOCUS;
-        else if (mode == LaserMode.SCATTER) laserSound = com.ic2port.fabric.v1201.ModSounds1201.MINING_LASER_SCATTER;
+        SoundEvent laserSound = ModSounds1201.MINING_LASER;
+        if (mode == LaserMode.EXPLOSIVE) laserSound = ModSounds1201.MINING_LASER_EXPLOSIVE;
+        else if (mode == LaserMode.LONG_RANGE) laserSound = ModSounds1201.MINING_LASER_LONG_RANGE;
+        else if (mode == LaserMode.LOW_FOCUS) laserSound = ModSounds1201.MINING_LASER_LOW_FOCUS;
+        else if (mode == LaserMode.SCATTER) laserSound = ModSounds1201.MINING_LASER_SCATTER;
         world.playSound(null, player.getBlockPos(), laserSound,
-                net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 1.0f);
+                SoundCategory.PLAYERS, 0.55f, 1.0f);
         int beamColor = mode == LaserMode.EXPLOSIVE ? 0xFFFF4422 : (mode == LaserMode.SUPER_HEAT ? 0xFFFFAA00 : 0xFFFF1111);
-        com.ic2port.fabric.v1201.network.Ic2Packets1201.sendLaserBeam((ServerWorld) world, start, raycast.getPos(), beamColor);
+        Ic2Packets1201.sendLaserBeam((ServerWorld) world, start, raycast.getPos(), beamColor);
 
         // Exact ray-AABB entity damage along beam (no giant diagonal cube AoE!)
-        net.minecraft.util.math.Vec3d end = raycast.getPos();
-        net.minecraft.util.math.Box searchBox = new net.minecraft.util.math.Box(start, end).expand(1.0);
+        Vec3d end = raycast.getPos();
+        Box searchBox = new Box(start, end).expand(1.0);
         float dmg = mode.mobDamage;
         int fireSeconds = Math.max(1, (int) dmg * (mode == LaserMode.SUPER_HEAT ? 2 : 1));
         for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, searchBox,
                 e -> e != player && e.isAlive())) {
             if (victim.getBoundingBox().expand(0.35).raycast(start, end).isPresent()) {
-                victim.damage(player.getDamageSources().playerAttack(player), dmg);
+                victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
+                        player, player.getDamageSources().playerAttack(player)), dmg);
                 victim.setOnFireFor(fireSeconds);
-                if (victim instanceof net.minecraft.entity.boss.dragon.EnderDragonEntity
-                        && victim.isDead() && player instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
-                    com.ic2port.fabric.v1201.Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
+                if (victim instanceof EnderDragonEntity
+                        && victim.isDead() && player instanceof ServerPlayerEntity sp) {
+                    Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
                 }
             }
         }
@@ -199,8 +221,8 @@ public final class MiningLaserItem1201 extends Item
                 BlockPos sPos = target.offset(tangentA, a).offset(tangentB, b);
                 targets.add(sPos);
                 if (a != 0 || b != 0) {
-                    com.ic2port.fabric.v1201.network.Ic2Packets1201.sendLaserBeam(
-                            (ServerWorld) world, start, net.minecraft.util.math.Vec3d.ofCenter(sPos), beamColor);
+                    Ic2Packets1201.sendLaserBeam(
+                            (ServerWorld) world, start, Vec3d.ofCenter(sPos), beamColor);
                 }
             }
         } else if (mode == LaserMode.HORIZONTAL) {
@@ -208,27 +230,27 @@ public final class MiningLaserItem1201 extends Item
             for (int a = 0; a < 5; a++) targets.add(target.offset(forward, a));
         } else if (mode == LaserMode.MINING || mode == LaserMode.LONG_RANGE || mode == LaserMode.SUPER_HEAT) {
             int maxPierce = mode == LaserMode.SUPER_HEAT ? 3 : 5;
-            net.minecraft.util.math.Vec3d stepDir = mode == LaserMode.HORIZONTAL ? look : player.getRotationVec(1.0f);
+            Vec3d stepDir = mode == LaserMode.HORIZONTAL ? look : player.getRotationVec(1.0f);
             for (int a = 1; a < maxPierce; a++) {
                 targets.add(BlockPos.ofFloored(end.add(stepDir.multiply(a * 0.9))));
             }
         }
         if (mode == LaserMode.EXPLOSIVE) {
             if (player.canModifyAt(world, target)) {
-                com.ic2port.fabric.v1201.special.ExplosiveEntity1201.createDropRateExplosion(
+                ExplosiveEntity1201.createDropRateExplosion(
                         world, player, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
                         4.0f, 0.85f, 1.0f);
             }
             return;
         }
         for (BlockPos pos : targets) {
-            if (!player.canModifyAt(world, pos)) continue;
-            if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 special
+            if (!world.isChunkLoaded(pos) || !player.canModifyAt(world, pos)) continue;
+            if (world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 special
                     && (special.isSafe() || special.isTrade() || special.isWirelessTrade()) && !special.ownedBy(player)) {
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
                 break;
             }
-            if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+            if (world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 log
                     && "energy_o_mat".equals(log.machineId()) && !log.ownedBy(player)) {
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
                 break;
@@ -240,7 +262,7 @@ public final class MiningLaserItem1201 extends Item
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
                 break; // Stop at bedrock, obsidian, reinforced stone, or unbreakable blocks
             }
-            ItemStack virtualPick = new ItemStack(net.minecraft.item.Items.DIAMOND_PICKAXE);
+            ItemStack virtualPick = new ItemStack(Items.DIAMOND_PICKAXE);
             if (mode == LaserMode.SUPER_HEAT) {
                 if (!state.isIn(BlockTags.PICKAXE_MINEABLE) && !state.isIn(BlockTags.SHOVEL_MINEABLE)
                         && !state.isIn(BlockTags.AXE_MINEABLE)) continue;
@@ -306,7 +328,8 @@ public final class MiningLaserItem1201 extends Item
 
     @Override
     public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world,
-            List<Text> tooltip, net.minecraft.client.item.TooltipContext context) {
+            List<Text> tooltip, TooltipContext context) {
         tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), CAPACITY));
+        tooltip.add(Text.translatable("tooltip.ic2port.tier", "HV"));
     }
 }

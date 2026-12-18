@@ -30,6 +30,9 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.Arrays;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import net.minecraft.block.Block;
 
 /**
  * Reactor Condensator Injector (rci_rsh / rci_lzh): supplies Redstone or Lapis
@@ -51,9 +54,9 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
 
     private final PropertyDelegate properties = new PropertyDelegate() {
         @Override public int get(int index) {
-            if (index == 0) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(repairedTotal);
+            if (index == 0) return EnergyProperties1201.low16(repairedTotal);
             if (index == 1) return "rci_lzh".equals(injectorId) ? 1 : 0;
-            if (index == 2) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(repairedTotal);
+            if (index == 2) return EnergyProperties1201.high16(repairedTotal);
             return 0;
         }
         @Override public void set(int index, int value) { }
@@ -93,7 +96,7 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
         if (state.contains(CondensatorInjectorBlock1201.LIT)) {
             boolean lit = rci.activeTicks > 0;
             if (state.get(CondensatorInjectorBlock1201.LIT) != lit) {
-                world.setBlockState(pos, state.with(CondensatorInjectorBlock1201.LIT, lit), net.minecraft.block.Block.NOTIFY_LISTENERS);
+                world.setBlockState(pos, state.with(CondensatorInjectorBlock1201.LIT, lit), Block.NOTIFY_LISTENERS);
             }
         }
         WorldEnergyNetworks1201.get(world).networkFor(pos);
@@ -129,7 +132,10 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
         for (int i = 0; i < SIZE; i++) {
             ItemStack st = inventory[i];
             if (st.isEmpty()) continue;
-            if ((!lzh && st.isOf(Items.REDSTONE_BLOCK)) || (lzh && st.isOf(Items.LAPIS_BLOCK))) {
+            if ((!lzh && (st.isOf(Items.REDSTONE_BLOCK)
+                    || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)))
+                    || (lzh && (st.isOf(Items.LAPIS_BLOCK)
+                    || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK)))) {
                 st.decrement(1);
                 if (st.isEmpty()) inventory[i] = ItemStack.EMPTY;
                 return true;
@@ -222,8 +228,12 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
     @Override public int[] getAvailableSlots(Direction side) { return ALL_SLOTS; }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty() || slot < 0 || slot >= SIZE) return false;
-        if ("rci_lzh".equals(injectorId)) return stack.isOf(Items.LAPIS_BLOCK);
-        return stack.isOf(Items.REDSTONE_BLOCK);
+        if ("rci_lzh".equals(injectorId)) {
+            return stack.isOf(Items.LAPIS_BLOCK)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK);
+        }
+        return stack.isOf(Items.REDSTONE_BLOCK)
+                || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK);
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) {
         return isValid(slot, stack);

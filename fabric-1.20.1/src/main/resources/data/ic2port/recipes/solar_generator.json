@@ -13,7 +13,7 @@
       "item": "ic2port:electronic_circuit"
     },
     "I": {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     },
     "R": {
       "item": "ic2port:copper_cable"

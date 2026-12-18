@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:bronze_ingot"
+      "tag": "c:ingots/bronze"
     }
   },
   "result": {

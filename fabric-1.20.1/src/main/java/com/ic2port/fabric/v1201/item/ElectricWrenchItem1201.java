@@ -4,6 +4,11 @@ import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Hand;
+import net.minecraft.world.World;
+import java.util.List;
 
 /** Wrench that runs on EU instead of durability, with toggleable lossless mode. */
 public final class ElectricWrenchItem1201 extends WrenchItem1201 implements Ic2Packets1201.ModeSwitchableItem {
@@ -68,13 +73,13 @@ public final class ElectricWrenchItem1201 extends WrenchItem1201 implements Ic2P
                 Text.translatable(next ? "message.ic2port.wrench_lossless" : "message.ic2port.wrench_normal")), true);
     }
 
-    @Override public boolean allowContinuingBlockBreaking(net.minecraft.entity.player.PlayerEntity player,
+    @Override public boolean allowContinuingBlockBreaking(PlayerEntity player,
             ItemStack oldStack, ItemStack newStack) {
         return true;
     }
 
-    @Override public boolean allowNbtUpdateAnimation(net.minecraft.entity.player.PlayerEntity player,
-            net.minecraft.util.Hand hand, ItemStack oldStack, ItemStack newStack) {
+    @Override public boolean allowNbtUpdateAnimation(PlayerEntity player,
+            Hand hand, ItemStack oldStack, ItemStack newStack) {
         return false;
     }
 
@@ -86,9 +91,10 @@ public final class ElectricWrenchItem1201 extends WrenchItem1201 implements Ic2P
 
     @Override public int getItemBarColor(ItemStack stack) { return 0x4AA3FF; }
 
-    @Override public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable net.minecraft.world.World world,
-            java.util.List<Text> tooltip, net.minecraft.client.item.TooltipContext context) {
+    @Override public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world,
+            List<Text> tooltip, TooltipContext context) {
         tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), capacity));
+        tooltip.add(Text.translatable("tooltip.ic2port.tier", "LV"));
         tooltip.add(Text.translatable("message.ic2port.wrench_mode",
                 Text.translatable(isLossless(stack) ? "message.ic2port.wrench_lossless" : "message.ic2port.wrench_normal")));
     }

@@ -14,6 +14,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
+import net.minecraft.network.listener.ClientPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 
 /**
  * IC2 Barrel block entity: ferments beer/ale (water + wheat + hops) and rum (water + sugar cane).
@@ -45,10 +51,10 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
 
     public SingleFluidStorage waterTank() { return waterTank; }
 
-    public net.fabricmc.fabric.api.transfer.v1.storage.Storage<FluidVariant> waterFluidStorage() {
-        return new net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage<>(waterTank) {
+    public Storage<FluidVariant> waterFluidStorage() {
+        return new FilteringStorage<>(waterTank) {
             @Override protected boolean canInsert(FluidVariant resource) {
-                return resource.isOf(Fluids.WATER);
+                return TagRecipeResolver1201.isWater(resource);
             }
             @Override protected boolean canExtract(FluidVariant resource) {
                 return false;
@@ -209,8 +215,8 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     }
 
     @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }
-    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
-        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    @Override public Packet<ClientPlayPacketListener> toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
     }
 
     @Override

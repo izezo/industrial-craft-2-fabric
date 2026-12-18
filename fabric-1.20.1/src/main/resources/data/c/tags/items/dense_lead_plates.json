@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:dense_plate_lead",
+    "ic2port:dense_lead_plate",
+    "ic2port:dense_lead"
+  ]
+}

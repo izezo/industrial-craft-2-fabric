@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:dense_plate_lapis",
+    "ic2port:dense_lapis"
+  ]
+}

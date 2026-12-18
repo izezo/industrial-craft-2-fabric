@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:tfbp_base",
+              "ic2port:tfbp_cultivation",
+              "ic2port:tfbp_irrigation",
+              "ic2port:tfbp_desertification",
+              "ic2port:tfbp_chilling",
+              "ic2port:tfbp_flatification",
+              "ic2port:tfbp_mushroom",
+              "ic2port:tfbp_freezing",
+              "ic2port:tfbp_heating"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "ic2port:reference_shapeless_111"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ingredient",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ic2port:reference_shapeless_111"
+    ]
+  }
+}

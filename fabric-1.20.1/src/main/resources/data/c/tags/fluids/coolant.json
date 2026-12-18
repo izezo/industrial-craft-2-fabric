@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:coolant",
+    "ic2port:coolant_flowing"
+  ]
+}

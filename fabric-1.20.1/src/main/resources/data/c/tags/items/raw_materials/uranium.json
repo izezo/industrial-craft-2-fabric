@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:raw_uranium"
+    "#c:raw_uranium_ores"
   ]
 }

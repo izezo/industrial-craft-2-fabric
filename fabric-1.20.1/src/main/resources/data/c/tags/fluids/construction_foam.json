@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:construction_foam",
+    "ic2port:construction_foam_flowing"
+  ]
+}

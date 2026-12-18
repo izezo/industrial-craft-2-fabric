@@ -5,7 +5,7 @@
       "item": "ic2port:construction_foam_wall"
     },
     {
-      "item": "minecraft:light_blue_dye"
+      "tag": "c:dyes/light_blue"
     }
   ],
   "result": {

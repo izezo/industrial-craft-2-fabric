@@ -29,6 +29,13 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.screen.CropMachineScreenHandler1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.util.math.Direction;
 
 /**
  * Automated crop machines: Crop Harvester and Crop Matron (cropmatron).
@@ -42,7 +49,7 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
     public CropMachineBlock1201(String machineId, Settings settings) {
         super(settings);
         this.machineId = machineId;
-        setDefaultState(getStateManager().getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH).with(LIT, false));
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
     }
 
     public String machineId() { return machineId; }
@@ -88,7 +95,7 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -112,7 +119,7 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
         Item waterCell = ModItems1201.byId("water_cell");
         Item uniCell = ModItems1201.byId("universal_fluid_cell");
         boolean isUniWater = uniCell != null && held.isOf(uniCell)
-                && com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(held).isOf(Fluids.WATER);
+                && FluidCellItem1201.fluid(held).isOf(Fluids.WATER);
         if (machine.isCropMatron() && ((waterCell != null && held.isOf(waterCell)) || isUniWater)) {
             try (Transaction tx = Transaction.openOuter()) {
                 long inserted = machine.waterTank().insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET, tx);
@@ -146,24 +153,24 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
             machine.markDirty();
             return ActionResult.SUCCESS;
         }
-        var props = new net.minecraft.screen.PropertyDelegate() {
+        var props = new PropertyDelegate() {
             @Override public int get(int i) {
                 return switch (i) {
-                    case 0 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(machine.storedEnergy());
+                    case 0 -> EnergyProperties1201.low16(machine.storedEnergy());
                     case 1 -> (int) (machine.waterTank().getAmount() * 1000L / FluidConstants.BUCKET);
                     case 2 -> 4000;
                     case 3 -> machine.isCropMatron() ? 1 : 0;
-                    case 4 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(machine.storedEnergy());
-                    case 5 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(machine.energyCapacity());
-                    case 6 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(machine.energyCapacity());
+                    case 4 -> EnergyProperties1201.high16(machine.storedEnergy());
+                    case 5 -> EnergyProperties1201.low16(machine.energyCapacity());
+                    case 6 -> EnergyProperties1201.high16(machine.energyCapacity());
                     default -> 0;
                 };
             }
             @Override public void set(int i, int v) { }
             @Override public int size() { return 7; }
         };
-        player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.CropMachineScreenHandler1201(syncId, inv, machine, props),
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new CropMachineScreenHandler1201(syncId, inv, machine, props),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;
     }

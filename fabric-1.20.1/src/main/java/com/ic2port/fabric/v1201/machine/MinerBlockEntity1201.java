@@ -35,6 +35,10 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.List;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
+import com.ic2port.fabric.v1201.screen.MinerScreenHandler1201;
+import net.minecraft.enchantment.Enchantments;
 
 /**
  * Miner and Advanced Miner block entity.
@@ -248,7 +252,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
     }
 
     private static int advancedScannerRadius(ItemStack scanner) {
-        if (scanner.isEmpty() || com.ic2port.fabric.v1201.item.ChargeableItem1201.charge(scanner) <= 0L) {
+        if (scanner.isEmpty() || ChargeableItem1201.charge(scanner) <= 0L) {
             return 16;
         }
         String path = Registries.ITEM.getId(scanner.getItem()).getPath();
@@ -279,7 +283,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
         ItemStack drill = slots[DRILL_SLOT];
         String drillPath = drill.isEmpty() ? "" : Registries.ITEM.getId(drill.getItem()).getPath();
         boolean useSilk = silk || (drillPath.contains("iridium")
-                && com.ic2port.fabric.v1201.item.ElectricToolItem1201.isSilkMode(drill));
+                && ElectricToolItem1201.isSilkMode(drill));
         if (useSilk && targetState.getBlock().asItem() != Items.AIR) {
             insertOutput(new ItemStack(targetState.getBlock().asItem()));
         } else {
@@ -288,7 +292,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
                     ? Items.DIAMOND_PICKAXE : Items.IRON_PICKAXE;
             ItemStack virtualTool = new ItemStack(pickItem);
             if (drillPath.contains("iridium") && !useSilk) {
-                virtualTool.addEnchantment(net.minecraft.enchantment.Enchantments.FORTUNE, 3);
+                virtualTool.addEnchantment(Enchantments.FORTUNE, 3);
             }
             List<ItemStack> drops = Block.getDroppedStacks(targetState, world, target,
                     world.getBlockEntity(target), null, virtualTool);
@@ -465,7 +469,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
-        return com.ic2port.fabric.v1201.screen.MinerScreenHandler1201.isSlotValid(
+        return MinerScreenHandler1201.isSlotValid(
                 slot, stack, "advanced_miner".equals(machineId));
     }
     @Override public void clear() {

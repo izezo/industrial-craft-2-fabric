@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:biogas",
+    "ic2port:biogas_flowing"
+  ]
+}

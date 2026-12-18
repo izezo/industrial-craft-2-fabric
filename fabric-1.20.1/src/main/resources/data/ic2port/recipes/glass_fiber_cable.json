@@ -8,10 +8,10 @@
       "item": "minecraft:glass"
     },
     {
-      "item": "ic2port:silver_dust"
+      "tag": "c:dusts/silver"
     },
     {
-      "item": "ic2port:silver_dust"
+      "tag": "c:dusts/silver"
     }
   ],
   "result": {

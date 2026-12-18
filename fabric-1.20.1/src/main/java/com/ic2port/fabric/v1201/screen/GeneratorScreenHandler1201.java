@@ -9,17 +9,23 @@ import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
 import net.minecraft.screen.slot.Slot;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.ArrayPropertyDelegate;
+import net.minecraft.server.network.ServerPlayerEntity;
 
 public final class GeneratorScreenHandler1201 extends ScreenHandler
-        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ScreenActionTarget {
+        implements Ic2Packets1201.ScreenActionTarget {
     private final Inventory machineInventory;
     private final PropertyDelegate properties;
     private final ScreenHandlerContext context;
     public GeneratorScreenHandler1201(int syncId, PlayerInventory inventory) {
-        this(syncId, inventory, new net.minecraft.inventory.SimpleInventory(3), new net.minecraft.screen.ArrayPropertyDelegate(21), ScreenHandlerContext.EMPTY);
+        this(syncId, inventory, new SimpleInventory(3), new ArrayPropertyDelegate(21), ScreenHandlerContext.EMPTY);
     }
     public GeneratorScreenHandler1201(int syncId, PlayerInventory inventory, Inventory machineInventory, PropertyDelegate properties, ScreenHandlerContext context) {
-        super(com.ic2port.fabric.v1201.ModBlocks1201.GENERATOR_SCREEN, syncId);
+        super(ModBlocks1201.GENERATOR_SCREEN, syncId);
         this.machineInventory = machineInventory;
         this.properties = properties;
         this.context = context;
@@ -32,7 +38,7 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
             @Override public boolean canInsert(ItemStack stack) { return machineInventory.isValid(2, stack); }
             @Override public int getMaxItemCount(ItemStack stack) {
                 if (ChargeableItem1201.capacityOf(stack) > 0) return 1;
-                String p = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+                String p = Registries.ITEM.getId(stack.getItem()).getPath();
                 if ("radioisotope_heat_generator_pellet".equals(p)) return 6;
                 if ("coil".equals(p) || "electric_motor".equals(p)) return 10;
                 if ("steam_turbine".equals(p)) return 1;
@@ -73,8 +79,8 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
     public int outputFluidRawId() { return properties.size() > 20 ? properties.get(20) : 0; }
 
     @Override
-    public void handleScreenAction(net.minecraft.server.network.ServerPlayerEntity player, int actionId, int arg) {
-        if (machineInventory instanceof com.ic2port.fabric.v1201.network.Ic2Packets1201.MachineActionHandler handler
+    public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {
+        if (machineInventory instanceof Ic2Packets1201.MachineActionHandler handler
                 && canUse(player)) {
             handler.handleMachineAction(player, actionId, arg);
         }
@@ -100,7 +106,7 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
 
     private static boolean isSlot2PriorityItem(ItemStack stack) {
         if (ChargeableItem1201.capacityOf(stack) > 0) return true;
-        String path = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+        String path = Registries.ITEM.getId(stack.getItem()).getPath();
         return "steam_turbine".equals(path) || "coil".equals(path) || "electric_motor".equals(path)
                 || "radioisotope_heat_generator_pellet".equals(path);
     }

@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:bronze_ingot"
+      "tag": "c:ingots/bronze"
     },
     {
-      "item": "ic2port:steel_ingot"
+      "tag": "c:ingots/steel"
     },
     {
-      "item": "ic2port:obsidian_dust"
+      "tag": "c:dusts/obsidian"
     }
   ],
   "result": {

@@ -39,6 +39,16 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.Optional;
+import com.ic2port.fabric.v1201.ModItems1201;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
+import net.minecraft.item.Item;
+import net.minecraft.util.collection.DefaultedList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 
 /**
  * Modular implementation for IC2 automation, fluid distribution, batch crafting,
@@ -55,8 +65,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     public static final int ACTION_WB_CRAFT = 6;
     public static final int ACTION_WB_CRAFT_ALL = 7;
     public static final int ACTION_WB_CLEAR = 8;
-    private static final java.util.Map<ServerWorld, java.util.Map<Long, Integer>> FORCED_CHUNK_REFS =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<ServerWorld, Map<Long, Integer>> FORCED_CHUNK_REFS =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final String machineId;
     private final MachineSpec spec;
@@ -81,7 +91,12 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     private int forcedChunkX;
     private int forcedChunkZ;
     private int forcedRadius;
-    private java.util.UUID owner;
+    private boolean pendingForcedCleanup;
+    private UUID owner;
+
+    public static void clearAllStaticState() {
+        FORCED_CHUNK_REFS.clear();
+    }
 
     public LogisticsBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.LOGISTICS_ENTITY, pos, state);
@@ -152,16 +167,16 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             if (side == null) return tank;
             Direction outFace = facing(getCachedState());
             return side == outFace
-                    ? net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.extractOnlyOf(tank)
-                    : net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.insertOnlyOf(tank);
+                    ? FilteringStorage.extractOnlyOf(tank)
+                    : FilteringStorage.insertOnlyOf(tank);
         }
         if ("fluid_distributor".equals(machineId)) {
             if (side == null) return tank;
             Direction face = facing(getCachedState());
             boolean isOut = concentrateMode ? (side == face) : (side != face);
             return isOut
-                    ? net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.extractOnlyOf(tank)
-                    : net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.insertOnlyOf(tank);
+                    ? FilteringStorage.extractOnlyOf(tank)
+                    : FilteringStorage.insertOnlyOf(tank);
         }
         if ("weighted_fluid_distributor".equals(machineId)) {
             return tank;
@@ -210,28 +225,65 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
 
     public boolean consumeWorkbenchGridOnce() {
         if (world == null || !"industrial_workbench".equals(machineId)) return false;
+        CraftingInventory grid = new CraftingInventory(new ScreenHandler(null, 0) {
+            @Override public ItemStack quickMove(PlayerEntity p, int slot) { return ItemStack.EMPTY; }
+            @Override public boolean canUse(PlayerEntity p) { return true; }
+        }, 3, 3);
+        for (int i = 0; i < 9; i++) grid.setStack(i, slots[i]);
+        Optional<CraftingRecipe> match = world.getRecipeManager().getFirstMatch(RecipeType.CRAFTING, grid, world);
+        if (match.isEmpty()) return false;
+        DefaultedList<ItemStack> remainders = match.get().getRemainder(grid);
         for (int i = 0; i < 9; i++) {
             ItemStack st = slots[i];
             if (st.isEmpty()) continue;
-            net.minecraft.item.Item rem = st.getItem().getRecipeRemainder();
+            Item origItem = st.getItem();
             st.decrement(1);
             if (st.isEmpty()) {
                 slots[i] = ItemStack.EMPTY;
                 // Refill matching item from 18-slot buffer (9..26) if available
                 for (int b = 9; b < 27; b++) {
-                    if (!slots[b].isEmpty() && ItemStack.areItemsEqual(slots[b], new ItemStack(st.getItem()))) {
+                    if (!slots[b].isEmpty() && slots[b].isOf(origItem)) {
                         slots[i] = slots[b].split(1);
                         if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
                         break;
                     }
                 }
             }
-            if (rem != null && rem != net.minecraft.item.Items.AIR && slots[i].isEmpty()) {
-                slots[i] = new ItemStack(rem);
+            ItemStack rem = i < remainders.size() ? remainders.get(i) : ItemStack.EMPTY;
+            if (!rem.isEmpty()) {
+                if (slots[i].isEmpty()) {
+                    slots[i] = rem.copy();
+                } else {
+                    ItemStack leftover = insertIntoBuffer(rem.copy());
+                    if (!leftover.isEmpty()) {
+                        ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), leftover);
+                    }
+                }
             }
         }
         markDirty();
         return true;
+    }
+
+    private ItemStack insertIntoBuffer(ItemStack stack) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        for (int b = 9; b < 27 && !stack.isEmpty(); b++) {
+            if (!slots[b].isEmpty() && ItemStack.canCombine(slots[b], stack)) {
+                int space = slots[b].getMaxCount() - slots[b].getCount();
+                if (space > 0) {
+                    int add = Math.min(space, stack.getCount());
+                    slots[b].increment(add);
+                    stack.decrement(add);
+                }
+            }
+        }
+        for (int b = 9; b < 27 && !stack.isEmpty(); b++) {
+            if (slots[b].isEmpty()) {
+                slots[b] = stack.copy();
+                return ItemStack.EMPTY;
+            }
+        }
+        return stack;
     }
 
     public void craftWorkbenchToPlayer(ServerPlayerEntity player, boolean craftAll) {
@@ -247,12 +299,12 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             if (match.isEmpty()) break;
             ItemStack out = match.get().craft(grid, world.getRegistryManager());
             if (out.isEmpty()) break;
+            DefaultedList<ItemStack> remainders = match.get().getRemainder(grid);
             // Snapshot & consume 1 set (with auto-refill from buffer)
             for (int i = 0; i < 9; i++) {
                 ItemStack st = slots[i];
                 if (st.isEmpty()) continue;
                 var origItem = st.getItem();
-                net.minecraft.item.Item rem = origItem.getRecipeRemainder();
                 st.decrement(1);
                 if (st.isEmpty()) {
                     slots[i] = ItemStack.EMPTY;
@@ -264,8 +316,13 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                         }
                     }
                 }
-                if (rem != null && rem != net.minecraft.item.Items.AIR && !player.getInventory().insertStack(new ItemStack(rem))) {
-                    ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), new ItemStack(rem));
+                ItemStack rem = i < remainders.size() ? remainders.get(i) : ItemStack.EMPTY;
+                if (!rem.isEmpty()) {
+                    if (slots[i].isEmpty()) {
+                        slots[i] = rem.copy();
+                    } else if (!player.getInventory().insertStack(rem.copy())) {
+                        ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), rem.copy());
+                    }
                 }
             }
             if (!player.getInventory().insertStack(out.copy())) {
@@ -473,7 +530,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         if (!world.isChunkLoaded(adjPos)) return 0;
         var target = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
         if (target == null) return 0;
-        return net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(
+        return StorageUtil.move(
                 tank, target, fv -> fv.equals(variant), amount, null);
     }
 
@@ -534,7 +591,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             return pushed > 0;
         }
         if (!energyNode.tryConsume(40)) return pushed > 0;
-        net.minecraft.util.collection.DefaultedList<ItemStack> remainders = match.get().getRemainder(consumedGrid);
+        DefaultedList<ItemStack> remainders = match.get().getRemainder(consumedGrid);
         for (int i = 0; i < takeFrom.length; i++) {
             int idx = takeFrom[i];
             if (idx < 0) continue;
@@ -578,7 +635,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             ChunkPos cp = new ChunkPos(pos);
             if (!chunksForced || forcedChunkX != cp.x || forcedChunkZ != cp.z || forcedRadius != chunkRadius) {
                 releaseForcedChunks();
-                var refs = FORCED_CHUNK_REFS.computeIfAbsent(serverWorld, w -> new java.util.HashMap<>());
+                var refs = FORCED_CHUNK_REFS.computeIfAbsent(serverWorld, w -> new HashMap<>());
                 for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
                     for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
                         int cx = cp.x + dx;
@@ -592,11 +649,26 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                     }
                 }
                 chunksForced = true;
+                pendingForcedCleanup = false;
                 forcedChunkX = cp.x;
                 forcedChunkZ = cp.z;
                 forcedRadius = chunkRadius;
             }
             return true;
+        }
+        if (pendingForcedCleanup) {
+            pendingForcedCleanup = false;
+            var refs = FORCED_CHUNK_REFS.get(serverWorld);
+            for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
+                for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
+                    int cx = forcedChunkX + dx;
+                    int cz = forcedChunkZ + dz;
+                    long key = ChunkPos.toLong(cx, cz);
+                    if (refs == null || refs.getOrDefault(key, 0) <= 0) {
+                        serverWorld.setChunkForced(cx, cz, false);
+                    }
+                }
+            }
         }
         releaseForcedChunks();
         return false;
@@ -700,7 +772,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             return new int[]{9, 10, 11, 12, 13, 14, 15, 16, 17};
         }
         if ("energy_o_mat".equals(machineId)) {
-            return side == Direction.DOWN ? new int[]{1} : new int[0];
+            return new int[0];
         }
         int[] all = new int[SIZE];
         for (int i = 0; i < SIZE; i++) all[i] = i;
@@ -714,7 +786,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
         if ("batch_crafter".equals(machineId)) return slot == 18;
-        if ("energy_o_mat".equals(machineId)) return slot == 1;
+        if ("energy_o_mat".equals(machineId)) return false;
+        if ("industrial_workbench".equals(machineId)) return slot >= 9 && slot < 27;
         return slot >= 0 && slot < SIZE;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
@@ -723,8 +796,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         if ("energy_o_mat".equals(machineId)) return slot == 0 || slot == 1;
         if ("sorting_machine".equals(machineId) || "weighted_item_distributor".equals(machineId)) return slot < 9;
         if ("industrial_workbench".equals(machineId)) {
-            if (slot == 27) return stack.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("forge_hammer"));
-            if (slot == 28) return stack.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("cutter"));
+            if (slot == 27) return stack.isOf(ModItems1201.byId("forge_hammer"));
+            if (slot == 28) return stack.isOf(ModItems1201.byId("cutter"));
         }
         return true;
     }
@@ -765,8 +838,15 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
-                && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+        if (world == null || world.getBlockEntity(pos) != this
+                || player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 64.0) {
+            return false;
+        }
+        if ("energy_o_mat".equals(machineId) && !ownedBy(player)
+                && !(player.isCreative() && player.hasPermissionLevel(2))) {
+            return false;
+        }
+        return true;
     }
     @Override public void clear() {
         for (int i = 0; i < SIZE; i++) slots[i] = ItemStack.EMPTY;
@@ -823,6 +903,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         creditedEu = Math.max(0, nbt.getLong("creditedEu"));
         chunkRadius = Math.max(0, Math.min(2, nbt.getInt("chunkRadius")));
         // Force chunks to re-register into FORCED_CHUNK_REFS on the first server tick after reload.
+        pendingForcedCleanup = nbt.getBoolean("chunksForced");
         chunksForced = false;
         forcedChunkX = nbt.getInt("forcedChunkX");
         forcedChunkZ = nbt.getInt("forcedChunkZ");

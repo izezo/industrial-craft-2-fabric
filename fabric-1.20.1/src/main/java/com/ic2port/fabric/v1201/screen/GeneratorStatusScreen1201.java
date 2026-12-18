@@ -4,6 +4,7 @@ import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
 import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.fluid.Fluid;
@@ -38,15 +39,19 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
             int x = (width - backgroundWidth) / 2, y = (height - backgroundHeight) / 2;
             addDrawableChild(ButtonWidget.builder(Text.literal("P-"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_DOWN, hasShiftDown() ? 5 : 1))
+                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_down")))
                     .dimensions(x + 30, y + 40, 18, 11).build());
             addDrawableChild(ButtonWidget.builder(Text.literal("P+"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_UP, hasShiftDown() ? 5 : 1))
+                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_up")))
                     .dimensions(x + 50, y + 40, 18, 11).build());
             addDrawableChild(ButtonWidget.builder(Text.literal("R-"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_DOWN, hasShiftDown() ? 10 : 1))
+                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_down")))
                     .dimensions(x + 30, y + 53, 18, 11).build());
             addDrawableChild(ButtonWidget.builder(Text.literal("R+"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_UP, hasShiftDown() ? 10 : 1))
+                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_up")))
                     .dimensions(x + 50, y + 53, 18, 11).build());
         }
     }
@@ -250,9 +255,15 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         if (!nonEu && GuiWidgets1201.inRect(mouseX, mouseY, x + 134, y + 44, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (hasFluidInput(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 14, y + 18, 12, 48)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount", handler.fluidInMb(), fluidCapMb), mouseX, mouseY);
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
+                    resolveInputFluid(key), handler.fluidInMb(), fluidCapMb), mouseX, mouseY);
         } else if (hasFluidOutput(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 152, y + 18, 12, 48)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount", handler.fluidOutMb(), fluidCapMb), mouseX, mouseY);
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
+                    resolveOutputFluid(key), handler.fluidOutMb(), fluidCapMb), mouseX, mouseY);
+        } else if (hasFlameGauge(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 56, y + 44, 16, 16)) {
+            int pct = handler.totalBurnTicks() == 0 ? 0
+                    : Math.min(100, handler.burnTicks() * 100 / Math.max(1, handler.totalBurnTicks()));
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.burn_time", pct), mouseX, mouseY);
         } else if (focusedSlot != null && !focusedSlot.hasStack() && focusedSlot.id >= 0 && focusedSlot.id < 3) {
             String slotKey = switch (focusedSlot.id) {
                 case 0 -> rotorKinetic ? "tooltip.ic2port.gen_slot_rotor" : "tooltip.ic2port.gen_slot_fuel";

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:rubber_boat",
+    "ic2port:carbon_boat",
+    "ic2port:electric_boat"
+  ]
+}

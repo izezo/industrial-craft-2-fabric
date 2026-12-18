@@ -1,7 +1,7 @@
 {
   "type": "minecraft:smelting",
   "ingredient": {
-    "item": "ic2port:tin_ore"
+    "tag": "c:ores/tin"
   },
   "result": "ic2port:tin_ingot",
   "experience": 0.7,

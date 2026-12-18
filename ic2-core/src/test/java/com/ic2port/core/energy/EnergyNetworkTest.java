@@ -255,6 +255,20 @@ public final class EnergyNetworkTest {
         check(dirSink.buffer().stored() > undirSink.buffer().stored(),
                 "Kirchhoff solver routes current along incoming directed edges");
 
+        // Bidirectional directed links coexist cleanly without deleting the reverse directed edge.
+        StorageNode dA = new StorageNode(VoltageTier.LV, 40_000);
+        StorageNode dB = new StorageNode(VoltageTier.LV, 40_000);
+        dA.buffer().insert(32);
+        EnergyNetwork biDirNet = new EnergyNetwork();
+        biDirNet.register("da", dA, EnergyNetwork.Role.BUFFER);
+        biDirNet.register("db", dB, EnergyNetwork.Role.BUFFER);
+        biDirNet.connectDirected("da", "db", EnergyNetwork.Link.direct());
+        biDirNet.connectDirected("db", "da", EnergyNetwork.Link.direct());
+        EnergyNetwork.TickResult biRes = biDirNet.tick();
+        check(biRes.transfers() == 2 && biRes.accepted() == 64
+                        && dA.buffer().stored() == 32 && dB.buffer().stored() == 0,
+                "bidirectional directed links preserve both da -> db and db -> da in topology");
+
         System.out.println("EnergyNetworkTest: OK");
     }
 

@@ -90,10 +90,10 @@ public final class ReactorScreen1201 extends HandledScreen<ReactorScreenHandler1
                     mouseX, mouseY);
         } else if (handler.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 54, 10, 46)) {
             context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.fluid_amount", handler.coolantMb(), 10000), mouseX, mouseY);
+                    GuiWidgets1201.fluidAmountTooltip(fluidOrDefault("coolant", Fluids.WATER), handler.coolantMb(), 10000), mouseX, mouseY);
         } else if (handler.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, x + 191, y + 54, 10, 46)) {
             context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.fluid_amount", handler.hotCoolantMb(), 10000), mouseX, mouseY);
+                    GuiWidgets1201.fluidAmountTooltip(fluidOrDefault("hot_coolant", Fluids.LAVA), handler.hotCoolantMb(), 10000), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

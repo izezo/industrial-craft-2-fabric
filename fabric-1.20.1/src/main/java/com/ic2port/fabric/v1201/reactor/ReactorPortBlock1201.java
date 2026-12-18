@@ -14,6 +14,8 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
 
 /** Multiblock shell ports for the 5x5 Fluid Reactor (Fluid Port, Redstone Port, Access Hatch). */
 public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
@@ -28,6 +30,16 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new ReactorPortBlockEntity1201(pos, state);
+    }
+
+    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+
+    @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
+        if (reactor == null) return 0;
+        long heat = reactor.state().heat();
+        long maxHeat = Math.max(1L, reactor.state().maxHeat());
+        return heat > 0L ? (int) Math.min(15L, 1L + (heat * 14L) / maxHeat) : 0;
     }
 
     public static ReactorBlockEntity1201 findCoreReactor(World world, BlockPos portPos) {
@@ -46,13 +58,13 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
-        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
-            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
         if (reactor == null) return ActionResult.PASS;

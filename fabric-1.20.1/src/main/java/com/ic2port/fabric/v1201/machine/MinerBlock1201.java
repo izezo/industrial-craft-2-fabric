@@ -23,6 +23,11 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import com.ic2port.fabric.v1201.screen.MinerScreenHandler1201;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 
 /** Mining machine block for standard Miner and Advanced Miner. */
 public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
@@ -77,7 +82,7 @@ public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -102,25 +107,25 @@ public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
                     Text.translatable(miner.silkTouch() ? "message.ic2port.on" : "message.ic2port.off")), true);
             return ActionResult.CONSUME;
         }
-        var props = new net.minecraft.screen.PropertyDelegate() {
+        var props = new PropertyDelegate() {
             @Override public int get(int i) {
                 return switch (i) {
-                    case 0 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(miner.energyNode().storedEnergy());
+                    case 0 -> EnergyProperties1201.low16(miner.energyNode().storedEnergy());
                     case 1 -> miner.currentY();
                     case 2 -> miner.silkTouch() ? 1 : 0;
                     case 3 -> miner.blacklistFilter() ? 1 : 0;
                     case 4 -> "advanced_miner".equals(machineId) ? 1 : 0;
-                    case 5 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(miner.energyNode().storedEnergy());
-                    case 6 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(miner.energyNode().capacity());
-                    case 7 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(miner.energyNode().capacity());
+                    case 5 -> EnergyProperties1201.high16(miner.energyNode().storedEnergy());
+                    case 6 -> EnergyProperties1201.low16(miner.energyNode().capacity());
+                    case 7 -> EnergyProperties1201.high16(miner.energyNode().capacity());
                     default -> 0;
                 };
             }
             @Override public void set(int i, int v) { }
             @Override public int size() { return 8; }
         };
-        player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.MinerScreenHandler1201(syncId, inv, miner, props, miner),
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new MinerScreenHandler1201(syncId, inv, miner, props, miner),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;
     }

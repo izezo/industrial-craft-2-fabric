@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:raw_tin_block"
+    "#c:storage_blocks/raw_tin"
   ]
 }

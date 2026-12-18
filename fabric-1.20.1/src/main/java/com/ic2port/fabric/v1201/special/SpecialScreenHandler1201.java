@@ -6,6 +6,7 @@ import net.minecraft.inventory.*;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.*;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.text.Text;
 
 /** Owner-only shop configuration, or a single program slot for terraforming. */
 public final class SpecialScreenHandler1201 extends ScreenHandler {
@@ -63,7 +64,7 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
     }
     @Override public boolean onButtonClick(PlayerEntity player, int id) {
         if (id != 0 || !isCustomer() || !canUse(player) || !(inventory instanceof SpecialMachineBlockEntity1201 machine)) return false;
-        player.sendMessage(net.minecraft.text.Text.translatable(machine.trade(player, distanceAnchor != null) ? "message.ic2port.trade_ok" : "message.ic2port.trade_failed"), true);
+        player.sendMessage(Text.translatable(machine.trade(player, distanceAnchor != null) ? "message.ic2port.trade_ok" : "message.ic2port.trade_failed"), true);
         sendContentUpdates(); return true;
     }
     @Override public ItemStack quickMove(PlayerEntity player, int index) {

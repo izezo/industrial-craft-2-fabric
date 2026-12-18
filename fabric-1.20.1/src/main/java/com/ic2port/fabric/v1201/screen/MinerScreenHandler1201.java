@@ -13,6 +13,8 @@ import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.registry.Registries;
 
 /** Screen handler for standard Miner and Advanced Miner (28 slots + mode toggles). */
 public final class MinerScreenHandler1201 extends ScreenHandler implements Ic2Packets1201.ScreenActionTarget {
@@ -104,18 +106,18 @@ public final class MinerScreenHandler1201 extends ScreenHandler implements Ic2Pa
 
     public static boolean isSlotValid(int slot, ItemStack stack, boolean advanced) {
         if (stack.isEmpty()) return false;
-        String path = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+        String path = Registries.ITEM.getId(stack.getItem()).getPath();
         if (slot == MinerBlockEntity1201.DRILL_SLOT) return !advanced && path.contains("drill");
         if (slot == MinerBlockEntity1201.SCANNER_SLOT) {
             return path.equals("od_scanner") || path.equals("ov_scanner") || path.equals("advanced_scanner");
         }
         if (slot == MinerBlockEntity1201.PIPE_SLOT) return !advanced && path.equals("mining_pipe");
         if (slot == MinerBlockEntity1201.FILLER_SLOT) {
-            return !advanced && stack.getItem() instanceof net.minecraft.item.BlockItem;
+            return !advanced && stack.getItem() instanceof BlockItem;
         }
         if (slot >= MinerBlockEntity1201.FILTER_START
                 && slot < MinerBlockEntity1201.FILTER_START + MinerBlockEntity1201.FILTER_COUNT) {
-            return advanced && stack.getItem() instanceof net.minecraft.item.BlockItem;
+            return advanced && stack.getItem() instanceof BlockItem;
         }
         return false;
     }

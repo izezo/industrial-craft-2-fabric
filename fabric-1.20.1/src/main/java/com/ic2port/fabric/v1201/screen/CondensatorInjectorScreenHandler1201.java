@@ -66,8 +66,9 @@ public final class CondensatorInjectorScreenHandler1201 extends ScreenHandler {
         ItemStack copy = stack.copy();
         if (index < CondensatorInjectorBlockEntity1201.SIZE) {
             if (!insertItem(stack, CondensatorInjectorBlockEntity1201.SIZE, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (!insertItem(stack, 0, CondensatorInjectorBlockEntity1201.SIZE, false)) {
-            return ItemStack.EMPTY;
+        } else {
+            if (!slots.get(0).canInsert(stack)) return ItemStack.EMPTY;
+            if (!insertItem(stack, 0, CondensatorInjectorBlockEntity1201.SIZE, false)) return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setStack(ItemStack.EMPTY);
         else slot.markDirty();

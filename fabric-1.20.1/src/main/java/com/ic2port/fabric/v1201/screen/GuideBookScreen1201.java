@@ -354,6 +354,9 @@ public final class GuideBookScreen1201 extends Screen {
             int thumbH = Math.max(12, bodyH * BODY_MAX_LINES / lines.size());
             int thumbY = bodyY + (bodyH - thumbH) * bodyScrollLines / maxScroll;
             context.fill(barX, thumbY, barX + 3, thumbY + thumbH, 0xFF5D6674);
+            if (bodyScrollLines < maxScroll) {
+                context.drawText(textRenderer, Text.literal("\u25BC"), barX - 2, bodyY + bodyH - 8, 0xFF5D6674, false);
+            }
         }
 
         // Bottom page counter

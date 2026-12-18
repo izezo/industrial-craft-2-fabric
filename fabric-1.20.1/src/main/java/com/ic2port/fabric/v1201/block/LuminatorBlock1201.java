@@ -3,6 +3,8 @@ package com.ic2port.fabric.v1201.block;
 import net.minecraft.block.*;
 import net.minecraft.block.entity.*;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -18,11 +20,16 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 
 /** Powered light block supporting LV 0.25 EU/t draw, click toggle, redstone off, and 6-way flat placement. */
-public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
+public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Waterloggable {
     public static final BooleanProperty LIT = Properties.LIT;
     public static final BooleanProperty POWERED = Properties.POWERED;
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final DirectionProperty FACING = Properties.FACING;
     private static final VoxelShape SHAPE_UP = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0);
     private static final VoxelShape SHAPE_DOWN = Block.createCuboidShape(0.0, 14.0, 0.0, 16.0, 16.0, 16.0);
@@ -33,7 +40,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
 
     public LuminatorBlock1201(boolean flat, Settings settings) {
         super(settings.luminance(state -> state.get(LIT) ? 15 : 0));
-        BlockState def = getStateManager().getDefaultState().with(LIT, true).with(POWERED, false);
+        BlockState def = getStateManager().getDefaultState().with(LIT, true).with(POWERED, false).with(WATERLOGGED, false);
         if (isFlat()) def = def.with(FACING, Direction.UP);
         setDefaultState(def);
     }
@@ -46,7 +53,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(LIT, POWERED);
+        builder.add(LIT, POWERED, WATERLOGGED);
         if (isFlat()) builder.add(FACING);
     }
 
@@ -56,15 +63,30 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             World world, BlockState state, BlockEntityType<T> type) {
-        return world.isClient || type != com.ic2port.fabric.v1201.ModBlocks1201.LUMINATOR_ENTITY ? null
+        return world.isClient || type != ModBlocks1201.LUMINATOR_ENTITY ? null
                 : (w, p, s, be) -> LuminatorBlockEntity1201.tick(w, p, s, (LuminatorBlockEntity1201) be);
     }
 
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
         boolean powered = ctx.getWorld().isReceivingRedstonePower(ctx.getBlockPos());
-        BlockState st = getDefaultState().with(LIT, false).with(POWERED, powered);
+        boolean water = ctx.getWorld().getFluidState(ctx.getBlockPos()).getFluid() == Fluids.WATER;
+        BlockState st = getDefaultState().with(LIT, false).with(POWERED, powered).with(WATERLOGGED, water);
         return isFlat() ? st.with(FACING, ctx.getSide()) : st;
+    }
+
+    @Override
+    public FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
+
+    @Override
+    public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
+            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (state.get(WATERLOGGED)) {
+            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+        }
+        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
     }
 
     @Override
@@ -82,7 +104,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (player.isSneaking()) return ActionResult.PASS;
@@ -100,7 +122,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
     @Override
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock())) {
-            com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+            EnergyNetworkHooks1201.invalidate(world, pos);
         }
         super.onStateReplaced(state, world, pos, newState, moved);
     }
@@ -108,7 +130,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
     @Override
     public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
         if (!world.isClient && !oldState.isOf(this)) {
-            com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+            EnergyNetworkHooks1201.invalidate(world, pos);
             boolean nowPowered = world.isReceivingRedstonePower(pos);
             if (state.get(POWERED) != nowPowered) {
                 world.setBlockState(pos, state.with(POWERED, nowPowered).with(LIT, false), Block.NOTIFY_LISTENERS);
@@ -120,7 +142,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 {
     @Override
     public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         if (!world.isClient) {
-            com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+            EnergyNetworkHooks1201.invalidate(world, pos);
             boolean nowPowered = world.isReceivingRedstonePower(pos);
             if (nowPowered != state.get(POWERED)) {
                 world.setBlockState(pos, state.with(POWERED, nowPowered).with(LIT, false), Block.NOTIFY_LISTENERS);

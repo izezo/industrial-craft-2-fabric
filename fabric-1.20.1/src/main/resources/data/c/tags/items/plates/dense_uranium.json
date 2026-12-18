@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:dense_plate_uranium"
+    "#c:dense_uranium_plates"
   ]
 }

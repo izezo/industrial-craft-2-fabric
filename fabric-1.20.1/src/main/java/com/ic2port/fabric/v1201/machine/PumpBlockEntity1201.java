@@ -30,6 +30,15 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.item.UpgradeItem1201;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
+import net.minecraft.block.FluidBlock;
+import net.minecraft.block.FluidDrainable;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 
 /**
  * Fluid Pump block entity: extracts liquid source blocks below or along mining pipe columns
@@ -74,7 +83,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         if (!entity.slots[DISCHARGE_SLOT].isEmpty()) {
             long free = Math.max(0L, entity.energyNode.capacity() - entity.energyNode.stored());
             if (free > 0L) {
-                long pull = com.ic2port.fabric.v1201.item.ChargeableItem1201.discharge(
+                long pull = ChargeableItem1201.discharge(
                         entity.slots[DISCHARGE_SLOT], entity.energyNode.packetLimit(), free, entity.energyNode.capacity());
                 if (pull > 0L) {
                     entity.energyNode.restore(entity.energyNode.stored() + pull);
@@ -98,8 +107,8 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                     if (entity.tank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
                         BlockState srcState = world.getBlockState(sourcePos);
-                        if (srcState.getBlock() instanceof net.minecraft.block.FluidDrainable drainable
-                                && !(srcState.getBlock() instanceof net.minecraft.block.FluidBlock)) {
+                        if (srcState.getBlock() instanceof FluidDrainable drainable
+                                && !(srcState.getBlock() instanceof FluidBlock)) {
                             drainable.tryDrainFluid(world, sourcePos, srcState);
                         } else {
                             world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
@@ -156,8 +165,8 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         }
         if (seed == null) return null;
         Fluid targetFluid = world.getFluidState(seed).getFluid();
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        java.util.HashSet<Long> visited = new java.util.HashSet<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        HashSet<Long> visited = new HashSet<>();
         queue.add(seed);
         visited.add(seed.asLong());
         BlockPos best = null;
@@ -194,11 +203,11 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         if (in.isEmpty() || tank.isResourceBlank() || tank.getAmount() < FluidConstants.BUCKET) return;
         FluidVariant variant = tank.getResource();
         ItemStack filled;
-        if (in.isOf(net.minecraft.item.Items.BUCKET)) {
-            net.minecraft.item.Item bucketItem = Registries.FLUID.getId(variant.getFluid()).toString().equals("ic2port:milk")
-                    ? net.minecraft.item.Items.MILK_BUCKET
+        if (in.isOf(Items.BUCKET)) {
+            Item bucketItem = Registries.FLUID.getId(variant.getFluid()).toString().equals("ic2port:milk")
+                    ? Items.MILK_BUCKET
                     : variant.getFluid().getBucketItem();
-            if (bucketItem == net.minecraft.item.Items.AIR) return;
+            if (bucketItem == Items.AIR) return;
             filled = new ItemStack(bucketItem);
         } else {
             boolean isEmptyCell = in.isOf(ModItems1201.byId("empty_cell"));
@@ -242,11 +251,11 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += s.getCount();
             if (spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR) {
                 eject += s.getCount();
-                fEjectDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(s, fEjectDir);
+                fEjectDir = UpgradeItem1201.configuredDirection(s, fEjectDir);
             }
             if (spec.type() == UpgradeCatalog.Type.ADVANCED_FLUID_EJECTOR) {
                 advEject += s.getCount();
-                fEjectDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(s, fEjectDir);
+                fEjectDir = UpgradeItem1201.configuredDirection(s, fEjectDir);
             }
         }
         this.overclockLevel = Math.min(4, oc);
@@ -266,7 +275,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                 if (!world.isChunkLoaded(targetPos)) continue;
                 var target = FluidStorage.SIDED.find(world, targetPos, dir.getOpposite());
                 if (target == null) continue;
-                net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(
+                StorageUtil.move(
                         tank, target, fv -> fv.equals(variant), tank.getAmount(), null);
             }
         }
@@ -326,11 +335,11 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         if (stack.isEmpty()) return false;
         if (slot == CELL_INPUT_SLOT) {
             return stack.isOf(ModItems1201.byId("empty_cell"))
-                    || stack.isOf(net.minecraft.item.Items.BUCKET)
+                    || stack.isOf(Items.BUCKET)
                     || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank());
         }
         if (slot == DISCHARGE_SLOT) {
-            return com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.isDischargeable(stack);
         }
         if (slot >= UPGRADE_START && slot < DISCHARGE_SLOT) {
             return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;

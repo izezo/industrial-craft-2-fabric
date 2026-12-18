@@ -8,6 +8,16 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import com.ic2port.core.reactor.ComponentState;
+import com.ic2port.core.reactor.ReactorComponents;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.ArrayPropertyDelegate;
+import net.minecraft.util.Identifier;
 
 /** Reactor screen: 6x3..6x9 component grid plus the player inventory. */
 public final class ReactorScreenHandler1201 extends ScreenHandler {
@@ -15,7 +25,7 @@ public final class ReactorScreenHandler1201 extends ScreenHandler {
     private final PropertyDelegate properties;
 
     public ReactorScreenHandler1201(int syncId, PlayerInventory inventory) {
-        this(syncId, inventory, null, new net.minecraft.screen.ArrayPropertyDelegate(14));
+        this(syncId, inventory, null, new ArrayPropertyDelegate(14));
     }
 
     public ReactorScreenHandler1201(int syncId, PlayerInventory inventory,
@@ -98,7 +108,7 @@ public final class ReactorScreenHandler1201 extends ScreenHandler {
         private final int gridSlot;
 
         ReactorSlot(ReactorBlockEntity1201 reactor, int gridSlot, int x, int y) {
-            super(new net.minecraft.inventory.SimpleInventory(1), 0, x, y);
+            super(new SimpleInventory(1), 0, x, y);
             this.reactor = reactor;
             this.gridSlot = gridSlot;
         }
@@ -112,14 +122,14 @@ public final class ReactorScreenHandler1201 extends ScreenHandler {
             if (reactor == null) return super.getStack();
             String id = reactor.layout().get(gridSlot);
             if (id == null) return ItemStack.EMPTY;
-            net.minecraft.item.Item item = net.minecraft.registry.Registries.ITEM.get(
-                    new net.minecraft.util.Identifier(
-                            com.ic2port.fabric.v1201.Ic2PortFabric1201.MOD_ID, id));
-            if (item == net.minecraft.item.Items.AIR) return ItemStack.EMPTY;
+            Item item = Registries.ITEM.get(
+                    new Identifier(
+                            Ic2PortFabric1201.MOD_ID, id));
+            if (item == Items.AIR) return ItemStack.EMPTY;
             ItemStack stack = new ItemStack(item);
-            com.ic2port.core.reactor.ComponentState cs = reactor.layout().getState(gridSlot);
+            ComponentState cs = reactor.layout().getState(gridSlot);
             if (cs != null && (cs.damage() > 0 || cs.storedHeat() > 0)) {
-                net.minecraft.nbt.NbtCompound nbt = stack.getOrCreateNbt();
+                NbtCompound nbt = stack.getOrCreateNbt();
                 if (cs.damage() > 0) nbt.putInt("reactorDamage", cs.damage());
                 if (cs.storedHeat() > 0) nbt.putLong("reactorHeat", cs.storedHeat());
             }
@@ -134,10 +144,12 @@ public final class ReactorScreenHandler1201 extends ScreenHandler {
             if (stack.isEmpty()) {
                 reactor.layout().clear(gridSlot);
             } else {
-                String id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
-                if (com.ic2port.core.reactor.ReactorComponents.find(id) != null) {
+                var itemId = Registries.ITEM.getId(stack.getItem());
+                String id = itemId.getPath();
+                if (Ic2PortFabric1201.MOD_ID.equals(itemId.getNamespace())
+                        && ReactorComponents.find(id) != null) {
                     reactor.layout().set(gridSlot, id);
-                    net.minecraft.nbt.NbtCompound nbt = stack.getNbt();
+                    NbtCompound nbt = stack.getNbt();
                     if (nbt != null) reactor.layout().restoreComponentState(gridSlot,
                             Math.max(0, Math.min(1_000_000, nbt.getInt("reactorDamage"))),
                             Math.max(0, Math.min(1_000_000, nbt.getLong("reactorHeat"))));
@@ -155,14 +167,15 @@ public final class ReactorScreenHandler1201 extends ScreenHandler {
 
         @Override public boolean canInsert(ItemStack stack) {
             if (!isEnabled()) return false;
+            var itemId = Registries.ITEM.getId(stack.getItem());
+            if (!Ic2PortFabric1201.MOD_ID.equals(itemId.getNamespace())) return false;
+            String id = itemId.getPath();
             if (reactor == null) {
-                String id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
-                return com.ic2port.core.reactor.ReactorComponents.find(id) != null;
+                return ReactorComponents.find(id) != null;
             }
             int col = gridSlot % 9;
             if (col >= reactor.layout().activeColumns()) return false;
-            String id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
-            return com.ic2port.core.reactor.ReactorComponents.find(id) != null;
+            return ReactorComponents.find(id) != null;
         }
 
         @Override public int getMaxItemCount() { return 1; }

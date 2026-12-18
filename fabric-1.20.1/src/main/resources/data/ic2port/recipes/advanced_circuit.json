@@ -13,7 +13,7 @@
       "item": "ic2port:copper_cable"
     },
     "L": {
-      "item": "ic2port:lapis_dust"
+      "tag": "c:dusts/lapis"
     },
     "A": {
       "item": "ic2port:advanced_alloy"

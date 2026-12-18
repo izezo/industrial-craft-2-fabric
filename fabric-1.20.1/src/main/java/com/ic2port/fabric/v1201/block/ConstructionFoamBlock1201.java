@@ -13,6 +13,9 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
+import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 
 /** Temporary spray foam that hardens into construction foam wall or reinforced stone after 30s or sand. */
 public final class ConstructionFoamBlock1201 extends Block {
@@ -50,14 +53,14 @@ public final class ConstructionFoamBlock1201 extends Block {
     }
 
     private static boolean isReinforcedFoamOrIronScaffold(BlockState state, World world, BlockPos pos) {
-        return "reinforced_construction_foam".equals(net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath());
+        return "reinforced_construction_foam".equals(Registries.BLOCK.getId(state.getBlock()).getPath());
     }
 
     public static void harden(World world, BlockPos pos, boolean reinforced) {
-        Block target = net.minecraft.registry.Registries.BLOCK.get(
-                new net.minecraft.util.Identifier(reinforced
+        Block target = Registries.BLOCK.get(
+                new Identifier(reinforced
                         ? "ic2port:reinforced_stone" : "ic2port:construction_foam_wall"));
-        if (target != net.minecraft.block.Blocks.AIR) {
+        if (target != Blocks.AIR) {
             world.setBlockState(pos, target.getDefaultState());
         }
     }

@@ -57,9 +57,9 @@ public final class LatheScreen1201 extends HandledScreen<LatheScreenHandler1201>
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawText(textRenderer, title, 8, 6, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         String tgt = handler.targetRecipe() == 0 ? "5-4-3-4-5" : "4-3-2-3-4";
-        context.drawText(textRenderer, Text.literal(handler.kineticBuffer() + "kU | " + tgt), 44, 15, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.literal(handler.kineticBuffer() + " kU | " + tgt), 44, 15, 118, 0x404040);
         context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
     }
 

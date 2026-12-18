@@ -79,8 +79,11 @@ public final class LatheScreenHandler1201 extends ScreenHandler implements Ic2Pa
         ItemStack copy = stack.copy();
         if (index < 3) {
             if (!insertItem(stack, 3, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (!insertItem(stack, 0, 2, false)) {
-            return ItemStack.EMPTY;
+        } else {
+            boolean moved = false;
+            if (slots.get(0).canInsert(stack) && insertItem(stack, 0, 1, false)) moved = true;
+            else if (slots.get(1).canInsert(stack) && insertItem(stack, 1, 2, false)) moved = true;
+            if (!moved) return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setStack(ItemStack.EMPTY);
         else slot.markDirty();

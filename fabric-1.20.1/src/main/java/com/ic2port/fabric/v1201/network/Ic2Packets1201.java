@@ -13,6 +13,10 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
+import net.minecraft.entity.EquipmentSlot;
+import java.util.UUID;
 
 /** Common C2S/S2C packet identifiers and server-side receivers. */
 public final class Ic2Packets1201 {
@@ -37,9 +41,9 @@ public final class Ic2Packets1201 {
 
     public static void registerServerReceivers() {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            java.util.UUID uuid = handler.getPlayer().getUuid();
+            UUID uuid = handler.getPlayer().getUuid();
             PlayerKeyState1201.clear(uuid);
-            com.ic2port.fabric.v1201.item.ElectricArmorItem1201.clearPlayerState(uuid);
+            ElectricArmorItem1201.clearPlayerState(uuid);
         });
 
         ServerPlayNetworking.registerGlobalReceiver(C2S_MACHINE_ACTION, (server, player, handler, buf, responseSender) -> {
@@ -69,21 +73,21 @@ public final class Ic2Packets1201 {
                 boolean sneaking = player.isSneaking();
                 // Alt+M targets armor directly (Boost targets boots first; Sneak targets head; default chest)
                 if (altDown) {
-                    net.minecraft.entity.EquipmentSlot[] order = boostDown
-                            ? new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST}
+                    EquipmentSlot[] order = boostDown
+                            ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
                             : sneaking
-                            ? new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.CHEST}
-                            : new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.FEET};
+                            ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.FEET, EquipmentSlot.CHEST}
+                            : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.FEET};
                     for (var slot : order) {
                         ItemStack armorStack = player.getEquippedStack(slot);
-                        if (armorStack.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricArmorItem1201 ea
+                        if (armorStack.getItem() instanceof ElectricArmorItem1201 ea
                                 && ea.hasToggleableMode(armorStack)) {
                             ea.toggleItemMode(player, armorStack);
                             return;
                         }
-                        if (slot == net.minecraft.entity.EquipmentSlot.CHEST
-                                && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.isJetpackAttached(armorStack)) {
-                            com.ic2port.fabric.v1201.item.ElectricArmorItem1201.toggleHoverModeMessage(player, armorStack);
+                        if (slot == EquipmentSlot.CHEST
+                                && ElectricArmorItem1201.isJetpackAttached(armorStack)) {
+                            ElectricArmorItem1201.toggleHoverModeMessage(player, armorStack);
                             return;
                         }
                     }
@@ -92,33 +96,33 @@ public final class Ic2Packets1201 {
                 Hand secondary = offhand ? Hand.MAIN_HAND : Hand.OFF_HAND;
                 ItemStack stack = player.getStackInHand(primary);
                 if (stack.getItem() instanceof ModeSwitchableItem switchable
-                        && (!(stack.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricArmorItem1201 ea) || ea.hasToggleableMode(stack))
-                        && (!(stack.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricToolItem1201 et) || et.hasToggleableMode())) {
+                        && (!(stack.getItem() instanceof ElectricArmorItem1201 ea) || ea.hasToggleableMode(stack))
+                        && (!(stack.getItem() instanceof ElectricToolItem1201 et) || et.hasToggleableMode())) {
                     switchable.toggleItemMode(player, stack);
                     return;
                 }
                 ItemStack other = player.getStackInHand(secondary);
                 if (other.getItem() instanceof ModeSwitchableItem switchable
-                        && (!(other.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricArmorItem1201 ea) || ea.hasToggleableMode(other))
-                        && (!(other.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricToolItem1201 et) || et.hasToggleableMode())) {
+                        && (!(other.getItem() instanceof ElectricArmorItem1201 ea) || ea.hasToggleableMode(other))
+                        && (!(other.getItem() instanceof ElectricToolItem1201 et) || et.hasToggleableMode())) {
                     switchable.toggleItemMode(player, other);
                     return;
                 }
-                net.minecraft.entity.EquipmentSlot[] fallback = boostDown
-                        ? new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.CHEST}
+                EquipmentSlot[] fallback = boostDown
+                        ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
                         : sneaking
-                        ? new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.CHEST}
-                        : new net.minecraft.entity.EquipmentSlot[]{net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.HEAD, net.minecraft.entity.EquipmentSlot.FEET};
+                        ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.FEET, EquipmentSlot.CHEST}
+                        : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.FEET};
                 for (var slot : fallback) {
                     ItemStack armorStack = player.getEquippedStack(slot);
-                    if (armorStack.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricArmorItem1201 ea
+                    if (armorStack.getItem() instanceof ElectricArmorItem1201 ea
                             && ea.hasToggleableMode(armorStack)) {
                         ea.toggleItemMode(player, armorStack);
                         return;
                     }
-                    if (slot == net.minecraft.entity.EquipmentSlot.CHEST
-                            && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.isJetpackAttached(armorStack)) {
-                        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.toggleHoverModeMessage(player, armorStack);
+                    if (slot == EquipmentSlot.CHEST
+                            && ElectricArmorItem1201.isJetpackAttached(armorStack)) {
+                        ElectricArmorItem1201.toggleHoverModeMessage(player, armorStack);
                         return;
                     }
                 }

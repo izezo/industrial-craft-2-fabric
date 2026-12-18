@@ -15,6 +15,8 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
 
 /** Turning Table block backing {@code ic2port:lathe}. Keeps empty blockstate variant for resource parity. */
 public final class TurningTableBlock1201 extends ModelBlockWithEntity1201 {
@@ -36,12 +38,12 @@ public final class TurningTableBlock1201 extends ModelBlockWithEntity1201 {
     public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(held)) {
+        if (UtilityToolItem1201.isBlockBypassTool(held)) {
             return ActionResult.PASS;
         }
-        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             if (world.isClient) return ActionResult.SUCCESS;
-            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
             player.openHandledScreen(factory);

@@ -9,10 +9,23 @@ import net.minecraft.screen.ArrayPropertyDelegate;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import com.ic2port.core.machine.UpgradeCatalog;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.registry.Registries;
+import net.minecraft.screen.ScreenHandlerType;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
+import java.util.function.BooleanSupplier;
 
 /** Shared machine screen: input, output and four upgrade slots. */
 public class OreProcessorScreenHandler1201 extends ScreenHandler
-        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ScreenActionTarget {
+        implements Ic2Packets1201.ScreenActionTarget {
     public static final int MACHINE_SLOTS = 10;
     private final Inventory inventory;
     private final PropertyDelegate properties;
@@ -20,7 +33,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     private final int outputCount;
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory) {
-        this(syncId, playerInventory, new net.minecraft.inventory.SimpleInventory(MACHINE_SLOTS),
+        this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS),
                 new ArrayPropertyDelegate(17));
     }
 
@@ -29,7 +42,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         this(ModBlocks1201.ORE_PROCESSOR_SCREEN, syncId, playerInventory, inventory, properties, 1);
     }
 
-    protected OreProcessorScreenHandler1201(net.minecraft.screen.ScreenHandlerType<?> type,
+    protected OreProcessorScreenHandler1201(ScreenHandlerType<?> type,
             int syncId, PlayerInventory playerInventory, Inventory inventory,
             PropertyDelegate properties, int outputCount) {
         super(type, syncId);
@@ -51,18 +64,18 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
             addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, 152, 8 + i * 18));
         }
         int dischargeIdx = outputCount == 1
-                ? com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.DISCHARGE_SLOT
-                : com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201.DISCHARGE_SLOT;
+                ? ProcessingMachineBlockEntity1201.DISCHARGE_SLOT
+                : MultiOutputMachineBlockEntity1201.DISCHARGE_SLOT;
         addSlot(new DischargeSlot(inventory, dischargeIdx, 56, 53));
         if (outputCount == 1) {
             addSlot(new ConditionalInputSlot(inventory,
-                    com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
+                    ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
                     35, 17, () -> (auxSlotFlags() & 1) != 0));
             addSlot(new ConditionalInputSlot(inventory,
-                    com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.TOOL_SLOT,
+                    ProcessingMachineBlockEntity1201.TOOL_SLOT,
                     35, 53, () -> (auxSlotFlags() & 4) != 0));
             addSlot(new ConditionalOutputSlot(inventory,
-                    com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.AUX_OUTPUT_SLOT,
+                    ProcessingMachineBlockEntity1201.AUX_OUTPUT_SLOT,
                     116, 53, () -> (auxSlotFlags() & 2) != 0));
         }
         addProperties(properties);
@@ -104,8 +117,8 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     public int byproductFluidRawId() { return properties.size() > 16 ? properties.get(16) : 0; }
 
     @Override
-    public void handleScreenAction(net.minecraft.server.network.ServerPlayerEntity player, int actionId, int arg) {
-        if (inventory instanceof com.ic2port.fabric.v1201.network.Ic2Packets1201.MachineActionHandler handler
+    public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {
+        if (inventory instanceof Ic2Packets1201.MachineActionHandler handler
                 && canUse(player)) {
             handler.handleMachineAction(player, actionId, arg);
         }
@@ -121,10 +134,10 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         int dischargeSlotIdx = 1 + outputCount + 4;
         if (slotIndex < machineSlots) {
             if (!insertItem(stack, machineSlots, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (com.ic2port.fabric.v1201.item.ChargeableItem1201.capacityOf(stack) > 0
+        } else if (ChargeableItem1201.capacityOf(stack) > 0
                 && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
             // Shifted rechargeable item into machine discharge slot
-        } else if (com.ic2port.fabric.v1201.item.ChargeableItem1201.consumableEnergyOf(stack) > 0
+        } else if (ChargeableItem1201.consumableEnergyOf(stack) > 0
                 && !inventory.isValid(0, stack)
                 && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
             // Shifted redstone/consumable battery into machine discharge slot
@@ -137,7 +150,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         } else if (!insertRespectingSlotLimit(stack, 0, 1)) {
             if (!(outputCount == 1 && slots.get(7).isEnabled() && slots.get(7).canInsert(stack)
                     && insertRespectingSlotLimit(stack, 7, 8))) {
-                if (com.ic2port.fabric.v1201.item.ChargeableItem1201.consumableEnergyOf(stack) <= 0
+                if (ChargeableItem1201.consumableEnergyOf(stack) <= 0
                         || !insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
                     return ItemStack.EMPTY;
                 }
@@ -149,9 +162,9 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
 
     private static boolean isUpgradeItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        net.minecraft.util.Identifier id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem());
-        return com.ic2port.fabric.v1201.Ic2PortFabric1201.MOD_ID.equals(id.getNamespace())
-                && com.ic2port.core.machine.UpgradeCatalog.find(id.getPath()) != null;
+        Identifier id = Registries.ITEM.getId(stack.getItem());
+        return Ic2PortFabric1201.MOD_ID.equals(id.getNamespace())
+                && UpgradeCatalog.find(id.getPath()) != null;
     }
 
     private boolean insertRespectingSlotLimit(ItemStack stack, int startIndex, int endIndex) {
@@ -192,7 +205,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     private static final class DischargeSlot extends Slot {
         DischargeSlot(Inventory inventory, int index, int x, int y) { super(inventory, index, x, y); }
         @Override public boolean canInsert(ItemStack stack) {
-            return com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.isDischargeable(stack);
         }
     }
 
@@ -215,25 +228,25 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     }
 
     private static final class ConditionalInputSlot extends Slot {
-        private final java.util.function.BooleanSupplier enabled;
-        ConditionalInputSlot(Inventory inventory, int index, int x, int y, java.util.function.BooleanSupplier enabled) {
+        private final BooleanSupplier enabled;
+        ConditionalInputSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
             super(inventory, index, x, y);
             this.enabled = enabled;
         }
         @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) { return isEnabled() && inventory.isValid(getIndex(), stack); }
         @Override public int getMaxItemCount(ItemStack stack) {
-            if (getIndex() == com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.TOOL_SLOT) {
-                if (stack.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("heat_conductor"))) return 10;
-                if (stack.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("heat_vent"))) return 4;
+            if (getIndex() == ProcessingMachineBlockEntity1201.TOOL_SLOT) {
+                if (stack.isOf(ModItems1201.byId("heat_conductor"))) return 10;
+                if (stack.isOf(ModItems1201.byId("heat_vent"))) return 4;
             }
             return super.getMaxItemCount(stack);
         }
     }
 
     private static final class ConditionalOutputSlot extends Slot {
-        private final java.util.function.BooleanSupplier enabled;
-        ConditionalOutputSlot(Inventory inventory, int index, int x, int y, java.util.function.BooleanSupplier enabled) {
+        private final BooleanSupplier enabled;
+        ConditionalOutputSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
             super(inventory, index, x, y);
             this.enabled = enabled;
         }

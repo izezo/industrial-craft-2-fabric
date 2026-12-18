@@ -26,6 +26,16 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.MathHelper;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /** Magnetizer block: lifts players wearing metal boots vertically along adjacent iron fence/bar poles. */
 public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
@@ -45,22 +55,22 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
         EnergyNetworkHooks1201.invalidate(world, pos);
     }
 
-    @Override public net.minecraft.util.ActionResult onUse(BlockState state, World world, BlockPos pos,
-            PlayerEntity player, net.minecraft.util.Hand hand, net.minecraft.util.hit.BlockHitResult hit) {
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(held)) {
-            return net.minecraft.util.ActionResult.PASS;
+        if (UtilityToolItem1201.isBlockBypassTool(held)) {
+            return ActionResult.PASS;
         }
-        if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
-        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
-            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (world.getBlockEntity(pos) instanceof MagnetizerBlockEntity1201 mag) {
-            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.magnetizer_status",
+            player.sendMessage(Text.translatable("message.ic2port.magnetizer_status",
                     mag.energy.buffer().stored(), mag.energy.buffer().capacity()), true);
-            return net.minecraft.util.ActionResult.CONSUME;
+            return ActionResult.CONSUME;
         }
-        return net.minecraft.util.ActionResult.PASS;
+        return ActionResult.PASS;
     }
 
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
@@ -79,16 +89,20 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
             if (world.isClient) return;
             WorldEnergyNetworks1201.get(world).networkFor(pos);
             if (mag.energy.buffer().stored() < 10) return;
-            java.util.Set<java.util.UUID> lifted = new java.util.HashSet<>();
+            Set<UUID> lifted = new HashSet<>();
             for (Direction d : Direction.Type.HORIZONTAL) {
                 BlockPos fencePos = pos.offset(d);
-                if (!isIronPole(world.getBlockState(fencePos))) continue;
+                if (!world.isChunkLoaded(fencePos) || !isIronPole(world.getBlockState(fencePos))) continue;
                 int minY = fencePos.getY();
                 int maxY = fencePos.getY();
-                for (int step = 1; step <= 20 && isIronPole(world.getBlockState(fencePos.up(step))); step++) {
+                for (int step = 1; step <= 20; step++) {
+                    BlockPos upPos = fencePos.up(step);
+                    if (!world.isChunkLoaded(upPos) || !isIronPole(world.getBlockState(upPos))) break;
                     maxY = fencePos.getY() + step;
                 }
-                for (int step = 1; step <= 20 && isIronPole(world.getBlockState(fencePos.down(step))); step++) {
+                for (int step = 1; step <= 20; step++) {
+                    BlockPos downPos = fencePos.down(step);
+                    if (!world.isChunkLoaded(downPos) || !isIronPole(world.getBlockState(downPos))) break;
                     minY = fencePos.getY() - step;
                 }
                 Box poleBox = new Box(fencePos.getX() - 0.5, minY, fencePos.getZ() - 0.5,
@@ -98,8 +112,8 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
                     if (!lifted.add(player.getUuid())) continue;
                     if (mag.energy.buffer().extract(10) < 10) return;
                     double dy = player.isSneaking() ? -0.35 : 0.35;
-                    double vx = net.minecraft.util.math.MathHelper.clamp(player.getX() - player.prevX, -0.35, 0.35);
-                    double vz = net.minecraft.util.math.MathHelper.clamp(player.getZ() - player.prevZ, -0.35, 0.35);
+                    double vx = MathHelper.clamp(player.getX() - player.prevX, -0.35, 0.35);
+                    double vz = MathHelper.clamp(player.getZ() - player.prevZ, -0.35, 0.35);
                     player.setVelocity(vx, dy, vz);
                     player.velocityModified = true;
                     player.fallDistance = 0;

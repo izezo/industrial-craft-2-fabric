@@ -23,7 +23,8 @@
           {
             "items": [
               "ic2port:uu_matter",
-              "ic2port:uu_matter_cell"
+              "ic2port:uu_matter_cell",
+              "ic2port:uu_matter_bucket"
             ]
           }
         ]

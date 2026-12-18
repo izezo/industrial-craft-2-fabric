@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:lapis_dust"
+    "#c:lapis_dusts"
   ]
 }

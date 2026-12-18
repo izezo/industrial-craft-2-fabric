@@ -25,6 +25,10 @@ public final class PlayerKeyState1201 {
         if (playerId != null) KEY_MASKS.remove(playerId);
     }
 
+    public static void clearAll() {
+        KEY_MASKS.clear();
+    }
+
     public static int mask(ServerPlayerEntity player) {
         return player == null ? 0 : KEY_MASKS.getOrDefault(player.getUuid(), 0);
     }

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:mining_drill",
+    "ic2port:diamond_drill",
+    "ic2port:iridium_drill",
+    "ic2port:bronze_pickaxe"
+  ]
+}

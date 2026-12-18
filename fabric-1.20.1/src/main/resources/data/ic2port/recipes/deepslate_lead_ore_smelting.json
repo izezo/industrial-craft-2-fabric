@@ -1,6 +1,8 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": { "item": "ic2port:deepslate_lead_ore" },
+  "ingredient": {
+    "tag": "c:ores/lead"
+  },
   "result": "ic2port:lead_ingot",
   "experience": 0.7,
   "cookingtime": 200

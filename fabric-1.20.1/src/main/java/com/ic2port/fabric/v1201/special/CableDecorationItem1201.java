@@ -12,6 +12,11 @@ import net.minecraft.util.*;
 import net.minecraft.world.World;
 
 import java.util.List;
+import com.ic2port.core.energy.CableSpec;
+import com.ic2port.core.energy.CableTypes;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.energy.CableBlock1201;
+import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
 
 public final class CableDecorationItem1201 extends Item {
     public static final long OBSCURATOR_CAPACITY = 100_000L;
@@ -55,6 +60,7 @@ public final class CableDecorationItem1201 extends Item {
         if (obscurator) {
             tooltip.add(Text.translatable("tooltip.ic2port.charge",
                     ChargeableItem1201.charge(stack), OBSCURATOR_CAPACITY));
+            tooltip.add(Text.translatable("tooltip.ic2port.tier", "LV"));
         }
     }
 
@@ -64,15 +70,15 @@ public final class CableDecorationItem1201 extends Item {
         BlockState targetState = world.getBlockState(pos);
         String targetPath = Registries.BLOCK.getId(targetState.getBlock()).getPath();
         boolean isCable = world.getBlockEntity(pos) instanceof CableAppearance1201;
-        com.ic2port.core.energy.CableSpec cableSpec = isCable
-                ? com.ic2port.fabric.v1201.ModBlocks1201.cableSpec(targetState) : null;
+        CableSpec cableSpec = isCable
+                ? ModBlocks1201.cableSpec(targetState) : null;
         boolean canPaintCable = cableSpec != null
-                && cableSpec != com.ic2port.core.energy.CableTypes.DETECTOR
-                && cableSpec != com.ic2port.core.energy.CableTypes.SPLITTER
+                && cableSpec != CableTypes.DETECTOR
+                && cableSpec != CableTypes.SPLITTER
                 && (cableSpec.insulated()
-                || cableSpec == com.ic2port.core.energy.CableTypes.INSULATED_GOLD
-                || cableSpec == com.ic2port.core.energy.CableTypes.INSULATED_HV
-                || cableSpec == com.ic2port.core.energy.CableTypes.DOUBLE_INSULATED_IRON);
+                || cableSpec == CableTypes.INSULATED_GOLD
+                || cableSpec == CableTypes.INSULATED_HV
+                || cableSpec == CableTypes.DOUBLE_INSULATED_IRON);
         boolean isCfWall = world.getBlockEntity(pos) instanceof CfWallBlockEntity1201 || targetPath.startsWith("construction_foam_wall");
         boolean canSample = obscurator && !isCable && !isCfWall && targetState.isOpaqueFullCube(world, pos) && !targetState.hasBlockEntity();
         if (world.isClient) {
@@ -115,8 +121,8 @@ public final class CableDecorationItem1201 extends Item {
             } else return ActionResult.FAIL;
             cable.update();
             if (!obscurator) {
-                com.ic2port.fabric.v1201.energy.CableBlock1201.refreshConnections(world, pos);
-                com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+                CableBlock1201.refreshConnections(world, pos);
+                EnergyNetworkHooks1201.invalidate(world, pos);
             }
             return ActionResult.CONSUME;
         }

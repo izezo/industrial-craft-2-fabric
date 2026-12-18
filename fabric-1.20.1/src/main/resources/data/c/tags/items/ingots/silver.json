@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:silver_ingot"
+    "#c:silver_ingots"
   ]
 }

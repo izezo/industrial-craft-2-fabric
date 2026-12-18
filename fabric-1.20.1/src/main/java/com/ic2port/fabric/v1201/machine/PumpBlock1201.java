@@ -28,6 +28,13 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import com.ic2port.fabric.v1201.screen.PumpScreenHandler1201;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.util.math.Direction;
 
 /** Fluid Pump block: extracts adjacent/below fluid sources into internal 8-bucket tank & fills cells. */
 public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
@@ -36,7 +43,7 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
 
     public PumpBlock1201(Settings settings) {
         super(settings);
-        setDefaultState(getStateManager().getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH).with(LIT, false));
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
     }
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
@@ -77,7 +84,7 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -106,7 +113,7 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
         }
         boolean isEmptyCell = !held.isEmpty() && held.isOf(ModItems1201.byId("empty_cell"));
         boolean isBlankUniversal = !held.isEmpty() && held.isOf(ModItems1201.byId("universal_fluid_cell"))
-                && com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(held).isBlank();
+                && FluidCellItem1201.fluid(held).isBlank();
         if (isEmptyCell || isBlankUniversal) {
             ItemStack cur = pump.getStack(PumpBlockEntity1201.CELL_INPUT_SLOT);
             int max = Math.min(pump.getMaxCountPerStack(), held.getMaxCount());
@@ -120,15 +127,15 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
                 }
             }
         }
-        var props = new net.minecraft.screen.PropertyDelegate() {
+        var props = new PropertyDelegate() {
             @Override public int get(int i) {
                 return switch (i) {
-                    case 0 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(pump.energyNode().storedEnergy());
+                    case 0 -> EnergyProperties1201.low16(pump.energyNode().storedEnergy());
                     case 1 -> (int) (pump.tank().getAmount() * 1000L / FluidConstants.BUCKET);
                     case 2 -> 8000;
-                    case 3 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(pump.energyNode().storedEnergy());
-                    case 4 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(pump.energyNode().capacity());
-                    case 5 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(pump.energyNode().capacity());
+                    case 3 -> EnergyProperties1201.high16(pump.energyNode().storedEnergy());
+                    case 4 -> EnergyProperties1201.low16(pump.energyNode().capacity());
+                    case 5 -> EnergyProperties1201.high16(pump.energyNode().capacity());
                     case 6 -> (pump.getCachedState().contains(LIT) && pump.getCachedState().get(LIT)) ? 1 : 0;
                     case 7 -> pump.tank().isResourceBlank() ? -1 : Registries.FLUID.getRawId(pump.tank().getResource().getFluid());
                     default -> 0;
@@ -137,8 +144,8 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
             @Override public void set(int i, int v) { }
             @Override public int size() { return 8; }
         };
-        player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.PumpScreenHandler1201(syncId, inv, pump, props),
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new PumpScreenHandler1201(syncId, inv, pump, props),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;
     }

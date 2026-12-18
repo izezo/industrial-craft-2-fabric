@@ -14,6 +14,8 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import com.ic2port.core.recipe.ReplicationRecipes;
+import net.minecraft.item.Items;
 
 /** Client GUI for Mass Fabricator, Scanner, and Replicator with UU-Matter sprite bar & tooltips. */
 public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler1201> {
@@ -103,6 +105,18 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
             String[] modeKeys = {"screen.ic2port.rep_mode_stop", "screen.ic2port.rep_mode_single", "screen.ic2port.rep_mode_repeat"};
             String key = modeKeys[Math.max(0, Math.min(2, handler.extraMetric()))];
             OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 8, 32, 60, 0x6a22aa);
+            var patStack = handler.slots.get(0).getStack();
+            if (!patStack.isEmpty() && patStack.getNbt() != null && patStack.getNbt().contains("scanned")) {
+                String scanned = patStack.getNbt().getString("scanned");
+                Identifier sid = Identifier.tryParse(scanned);
+                var sItem = sid == null ? Items.AIR : Registries.ITEM.get(sid);
+                if (sItem != Items.AIR && ReplicationRecipes.canReplicate(scanned)) {
+                    int uuCost = ReplicationRecipes.getCost(scanned);
+                    OriginalGui1201.drawFittedTitle(context, textRenderer,
+                            Text.literal(sItem.getName().getString() + " (" + uuCost + " mB)"),
+                            8, 72, 140, 0x206080);
+                }
+            }
         } else if (isScanner()) {
             int pct = Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawText(textRenderer, Text.literal(pct + "%"), 8, 20, 0x404040, false);
@@ -130,8 +144,10 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (!isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, 12, barH)) {
+            Identifier uuId = new Identifier("ic2port", "uu_matter");
+            Fluid uuFluid = Registries.FLUID.containsId(uuId) ? Registries.FLUID.get(uuId) : Fluids.WATER;
             context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.fluid_amount", handler.matter(), maxMb), mouseX, mouseY);
+                    GuiWidgets1201.fluidAmountTooltip(uuFluid, handler.matter(), maxMb), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

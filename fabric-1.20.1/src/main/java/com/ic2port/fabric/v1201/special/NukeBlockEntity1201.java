@@ -19,6 +19,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Arrays;
+import java.util.UUID;
 
 /** Block entity matching original nuke.xml & TileEntityNuke (1 inside fuel slot + 1 shared outside iTNT slot). */
 public final class NukeBlockEntity1201 extends BlockEntity implements Inventory, NamedScreenHandlerFactory {
@@ -30,7 +31,7 @@ public final class NukeBlockEntity1201 extends BlockEntity implements Inventory,
 
     private final ItemStack[] inventory = new ItemStack[SIZE];
     @org.jetbrains.annotations.Nullable
-    private java.util.UUID placerUuid;
+    private UUID placerUuid;
     private final PropertyDelegate properties = new PropertyDelegate() {
         @Override public int get(int index) {
             PayloadMetrics metrics = computePayload();
@@ -50,9 +51,9 @@ public final class NukeBlockEntity1201 extends BlockEntity implements Inventory,
     }
 
     @org.jetbrains.annotations.Nullable
-    public java.util.UUID placerUuid() { return placerUuid; }
+    public UUID placerUuid() { return placerUuid; }
 
-    public void setPlacerUuid(@org.jetbrains.annotations.Nullable java.util.UUID uuid) {
+    public void setPlacerUuid(@org.jetbrains.annotations.Nullable UUID uuid) {
         this.placerUuid = uuid;
         markDirty();
     }

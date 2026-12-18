@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:cryotheum",
+    "ic2port:cryotheum_flowing"
+  ]
+}

@@ -1,5 +1,7 @@
 package com.ic2port.fabric.v1201.world;
 
+import com.ic2port.core.config.PortConfig;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -36,6 +38,14 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
         StructureWorldAccess world = context.getWorld();
         BlockPos origin = context.getOrigin();
         Random random = context.getRandom();
+        PortConfig cfg = Ic2Config1201.get();
+        if (!cfg.enableWorldGeneration() || !cfg.generateRubberTrees()) {
+            return false;
+        }
+        double chanceFactor = cfg.rubberTreeChanceFactor();
+        if (chanceFactor < 1.0 && random.nextDouble() > chanceFactor) {
+            return false;
+        }
 
         BlockPos below = origin.down();
         if (origin.getY() <= world.getBottomY() + 1 || origin.getY() + 10 >= world.getTopY()) {

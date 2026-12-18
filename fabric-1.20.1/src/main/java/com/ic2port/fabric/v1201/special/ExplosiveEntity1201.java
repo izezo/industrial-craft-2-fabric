@@ -8,6 +8,26 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.item.ElectricWrenchItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.FluidBlock;
+import net.minecraft.entity.data.DataTracker;
+import net.minecraft.entity.data.TrackedData;
+import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import java.util.UUID;
 
 /** Registered primed explosive; fuse, strength, radiation range and defusal match IC2. */
 public final class ExplosiveEntity1201 extends TntEntity {
@@ -16,15 +36,15 @@ public final class ExplosiveEntity1201 extends TntEntity {
     public static final byte KIND_DYNAMITE = 2;
     public static final byte KIND_FLUID_DYNAMITE = 3;
 
-    private static final net.minecraft.entity.data.TrackedData<Boolean> TRACKED_STICKY =
-            net.minecraft.entity.data.DataTracker.registerData(ExplosiveEntity1201.class,
-                    net.minecraft.entity.data.TrackedDataHandlerRegistry.BOOLEAN);
-    private static final net.minecraft.entity.data.TrackedData<Boolean> TRACKED_STUCK =
-            net.minecraft.entity.data.DataTracker.registerData(ExplosiveEntity1201.class,
-                    net.minecraft.entity.data.TrackedDataHandlerRegistry.BOOLEAN);
-    private static final net.minecraft.entity.data.TrackedData<Byte> TRACKED_KIND =
-            net.minecraft.entity.data.DataTracker.registerData(ExplosiveEntity1201.class,
-                    net.minecraft.entity.data.TrackedDataHandlerRegistry.BYTE);
+    private static final TrackedData<Boolean> TRACKED_STICKY =
+            DataTracker.registerData(ExplosiveEntity1201.class,
+                    TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Boolean> TRACKED_STUCK =
+            DataTracker.registerData(ExplosiveEntity1201.class,
+                    TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Byte> TRACKED_KIND =
+            DataTracker.registerData(ExplosiveEntity1201.class,
+                    TrackedDataHandlerRegistry.BYTE);
 
     private float power = 4;
     private boolean sticky;
@@ -33,7 +53,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
     private byte blockKind = KIND_ITNT;
     private int radiationRange = 0;
     @org.jetbrains.annotations.Nullable
-    private java.util.UUID placerUuid;
+    private UUID placerUuid;
 
     public ExplosiveEntity1201(EntityType<? extends TntEntity> type, World world) { super(type, world); }
 
@@ -76,8 +96,8 @@ public final class ExplosiveEntity1201 extends TntEntity {
     public boolean isNuke() { return blockKind() == KIND_NUKE; }
     public int radiationRange() { return radiationRange; }
     @org.jetbrains.annotations.Nullable
-    public java.util.UUID placerUuid() { return placerUuid; }
-    public void setPlacerUuid(@org.jetbrains.annotations.Nullable java.util.UUID uuid) { this.placerUuid = uuid; }
+    public UUID placerUuid() { return placerUuid; }
+    public void setPlacerUuid(@org.jetbrains.annotations.Nullable UUID uuid) { this.placerUuid = uuid; }
 
     @Override public boolean hasNoGravity() {
         return (sticky() && stuck()) || super.hasNoGravity();
@@ -90,24 +110,24 @@ public final class ExplosiveEntity1201 extends TntEntity {
     @Override public ActionResult interact(PlayerEntity player, Hand hand) {
         if (!isNuke() || isRemoved()) return super.interact(player, hand);
         ItemStack held = player.getStackInHand(hand);
-        if (!(held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201)) {
+        if (!(held.getItem() instanceof WrenchItem1201)) {
             return super.interact(player, hand);
         }
-        if (held.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricWrenchItem1201
-                && !com.ic2port.fabric.v1201.item.ElectricWrenchItem1201.hasCharge(held, false)) {
+        if (held.getItem() instanceof ElectricWrenchItem1201
+                && !ElectricWrenchItem1201.hasCharge(held, false)) {
             return ActionResult.FAIL;
         }
         if (!getWorld().isClient) {
             if (!player.getAbilities().creativeMode) {
-                if (held.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricWrenchItem1201) {
-                    com.ic2port.fabric.v1201.item.ElectricWrenchItem1201.consumeUse(held, false);
+                if (held.getItem() instanceof ElectricWrenchItem1201) {
+                    ElectricWrenchItem1201.consumeUse(held, false);
                 } else {
                     held.damage(1, player, p -> p.sendToolBreakStatus(hand));
                 }
             }
             getWorld().playSound(null, getX(), getY(), getZ(),
-                    com.ic2port.fabric.v1201.ModSounds1201.WRENCH,
-                    net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 1.0f);
+                    ModSounds1201.WRENCH,
+                    SoundCategory.PLAYERS, 0.8f, 1.0f);
             discard();
         }
         return ActionResult.success(getWorld().isClient);
@@ -121,41 +141,41 @@ public final class ExplosiveEntity1201 extends TntEntity {
                 World world = getWorld();
                 if (isNuke() || power >= 16.0f) {
                     world.playSound(null, getX(), getY(), getZ(),
-                            com.ic2port.fabric.v1201.ModSounds1201.NUKE_EXPLOSION,
-                            net.minecraft.sound.SoundCategory.BLOCKS, 4.0f, 1.0f);
+                            ModSounds1201.NUKE_EXPLOSION,
+                            SoundCategory.BLOCKS, 4.0f, 1.0f);
                 }
-                if (radiationRange > 0 && com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableRadiation()) {
+                if (radiationRange > 0 && Ic2Config1201.get().enableRadiation()) {
                     double radRadius = Math.min(128.0, radiationRange);
-                    net.minecraft.util.math.Box radBox = getBoundingBox().expand(radRadius);
+                    Box radBox = getBoundingBox().expand(radRadius);
                     for (LivingEntity living : world.getEntitiesByClass(LivingEntity.class, radBox, e -> e.isAlive())) {
                         double distSq = living.squaredDistanceTo(this);
                         if (distSq > radRadius * radRadius) continue;
                         if (living instanceof PlayerEntity p && (p.isCreative() || p.isSpectator())) continue;
-                        if (com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasHazmatProtection(living)) {
+                        if (RadiationStatusEffect1201.hasHazmatProtection(living)) {
                             continue;
                         }
                         int durationTicks = Math.max(200,
                                 (int) (600.0 * (1.0 - Math.sqrt(distSq) / (radRadius + 1.0)) + 200.0));
                         int amp = distSq <= (radRadius * 0.5) * (radRadius * 0.5) ? 1 : 0;
-                        living.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                                com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION, durationTicks, amp));
+                        living.addStatusEffect(new StatusEffectInstance(
+                                RadiationStatusEffect1201.RADIATION, durationTicks, amp));
                     }
                 }
                 if (underwater && (isSubmergedInWater() || isTouchingWater())) {
                     int rad = Math.max(2, (int) Math.ceil(power + 1.0f));
-                    net.minecraft.util.math.BlockPos center = getBlockPos();
+                    BlockPos center = getBlockPos();
                     for (int dx = -rad; dx <= rad; dx++) {
                         for (int dy = -rad; dy <= rad; dy++) {
                             for (int dz = -rad; dz <= rad; dz++) {
                                 if (dx * dx + dy * dy + dz * dz > rad * rad) continue;
-                                net.minecraft.util.math.BlockPos p = center.add(dx, dy, dz);
+                                BlockPos p = center.add(dx, dy, dz);
                                 if (!world.isChunkLoaded(p) || !world.getWorldBorder().contains(p)) continue;
                                 var be = world.getBlockEntity(p);
                                 if (be instanceof SpecialMachineBlockEntity1201 special
                                         && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
                                     continue;
                                 }
-                                if (be instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+                                if (be instanceof LogisticsBlockEntity1201 log
                                         && "energy_o_mat".equals(log.machineId())) {
                                     continue;
                                 }
@@ -163,9 +183,9 @@ public final class ExplosiveEntity1201 extends TntEntity {
                                 if (st.isAir()) continue;
                                 float hardness = st.getHardness(world, p);
                                 float blastRes = st.getBlock().getBlastResistance();
-                                if (!st.getFluidState().isEmpty() && st.getBlock() instanceof net.minecraft.block.FluidBlock) {
-                                    world.setBlockState(p, net.minecraft.block.Blocks.AIR.getDefaultState(),
-                                            net.minecraft.block.Block.NOTIFY_ALL);
+                                if (!st.getFluidState().isEmpty() && st.getBlock() instanceof FluidBlock) {
+                                    world.setBlockState(p, Blocks.AIR.getDefaultState(),
+                                            Block.NOTIFY_ALL);
                                 } else if (hardness >= 0 && blastRes <= Math.max(15.0f, power * 4.0f)
                                         && (!st.getFluidState().isEmpty() || hardness <= 4.0f)) {
                                     world.breakBlock(p, true, this);
@@ -183,7 +203,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
             return;
         }
         if (sticky() && stuck()) {
-            setVelocity(net.minecraft.util.math.Vec3d.ZERO);
+            setVelocity(Vec3d.ZERO);
             setFuse(getFuse() - 1);
             if (getWorld().isClient) getWorld().addParticle(ParticleTypes.SMOKE, getX(), getY() + .5, getZ(), 0, 0, 0);
             return;
@@ -192,7 +212,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
         if (sticky && (horizontalCollision || verticalCollision || isOnGround())) {
             stuck = true;
             this.dataTracker.set(TRACKED_STUCK, true);
-            setVelocity(net.minecraft.util.math.Vec3d.ZERO);
+            setVelocity(Vec3d.ZERO);
         }
     }
 
@@ -211,14 +231,14 @@ public final class ExplosiveEntity1201 extends TntEntity {
     public static void createDropRateExplosion(World world, Entity source, double x, double y, double z,
             float power, float dropChance, float entityDamageScale) {
         if (world.isClient) return;
-        world.playSound(null, x, y, z, net.minecraft.sound.SoundEvents.ENTITY_GENERIC_EXPLODE,
-                net.minecraft.sound.SoundCategory.BLOCKS, 4.0f,
+        world.playSound(null, x, y, z, SoundEvents.ENTITY_GENERIC_EXPLODE,
+                SoundCategory.BLOCKS, 4.0f,
                 (1.0f + (world.random.nextFloat() - world.random.nextFloat()) * 0.2f) * 0.7f);
-        if (world instanceof net.minecraft.server.world.ServerWorld sw) {
+        if (world instanceof ServerWorld sw) {
             sw.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 1, 1.0, 0.0, 0.0, 0.0);
         }
         double dmgRadius = power * 2.0;
-        net.minecraft.util.math.Box box = new net.minecraft.util.math.Box(
+        Box box = new Box(
                 x - dmgRadius, y - dmgRadius, z - dmgRadius,
                 x + dmgRadius, y + dmgRadius, z + dmgRadius);
         var dmgSrc = world.getDamageSources().explosion(source, source instanceof LivingEntity l ? l : null);
@@ -232,20 +252,20 @@ public final class ExplosiveEntity1201 extends TntEntity {
             }
         }
         int rad = (int) Math.ceil(power);
-        net.minecraft.util.math.BlockPos center = net.minecraft.util.math.BlockPos.ofFloored(x, y, z);
+        BlockPos center = BlockPos.ofFloored(x, y, z);
         for (int dx = -rad; dx <= rad; dx++) {
             for (int dy = -rad; dy <= rad; dy++) {
                 for (int dz = -rad; dz <= rad; dz++) {
                     double dSq = dx * dx + dy * dy + dz * dz;
                     if (dSq > (power + 0.5) * (power + 0.5)) continue;
-                    net.minecraft.util.math.BlockPos p = center.add(dx, dy, dz);
+                    BlockPos p = center.add(dx, dy, dz);
                     if (!world.isChunkLoaded(p) || !world.getWorldBorder().contains(p)) continue;
                     var be = world.getBlockEntity(p);
                     if (be instanceof SpecialMachineBlockEntity1201 special
                             && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
                         continue;
                     }
-                    if (be instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+                    if (be instanceof LogisticsBlockEntity1201 log
                             && "energy_o_mat".equals(log.machineId())) {
                         continue;
                     }
@@ -258,23 +278,23 @@ public final class ExplosiveEntity1201 extends TntEntity {
                         if (st.getBlock() instanceof NukeBlock1201) {
                             NukeBlock1201.prepareChainDetonation(world, p);
                         }
-                        world.setBlockState(p, net.minecraft.block.Blocks.AIR.getDefaultState(),
-                                net.minecraft.block.Block.NOTIFY_ALL);
+                        world.setBlockState(p, Blocks.AIR.getDefaultState(),
+                                Block.NOTIFY_ALL);
                         exp.onDestroyedByExplosion(world, p, null);
                         continue;
                     }
                     boolean shouldDrop = world.random.nextFloat() < dropChance;
-                    if (world instanceof net.minecraft.server.world.ServerWorld sw && shouldDrop) {
-                        var drops = net.minecraft.block.Block.getDroppedStacks(
+                    if (world instanceof ServerWorld sw && shouldDrop) {
+                        var drops = Block.getDroppedStacks(
                                 st, sw, p, be, source, ItemStack.EMPTY);
-                        world.setBlockState(p, net.minecraft.block.Blocks.AIR.getDefaultState(),
-                                net.minecraft.block.Block.NOTIFY_ALL);
+                        world.setBlockState(p, Blocks.AIR.getDefaultState(),
+                                Block.NOTIFY_ALL);
                         for (ItemStack drop : drops) {
-                            net.minecraft.block.Block.dropStack(world, p, drop);
+                            Block.dropStack(world, p, drop);
                         }
                     } else {
-                        world.setBlockState(p, net.minecraft.block.Blocks.AIR.getDefaultState(),
-                                net.minecraft.block.Block.NOTIFY_ALL);
+                        world.setBlockState(p, Blocks.AIR.getDefaultState(),
+                                Block.NOTIFY_ALL);
                     }
                 }
             }

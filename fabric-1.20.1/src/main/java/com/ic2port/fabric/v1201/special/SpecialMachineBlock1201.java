@@ -22,10 +22,15 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.item.ElectricWrenchItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.state.property.BooleanProperty;
 
 public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
-    public static final net.minecraft.state.property.BooleanProperty LIT = Properties.LIT;
+    public static final BooleanProperty LIT = Properties.LIT;
     private static final VoxelShape SAFE_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
     private final boolean safe;
 
@@ -69,7 +74,7 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         ItemStack held = player.getStackInHand(hand);
         if (held.getItem() instanceof FrequencyTransmitterItem1201
                 || held.getItem() instanceof AccessCardItem1201
-                || com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(held)) {
+                || UtilityToolItem1201.isBlockBypassTool(held)) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -78,12 +83,12 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         if (machine.isSafe() && !machine.canAccessSafe(player)) { player.sendMessage(Text.translatable("message.ic2port.locked"), true); return ActionResult.CONSUME; }
         if (held.getItem() instanceof WrenchItem1201) {
             if (machine.isSafe() || machine.isTrade() || machine.isWirelessTrade()) {
-                boolean isElectric = held.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricWrenchItem1201;
-                boolean lossless = isElectric && com.ic2port.fabric.v1201.item.ElectricWrenchItem1201.isLossless(held);
-                if (isElectric && !com.ic2port.fabric.v1201.item.ElectricWrenchItem1201.hasCharge(held, lossless)) {
+                boolean isElectric = held.getItem() instanceof ElectricWrenchItem1201;
+                boolean lossless = isElectric && ElectricWrenchItem1201.isLossless(held);
+                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, lossless)) {
                     return ActionResult.PASS;
                 }
-                if (player.isSneaking() && machine.ownedBy(player)) {
+                if (player.isSneaking() && (machine.ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
                     if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
                     ItemStack packed = new ItemStack(this);
                     if (machine.isSafe()) {
@@ -98,14 +103,14 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                     Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
                             ? hitSide : current.rotateYClockwise();
                     world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_LISTENERS);
-                    com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201.invalidate(world, pos);
+                    EnergyNetworkHooks1201.invalidate(world, pos);
                 } else {
                     return ActionResult.CONSUME;
                 }
-                world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.WRENCH,
-                        net.minecraft.sound.SoundCategory.BLOCKS, 0.7f, 1.0f);
+                world.playSound(null, pos, ModSounds1201.WRENCH,
+                        SoundCategory.BLOCKS, 0.7f, 1.0f);
                 if (!player.isCreative()) {
-                    if (isElectric) com.ic2port.fabric.v1201.item.ElectricWrenchItem1201.consumeUse(held, lossless);
+                    if (isElectric) ElectricWrenchItem1201.consumeUse(held, lossless);
                     else held.damage(1, player, p -> p.sendToolBreakStatus(hand));
                 }
                 return ActionResult.CONSUME;
@@ -117,9 +122,6 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                     machine.energy.buffer().stored(), machine.target() == null ? "-" : machine.target().toShortString()), true);
         } else if (machine.isWirelessTrade()) {
             BlockPos linkPos = machine.target();
-            if (linkPos != null && world instanceof net.minecraft.server.world.ServerWorld sw) {
-                sw.getChunk(linkPos);
-            }
             if (linkPos != null && world.isChunkLoaded(linkPos)
                     && world.getBlockEntity(linkPos) instanceof SpecialMachineBlockEntity1201 remote
                     && remote.isTrade()) {

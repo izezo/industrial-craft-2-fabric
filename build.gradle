@@ -1,6 +1,6 @@
 allprojects {
     group = 'com.ic2port'
-    version = findProperty('releaseVersion') ?: '0.1.0-SNAPSHOT'
+    version = findProperty('releaseVersion') ?: '0.2.0-beta'
 
     repositories {
         mavenCentral()

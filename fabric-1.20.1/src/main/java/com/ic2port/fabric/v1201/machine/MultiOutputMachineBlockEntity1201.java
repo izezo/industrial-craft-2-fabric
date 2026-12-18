@@ -16,6 +16,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
 import com.ic2port.fabric.v1201.energy.WorldEnergyNetworks1201;
 import com.ic2port.fabric.v1201.inventory.SidedAccessPolicy1201;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.inventory.SidedInventory;
@@ -30,6 +31,22 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.energy.HeatSourceProvider1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import com.ic2port.fabric.v1201.item.UpgradeItem1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Items;
+import net.minecraft.util.ItemScatterer;
 
 /**
  * Multi-output processing machine (Ore Washing Plant, Thermal Centrifuge).
@@ -59,9 +76,9 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     private ItemStack secondaryOutput2 = ItemStack.EMPTY;
     private ItemStack dischargeSlot = ItemStack.EMPTY;
     private final ItemStack[] upgrades = new ItemStack[UPGRADE_SLOTS];
-    private final net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage waterTank =
-            net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage.withFixedCapacity(
-                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET * 8, this::markDirty);
+    private final SingleFluidStorage waterTank =
+            SingleFluidStorage.withFixedCapacity(
+                    FluidConstants.BUCKET * 8, this::markDirty);
     private int heat;
     private int ejectorRange;
     private int pullingRange;
@@ -72,18 +89,18 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     private boolean redstoneInverter;
     private final PropertyDelegate properties = new PropertyDelegate() {
         @Override public int get(int index) {
-            if (index == 0) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(machine.storedEnergy());
+            if (index == 0) return EnergyProperties1201.low16(machine.storedEnergy());
             if (index == 1) return machine.progress();
             if (index == 2) return machine.activeDuration();
             if (index == 3) return machine.overclockLevel();
             if (index == 4) return heat;
             if (index == 5) return 0;
             if (index == 6) return (int) (waterTank.getAmount() * 1000L
-                    / net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET);
+                    / FluidConstants.BUCKET);
             if (index == 7) return 0;
-            if (index == 8) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(machine.storedEnergy());
-            if (index == 9) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(machine.energyCapacity());
-            if (index == 10) return com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(machine.energyCapacity());
+            if (index == 8) return EnergyProperties1201.high16(machine.storedEnergy());
+            if (index == 9) return EnergyProperties1201.low16(machine.energyCapacity());
+            if (index == 10) return EnergyProperties1201.high16(machine.energyCapacity());
             return 0;
         }
         @Override public void set(int index, int value) { }
@@ -110,16 +127,16 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     public String machineId() { return machineId; }
     public MachineSpec spec() { return spec; }
     public int heat() { return heat; }
-    public net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage waterTank() { return waterTank; }
-    public net.fabricmc.fabric.api.transfer.v1.storage.Storage<net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant> waterStorage() {
+    public SingleFluidStorage waterTank() { return waterTank; }
+    public Storage<FluidVariant> waterStorage() {
         if (!"ore_washer".equals(machineId)) {
-            return net.fabricmc.fabric.api.transfer.v1.storage.Storage.empty();
+            return Storage.empty();
         }
-        return new net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage<>(waterTank) {
-            @Override protected boolean canInsert(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant resource) {
-                return resource.isOf(net.minecraft.fluid.Fluids.WATER);
+        return new FilteringStorage<>(waterTank) {
+            @Override protected boolean canInsert(FluidVariant resource) {
+                return TagRecipeResolver1201.isWater(resource);
             }
-            @Override protected boolean canExtract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant resource) {
+            @Override protected boolean canExtract(FluidVariant resource) {
                 return false;
             }
             @Override public boolean supportsExtraction() {
@@ -136,7 +153,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (!entity.dischargeSlot.isEmpty()) {
             long room = Math.max(0L, entity.machine.energyCapacity() - entity.machine.storedEnergy());
             if (room > 0L) {
-                long pull = com.ic2port.fabric.v1201.item.ChargeableItem1201.discharge(
+                long pull = ChargeableItem1201.discharge(
                         entity.dischargeSlot, entity.machine.packetLimit(), room, entity.machine.energyCapacity());
                 if (pull > 0L) {
                     entity.machine.restoreEnergy(entity.machine.storedEnergy() + pull);
@@ -160,13 +177,13 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             boolean wantsHeat = rsSignal || !entity.input.isEmpty() || entity.machine.active();
             int needHu = Math.max(0, 5000 - entity.heat);
             if (needHu > 0) {
-                int pulledHu = com.ic2port.fabric.v1201.energy.HeatSourceProvider1201.pullAdjacentHeat(
+                int pulledHu = HeatSourceProvider1201.pullAdjacentHeat(
                         world, pos, Math.min(50, needHu));
                 if (pulledHu > 0) {
                     entity.heat = Math.min(5000, entity.heat + pulledHu);
                     heating = true;
                 }
-            } else if (wantsHeat && (com.ic2port.fabric.v1201.energy.HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1) > 0
+            } else if (wantsHeat && (HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1) > 0
                     || entity.machine.consumeEnergy(1))) {
                 heating = true;
             }
@@ -181,15 +198,17 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         }
         String id = entity.machine.activeInput();
         if (id == null && !entity.input.isEmpty()) {
-            String candidate = Registries.ITEM.getId(entity.input.getItem()).toString();
-            int required = entity.machine.requiredInputCount(candidate);
-            if (entity.input.getCount() >= required && entity.machine.canStart(candidate)
-                    && entity.canAcceptRecipeOutput(candidate)
-                    && entity.meetsMachineRequirements(candidate)) {
-                entity.input.decrement(required);
-                if (entity.input.isEmpty()) entity.input = ItemStack.EMPTY;
-                id = candidate;
-                dirty = true;
+            String candidate = TagRecipeResolver1201.resolveMultiOutputInputId(entity.input, entity.recipes);
+            if (candidate != null) {
+                int required = entity.machine.requiredInputCount(candidate);
+                if (entity.input.getCount() >= required && entity.machine.canStart(candidate)
+                        && entity.canAcceptRecipeOutput(candidate)
+                        && entity.meetsMachineRequirements(candidate)) {
+                    entity.input.decrement(required);
+                    if (entity.input.isEmpty()) entity.input = ItemStack.EMPTY;
+                    id = candidate;
+                    dirty = true;
+                }
             }
         }
         if (id == null || !entity.canAcceptRecipeOutput(id) || !entity.meetsMachineRequirements(id)) {
@@ -217,7 +236,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (state.contains(MultiOutputMachineBlock1201.LIT)
                 && state.get(MultiOutputMachineBlock1201.LIT) != lit) {
             world.setBlockState(pos, state.with(MultiOutputMachineBlock1201.LIT, lit),
-                    net.minecraft.block.Block.NOTIFY_LISTENERS);
+                    Block.NOTIFY_LISTENERS);
         }
     }
 
@@ -229,7 +248,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         }
         if ("ore_washer".equals(machineId)) {
             long needed = requiredWaterAmount(recipe);
-            return waterTank.getResource().isOf(net.minecraft.fluid.Fluids.WATER)
+            return TagRecipeResolver1201.isWater(waterTank.getResource())
                     && waterTank.getAmount() >= needed;
         }
         return true;
@@ -237,17 +256,16 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
 
     private long requiredWaterAmount(MultiOutputRecipe recipe) {
         long mb = recipe != null && recipe.fluidRequired() > 0 ? recipe.fluidRequired() : 1000L;
-        return mb * net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET / 1000L;
+        return mb * FluidConstants.BUCKET / 1000L;
     }
 
     private void consumeFluidForRecipe(String inputId) {
         if (!"ore_washer".equals(machineId)) return;
         MultiOutputRecipe recipe = recipes.find(inputId);
         long needed = requiredWaterAmount(recipe);
-        try (net.fabricmc.fabric.api.transfer.v1.transaction.Transaction tx =
-                net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
-            waterTank.extract(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(
-                    net.minecraft.fluid.Fluids.WATER), needed, tx);
+        try (Transaction tx =
+                Transaction.openOuter()) {
+            waterTank.extract(waterTank.getResource(), needed, tx);
             tx.commit();
         }
     }
@@ -255,17 +273,15 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     private void pullWater() {
         if (fluidPullingRange == 0 || world == null || !"ore_washer".equals(machineId)) return;
         Direction direction = fluidPullDir != null ? fluidPullDir : automationDirection();
-        net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant water =
-                net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER);
         for (int distance = 1; distance <= fluidPullingRange; distance++) {
             BlockPos adjPos = pos.offset(direction, distance);
             if (!world.isChunkLoaded(adjPos)) continue;
-            var source = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(
+            var source = FluidStorage.SIDED.find(
                     world, adjPos, direction.getOpposite());
             if (source == null) continue;
-            if (net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil.move(
-                    source, waterTank, fv -> fv.isOf(net.minecraft.fluid.Fluids.WATER),
-                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET * 4, null) > 0) {
+            if (StorageUtil.move(
+                    source, waterTank, TagRecipeResolver1201::isWater,
+                    FluidConstants.BUCKET * 4, null) > 0) {
                 break;
             }
         }
@@ -298,27 +314,27 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
                 case ENERGY_STORAGE: storage += count; break;
                 case EJECTOR:
                     ejectors += count;
-                    ejDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, ejDir);
+                    ejDir = UpgradeItem1201.configuredDirection(stack, ejDir);
                     break;
                 case ADVANCED_EJECTOR:
                     advancedEjectors += count;
-                    ejDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, ejDir);
+                    ejDir = UpgradeItem1201.configuredDirection(stack, ejDir);
                     break;
                 case PULLING:
                     pullers += count;
-                    pullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, pullDir);
+                    pullDir = UpgradeItem1201.configuredDirection(stack, pullDir);
                     break;
                 case ADVANCED_PULLING:
                     advancedPullers += count;
-                    pullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, pullDir);
+                    pullDir = UpgradeItem1201.configuredDirection(stack, pullDir);
                     break;
                 case FLUID_PULLING:
                     fluidPullers += count;
-                    fPullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, fPullDir);
+                    fPullDir = UpgradeItem1201.configuredDirection(stack, fPullDir);
                     break;
                 case ADVANCED_FLUID_PULLING:
                     advancedFluidPullers += count;
-                    fPullDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, fPullDir);
+                    fPullDir = UpgradeItem1201.configuredDirection(stack, fPullDir);
                     break;
                 case REDSTONE_INVERTER: inverter = true; break;
                 default: break;
@@ -431,7 +447,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             MachineOutput output = result.outputs().get(i);
             Identifier id = Identifier.tryParse(output.itemId());
             Item item = id == null ? null : Registries.ITEM.get(id);
-            if (item == null || item == net.minecraft.item.Items.AIR) {
+            if (item == null || item == Items.AIR) {
                 restoreInput(consumedInputId, consumedInputCount);
                 return;
             }
@@ -474,7 +490,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             if (remaining > 0 && world != null) {
                 while (remaining > 0) {
                     int drop = Math.min(remaining, maxStack);
-                    net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                             new ItemStack(items[i], drop));
                     remaining -= drop;
                 }
@@ -498,13 +514,13 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     private void restoreInput(String inputId, int count) {
         if (count <= 0) return;
         Item inputItem = inputId == null ? null : Registries.ITEM.get(Identifier.tryParse(inputId));
-        if (inputItem == null || inputItem == net.minecraft.item.Items.AIR) return;
+        if (inputItem == null || inputItem == Items.AIR) return;
         if (input.isEmpty()) {
             input = new ItemStack(inputItem, count);
         } else if (input.isOf(inputItem) && input.getCount() + count <= input.getMaxCount()) {
             input.increment(count);
         } else if (world != null) {
-            net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+            ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     new ItemStack(inputItem, count));
         }
     }
@@ -519,7 +535,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         for (int i = 0; i < recipe.outputs().size(); i++) {
             MachineOutput output = recipe.outputs().get(i);
             Item item = Registries.ITEM.get(Identifier.tryParse(output.itemId()));
-            if (item == null || item == net.minecraft.item.Items.AIR) return false;
+            if (item == null || item == Items.AIR) return false;
 
             ItemStack targetSlot = getOutputSlot(i);
             if (!targetSlot.isEmpty() && (!targetSlot.isOf(item)
@@ -539,12 +555,12 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             MultiOutputRecipe recipe = recipes.find(machine.activeInput());
             if (recipe != null) {
                 Item item = Registries.ITEM.get(new Identifier(machine.activeInput()));
-                net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(),
+                ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(),
                         new ItemStack(item, recipe.inputCount()));
             }
             machine.restoreProgress(null, 0);
         }
-        net.minecraft.util.ItemScatterer.spawn(world, pos, this);
+        ItemScatterer.spawn(world, pos, this);
         clear();
     }
 
@@ -613,7 +629,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         markDirty();
     }
 
-    @Override public boolean canPlayerUse(net.minecraft.entity.player.PlayerEntity player) {
+    @Override public boolean canPlayerUse(PlayerEntity player) {
         return world != null && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
@@ -621,10 +637,10 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (slot == INPUT_SLOT) {
-            return recipes.find(Registries.ITEM.getId(stack.getItem()).toString()) != null;
+            return TagRecipeResolver1201.resolveMultiOutputInputId(stack, recipes) != null;
         }
         if (slot == DISCHARGE_SLOT) {
-            return com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.isDischargeable(stack);
         }
         if (slot >= UPGRADE_SLOT_START && slot < UPGRADE_SLOT_START + UPGRADE_SLOTS) {
             return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
@@ -686,7 +702,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (nbt.contains("waterTank")) {
             waterTank.readNbt(nbt.getCompound("waterTank"));
             waterTank.amount = Math.max(0, Math.min(
-                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET * 8, waterTank.amount));
+                    FluidConstants.BUCKET * 8, waterTank.amount));
         }
         String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
         try {

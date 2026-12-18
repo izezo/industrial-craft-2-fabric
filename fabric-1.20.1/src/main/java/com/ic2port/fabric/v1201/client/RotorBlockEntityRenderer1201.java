@@ -18,9 +18,13 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Renders 3D textured rotating windmill / waterwheel rotor blades on IC2 kinetic wind & water generators. */
 public final class RotorBlockEntityRenderer1201 implements BlockEntityRenderer<GeneratorBlockEntity1201> {
+    private static final Map<String, Identifier> TEXTURE_CACHE = new ConcurrentHashMap<>();
+
     public RotorBlockEntityRenderer1201(BlockEntityRendererFactory.Context context) { }
 
     @Override
@@ -49,7 +53,8 @@ public final class RotorBlockEntityRenderer1201 implements BlockEntityRenderer<G
         float angle = entity.clientRotorAngle;
 
         String material = entity.installedRotorMaterial();
-        Identifier texture = new Identifier(Ic2PortFabric1201.MOD_ID, "textures/entity/rotor/" + material + "_rotor_model.png");
+        Identifier texture = TEXTURE_CACHE.computeIfAbsent(material, m ->
+                new Identifier(Ic2PortFabric1201.MOD_ID, "textures/entity/rotor/" + m + "_rotor_model.png"));
         float radius = entity.rotorRadius();
         float bladeHalfW = Math.max(0.18f, radius * 0.14f);
 

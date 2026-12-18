@@ -10,6 +10,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.resource.language.I18n;
 
 /** Client GUI for Cropnalyzer showing progressive scan levels 1..4 on seed bags. */
 public final class CropnalyzerScreen1201 extends HandledScreen<CropnalyzerScreenHandler1201> {
@@ -49,9 +50,15 @@ public final class CropnalyzerScreen1201 extends HandledScreen<CropnalyzerScreen
         int scan = handler.scanLevel();
         ItemStack seed = handler.slots.get(0).getStack();
         NbtCompound nbt = seed.getNbt();
-        Text speciesText = (scan >= 1 && nbt != null && nbt.contains("crop"))
-                ? Text.literal(nbt.getString("crop"))
-                : Text.translatable("screen.ic2port.unknown");
+        Text speciesText;
+        if (scan >= 1 && nbt != null && nbt.contains("crop")) {
+            String cropId = nbt.getString("crop");
+            String cropKey = "crop.ic2port." + cropId;
+            speciesText = I18n.hasTranslation(cropKey)
+                    ? Text.translatable(cropKey) : Text.literal(cropId);
+        } else {
+            speciesText = Text.translatable("screen.ic2port.unknown");
+        }
         OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.level", scan), 10, 42, 156, 0x00ff44);
         OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.species", speciesText), 10, 56, 156, 0x00ff44);
         if (scan >= 2) {
@@ -63,7 +70,7 @@ public final class CropnalyzerScreen1201 extends HandledScreen<CropnalyzerScreen
         if (scan >= 4) {
             OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.resistance", handler.resistance()), 10, 100, 156, 0x88ff88);
         }
-        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.battery", handler.batteryEu()), 10, 116, 156, 0x44ccff);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.battery", handler.batteryEu()), 10, 116, 100, 0x44ccff);
     }
 
     @Override

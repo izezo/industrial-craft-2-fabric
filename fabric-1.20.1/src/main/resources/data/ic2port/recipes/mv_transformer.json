@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_bronze"
+      "tag": "c:plates/bronze"
     },
     "C": {
       "item": "ic2port:coil"

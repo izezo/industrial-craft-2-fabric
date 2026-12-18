@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:nano_saber",
+    "ic2port:quantum_saber",
+    "ic2port:bronze_sword"
+  ]
+}

@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v1201.crop;
 
+import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.ModItems1201;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -46,7 +47,8 @@ public final class DrinkableMugItem1201 extends Item {
                     user.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 200, 0));
                 }
                 if (nextSpeedAmp >= 4) {
-                    user.damage(user.getDamageSources().magic(), 6.0f);
+                    user.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.ALCOHOL,
+                            user.getDamageSources().magic()), 6.0f);
                 }
             } else if ("booze_mug_black_stuff".equals(path)) {
                 switch (world.random.nextInt(5)) {
@@ -54,7 +56,8 @@ public final class DrinkableMugItem1201 extends Item {
                     case 1 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 2400, 0));
                     case 2 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 2400, 0));
                     case 3 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 200, 2));
-                    default -> user.damage(user.getDamageSources().magic(), 6.0f);
+                    default -> user.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.ALCOHOL,
+                            user.getDamageSources().magic()), 6.0f);
                 }
             } else if (path.startsWith("booze_mug_")) {
                 int prevLevel = Math.max(

@@ -46,13 +46,15 @@ public final class CreativeTabFilter1201 {
             "uu_matter",
             "weed_ex",
             "construction_foam",
-            "reinforced_construction_foam"
+            "reinforced_construction_foam",
+            "deepslate_iridium_ore"
     );
 
     public static final Set<String> HIDDEN_ITEMS = Set.of(
             // Duplicate / legacy aliases referenced in data or code
             "copper_ingot",
             "re_battery",
+            "mox_fuel",
             "advanced_re_battery",
             "charged_re_battery",
             "charging_battery",

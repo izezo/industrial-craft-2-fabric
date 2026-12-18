@@ -23,7 +23,8 @@
           {
             "items": [
               "ic2port:jetpack",
-              "ic2port:electric_jetpack"
+              "ic2port:electric_jetpack",
+              "ic2port:advanced_electric_jetpack"
             ]
           }
         ]

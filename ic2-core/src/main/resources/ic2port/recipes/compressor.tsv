@@ -59,3 +59,7 @@ ic2port:small_steel_dust	9	ic2port:steel_dust	1	200	100	0	0	0
 ic2port:small_uranium_dust	9	ic2port:uranium_dust	1	200	100	0	0	0
 ic2port:small_uranium_238	9	ic2port:uranium_238	1	200	100	0	0	0
 ic2port:uranium_ingot	1	ic2port:plate_uranium	1	200	100	0	0	0
+minecraft:packed_ice	9	minecraft:blue_ice	1	200	100	0	0	0
+minecraft:amethyst_shard	4	minecraft:amethyst_block	1	200	100	0	0	0
+minecraft:honeycomb	4	minecraft:honeycomb_block	1	200	100	0	0	0
+minecraft:pointed_dripstone	4	minecraft:dripstone_block	1	200	100	0	0	0

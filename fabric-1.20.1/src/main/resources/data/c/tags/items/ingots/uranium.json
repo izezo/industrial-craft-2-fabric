@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:uranium_ingot"
+    "#c:uranium_ingots"
   ]
 }

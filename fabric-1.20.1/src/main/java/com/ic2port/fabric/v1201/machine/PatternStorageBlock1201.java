@@ -20,6 +20,12 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.core.recipe.ReplicationRecipes;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.screen.PatternStorageScreenHandler1201;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.util.math.Direction;
 
 /** Pattern Storage block: stores scanned replication patterns for adjacent Scanner & Replicator. */
 public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
@@ -28,7 +34,7 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
 
     public PatternStorageBlock1201(Settings settings) {
         super(settings);
-        setDefaultState(getStateManager().getDefaultState().with(FACING, net.minecraft.util.math.Direction.NORTH).with(LIT, false));
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
     }
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
@@ -56,7 +62,7 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -86,22 +92,22 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
                             : Text.literal(ps.selectedPattern())), true);
             return ActionResult.CONSUME;
         }
-        var props = new net.minecraft.screen.PropertyDelegate() {
+        var props = new PropertyDelegate() {
             @Override public int get(int i) {
                 String sel = ps.selectedPattern();
                 return switch (i) {
                     case 0 -> ps.patternCount();
                     case 1 -> ps.selectedIndex();
-                    case 2 -> sel.isEmpty() ? 0 : com.ic2port.core.recipe.ReplicationRecipes.getCost(sel);
-                    case 3 -> sel.isEmpty() ? 0 : (int) (com.ic2port.core.recipe.ReplicationRecipes.getEnergyCost(sel) / 1000L);
+                    case 2 -> sel.isEmpty() ? 0 : ReplicationRecipes.getCost(sel);
+                    case 3 -> sel.isEmpty() ? 0 : (int) (ReplicationRecipes.getEnergyCost(sel) / 1000L);
                     default -> 0;
                 };
             }
             @Override public void set(int i, int v) { }
             @Override public int size() { return 4; }
         };
-        player.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new com.ic2port.fabric.v1201.screen.PatternStorageScreenHandler1201(syncId, inv, ps, props, ps),
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new PatternStorageScreenHandler1201(syncId, inv, ps, props, ps),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;
     }

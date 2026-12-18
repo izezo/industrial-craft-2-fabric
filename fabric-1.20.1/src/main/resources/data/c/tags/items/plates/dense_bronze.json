@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:dense_plate_bronze"
+    "#c:dense_bronze_plates"
   ]
 }

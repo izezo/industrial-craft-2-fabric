@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:iron_dust"
+    "#c:iron_dusts"
   ]
 }

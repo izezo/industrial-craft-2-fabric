@@ -5,6 +5,8 @@ import net.minecraft.util.*;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraft.block.Block;
+import net.minecraft.registry.Registries;
 
 /** Dynamite throws a primed charge; the sticky variant attaches on block use. */
 public final class DynamiteItem1201 extends Item {
@@ -28,9 +30,9 @@ public final class DynamiteItem1201 extends Item {
     }
     public static final class Placeable extends BlockItem {
         private final boolean underwater;
-        public Placeable(net.minecraft.block.Block block) {
+        public Placeable(Block block) {
             super(block, new Settings());
-            this.underwater = "fluid_dynamite".equals(net.minecraft.registry.Registries.BLOCK.getId(block).getPath());
+            this.underwater = "fluid_dynamite".equals(Registries.BLOCK.getId(block).getPath());
         }
         @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity player, Hand hand) {
             return throwCharge(world, player, hand, false, underwater);

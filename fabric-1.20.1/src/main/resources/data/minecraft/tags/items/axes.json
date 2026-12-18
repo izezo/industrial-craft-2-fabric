@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:chainsaw",
+    "ic2port:diamond_chainsaw",
+    "ic2port:iridium_chainsaw",
+    "ic2port:bronze_axe"
+  ]
+}

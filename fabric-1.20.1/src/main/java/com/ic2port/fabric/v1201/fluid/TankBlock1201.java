@@ -13,6 +13,15 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.minecraft.block.Block;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.loot.context.LootContextParameterSet;
+import net.minecraft.loot.context.LootContextParameters;
+import net.minecraft.nbt.NbtCompound;
+import java.util.List;
 
 /** Container interaction works with buckets and other Fabric fluid containers. */
 public final class TankBlock1201 extends ModelBlockWithEntity1201 {
@@ -26,7 +35,7 @@ public final class TankBlock1201 extends ModelBlockWithEntity1201 {
     public long buckets() { return buckets; }
 
     @Override public void onPlaced(World world, BlockPos pos, BlockState state,
-            net.minecraft.entity.LivingEntity placer, ItemStack stack) {
+            LivingEntity placer, ItemStack stack) {
         super.onPlaced(world, pos, state, placer, stack);
         if (!world.isClient && stack.getNbt() != null && stack.getNbt().contains("tank")
                 && world.getBlockEntity(pos) instanceof TankBlockEntity1201 entity) {
@@ -34,20 +43,20 @@ public final class TankBlock1201 extends ModelBlockWithEntity1201 {
             entity.tank.amount = Math.max(0, Math.min(entity.capacity(), entity.tank.amount));
             if (entity.tank.amount == 0 || entity.tank.variant.isBlank()) {
                 entity.tank.amount = 0;
-                entity.tank.variant = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.blank();
+                entity.tank.variant = FluidVariant.blank();
             }
             entity.markDirty();
-            world.updateListeners(pos, state, state, net.minecraft.block.Block.NOTIFY_LISTENERS);
+            world.updateListeners(pos, state, state, Block.NOTIFY_LISTENERS);
         }
     }
 
-    @Override public java.util.List<ItemStack> getDroppedStacks(BlockState state,
-            net.minecraft.loot.context.LootContextParameterSet.Builder builder) {
-        java.util.List<ItemStack> drops = super.getDroppedStacks(state, builder);
-        BlockEntity be = builder.getOptional(net.minecraft.loot.context.LootContextParameters.BLOCK_ENTITY);
+    @Override public List<ItemStack> getDroppedStacks(BlockState state,
+            LootContextParameterSet.Builder builder) {
+        List<ItemStack> drops = super.getDroppedStacks(state, builder);
+        BlockEntity be = builder.getOptional(LootContextParameters.BLOCK_ENTITY);
         if (be instanceof TankBlockEntity1201 entity
                 && !entity.tank.isResourceBlank() && entity.tank.getAmount() > 0) {
-            net.minecraft.nbt.NbtCompound contents = new net.minecraft.nbt.NbtCompound();
+            NbtCompound contents = new NbtCompound();
             entity.tank.writeNbt(contents);
             for (ItemStack drop : drops) {
                 if (drop.isOf(this.asItem())) {
@@ -62,15 +71,26 @@ public final class TankBlock1201 extends ModelBlockWithEntity1201 {
         return new TankBlockEntity1201(pos, state);
     }
 
+    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+
+    @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        if (world.getBlockEntity(pos) instanceof TankBlockEntity1201 tank) {
+            long amt = tank.tank.getAmount();
+            long cap = Math.max(1L, tank.capacity());
+            return amt > 0L ? (int) Math.min(15L, 1L + (amt * 14L) / cap) : 0;
+        }
+        return 0;
+    }
+
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player,
             Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
-        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
-            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (!(world.getBlockEntity(pos) instanceof TankBlockEntity1201 entity)) return ActionResult.PASS;
         if (!FluidStorageUtil.interactWithFluidStorage(entity.tank, player, hand)) {

@@ -7,10 +7,10 @@
   ],
   "key": {
     "T": {
-      "item": "ic2port:plate_tin"
+      "tag": "c:plates/tin"
     },
     "I": {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     },
     "C": {
       "item": "ic2port:electronic_circuit"

@@ -5,6 +5,9 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
 
 /** Original IC2 GUI atlas selection and tiled default background. */
 public final class OriginalGui1201 {
@@ -60,8 +63,8 @@ public final class OriginalGui1201 {
     }
 
     /** Renders recessed 18x18 Minecraft inventory slot frames behind every enabled Slot. */
-    public static void drawSlotFrames(DrawContext context, int x, int y, net.minecraft.screen.ScreenHandler handler) {
-        for (net.minecraft.screen.slot.Slot slot : handler.slots) {
+    public static void drawSlotFrames(DrawContext context, int x, int y, ScreenHandler handler) {
+        for (Slot slot : handler.slots) {
             if (!slot.isEnabled()) continue;
             int sx = x + slot.x - 1;
             int sy = y + slot.y - 1;
@@ -83,7 +86,7 @@ public final class OriginalGui1201 {
         return new Identifier("ic2port", "textures/gui/original/" + file);
     }
 
-    public static String trimTitle(net.minecraft.client.font.TextRenderer tr, Text text, int maxWidth) {
+    public static String trimTitle(TextRenderer tr, Text text, int maxWidth) {
         String s = text.getString();
         if (tr.getWidth(s) <= maxWidth) return s;
         int dotsW = tr.getWidth("...");
@@ -92,7 +95,7 @@ public final class OriginalGui1201 {
     }
 
     /** Draws a screen/status title scaled down cleanly to fit {@code maxWidth} without ellipsis when slightly wider. */
-    public static void drawFittedTitle(DrawContext context, net.minecraft.client.font.TextRenderer tr,
+    public static void drawFittedTitle(DrawContext context, TextRenderer tr,
             Text text, int x, int y, int maxWidth, int color) {
         int w = tr.getWidth(text);
         if (w <= maxWidth || w <= 0) {

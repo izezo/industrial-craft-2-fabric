@@ -18,6 +18,10 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import com.ic2port.fabric.v1201.special.CableDecorationItem1201;
+import net.minecraft.entity.Entity;
+import net.minecraft.server.network.ServerPlayerEntity;
 
 /** A portable energy storage item (battery, energy crystal, lapotron crystal). */
 public class ChargeableItem1201 extends Item {
@@ -75,8 +79,8 @@ public class ChargeableItem1201 extends Item {
             return DiagnosticMeterItem1201.WIND_METER_CAPACITY;
         }
         if (ElectricArmorItem1201.isAttachedElectricJetpack(stack)) return 30_000L;
-        if (stack.getItem() instanceof com.ic2port.fabric.v1201.special.CableDecorationItem1201 dec && dec.isElectric()) {
-            return com.ic2port.fabric.v1201.special.CableDecorationItem1201.OBSCURATOR_CAPACITY;
+        if (stack.getItem() instanceof CableDecorationItem1201 dec && dec.isElectric()) {
+            return CableDecorationItem1201.OBSCURATOR_CAPACITY;
         }
         return 0;
     }
@@ -197,7 +201,7 @@ public class ChargeableItem1201 extends Item {
 
     /** Charging battery item that charges hotbar items when toggled active. */
     public static final class ChargingBatteryItem1201 extends ChargeableItem1201
-            implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ModeSwitchableItem {
+            implements Ic2Packets1201.ModeSwitchableItem {
         private final long packetLimit;
 
         public ChargingBatteryItem1201(Settings settings, long capacity, long packetLimit) {
@@ -217,7 +221,7 @@ public class ChargeableItem1201 extends Item {
             return chargingMode(stack) != 0;
         }
 
-        @Override public void toggleItemMode(net.minecraft.server.network.ServerPlayerEntity player, ItemStack stack) {
+        @Override public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
             int next = (chargingMode(stack) + 1) % 3;
             stack.getOrCreateNbt().putInt("chargeMode", next);
             stack.getOrCreateNbt().putBoolean("chargingActive", next != 0);
@@ -227,9 +231,9 @@ public class ChargeableItem1201 extends Item {
             player.sendMessage(Text.translatable("message.ic2port.battery_charging", modeLabel), true);
         }
 
-        @Override public void inventoryTick(ItemStack stack, World world, net.minecraft.entity.Entity entity,
+        @Override public void inventoryTick(ItemStack stack, World world, Entity entity,
                 int slot, boolean selected) {
-            if (world.isClient || !(entity instanceof net.minecraft.entity.player.PlayerEntity player)) return;
+            if (world.isClient || !(entity instanceof PlayerEntity player)) return;
             int mode = chargingMode(stack);
             if (mode == 0 || charge(stack) <= 0) return;
             int total = player.getInventory().size();
@@ -256,7 +260,7 @@ public class ChargeableItem1201 extends Item {
         @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
             ItemStack stack = user.getStackInHand(hand);
             if (user.isSneaking()) {
-                if (!world.isClient && user instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
+                if (!world.isClient && user instanceof ServerPlayerEntity sp) {
                     toggleItemMode(sp, stack);
                 }
                 return TypedActionResult.success(stack, world.isClient);
@@ -349,6 +353,7 @@ public class ChargeableItem1201 extends Item {
     @Override public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
         if (capacity > 0L) {
             tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), capacity));
+            tooltip.add(Text.translatable("tooltip.ic2port.tier", tierOf(stack).label()));
         }
     }
 }

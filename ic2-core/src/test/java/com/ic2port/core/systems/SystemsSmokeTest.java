@@ -181,6 +181,36 @@ public final class SystemsSmokeTest {
                         && com.ic2port.core.recipe.ReplicationRecipes.getCost("minecraft:cobblestone") < 100,
                 "uu_values preserves rare costs while using realistic basic material costs");
 
+        // v0.1.1-beta PortConfig expansion + toBuilder() + legacy INI compatibility
+        PortConfig expanded = defaults.toBuilder()
+                .enableCableLoss(false)
+                .cableLossFactor(0.5)
+                .globalEuGenerationFactor(1.25)
+                .stirlingFactor(1.75)
+                .generateTinOre(false)
+                .generateLeadOre(false)
+                .generateSilverOre(false)
+                .generateUraniumOre(false)
+                .generateRubberTrees(false)
+                .rubberTreeChanceFactor(2.0)
+                .build();
+        PortConfig roundtrip = PortConfig.parseIni(expanded.toIni());
+        check(!roundtrip.enableCableLoss()
+                        && Math.abs(roundtrip.cableLossFactor() - 0.5) < 1e-6
+                        && Math.abs(roundtrip.globalEuGenerationFactor() - 1.25) < 1e-6
+                        && Math.abs(roundtrip.stirlingFactor() - 1.75) < 1e-6
+                        && !roundtrip.generateTinOre()
+                        && !roundtrip.generateLeadOre()
+                        && !roundtrip.generateSilverOre()
+                        && !roundtrip.generateUraniumOre()
+                        && !roundtrip.generateRubberTrees()
+                        && Math.abs(roundtrip.rubberTreeChanceFactor() - 2.0) < 1e-6,
+                "expanded PortConfig fields survive toBuilder() + toIni() + parseIni() roundtrip");
+        PortConfig legacy = PortConfig.parseIni(Arrays.asList("[worldgen]", "enableWorldGeneration = true"));
+        check(legacy.enableCableLoss() && legacy.generateTinOre() && legacy.generateSilverOre()
+                        && legacy.generateRubberTrees() && Math.abs(legacy.globalEuGenerationFactor() - 1.0) < 1e-6,
+                "legacy INI without v0.1.1 keys preserves defaults");
+
         System.out.println("SystemsSmokeTest: OK");
     }
 

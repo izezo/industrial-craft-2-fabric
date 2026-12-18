@@ -5,7 +5,7 @@
       "item": "ic2port:hv_cable"
     },
     {
-      "item": "ic2port:rubber"
+      "tag": "c:rubber"
     }
   ],
   "result": {

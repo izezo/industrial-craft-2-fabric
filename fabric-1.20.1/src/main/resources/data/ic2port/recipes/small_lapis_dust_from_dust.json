@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ic2port:lapis_dust"
+    }
+  ],
+  "result": {
+    "item": "ic2port:small_lapis_dust",
+    "count": 9
+  }
+}

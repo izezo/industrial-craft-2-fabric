@@ -4,13 +4,20 @@ import com.ic2port.fabric.v1201.ModItems1201;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.block.Waterloggable;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
@@ -23,16 +30,41 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import net.minecraft.block.Blocks;
 
 /** Climbable Scaffold block with stick/iron-fence reinforcement and horizontal support-radius physics. */
-public final class ScaffoldBlock1201 extends Block {
+public final class ScaffoldBlock1201 extends Block implements Waterloggable {
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     private static final VoxelShape COLLISION_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
 
     public ScaffoldBlock1201(Settings settings) {
         super(settings);
+        setDefaultState(getStateManager().getDefaultState().with(WATERLOGGED, false));
+    }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(WATERLOGGED);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        boolean water = context.getWorld().getFluidState(context.getBlockPos()).getFluid() == Fluids.WATER;
+        return getDefaultState().with(WATERLOGGED, water);
+    }
+
+    @Override public FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
+
+    @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
+            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (state.get(WATERLOGGED)) {
+            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+        }
+        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
     }
 
     public static int maxSupportRadius(Block block) {
@@ -57,9 +89,9 @@ public final class ScaffoldBlock1201 extends Block {
         }
         if (reinforcedId == null) return ActionResult.PASS;
         Block target = Registries.BLOCK.get(new Identifier(reinforcedId));
-        if (target == net.minecraft.block.Blocks.AIR) return ActionResult.PASS;
+        if (target == Blocks.AIR) return ActionResult.PASS;
         if (!world.isClient) {
-            world.setBlockState(pos, target.getDefaultState(), Block.NOTIFY_ALL);
+            world.setBlockState(pos, target.getDefaultState().with(WATERLOGGED, state.get(WATERLOGGED)), Block.NOTIFY_ALL);
             if (!player.getAbilities().creativeMode) held.decrement(1);
         }
         return ActionResult.success(world.isClient);

@@ -19,6 +19,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
 
 /** Shared persistence, automation and screen contract for matter machines. */
 public abstract class MatterMachineBlockEntity1201 extends BlockEntity
@@ -38,11 +39,11 @@ public abstract class MatterMachineBlockEntity1201 extends BlockEntity
                 case 2 -> progress;
                 case 3 -> duration();
                 case 4 -> matterStored();
-                case 5 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(extraMetric());
+                case 5 -> EnergyProperties1201.low16(extraMetric());
                 case 6 -> machineKind();
-                case 7 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(energy.buffer().capacity());
-                case 8 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(energy.buffer().capacity());
-                case 9 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(extraMetric());
+                case 7 -> EnergyProperties1201.low16(energy.buffer().capacity());
+                case 8 -> EnergyProperties1201.high16(energy.buffer().capacity());
+                case 9 -> EnergyProperties1201.high16(extraMetric());
                 default -> 0;
             };
         }
@@ -91,6 +92,12 @@ public abstract class MatterMachineBlockEntity1201 extends BlockEntity
     }
 
     public PropertyDelegate properties() { return properties; }
+    public long storedEnergy() { return energy.buffer().stored(); }
+    public long energyCapacity() { return energy.buffer().capacity(); }
+    public int progress() { return progress; }
+    public int currentDuration() { return duration(); }
+    public int currentMatter() { return matterStored(); }
+    public int currentKind() { return machineKind(); }
     @Override public EnergyNode energyNode() { return energy; }
     @Override public EnergyNetwork.Role energyRole() { return EnergyNetwork.Role.CONSUMER; }
     @Override public boolean canEmitTo(Direction side) { return false; }

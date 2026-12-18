@@ -21,6 +21,7 @@ import com.ic2port.fabric.v1201.inventory.SidedAccessPolicy1201;
 import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import com.ic2port.fabric.v1201.item.FluidCellItem1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
 import net.fabricmc.fabric.api.registry.FuelRegistry;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -52,6 +53,13 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.Arrays;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
+import net.minecraft.network.listener.ClientPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.ItemScatterer;
 
 /**
  * Specialized server-authoritative block entity backing all 23 IC2 Experimental
@@ -120,15 +128,15 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             return switch (index) {
                 case 0 -> burnTicks;
                 case 1 -> totalBurnTicks;
-                case 2 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(storedEnergy());
+                case 2 -> EnergyProperties1201.low16(storedEnergy());
                 case 3 -> "steam_generator".equals(generatorId) ? lastSteamHeatInput : heatNode.buffer();
                 case 4 -> kineticNode.buffer();
                 case 5 -> (int) Math.round(boiler.temperature());
                 case 6 -> (int) (fluidTank.getAmount() * 1000L / FluidConstants.BUCKET);
                 case 7 -> (int) (fluidOutputTank.getAmount() * 1000L / FluidConstants.BUCKET);
-                case 8 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(storedEnergy());
-                case 9 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(energyCapacity());
-                case 10 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(energyCapacity());
+                case 8 -> EnergyProperties1201.high16(storedEnergy());
+                case 9 -> EnergyProperties1201.low16(energyCapacity());
+                case 10 -> EnergyProperties1201.high16(energyCapacity());
                 case 11 -> boiler.pressureSetting();
                 case 12 -> boiler.inputRateMb();
                 case 13 -> (getCachedState().contains(GeneratorBlock1201.LIT)
@@ -148,7 +156,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     };
 
     @Override
-    public void handleMachineAction(net.minecraft.server.network.ServerPlayerEntity player, int actionId, int arg) {
+    public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
         if (!"steam_generator".equals(generatorId)) return;
         int step = Math.max(1, Math.min(100, arg));
         switch (actionId) {
@@ -185,8 +193,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     public Storage<FluidVariant> fluidStorage(Direction side) {
         if (!usesFluids()) return null;
         return new CombinedStorage<>(Arrays.asList(
-                net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.insertOnlyOf(fluidTank),
-                net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage.extractOnlyOf(fluidOutputTank)));
+                FilteringStorage.insertOnlyOf(fluidTank),
+                FilteringStorage.extractOnlyOf(fluidOutputTank)));
     }
 
     private long fluidTankCapacityDrops() {
@@ -252,16 +260,27 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
 
     private boolean acceptsFluidVariant(FluidVariant variant) {
         if (variant == null || variant.isBlank()) return false;
-        String fId = Registries.FLUID.getId(variant.getFluid()).getPath();
         return switch (generatorId) {
-            case "geothermal_generator" -> variant.isOf(Fluids.LAVA);
-            case "semifluid_generator" -> "biogas".equals(fId) || "biomass".equals(fId) || "creosote".equals(fId);
-            case "fluid_heat_generator" -> variant.isOf(Fluids.LAVA)
-                    || "biogas".equals(fId) || "biomass".equals(fId) || "creosote".equals(fId);
-            case "steam_generator" -> variant.isOf(Fluids.WATER) || "distilled_water".equals(fId);
-            case "steam_kinetic_generator", "steam_engine" -> "steam".equals(fId) || "superheated_steam".equals(fId);
-            case "steam_repressurizer" -> "steam".equals(fId);
-            case "stirling_kinetic_generator" -> "coolant".equals(fId);
+            case "geothermal_generator" -> TagRecipeResolver1201.isLava(variant);
+            case "semifluid_generator" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOGAS)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOMASS)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_CREOSOTE)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOFUEL)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_DIESEL)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_CRUDE_OIL);
+            case "fluid_heat_generator" -> TagRecipeResolver1201.isLava(variant)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOGAS)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOMASS)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_CREOSOTE)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOFUEL)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_DIESEL)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_CRUDE_OIL);
+            case "steam_generator" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_DISTILLED_WATER)
+                    || TagRecipeResolver1201.isWater(variant);
+            case "steam_kinetic_generator", "steam_engine" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_STEAM)
+                    || TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_SUPERHEATED_STEAM);
+            case "steam_repressurizer" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_STEAM);
+            case "stirling_kinetic_generator" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_COOLANT);
             default -> false;
         };
     }
@@ -367,13 +386,14 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (burnTicks <= 0 && node.available() < spec.buffer()) startFuel();
         boolean producing = burnTicks > 0;
         if (producing) burnTicks--;
-        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().coalFactor()));
+        node.setProductionMultiplier(scalePercent(
+                Ic2Config1201.get().coalFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(producing);
         return producing;
     }
 
     private boolean tickGeothermalGenerator() {
-        long availMb = fluidTank.getResource().getFluid() == Fluids.LAVA
+        long availMb = TagRecipeResolver1201.isLava(fluidTank.getResource())
                 ? fluidTank.getAmount() / DROPLETS_PER_MB : 0L;
         if (burnTicks <= 0 && node.available() < spec.buffer()) {
             long batchMb = Math.min(40L, (availMb / 2L) * 2L);
@@ -393,7 +413,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         }
         boolean producing = burnTicks > 0;
         if (producing) burnTicks--;
-        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().geothermalFactor()));
+        node.setProductionMultiplier(scalePercent(
+                Ic2Config1201.get().geothermalFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(producing);
         return producing;
     }
@@ -403,12 +424,13 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         long fluidPer20t = 10L * DROPLETS_PER_MB;
         if (burnTicks <= 0 && node.available() < spec.buffer()
                 && !fluidTank.getResource().isBlank() && fluidTank.getAmount() >= fluidPer20t) {
-            String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
-            int rate = switch (fId) {
-                case "biogas" -> 16;
-                case "biomass", "creosote" -> 8;
-                default -> 0;
-            };
+            FluidVariant res = fluidTank.getResource();
+            int rate = TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_BIOGAS)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_BIOFUEL)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_DIESEL) ? 16
+                    : (TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_BIOMASS)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_CREOSOTE)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_CRUDE_OIL) ? 8 : 0);
             if (rate > 0) {
                 try (Transaction tx = Transaction.openOuter()) {
                     if (fluidTank.extract(fluidTank.getResource(), fluidPer20t, tx) == fluidPer20t) {
@@ -425,7 +447,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             burnTicks--;
             euRate = semifluidRate > 0 ? semifluidRate : 16;
             node.setProductionMultiplier(Math.max(1, (int) Math.round((euRate * 100.0 / Math.max(1L, spec.euPerTick()))
-                    * Ic2Config1201.get().semifluidFactor())));
+                    * Ic2Config1201.get().semifluidFactor() * Ic2Config1201.get().globalEuGenerationFactor())));
         }
         node.tick(producing);
         return producing;
@@ -434,7 +456,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     private boolean tickSolarGenerator(World world, BlockPos pos) {
         boolean producing = world.getDimension().hasSkyLight()
                 && world.isDay() && !world.hasRain(pos.up()) && !world.isThundering() && world.isSkyVisible(pos.up());
-        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().solarFactor()));
+        node.setProductionMultiplier(scalePercent(
+                Ic2Config1201.get().solarFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(producing);
         return producing;
     }
@@ -470,7 +493,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
                 producing = true;
             }
         }
-        node.setProductionMultiplier(scalePercent(Ic2Config1201.get().waterFactor()));
+        node.setProductionMultiplier(scalePercent(
+                Ic2Config1201.get().waterFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(producing);
         return producing;
     }
@@ -478,7 +502,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     private boolean tickWindGenerator(World world, BlockPos pos) {
         boolean producing = world.getDimension().hasSkyLight() && world.isSkyVisible(pos.up());
         int mult = GeneratorCatalog.windProductionMultiplier(pos.getY(), producing);
-        node.setProductionMultiplier((int) Math.round(mult * Ic2Config1201.get().windFactor()));
+        node.setProductionMultiplier((int) Math.round(
+                mult * Ic2Config1201.get().windFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(producing);
         return producing;
     }
@@ -491,7 +516,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         }
         int capped = Math.min(6, pellets);
         long euPerTick = (1L << (capped - 1));
-        int pct = (int) Math.round(euPerTick * 100.0 * Ic2Config1201.get().rtgFactor());
+        int pct = (int) Math.round(euPerTick * 100.0
+                * Ic2Config1201.get().rtgFactor() * Ic2Config1201.get().globalEuGenerationFactor());
         node.setProductionMultiplier(pct);
         node.tick(true);
         return true;
@@ -508,7 +534,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             return false;
         }
         int eu = Math.max(1, hu / 2);
-        node.setProductionMultiplier((int) Math.round(eu * 100.0 / Math.max(1L, spec.euPerTick())));
+        node.setProductionMultiplier((int) Math.round((eu * 100.0 / Math.max(1L, spec.euPerTick()))
+                * Ic2Config1201.get().stirlingFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(true);
         return true;
     }
@@ -526,7 +553,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             node.tick(false);
             return false;
         }
-        long eu = Math.max(1L, Math.round((ku / 4.0) * Ic2Config1201.get().kineticFactor()));
+        long eu = Math.max(1L, Math.round((ku / 4.0)
+                * Ic2Config1201.get().kineticFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         long pktTier = eu <= 32L ? 32L : (eu <= 128L ? 128L : 512L);
         node.setPacketLimitOverride(pktTier);
         node.produce(eu);
@@ -559,13 +587,14 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         long fluidPer20t = 10L * DROPLETS_PER_MB;
         if (burnTicks <= 0 && heatNode.buffer() < heatNode.capacity()
                 && !fluidTank.getResource().isBlank() && fluidTank.getAmount() >= fluidPer20t) {
-            String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
-            int rate = switch (fId) {
-                case "biogas" -> 32;
-                case "lava" -> 20;
-                case "creosote", "biomass" -> 16;
-                default -> 0;
-            };
+            FluidVariant res = fluidTank.getResource();
+            int rate = TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_BIOGAS)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_DIESEL) ? 32
+                    : (TagRecipeResolver1201.isLava(res) ? 20
+                    : (TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_CREOSOTE)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_BIOMASS)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_BIOFUEL)
+                    || TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_CRUDE_OIL) ? 16 : 0));
             if (rate > 0) {
                 try (Transaction tx = Transaction.openOuter()) {
                     if (fluidTank.extract(fluidTank.getResource(), fluidPer20t, tx) == fluidPer20t) {
@@ -697,9 +726,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         long steamPerTick = 100L * DROPLETS_PER_MB;
         if (turbine == null || kineticNode.buffer() >= kineticNode.capacity()
                 || fluidTank.isResourceBlank() || fluidTank.getAmount() < steamPerTick) return false;
-        String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
-        boolean superheated = "superheated_steam".equals(fId);
-        if (!superheated && !"steam".equals(fId)) return false;
+        boolean superheated = TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_SUPERHEATED_STEAM);
+        if (!superheated && !TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_STEAM)) return false;
         FluidVariant exhaust = FluidVariant.of(Registries.FLUID.get(new Identifier("ic2port",
                 superheated ? "steam" : "distilled_water")));
         long exhaustDrops = (superheated ? 100L : 1L) * DROPLETS_PER_MB;
@@ -737,10 +765,10 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
 
     private boolean tickStirlingKineticGenerator(World world, BlockPos pos) {
         if (kineticNode.buffer() >= kineticNode.capacity()) return false;
-        Fluid coolantFluid = Registries.FLUID.get(new Identifier("ic2port:coolant"));
         Fluid hotCoolantFluid = Registries.FLUID.get(new Identifier("ic2port:hot_coolant"));
-        if (coolantFluid == Fluids.EMPTY || hotCoolantFluid == Fluids.EMPTY) return false;
-        if (fluidTank.isResourceBlank() || !fluidTank.getResource().isOf(coolantFluid)
+        if (hotCoolantFluid == Fluids.EMPTY) return false;
+        if (fluidTank.isResourceBlank()
+                || !TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_COOLANT)
                 || fluidTank.getAmount() < DROPLETS_PER_MB) {
             return false;
         }
@@ -754,7 +782,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         long moveMb = Math.max(1L, Math.min(fluidTank.getAmount() / DROPLETS_PER_MB, Math.min(freeHotMb, hu / 20L)));
         long moveDrops = moveMb * DROPLETS_PER_MB;
         try (Transaction tx = Transaction.openOuter()) {
-            if (fluidTank.extract(FluidVariant.of(coolantFluid), moveDrops, tx) == moveDrops
+            if (fluidTank.extract(fluidTank.getResource(), moveDrops, tx) == moveDrops
                     && fluidOutputTank.insert(hotVariant, moveDrops, tx) == moveDrops) {
                 tx.commit();
             }
@@ -773,11 +801,9 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
 
     private boolean tickSteamGenerator(World world, BlockPos pos) {
         long freeOutMb = (fluidOutputTank.getCapacity() - fluidOutputTank.getAmount()) / DROPLETS_PER_MB;
-        Fluid waterFluid = fluidTank.getResource().getFluid();
-        String waterPath = Registries.FLUID.getId(waterFluid).getPath();
-        boolean isWater = !fluidTank.isResourceBlank()
-                && (waterFluid == Fluids.WATER || "distilled_water".equals(waterPath));
-        boolean distilled = "distilled_water".equals(waterPath);
+        FluidVariant res = fluidTank.getResource();
+        boolean distilled = TagRecipeResolver1201.isFluid(res, TagRecipeResolver1201.FLUID_DISTILLED_WATER);
+        boolean isWater = !fluidTank.isResourceBlank() && (distilled || TagRecipeResolver1201.isWater(res));
         if (freeOutMb < 100L) {
             lastSteamHeatInput = 0;
             boiler.tick(0, isWater && fluidTank.getAmount() >= DROPLETS_PER_MB ? 1L : 0L, distilled);
@@ -827,11 +853,10 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (kineticNode.buffer() >= kineticNode.capacity() || fluidTank.isResourceBlank() || fluidTank.getAmount() < steamPerTick) {
             return false;
         }
-        String fId = Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath();
-        if (!"steam".equals(fId) && !"superheated_steam".equals(fId)) {
+        boolean superheated = TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_SUPERHEATED_STEAM);
+        if (!superheated && !TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_STEAM)) {
             return false;
         }
-        boolean superheated = "superheated_steam".equals(fId);
         try (Transaction tx = Transaction.openOuter()) {
             if (fluidTank.extract(fluidTank.getResource(), steamPerTick, tx) == steamPerTick) {
                 tx.commit();
@@ -844,7 +869,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
 
     private boolean tickSteamRepressurizer(World world, BlockPos pos) {
         if (fluidTank.isResourceBlank()) return false;
-        if (!Registries.FLUID.getId(fluidTank.getResource().getFluid()).getPath().equals("steam")) return false;
+        if (!TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_STEAM)) return false;
         long availMb = fluidTank.getAmount() / DROPLETS_PER_MB;
         long freeOutMb = (fluidOutputTank.getCapacity() - fluidOutputTank.getAmount()) / DROPLETS_PER_MB;
         int maxBatches = (int) Math.min(10L, Math.min(availMb, freeOutMb) / 10L);
@@ -1312,7 +1337,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     public void dropExtraSlots(World world, BlockPos pos) {
         for (int i = EXTRA_SLOT_START; i < SIZE; i++) {
             if (!slots[i].isEmpty()) {
-                net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), slots[i].copy());
+                ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), slots[i].copy());
                 slots[i] = ItemStack.EMPTY;
             }
         }
@@ -1383,8 +1408,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }
-    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
-        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    @Override public Packet<ClientPlayPacketListener> toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
     }
 
     public GeneratorNode node() { return node; }

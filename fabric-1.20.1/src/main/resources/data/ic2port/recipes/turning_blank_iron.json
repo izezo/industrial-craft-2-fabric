@@ -5,7 +5,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     }
   },
   "result": {

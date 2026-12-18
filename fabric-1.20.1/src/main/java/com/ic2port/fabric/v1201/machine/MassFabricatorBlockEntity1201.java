@@ -19,6 +19,9 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import com.ic2port.core.machine.UpgradeCatalog;
+import com.ic2port.fabric.v1201.Ic2Advancements1201;
+import net.minecraft.server.world.ServerWorld;
 
 /** Fluid UU-Matter generator: converts EU (+ scrap amplifier) into liquid ic2port:uu_matter. */
 public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntity1201 {
@@ -69,8 +72,8 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
                 if (insertedMb > 0) {
                     tx.commit();
                     invested -= insertedMb * costPerMb;
-                    if (world instanceof net.minecraft.server.world.ServerWorld sw) {
-                        com.ic2port.fabric.v1201.Ic2Advancements1201.grantNearby(sw, pos, 16.0, "acquire_matter");
+                    if (world instanceof ServerWorld sw) {
+                        Ic2Advancements1201.grantNearby(sw, pos, 16.0, "acquire_matter");
                     }
                 }
             }
@@ -123,12 +126,12 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         for (int slot = UPGRADE_START; slot < SIZE; slot++) {
             ItemStack stack = inventory[slot];
             if (stack.isEmpty()) continue;
-            var spec = com.ic2port.core.machine.UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath());
+            var spec = UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath());
             if (spec == null) continue;
             int count = stack.getCount();
-            if (spec.type() == com.ic2port.core.machine.UpgradeCatalog.Type.TRANSFORMER) transformers += count;
-            else if (spec.type() == com.ic2port.core.machine.UpgradeCatalog.Type.ENERGY_STORAGE) storage += count;
-            else if (spec.type() == com.ic2port.core.machine.UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
+            if (spec.type() == UpgradeCatalog.Type.TRANSFORMER) transformers += count;
+            else if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += count;
+            else if (spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
         }
         energy.setTierBonus(Math.min(4, transformers));
         energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
@@ -144,7 +147,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (slot >= UPGRADE_START && slot < SIZE) {
-            return com.ic2port.core.machine.UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
+            return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
         }
         if (slot == CELL_INPUT_SLOT) {
             return stack.isOf(ModItems1201.byId("empty_cell"))

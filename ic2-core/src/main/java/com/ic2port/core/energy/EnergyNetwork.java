@@ -310,7 +310,8 @@ public final class EnergyNetwork {
         Link directedLink = link.asDirected();
         boolean known = a.links.containsKey(to);
         Link prevA = a.links.put(to, directedLink);
-        Link prevReverse = b.links.remove(from);
+        Link existingReverse = b.links.get(from);
+        Link prevReverse = (existingReverse != null && !existingReverse.directed()) ? b.links.remove(from) : null;
         a.reverseNeighbors.remove(to);
         b.reverseNeighbors.add(from);
         if (!known || prevReverse != null || !linkEquals(prevA, directedLink)) topologyVersion++;

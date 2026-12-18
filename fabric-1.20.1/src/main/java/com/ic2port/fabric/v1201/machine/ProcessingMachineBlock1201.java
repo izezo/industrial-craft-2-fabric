@@ -13,6 +13,7 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
@@ -24,9 +25,13 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.item.BucketItem;
+import net.minecraft.item.Items;
 
 /** Generic processing machine block; the machine id selects its core spec. */
-public final class ProcessingMachineBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = Properties.LIT;
 
@@ -54,6 +59,12 @@ public final class ProcessingMachineBlock1201 extends com.ic2port.fabric.v1201.b
         return new ProcessingMachineBlockEntity1201(pos, state);
     }
 
+    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+
+    @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !moved
@@ -79,7 +90,7 @@ public final class ProcessingMachineBlock1201 extends com.ic2port.fabric.v1201.b
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -89,8 +100,8 @@ public final class ProcessingMachineBlock1201 extends com.ic2port.fabric.v1201.b
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
-        if (!held.isEmpty() && (held.getItem() instanceof net.minecraft.item.BucketItem
-                || held.isOf(net.minecraft.item.Items.MILK_BUCKET))
+        if (!held.isEmpty() && (held.getItem() instanceof BucketItem
+                || held.isOf(Items.MILK_BUCKET))
                 && machine.interactBucket(player, hand)) {
             return ActionResult.CONSUME;
         }

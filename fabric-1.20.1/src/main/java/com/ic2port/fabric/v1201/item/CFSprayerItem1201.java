@@ -11,6 +11,14 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.core.armor.ArmorCatalog;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.block.ScaffoldBlock1201;
+import com.ic2port.fabric.v1201.energy.CableBlock1201;
+import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import net.minecraft.block.Blocks;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
 
 /**
  * CF Sprayer: sprays construction foam (drawing from worn CF Pack first, then internal reserve).
@@ -31,12 +39,12 @@ public final class CFSprayerItem1201 extends Item {
         if (player != null && player.isSneaking()) return ActionResult.PASS;
 
         var clickedState = world.getBlockState(clicked);
-        if (clickedState.getBlock() instanceof com.ic2port.fabric.v1201.energy.CableBlock1201
-                && world.getBlockEntity(clicked) instanceof com.ic2port.fabric.v1201.special.CableAppearance1201 cable) {
+        if (clickedState.getBlock() instanceof CableBlock1201
+                && world.getBlockEntity(clicked) instanceof CableAppearance1201 cable) {
             if (cable.foamed) return ActionResult.PASS;
             ItemStack chest = player != null ? player.getEquippedStack(EquipmentSlot.CHEST) : ItemStack.EMPTY;
             boolean usePack = chest.getItem() instanceof ElectricArmorItem1201 armor
-                    && armor.spec().hasEffect(com.ic2port.core.armor.ArmorCatalog.Effect.CF_SUPPLY)
+                    && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
                     && ElectricArmorItem1201.getCfFoam(chest) > 0;
             int damage = context.getStack().getDamage();
             boolean creative = player != null && player.getAbilities().creativeMode;
@@ -57,14 +65,14 @@ public final class CFSprayerItem1201 extends Item {
             return ActionResult.SUCCESS;
         }
         boolean clickedScaffold = clickedState.getBlock()
-                instanceof com.ic2port.fabric.v1201.block.ScaffoldBlock1201;
+                instanceof ScaffoldBlock1201;
         BlockPos targetPos = clickedScaffold ? clicked : pos;
         if (!clickedScaffold && !world.getBlockState(targetPos).isAir()) {
             return ActionResult.PASS;
         }
         ItemStack chest = player != null ? player.getEquippedStack(EquipmentSlot.CHEST) : ItemStack.EMPTY;
         boolean usePack = chest.getItem() instanceof ElectricArmorItem1201 armor
-                && armor.spec().hasEffect(com.ic2port.core.armor.ArmorCatalog.Effect.CF_SUPPLY)
+                && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
                 && ElectricArmorItem1201.getCfFoam(chest) > 0;
         int damage = context.getStack().getDamage();
         boolean creative = player != null && player.getAbilities().creativeMode;
@@ -76,7 +84,7 @@ public final class CFSprayerItem1201 extends Item {
         boolean ironScaffold = clickedScaffold && clickedId.contains("iron");
         Block foam = Registries.BLOCK.get(new Identifier(
                 ironScaffold ? "ic2port:reinforced_construction_foam" : "ic2port:construction_foam"));
-        if (foam == net.minecraft.block.Blocks.AIR) return ActionResult.FAIL;
+        if (foam == Blocks.AIR) return ActionResult.FAIL;
 
         if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, targetPos))) {
             return ActionResult.FAIL;
@@ -93,21 +101,21 @@ public final class CFSprayerItem1201 extends Item {
     }
 
     @Override
-    public net.minecraft.util.TypedActionResult<ItemStack> use(World world, PlayerEntity user, net.minecraft.util.Hand hand) {
+    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
         ItemStack stack = user.getStackInHand(hand);
-        if (!user.isSneaking()) return net.minecraft.util.TypedActionResult.pass(stack);
-        if (world.isClient) return net.minecraft.util.TypedActionResult.success(stack);
+        if (!user.isSneaking()) return TypedActionResult.pass(stack);
+        if (world.isClient) return TypedActionResult.success(stack);
         ItemStack chest = user.getEquippedStack(EquipmentSlot.CHEST);
         boolean packNeeds = chest.getItem() instanceof ElectricArmorItem1201 armor
-                && armor.spec().hasEffect(com.ic2port.core.armor.ArmorCatalog.Effect.CF_SUPPLY)
+                && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
                 && ElectricArmorItem1201.getCfFoam(chest) < 2560;
         boolean sprayerNeeds = stack.getDamage() > 0;
-        if (!packNeeds && !sprayerNeeds) return net.minecraft.util.TypedActionResult.pass(stack);
+        if (!packNeeds && !sprayerNeeds) return TypedActionResult.pass(stack);
         for (int i = 0; i < user.getInventory().size(); i++) {
             ItemStack inv = user.getInventory().getStack(i);
-            boolean fixedCf = inv.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("construction_foam_cell"));
+            boolean fixedCf = inv.isOf(ModItems1201.byId("construction_foam_cell"));
             boolean univCf = false;
-            if (inv.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("universal_fluid_cell"))) {
+            if (inv.isOf(ModItems1201.byId("universal_fluid_cell"))) {
                 var fv = FluidCellItem1201.fluid(inv);
                 univCf = !fv.isBlank() && "ic2port:construction_foam".equals(
                         Registries.FLUID.getId(fv.getFluid()).toString());
@@ -121,7 +129,7 @@ public final class CFSprayerItem1201 extends Item {
                         if (!user.getInventory().insertStack(empty)) user.dropItem(empty, false);
                     } else {
                         inv.decrement(1);
-                        ItemStack empty = new ItemStack(com.ic2port.fabric.v1201.ModItems1201.byId("empty_cell"));
+                        ItemStack empty = new ItemStack(ModItems1201.byId("empty_cell"));
                         if (!user.getInventory().insertStack(empty)) user.dropItem(empty, false);
                     }
                 }
@@ -130,14 +138,14 @@ public final class CFSprayerItem1201 extends Item {
                 } else {
                     stack.setDamage(Math.max(0, stack.getDamage() - 64));
                 }
-                return net.minecraft.util.TypedActionResult.consume(stack);
+                return TypedActionResult.consume(stack);
             }
         }
-        return net.minecraft.util.TypedActionResult.pass(stack);
+        return TypedActionResult.pass(stack);
     }
 
     @Override
-    public boolean canRepair(net.minecraft.item.ItemStack stack, net.minecraft.item.ItemStack ingredient) {
-        return ingredient.isOf(com.ic2port.fabric.v1201.ModItems1201.byId("construction_foam_cell"));
+    public boolean canRepair(ItemStack stack, ItemStack ingredient) {
+        return ingredient.isOf(ModItems1201.byId("construction_foam_cell"));
     }
 }

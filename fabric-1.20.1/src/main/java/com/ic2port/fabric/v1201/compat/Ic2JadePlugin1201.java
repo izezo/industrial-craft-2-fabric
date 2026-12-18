@@ -1,18 +1,39 @@
 package com.ic2port.fabric.v1201.compat;
 
+import com.ic2port.core.crop.CropState;
 import com.ic2port.fabric.v1201.Ic2PortFabric1201;
 import com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201;
 import com.ic2port.fabric.v1201.crop.CropBlockEntity1201;
+import com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
 import com.ic2port.fabric.v1201.energy.StorageBlockEntity1201;
+import com.ic2port.fabric.v1201.energy.TransformerBlockEntity1201;
 import com.ic2port.fabric.v1201.fluid.TankBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.IronFurnaceBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.MatterMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.MinerBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.PumpBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.TurningTableBlockEntity1201;
+import com.ic2port.fabric.v1201.reactor.CondensatorInjectorBlockEntity1201;
 import com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201;
+import com.ic2port.fabric.v1201.reactor.ReactorChamberBlock1201;
+import com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201;
+import com.ic2port.fabric.v1201.reactor.ReactorPortBlock1201;
+import com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201;
+import com.ic2port.fabric.v1201.screen.GuiWidgets1201;
+import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import snownee.jade.api.BlockAccessor;
@@ -25,7 +46,7 @@ import snownee.jade.api.IWailaPlugin;
 import snownee.jade.api.WailaPlugin;
 import snownee.jade.api.config.IPluginConfig;
 
-/** Optional Jade WAILA plugin displaying live EU, tier, hU/kU, fluid mB, reactor heat, and crop stats. */
+/** Optional Jade WAILA plugin displaying live EU, tier, hU/kU, fluid mB, reactor, machine progress, and crop stats. */
 @WailaPlugin
 public final class Ic2JadePlugin1201 implements IWailaPlugin {
     private static final Identifier UID = new Identifier(Ic2PortFabric1201.MOD_ID, "block_info");
@@ -49,34 +70,171 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
         public void appendServerData(NbtCompound data, BlockAccessor accessor) {
             BlockEntity be = accessor.getBlockEntity();
             if (be == null) return;
-            if (be instanceof StorageBlockEntity1201 storage) {
+            if (be instanceof ReactorChamberBlockEntity1201) {
+                ReactorBlockEntity1201 reactor = ReactorChamberBlock1201.findAdjacentReactor(be.getWorld(), be.getPos());
+                if (reactor != null) writeReactorData(data, reactor);
+                return;
+            }
+            if (be instanceof ReactorPortBlockEntity1201) {
+                ReactorBlockEntity1201 reactor = ReactorPortBlock1201.findCoreReactor(be.getWorld(), be.getPos());
+                if (reactor != null) writeReactorData(data, reactor);
+                return;
+            }
+            if (be instanceof ReactorBlockEntity1201 reactor) {
+                writeReactorData(data, reactor);
+            } else if (be instanceof StorageBlockEntity1201 storage) {
                 data.putLong("ic2_eu", storage.node().buffer().stored());
                 data.putLong("ic2_maxEu", storage.node().buffer().capacity());
                 data.putString("ic2_tier", storage.node().tier().name());
+            } else if (be instanceof TransformerBlockEntity1201 xf) {
+                data.putLong("ic2_eu", xf.node().buffer().stored());
+                data.putLong("ic2_maxEu", xf.spec().buffer());
+                data.putString("ic2_xf_in", xf.spec().inputTier().name());
+                data.putString("ic2_xf_out", xf.spec().outputTier().name());
+                data.putBoolean("ic2_xf_up", xf.node().stepUp());
+                data.putInt("ic2_xf_mode", xf.mode().ordinal());
             } else if (be instanceof ProcessingMachineBlockEntity1201 proc) {
                 data.putLong("ic2_eu", proc.machine().storedEnergy());
                 data.putLong("ic2_maxEu", proc.machine().energyCapacity());
                 data.putString("ic2_tier", proc.energyNode().tier().name());
                 if (proc.heat() > 0) data.putInt("ic2_heat", proc.heat());
+                if (proc.duration() > 0 && proc.progress() > 0) {
+                    data.putInt("ic2_prog", Math.min(100, proc.progress() * 100 / proc.duration()));
+                }
+                if (proc.fluidTank().getAmount() > 0) {
+                    putFluid(data, proc.fluidTank());
+                } else if (proc.fluidOutputTank().getAmount() > 0) {
+                    putFluid(data, proc.fluidOutputTank());
+                }
+            } else if (be instanceof MultiOutputMachineBlockEntity1201 multi) {
+                data.putLong("ic2_eu", multi.machine().storedEnergy());
+                data.putLong("ic2_maxEu", multi.machine().energyCapacity());
+                data.putString("ic2_tier", multi.energyNode().tier().name());
+                if (multi.heat() > 0) data.putInt("ic2_heat", multi.heat());
+                int dur = multi.machine().activeDuration();
+                int prog = multi.machine().progress();
+                if (dur > 0 && prog > 0) {
+                    data.putInt("ic2_prog", Math.min(100, prog * 100 / dur));
+                }
+                if ("ore_washer".equals(multi.machineId())) {
+                    putFluid(data, multi.waterTank());
+                }
             } else if (be instanceof GeneratorBlockEntity1201 gen) {
-                data.putLong("ic2_eu", gen.node().available());
+                data.putLong("ic2_eu", gen.storedEnergy());
+                if (gen.energyCapacity() > 0) data.putLong("ic2_maxEu", gen.energyCapacity());
                 data.putString("ic2_tier", gen.energyNode().tier().name());
                 if (gen.heatNode().buffer() > 0) data.putInt("ic2_hu", gen.heatNode().buffer());
                 if (gen.kineticNode().buffer() > 0) data.putInt("ic2_ku", gen.kineticNode().buffer());
-            } else if (be instanceof ReactorBlockEntity1201 reactor) {
-                data.putLong("ic2_rHeat", reactor.state().heat());
-                data.putLong("ic2_rMaxHeat", reactor.state().maxHeat());
-                data.putLong("ic2_rOut", reactor.state().fluidMode() ? reactor.state().heatPerTick() * 2L : reactor.state().euPerTick());
-                data.putBoolean("ic2_rFluid", reactor.state().fluidMode());
+            } else if (be instanceof MatterMachineBlockEntity1201 matter) {
+                data.putLong("ic2_eu", matter.storedEnergy());
+                data.putLong("ic2_maxEu", matter.energyCapacity());
+                data.putString("ic2_tier", matter.energyNode().tier().name());
+                int dur = matter.currentDuration();
+                if (dur > 0 && matter.progress() > 0) {
+                    data.putInt("ic2_prog", Math.min(100, matter.progress() * 100 / dur));
+                }
+                if (matter.currentMatter() > 0 && matter.currentKind() != 1) {
+                    data.putInt("ic2_uu_mb", matter.currentMatter());
+                }
+            } else if (be instanceof MinerBlockEntity1201 miner) {
+                data.putLong("ic2_eu", miner.energyNode().stored());
+                data.putLong("ic2_maxEu", miner.energyNode().capacity());
+                data.putString("ic2_tier", miner.energyNode().tier().name());
+                data.putInt("ic2_miner_y", miner.currentY());
+            } else if (be instanceof PumpBlockEntity1201 pump) {
+                data.putLong("ic2_eu", pump.energyNode().stored());
+                data.putLong("ic2_maxEu", pump.energyNode().capacity());
+                data.putString("ic2_tier", pump.energyNode().tier().name());
+                putFluid(data, pump.tank());
+            } else if (be instanceof CropMachineBlockEntity1201 cropMachine) {
+                data.putLong("ic2_eu", cropMachine.storedEnergy());
+                data.putLong("ic2_maxEu", cropMachine.energyCapacity());
+                data.putString("ic2_tier", cropMachine.energyNode().tier().name());
+                if (cropMachine.isCropMatron()) {
+                    putFluid(data, cropMachine.waterTank());
+                }
+            } else if (be instanceof IronFurnaceBlockEntity1201 furnace) {
+                int pct = furnace.cookProgressPercent();
+                if (pct > 0) data.putInt("ic2_prog", pct);
+            } else if (be instanceof LogisticsBlockEntity1201 log) {
+                if (log.usesEu()) {
+                    data.putLong("ic2_eu", log.energyNode().stored());
+                    data.putLong("ic2_maxEu", log.energyNode().capacity());
+                    data.putString("ic2_tier", log.energyNode().tier().name());
+                }
+                if ("energy_o_mat".equals(log.machineId())) {
+                    data.putLong("ic2_eom_price", log.euPerTrade());
+                    data.putLong("ic2_eom_credit", log.creditedEu());
+                }
+                if (log.tank().getAmount() > 0) {
+                    putFluid(data, log.tank());
+                }
+                if ("chunk_loader".equals(log.machineId())) {
+                    data.putInt("ic2_chunk_r", log.chunkRadius());
+                    data.putBoolean("ic2_chunk_on", log.isChunksForced());
+                }
+            } else if (be instanceof SpecialMachineBlockEntity1201 special) {
+                String kind = special.kind();
+                if ("teleporter".equals(kind) || "terraformer".equals(kind)) {
+                    data.putLong("ic2_eu", special.energy.buffer().stored());
+                    data.putLong("ic2_maxEu", special.energy.buffer().capacity());
+                    data.putString("ic2_tier", "HV");
+                    if ("teleporter".equals(kind)) {
+                        data.putBoolean("ic2_linked", special.target() != null);
+                    }
+                } else if (special.isSafe() || special.isTrade() || special.isWirelessTrade()) {
+                    data.putBoolean("ic2_protected", special.ownerUuid() != null);
+                }
+            } else if (be instanceof TurningTableBlockEntity1201 lathe) {
+                if (lathe.kineticBuffer() > 0) data.putInt("ic2_ku", lathe.kineticBuffer());
+            } else if (be instanceof CondensatorInjectorBlockEntity1201 rci) {
+                if (rci.energyNode() instanceof MinerBlockEntity1201.BufferedEnergyNode buf) {
+                    data.putLong("ic2_eu", buf.stored());
+                    data.putLong("ic2_maxEu", buf.capacity());
+                    data.putString("ic2_tier", buf.tier().name());
+                }
+                data.putInt("ic2_rci_repaired", rci.repairedTotal());
             } else if (be instanceof TankBlockEntity1201 tank) {
-                data.putLong("ic2_mb", tank.tank.getAmount() * 1000L / FluidConstants.BUCKET);
-                data.putLong("ic2_maxMb", tank.capacity() * 1000L / FluidConstants.BUCKET);
+                putFluid(data, tank.tank);
             } else if (be instanceof BarrelBlockEntity1201 barrel) {
-                data.putString("ic2_barrel", barrel.statusSummary());
+                data.putString("ic2_barrel_brew", barrel.brewType());
+                data.putInt("ic2_barrel_water", barrel.waterMb());
+                data.putInt("ic2_barrel_age", barrel.ageTicks());
+                data.putInt("ic2_barrel_servings", barrel.servings());
             } else if (be instanceof CropBlockEntity1201 crop && crop.hasCrop()) {
-                data.putString("ic2_crop", crop.state().cropId() + " (" + crop.state().growthStage() + "/7)");
+                CropState cs = crop.state();
+                data.putString("ic2_crop_id", cs.cropId());
+                data.putInt("ic2_crop_stage", cs.growthStage());
+                data.putInt("ic2_crop_g", cs.growth());
+                data.putInt("ic2_crop_ga", cs.gain());
+                data.putInt("ic2_crop_r", cs.resistance());
             } else if (be instanceof EnergyNodeProvider1201 provider) {
                 data.putString("ic2_tier", provider.energyNode().tier().name());
+            }
+        }
+
+        private static void writeReactorData(NbtCompound data, ReactorBlockEntity1201 reactor) {
+            data.putLong("ic2_rHeat", reactor.state().heat());
+            data.putLong("ic2_rMaxHeat", reactor.state().maxHeat());
+            data.putLong("ic2_rOut", reactor.state().fluidMode()
+                    ? reactor.state().heatPerTick() * 2L : reactor.state().euPerTick());
+            data.putBoolean("ic2_rFluid", reactor.state().fluidMode());
+            data.putBoolean("ic2_rActive",
+                    ReactorBlockEntity1201.isReactorPowered(reactor.getWorld(), reactor.getPos(), reactor.isFluidReactor()));
+            data.putInt("ic2_rChambers", reactor.chambers());
+            if (reactor.state().fluidMode()) {
+                data.putLong("ic2_rCool", reactor.coolantTank().getAmount() * 1000L / FluidConstants.BUCKET);
+                data.putLong("ic2_rHot", reactor.hotCoolantTank().getAmount() * 1000L / FluidConstants.BUCKET);
+            }
+        }
+
+        private static void putFluid(NbtCompound data, SingleFluidStorage tank) {
+            long mb = tank.getAmount() * 1000L / FluidConstants.BUCKET;
+            long maxMb = tank.getCapacity() * 1000L / FluidConstants.BUCKET;
+            data.putLong("ic2_mb", mb);
+            data.putLong("ic2_maxMb", maxMb);
+            if (!tank.isResourceBlank()) {
+                data.putString("ic2_fluid_id", Registries.FLUID.getId(tank.variant.getFluid()).toString());
             }
         }
 
@@ -84,30 +242,111 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
             NbtCompound data = accessor.getServerData();
             if (data == null || data.isEmpty()) return;
-            if (data.contains("ic2_maxEu")) {
-                tooltip.add(Text.translatable("tooltip.ic2port.energy", data.getLong("ic2_eu"), data.getLong("ic2_maxEu"))
-                        .append(" (" + data.getString("ic2_tier") + ")"));
+
+            if (data.contains("ic2_xf_in")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.energy",
+                        data.getLong("ic2_eu"), data.getLong("ic2_maxEu")));
+                String low = data.getString("ic2_xf_in");
+                String high = data.getString("ic2_xf_out");
+                String from = data.getBoolean("ic2_xf_up") ? low : high;
+                String to = data.getBoolean("ic2_xf_up") ? high : low;
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_transformer_io", from, to));
+                int mode = Math.max(0, Math.min(2, data.getInt("ic2_xf_mode")));
+                tooltip.add(Text.translatable("screen.ic2port.transformer_mode_full." + mode));
+            } else if (data.contains("ic2_maxEu")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_eu_cap",
+                        data.getLong("ic2_eu"), data.getLong("ic2_maxEu"), data.getString("ic2_tier")));
             } else if (data.contains("ic2_eu")) {
-                tooltip.add(Text.literal("EU: " + data.getLong("ic2_eu") + " (" + data.getString("ic2_tier") + ")"));
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_eu",
+                        data.getLong("ic2_eu"), data.getString("ic2_tier")));
             } else if (data.contains("ic2_tier")) {
                 tooltip.add(Text.translatable("tooltip.ic2port.jade_tier", data.getString("ic2_tier")));
+            }
+
+            if (data.contains("ic2_prog")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.progress", data.getInt("ic2_prog")));
             }
             if (data.contains("ic2_heat")) tooltip.add(Text.translatable("tooltip.ic2port.jade_heat", data.getInt("ic2_heat")));
             if (data.contains("ic2_hu")) tooltip.add(Text.translatable("tooltip.ic2port.jade_hu", data.getInt("ic2_hu")));
             if (data.contains("ic2_ku")) tooltip.add(Text.translatable("tooltip.ic2port.jade_ku", data.getInt("ic2_ku")));
+            if (data.contains("ic2_uu_mb")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_uu_matter", data.getInt("ic2_uu_mb")));
+            }
+            if (data.contains("ic2_miner_y")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_miner_y", data.getInt("ic2_miner_y")));
+            }
+            if (data.contains("ic2_eom_price")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_eom",
+                        data.getLong("ic2_eom_price"), data.getLong("ic2_eom_credit")));
+            }
+            if (data.contains("ic2_chunk_r")) {
+                tooltip.add(Text.translatable(
+                        data.getBoolean("ic2_chunk_on")
+                                ? "tooltip.ic2port.jade_chunk_active"
+                                : "tooltip.ic2port.jade_chunk_idle",
+                        data.getInt("ic2_chunk_r")));
+            }
+            if (data.contains("ic2_linked")) {
+                tooltip.add(Text.translatable(data.getBoolean("ic2_linked")
+                        ? "tooltip.ic2port.jade_linked"
+                        : "tooltip.ic2port.jade_unlinked"));
+            }
+            if (data.contains("ic2_protected")) {
+                tooltip.add(Text.translatable(data.getBoolean("ic2_protected")
+                        ? "tooltip.ic2port.jade_protected"
+                        : "tooltip.ic2port.jade_unclaimed"));
+            }
+            if (data.contains("ic2_rci_repaired")) {
+                tooltip.add(Text.translatable("screen.ic2port.rci_repaired", data.getInt("ic2_rci_repaired")));
+            }
             if (data.contains("ic2_rMaxHeat")) {
+                tooltip.add(Text.translatable(data.getBoolean("ic2_rActive")
+                        ? "tooltip.ic2port.jade_reactor_active"
+                        : "tooltip.ic2port.jade_reactor_idle",
+                        data.getInt("ic2_rChambers")));
                 tooltip.add(Text.translatable("tooltip.ic2port.jade_reactor_heat",
                         data.getLong("ic2_rHeat"), data.getLong("ic2_rMaxHeat")));
                 tooltip.add(Text.translatable(data.getBoolean("ic2_rFluid")
                         ? "tooltip.ic2port.jade_output_hu" : "tooltip.ic2port.jade_output_eu",
                         data.getLong("ic2_rOut")));
+                if (data.contains("ic2_rCool")) {
+                    tooltip.add(Text.translatable("tooltip.ic2port.jade_reactor_coolant",
+                            data.getLong("ic2_rCool"), data.getLong("ic2_rHot")));
+                }
             }
             if (data.contains("ic2_maxMb")) {
-                tooltip.add(Text.translatable("tooltip.ic2port.fluid_amount",
-                        data.getLong("ic2_mb"), data.getLong("ic2_maxMb")));
+                Fluid fluid = Fluids.EMPTY;
+                if (data.contains("ic2_fluid_id")) {
+                    Identifier parsed = Identifier.tryParse(data.getString("ic2_fluid_id"));
+                    if (parsed != null) fluid = Registries.FLUID.get(parsed);
+                }
+                tooltip.add(GuiWidgets1201.fluidAmountTooltip(fluid,
+                        (int) data.getLong("ic2_mb"), (int) data.getLong("ic2_maxMb")));
             }
-            if (data.contains("ic2_barrel")) tooltip.add(Text.literal(data.getString("ic2_barrel")));
-            if (data.contains("ic2_crop")) tooltip.add(Text.translatable("screen.ic2port.cropnalyzer.species", data.getString("ic2_crop")));
+            if (data.contains("ic2_barrel_brew")) {
+                String brew = data.getString("ic2_barrel_brew");
+                Text brewText = switch (brew) {
+                    case "beer" -> Text.translatable("item.ic2port.booze_mug_beer");
+                    case "rum" -> Text.translatable("item.ic2port.booze_mug_rum");
+                    default -> Text.translatable("tooltip.ic2port.jade_barrel_idle");
+                };
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_barrel",
+                        brewText,
+                        data.getInt("ic2_barrel_water"),
+                        data.getInt("ic2_barrel_age"),
+                        BarrelBlockEntity1201.MATURE_TICKS,
+                        data.getInt("ic2_barrel_servings")));
+            }
+            if (data.contains("ic2_crop_id")) {
+                String cropId = data.getString("ic2_crop_id");
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_crop_species",
+                        Text.translatable("crop.ic2port." + cropId),
+                        data.getInt("ic2_crop_stage")));
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_crop_stats",
+                        data.getInt("ic2_crop_g"),
+                        data.getInt("ic2_crop_ga"),
+                        data.getInt("ic2_crop_r")));
+            }
         }
     }
 }

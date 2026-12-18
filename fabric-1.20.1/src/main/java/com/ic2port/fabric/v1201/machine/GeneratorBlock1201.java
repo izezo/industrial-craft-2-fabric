@@ -25,9 +25,15 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.ItemScatterer;
 
 /** Generic generator block; the generator id selects its core spec. */
-public final class GeneratorBlock1201 extends com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201 {
+public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
     public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty LIT = Properties.LIT;
 
@@ -59,8 +65,8 @@ public final class GeneratorBlock1201 extends com.ic2port.fabric.v1201.block.Mod
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !moved
                 && world.getBlockEntity(pos) instanceof GeneratorBlockEntity1201 generator) {
-            net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeFuel());
-            net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeContainer());
+            ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeFuel());
+            ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeContainer());
             generator.dropExtraSlots(world, pos);
         }
         EnergyNetworkHooks1201.invalidate(world, pos);
@@ -82,7 +88,7 @@ public final class GeneratorBlock1201 extends com.ic2port.fabric.v1201.block.Mod
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -94,16 +100,16 @@ public final class GeneratorBlock1201 extends com.ic2port.fabric.v1201.block.Mod
         }
         if ("manual_kinetic_generator".equals(generatorId) && !player.isSneaking()) {
             if (!player.isCreative() && player.getHungerManager().getFoodLevel() <= 6) {
-                player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.manual_crank_hungry"), true);
+                player.sendMessage(Text.translatable("message.ic2port.manual_crank_hungry"), true);
                 return ActionResult.FAIL;
             }
             generator.manualCrank();
             if (!player.isCreative()) {
                 player.addExhaustion(0.25f);
             }
-            world.playSound(null, pos, net.minecraft.sound.SoundEvents.BLOCK_PISTON_EXTEND,
-                    net.minecraft.sound.SoundCategory.BLOCKS, 0.4f, 1.25f);
-            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.manual_crank",
+            world.playSound(null, pos, SoundEvents.BLOCK_PISTON_EXTEND,
+                    SoundCategory.BLOCKS, 0.4f, 1.25f);
+            player.sendMessage(Text.translatable("message.ic2port.manual_crank",
                     generator.kineticNode().buffer()), true);
             return ActionResult.CONSUME;
         }

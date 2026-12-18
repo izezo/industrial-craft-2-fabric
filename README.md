@@ -25,7 +25,7 @@
 A faithful port of **IndustrialCraft 2 Experimental (`2.8.222-ex112`, Minecraft 1.12.2)** to **Minecraft 1.20.1 (Fabric)**, modernized for 1.20.1 gameplay (vanilla Copper integration, Raw Ores with Fortune & 1.20.1-style textures, custom Advancements tab, and a visual in-game Engineer's Manual).
 
 > [!NOTE]
-> **Beta Status (`v0.1.0-beta`):** This port is still in active development. Bugs, edge cases, and minor discrepancies in mechanics, recipes, or balance compared to the original IndustrialCraft 2 Experimental (1.12.2) may still occur — especially in multiplayer, long survival sessions, or alongside other mods. If you spot an issue, please open an Issue in this repository.
+> **Beta Status (`v0.2.0-beta`):** This port is still in active development. Bugs, edge cases, and minor discrepancies in mechanics, recipes, or balance compared to the original IndustrialCraft 2 Experimental (1.12.2) may still occur — especially in multiplayer, long survival sessions, or alongside other mods. If you spot an issue, please open an Issue in this repository.
 
 ### Key Features
 
@@ -80,7 +80,7 @@ The built JAR is output to `fabric-1.20.1/build/libs/`.
 Порт **IndustrialCraft 2 Experimental (`2.8.222-ex112`, Minecraft 1.12.2)** на **Minecraft 1.20.1 (Fabric)** с адаптацией под современные механики 1.20.1: ванильная медь, рудное сырьё с поддержкой «Удачи» и переработанными текстурами руд, отдельная вкладка достижений и встроенный иллюстрированный справочник.
 
 > [!NOTE]
-> **Бета-версия (`v0.1.0-beta`):** порт находится в активной разработке. В игре всё ещё могут встречаться баги, пограничные случаи и небольшие неточности в механиках, рецептах или балансе по сравнению с оригинальным IndustrialCraft 2 Experimental (1.12.2) — особенно в мультиплеере, длительном выживании или в сборках с другими модами. Если заметите проблему, пожалуйста, создайте Issue в этом репозитории.
+> **Бета-версия (`v0.2.0-beta`):** порт находится в активной разработке. В игре всё ещё могут встречаться баги, пограничные случаи и небольшие неточности в механиках, рецептах или балансе по сравнению с оригинальным IndustrialCraft 2 Experimental (1.12.2) — особенно в мультиплеере, длительном выживании или в сборках с другими модами. Если заметите проблему, пожалуйста, создайте Issue в этом репозитории.
 
 ### Основные возможности
 

@@ -10,7 +10,7 @@
       "item": "ic2port:copper_cable"
     },
     "I": {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     }
   },
   "result": {

@@ -49,12 +49,14 @@ public final class PatternStorageScreen1201 extends HandledScreen<PatternStorage
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawText(textRenderer, title, 8, 6, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         int idx = handler.patternCount() == 0 ? 0 : handler.selectedIndex() + 1;
-        context.drawText(textRenderer, Text.translatable("screen.ic2port.pattern_index", idx, handler.patternCount()),
-                12, 46, 0x55FF88, false);
-        context.drawText(textRenderer, Text.translatable("screen.ic2port.pattern_cost",
-                handler.selectedUuMb(), handler.selectedEuK()), 12, 57, 0x55DDFF, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer,
+                Text.translatable("screen.ic2port.pattern_index", idx, handler.patternCount()),
+                12, 46, 130, 0x55FF88);
+        OriginalGui1201.drawFittedTitle(context, textRenderer,
+                Text.translatable("screen.ic2port.pattern_cost", handler.selectedUuMb(), handler.selectedEuK()),
+                12, 57, 130, 0x55DDFF);
         context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
     }
 

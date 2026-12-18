@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:wrench",
+    "ic2port:electric_wrench",
+    "ic2port:bronze_wrench",
+    "ic2port:wrench_maintenance",
+    "ic2port:universal_wrench"
+  ]
+}

@@ -73,8 +73,9 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
         ItemStack copy = stack.copy();
         if (index < 2) {
             if (!insertItem(stack, 2, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (!insertItem(stack, 0, 1, false)) {
-            return ItemStack.EMPTY;
+        } else {
+            if (!slots.get(0).canInsert(stack)) return ItemStack.EMPTY;
+            if (!insertItem(stack, 0, 1, false)) return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setStack(ItemStack.EMPTY);
         else slot.markDirty();

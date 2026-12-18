@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:plate_lapis"
+    "#c:lapis_plates"
   ]
 }

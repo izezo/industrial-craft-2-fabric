@@ -33,6 +33,12 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
 import java.util.List;
+import net.minecraft.block.Block;
+import net.minecraft.block.FluidBlock;
+import net.minecraft.block.FluidDrainable;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.util.Identifier;
 
 /** Single-use/universal 1,000 mB cell that transfers fluids transactionally with tanks. */
 public final class FluidCellItem1201 extends Item {
@@ -96,12 +102,12 @@ public final class FluidCellItem1201 extends Item {
             if (!name.endsWith("_cell") || name.equals("empty_cell") || name.equals("fluid_cell")
                     || name.equals("universal_fluid_cell")) return FluidVariant.blank();
             String fluid = name.substring(0, name.length() - 5);
-            if (fluid.equals("water")) return FluidVariant.of(net.minecraft.fluid.Fluids.WATER);
-            if (fluid.equals("lava")) return FluidVariant.of(net.minecraft.fluid.Fluids.LAVA);
-            var defaultId = new net.minecraft.util.Identifier("ic2port", fluid);
+            if (fluid.equals("water")) return FluidVariant.of(Fluids.WATER);
+            if (fluid.equals("lava")) return FluidVariant.of(Fluids.LAVA);
+            var defaultId = new Identifier("ic2port", fluid);
             return Registries.FLUID.containsId(defaultId) ? FluidVariant.of(Registries.FLUID.get(defaultId)) : FluidVariant.blank();
         }
-        net.minecraft.util.Identifier id = net.minecraft.util.Identifier.tryParse(
+        Identifier id = Identifier.tryParse(
                 stack.getNbt().getString(FLUID_KEY));
         if (id == null || !Registries.FLUID.containsId(id)) return FluidVariant.blank();
         return FluidVariant.of(Registries.FLUID.get(id));
@@ -133,11 +139,11 @@ public final class FluidCellItem1201 extends Item {
 
     private static void drainSourceBlock(World world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
-        if (state.getBlock() instanceof net.minecraft.block.FluidDrainable drainable
-                && !(state.getBlock() instanceof net.minecraft.block.FluidBlock)) {
+        if (state.getBlock() instanceof FluidDrainable drainable
+                && !(state.getBlock() instanceof FluidBlock)) {
             drainable.tryDrainFluid(world, pos, state);
         } else {
-            world.setBlockState(pos, Blocks.AIR.getDefaultState(), net.minecraft.block.Block.NOTIFY_ALL);
+            world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         }
     }
 
@@ -167,7 +173,7 @@ public final class FluidCellItem1201 extends Item {
     private static ItemStack resolveFuelJetpackTarget(PlayerEntity user, Hand hand) {
         Item jetpackItem = ModItems1201.byId("jetpack");
         if (jetpackItem == null) return ItemStack.EMPTY;
-        ItemStack chest = user.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST);
+        ItemStack chest = user.getEquippedStack(EquipmentSlot.CHEST);
         if (chest.isOf(jetpackItem) && ElectricArmorItem1201.getFuel(chest) < 30_000) return chest;
         ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
         if (other.isOf(jetpackItem) && ElectricArmorItem1201.getFuel(other) < 30_000) return other;
@@ -302,7 +308,7 @@ public final class FluidCellItem1201 extends Item {
         BlockPos placePos = state.isReplaceable() ? pos : pos.offset(context.getSide());
         if (!heldFluid.isBlank() && world.getBlockState(placePos).isReplaceable()
                 && (player == null || (player.canModifyBlocks() && world.canPlayerModifyAt(player, placePos)))) {
-            if (heldFluid.isOf(net.minecraft.fluid.Fluids.WATER) && world.getDimension().ultrawarm()) {
+            if (heldFluid.isOf(Fluids.WATER) && world.getDimension().ultrawarm()) {
                 world.playSound(null, placePos, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 0.5f, 1.5f);
                 emptyOneCell(stack, player, hand);
                 return ActionResult.CONSUME;

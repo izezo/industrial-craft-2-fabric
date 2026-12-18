@@ -23,6 +23,10 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil;
+import net.minecraft.item.BucketItem;
+import net.minecraft.util.math.Direction;
 
 /** World, inventory and menu bindings for the three distinct matter machines. */
 public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
@@ -31,7 +35,7 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
     public MatterMachineBlock1201(String machineId, Settings settings) {
         super(settings);
         this.machineId = machineId;
-        setDefaultState(getStateManager().getDefaultState().with(Properties.HORIZONTAL_FACING, net.minecraft.util.math.Direction.NORTH).with(Properties.LIT, false));
+        setDefaultState(getStateManager().getDefaultState().with(Properties.HORIZONTAL_FACING, Direction.NORTH).with(Properties.LIT, false));
     }
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
@@ -71,7 +75,7 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
@@ -80,14 +84,14 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         BlockEntity entity = world.getBlockEntity(pos);
         if (!(entity instanceof Inventory inventory)) return ActionResult.PASS;
-        if (player.getStackInHand(hand).getItem() instanceof net.minecraft.item.BucketItem) {
+        if (player.getStackInHand(hand).getItem() instanceof BucketItem) {
             if (entity instanceof MassFabricatorBlockEntity1201 massFab
-                    && net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil.interactWithFluidStorage(
+                    && FluidStorageUtil.interactWithFluidStorage(
                             massFab.uuStorage(), player, hand)) {
                 return ActionResult.CONSUME;
             }
             if (entity instanceof ReplicatorBlockEntity1201 rep
-                    && net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorageUtil.interactWithFluidStorage(
+                    && FluidStorageUtil.interactWithFluidStorage(
                             rep.uuStorage(), player, hand)) {
                 return ActionResult.CONSUME;
             }

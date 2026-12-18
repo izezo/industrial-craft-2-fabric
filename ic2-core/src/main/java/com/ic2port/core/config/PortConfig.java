@@ -17,7 +17,15 @@ import java.util.Set;
 public final class PortConfig {
     private final int networkNodeLimit;
     private final long cableLossPerBlock;
+    private final boolean enableCableLoss;
+    private final double cableLossFactor;
     private final boolean enableWorldGeneration;
+    private final boolean generateTinOre;
+    private final boolean generateLeadOre;
+    private final boolean generateSilverOre;
+    private final boolean generateUraniumOre;
+    private final boolean generateRubberTrees;
+    private final double rubberTreeChanceFactor;
 
     private final boolean enableOvervoltageExplosions;
     private final boolean enableCableElectrocution;
@@ -26,6 +34,7 @@ public final class PortConfig {
     private final boolean enableSteamBoilerExplosions;
     private final boolean enableNuke;
 
+    private final double globalEuGenerationFactor;
     private final double solarFactor;
     private final double windFactor;
     private final double waterFactor;
@@ -35,6 +44,7 @@ public final class PortConfig {
     private final double rtgFactor;
     private final double semifluidFactor;
     private final double kineticFactor;
+    private final double stirlingFactor;
 
     private final long uuEnergyCost;
     private final int recyclerChanceDenominator;
@@ -64,13 +74,22 @@ public final class PortConfig {
         }
         this.networkNodeLimit = builder.networkNodeLimit;
         this.cableLossPerBlock = builder.cableLossPerBlock;
+        this.enableCableLoss = builder.enableCableLoss;
+        this.cableLossFactor = builder.cableLossFactor;
         this.enableWorldGeneration = builder.enableWorldGeneration;
+        this.generateTinOre = builder.generateTinOre;
+        this.generateLeadOre = builder.generateLeadOre;
+        this.generateSilverOre = builder.generateSilverOre;
+        this.generateUraniumOre = builder.generateUraniumOre;
+        this.generateRubberTrees = builder.generateRubberTrees;
+        this.rubberTreeChanceFactor = builder.rubberTreeChanceFactor;
         this.enableOvervoltageExplosions = builder.enableOvervoltageExplosions;
         this.enableCableElectrocution = builder.enableCableElectrocution;
         this.enableRadiation = builder.enableRadiation;
         this.enableReactorMeltdown = builder.enableReactorMeltdown;
         this.enableSteamBoilerExplosions = builder.enableSteamBoilerExplosions;
         this.enableNuke = builder.enableNuke;
+        this.globalEuGenerationFactor = builder.globalEuGenerationFactor;
         this.solarFactor = builder.solarFactor;
         this.windFactor = builder.windFactor;
         this.waterFactor = builder.waterFactor;
@@ -80,6 +99,7 @@ public final class PortConfig {
         this.rtgFactor = builder.rtgFactor;
         this.semifluidFactor = builder.semifluidFactor;
         this.kineticFactor = builder.kineticFactor;
+        this.stirlingFactor = builder.stirlingFactor;
         this.uuEnergyCost = builder.uuEnergyCost;
         this.recyclerChanceDenominator = builder.recyclerChanceDenominator;
         this.recyclerBlacklist = Collections.unmodifiableSet(new LinkedHashSet<String>(builder.recyclerBlacklist));
@@ -93,9 +113,57 @@ public final class PortConfig {
     public static PortConfig defaults() { return builder().build(); }
     public static Builder builder() { return new Builder(); }
 
+    public Builder toBuilder() {
+        return new Builder()
+                .networkNodeLimit(networkNodeLimit)
+                .cableLossPerBlock(cableLossPerBlock)
+                .enableCableLoss(enableCableLoss)
+                .cableLossFactor(cableLossFactor)
+                .enableWorldGeneration(enableWorldGeneration)
+                .generateTinOre(generateTinOre)
+                .generateLeadOre(generateLeadOre)
+                .generateSilverOre(generateSilverOre)
+                .generateUraniumOre(generateUraniumOre)
+                .generateRubberTrees(generateRubberTrees)
+                .rubberTreeChanceFactor(rubberTreeChanceFactor)
+                .enableOvervoltageExplosions(enableOvervoltageExplosions)
+                .enableCableElectrocution(enableCableElectrocution)
+                .enableRadiation(enableRadiation)
+                .enableReactorMeltdown(enableReactorMeltdown)
+                .enableSteamBoilerExplosions(enableSteamBoilerExplosions)
+                .enableNuke(enableNuke)
+                .globalEuGenerationFactor(globalEuGenerationFactor)
+                .solarFactor(solarFactor)
+                .windFactor(windFactor)
+                .waterFactor(waterFactor)
+                .coalFactor(coalFactor)
+                .geothermalFactor(geothermalFactor)
+                .nuclearFactor(nuclearFactor)
+                .rtgFactor(rtgFactor)
+                .semifluidFactor(semifluidFactor)
+                .kineticFactor(kineticFactor)
+                .stirlingFactor(stirlingFactor)
+                .uuEnergyCost(uuEnergyCost)
+                .recyclerChanceDenominator(recyclerChanceDenominator)
+                .recyclerBlacklist(recyclerBlacklist)
+                .explosionPowerLimit(explosionPowerLimit)
+                .nukeExplosionPowerLimit(nukeExplosionPowerLimit)
+                .energyRetainedInStorageBlockDrops(energyRetainedInStorageBlockDrops)
+                .chunkLoaderEuPerChunk(chunkLoaderEuPerChunk)
+                .quantumSpeedOnSprint(quantumSpeedOnSprint);
+    }
+
     public int networkNodeLimit() { return networkNodeLimit; }
     public long cableLossPerBlock() { return cableLossPerBlock; }
+    public boolean enableCableLoss() { return enableCableLoss; }
+    public double cableLossFactor() { return cableLossFactor; }
     public boolean enableWorldGeneration() { return enableWorldGeneration; }
+    public boolean generateTinOre() { return generateTinOre; }
+    public boolean generateLeadOre() { return generateLeadOre; }
+    public boolean generateSilverOre() { return generateSilverOre; }
+    public boolean generateUraniumOre() { return generateUraniumOre; }
+    public boolean generateRubberTrees() { return generateRubberTrees; }
+    public double rubberTreeChanceFactor() { return rubberTreeChanceFactor; }
 
     public boolean enableOvervoltageExplosions() { return enableOvervoltageExplosions; }
     public boolean enableCableElectrocution() { return enableCableElectrocution; }
@@ -104,6 +172,7 @@ public final class PortConfig {
     public boolean enableSteamBoilerExplosions() { return enableSteamBoilerExplosions; }
     public boolean enableNuke() { return enableNuke; }
 
+    public double globalEuGenerationFactor() { return globalEuGenerationFactor; }
     public double solarFactor() { return solarFactor; }
     public double windFactor() { return windFactor; }
     public double waterFactor() { return waterFactor; }
@@ -113,6 +182,7 @@ public final class PortConfig {
     public double rtgFactor() { return rtgFactor; }
     public double semifluidFactor() { return semifluidFactor; }
     public double kineticFactor() { return kineticFactor; }
+    public double stirlingFactor() { return stirlingFactor; }
 
     public long uuEnergyCost() { return uuEnergyCost; }
     public int recyclerChanceDenominator() { return recyclerChanceDenominator; }
@@ -153,9 +223,17 @@ public final class PortConfig {
     private static void applyEntry(Builder b, String section, String key, String val) {
         if ("worldgen".equals(section)) {
             if ("enableWorldGeneration".equals(key)) b.enableWorldGeneration(parseBool(val, b.enableWorldGeneration));
+            else if ("generateTinOre".equals(key)) b.generateTinOre(parseBool(val, b.generateTinOre));
+            else if ("generateLeadOre".equals(key)) b.generateLeadOre(parseBool(val, b.generateLeadOre));
+            else if ("generateSilverOre".equals(key)) b.generateSilverOre(parseBool(val, b.generateSilverOre));
+            else if ("generateUraniumOre".equals(key)) b.generateUraniumOre(parseBool(val, b.generateUraniumOre));
+            else if ("generateRubberTrees".equals(key)) b.generateRubberTrees(parseBool(val, b.generateRubberTrees));
+            else if ("rubberTreeChanceFactor".equals(key)) b.rubberTreeChanceFactor(parseDouble(val, b.rubberTreeChanceFactor));
         } else if ("network".equals(section)) {
             if ("networkNodeLimit".equals(key)) b.networkNodeLimit(parseInt(val, b.networkNodeLimit));
             else if ("cableLossPerBlock".equals(key)) b.cableLossPerBlock(parseLong(val, b.cableLossPerBlock));
+            else if ("enableCableLoss".equals(key)) b.enableCableLoss(parseBool(val, b.enableCableLoss));
+            else if ("cableLossFactor".equals(key)) b.cableLossFactor(parseDouble(val, b.cableLossFactor));
         } else if ("protection".equals(section)) {
             if ("reactorExplosionPowerLimit".equals(key)) b.explosionPowerLimit(parseFloat(val, b.explosionPowerLimit));
             else if ("nukeExplosionPowerLimit".equals(key)) b.nukeExplosionPowerLimit(parseFloat(val, b.nukeExplosionPowerLimit));
@@ -171,7 +249,8 @@ public final class PortConfig {
             else if ("energyRetainedInStorageBlockDrops".equals(key)) b.energyRetainedInStorageBlockDrops(parseDouble(val, b.energyRetainedInStorageBlockDrops));
             else if ("euPerChunk".equals(key)) b.chunkLoaderEuPerChunk(parseDouble(val, b.chunkLoaderEuPerChunk));
         } else if ("balance/energy/generator".equals(section)) {
-            if ("generator".equals(key)) b.coalFactor(parseDouble(val, b.coalFactor));
+            if ("globalEuGenerationFactor".equals(key)) b.globalEuGenerationFactor(parseDouble(val, b.globalEuGenerationFactor));
+            else if ("generator".equals(key)) b.coalFactor(parseDouble(val, b.coalFactor));
             else if ("geothermal".equals(key)) b.geothermalFactor(parseDouble(val, b.geothermalFactor));
             else if ("water".equals(key)) b.waterFactor(parseDouble(val, b.waterFactor));
             else if ("solar".equals(key)) b.solarFactor(parseDouble(val, b.solarFactor));
@@ -180,6 +259,7 @@ public final class PortConfig {
             else if ("radioisotope".equals(key)) b.rtgFactor(parseDouble(val, b.rtgFactor));
             else if ("semiFluidBiogas".equals(key) || "semifluid".equals(key)) b.semifluidFactor(parseDouble(val, b.semifluidFactor));
             else if ("Kinetic".equals(key) || "kinetic".equals(key)) b.kineticFactor(parseDouble(val, b.kineticFactor));
+            else if ("Stirling".equals(key) || "stirling".equals(key)) b.stirlingFactor(parseDouble(val, b.stirlingFactor));
         } else if ("misc".equals(section)) {
             if ("enableEnetExplosions".equals(key) || "enableOvervoltageExplosions".equals(key)) {
                 b.enableOvervoltageExplosions(parseBool(val, b.enableOvervoltageExplosions));
@@ -197,9 +277,17 @@ public final class PortConfig {
         out.add("");
         out.add("[worldgen]");
         out.add("enableWorldGeneration = " + enableWorldGeneration);
+        out.add("generateTinOre = " + generateTinOre);
+        out.add("generateLeadOre = " + generateLeadOre);
+        out.add("generateSilverOre = " + generateSilverOre);
+        out.add("generateUraniumOre = " + generateUraniumOre);
+        out.add("generateRubberTrees = " + generateRubberTrees);
+        out.add("rubberTreeChanceFactor = " + rubberTreeChanceFactor);
         out.add("");
         out.add("[network]");
         out.add("networkNodeLimit = " + networkNodeLimit);
+        out.add("enableCableLoss = " + enableCableLoss);
+        out.add("cableLossFactor = " + cableLossFactor);
         out.add("cableLossPerBlock = " + cableLossPerBlock);
         out.add("");
         out.add("[protection]");
@@ -218,6 +306,7 @@ public final class PortConfig {
         out.add("euPerChunk = " + chunkLoaderEuPerChunk);
         out.add("");
         out.add("[balance / energy / generator]");
+        out.add("globalEuGenerationFactor = " + globalEuGenerationFactor);
         out.add("generator = " + coalFactor);
         out.add("geothermal = " + geothermalFactor);
         out.add("water = " + waterFactor);
@@ -227,6 +316,7 @@ public final class PortConfig {
         out.add("radioisotope = " + rtgFactor);
         out.add("semifluid = " + semifluidFactor);
         out.add("kinetic = " + kineticFactor);
+        out.add("stirling = " + stirlingFactor);
         out.add("");
         out.add("[misc]");
         out.add("enableOvervoltageExplosions = " + enableOvervoltageExplosions);
@@ -285,7 +375,15 @@ public final class PortConfig {
     public static final class Builder {
         private int networkNodeLimit = 4096;
         private long cableLossPerBlock = 0;
+        private boolean enableCableLoss = true;
+        private double cableLossFactor = 1.0;
         private boolean enableWorldGeneration = true;
+        private boolean generateTinOre = true;
+        private boolean generateLeadOre = true;
+        private boolean generateSilverOre = true;
+        private boolean generateUraniumOre = true;
+        private boolean generateRubberTrees = true;
+        private double rubberTreeChanceFactor = 1.0;
 
         private boolean enableOvervoltageExplosions = true;
         private boolean enableCableElectrocution = true;
@@ -294,6 +392,7 @@ public final class PortConfig {
         private boolean enableSteamBoilerExplosions = true;
         private boolean enableNuke = true;
 
+        private double globalEuGenerationFactor = 1.0;
         private double solarFactor = 1.0;
         private double windFactor = 1.0;
         private double waterFactor = 1.0;
@@ -303,6 +402,7 @@ public final class PortConfig {
         private double rtgFactor = 1.0;
         private double semifluidFactor = 1.0;
         private double kineticFactor = 1.0;
+        private double stirlingFactor = 1.0;
 
         private long uuEnergyCost = 1_000_000L;
         private int recyclerChanceDenominator = 8;
@@ -327,13 +427,22 @@ public final class PortConfig {
 
         public Builder networkNodeLimit(int v) { this.networkNodeLimit = v; return this; }
         public Builder cableLossPerBlock(long v) { this.cableLossPerBlock = v; return this; }
+        public Builder enableCableLoss(boolean v) { this.enableCableLoss = v; return this; }
+        public Builder cableLossFactor(double v) { this.cableLossFactor = Math.max(0.0, Math.min(5.0, v)); return this; }
         public Builder enableWorldGeneration(boolean v) { this.enableWorldGeneration = v; return this; }
+        public Builder generateTinOre(boolean v) { this.generateTinOre = v; return this; }
+        public Builder generateLeadOre(boolean v) { this.generateLeadOre = v; return this; }
+        public Builder generateSilverOre(boolean v) { this.generateSilverOre = v; return this; }
+        public Builder generateUraniumOre(boolean v) { this.generateUraniumOre = v; return this; }
+        public Builder generateRubberTrees(boolean v) { this.generateRubberTrees = v; return this; }
+        public Builder rubberTreeChanceFactor(double v) { this.rubberTreeChanceFactor = Math.max(0.1, Math.min(4.0, v)); return this; }
         public Builder enableOvervoltageExplosions(boolean v) { this.enableOvervoltageExplosions = v; return this; }
         public Builder enableCableElectrocution(boolean v) { this.enableCableElectrocution = v; return this; }
         public Builder enableRadiation(boolean v) { this.enableRadiation = v; return this; }
         public Builder enableReactorMeltdown(boolean v) { this.enableReactorMeltdown = v; return this; }
         public Builder enableSteamBoilerExplosions(boolean v) { this.enableSteamBoilerExplosions = v; return this; }
         public Builder enableNuke(boolean v) { this.enableNuke = v; return this; }
+        public Builder globalEuGenerationFactor(double v) { this.globalEuGenerationFactor = Math.max(0.1, Math.min(10.0, v)); return this; }
         public Builder solarFactor(double v) { this.solarFactor = Math.max(0.0, v); return this; }
         public Builder windFactor(double v) { this.windFactor = Math.max(0.0, v); return this; }
         public Builder waterFactor(double v) { this.waterFactor = Math.max(0.0, v); return this; }
@@ -343,6 +452,7 @@ public final class PortConfig {
         public Builder rtgFactor(double v) { this.rtgFactor = Math.max(0.0, v); return this; }
         public Builder semifluidFactor(double v) { this.semifluidFactor = Math.max(0.0, v); return this; }
         public Builder kineticFactor(double v) { this.kineticFactor = Math.max(0.0, v); return this; }
+        public Builder stirlingFactor(double v) { this.stirlingFactor = Math.max(0.0, v); return this; }
         public Builder uuEnergyCost(long v) { this.uuEnergyCost = v; return this; }
         public Builder recyclerChanceDenominator(int v) { this.recyclerChanceDenominator = v; return this; }
         public Builder recyclerBlacklist(Set<String> v) {

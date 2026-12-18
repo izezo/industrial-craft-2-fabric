@@ -80,6 +80,19 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.ic2port.core.machine.MachineCatalog;
+import com.ic2port.fabric.v1201.crop.CropBlock1201;
+import com.ic2port.fabric.v1201.fluid.Ic2FluidType1201;
+import com.ic2port.fabric.v1201.fluid.ModFluids1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
+import com.ic2port.fabric.v1201.special.NukeBlockEntity1201;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.util.math.Direction;
+import org.joml.Vector3f;
+import java.util.Locale;
 
 /**
  * Automated live-client verification executed inside real Minecraft 1.20.1 via -Pic2portClientSelfTest=true.
@@ -243,29 +256,30 @@ public final class ClientSelfTest1201 {
             check(I18n.hasTranslation("screen.ic2port.transformer_mode_full." + tm),
                     "missing transformer full mode i18n key #" + tm);
         }
+        checkV011ClientChecks(client);
 
         // 6. Smoke-test 3D BlockEntityRenderers & Block RenderLayers/ColorProviders
         smokeTest3DRenderers(client);
         Block rLeaves = Registries.BLOCK.get(new Identifier("ic2port", "rubber_leaves"));
         check(client.getBlockColors().getColor(rLeaves.getDefaultState(), null, null, 0) != -1,
                 "rubber_leaves color provider registered");
-        check(net.minecraft.client.render.RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "rubber_sapling")).getDefaultState())
-                == net.minecraft.client.render.RenderLayer.getCutout(),
+        check(RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "rubber_sapling")).getDefaultState())
+                == RenderLayer.getCutout(),
                 "rubber_sapling cutout render layer");
-        check(net.minecraft.client.render.RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "reinforced_glass")).getDefaultState())
-                == net.minecraft.client.render.RenderLayer.getTranslucent(),
+        check(RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "reinforced_glass")).getDefaultState())
+                == RenderLayer.getTranslucent(),
                 "reinforced_glass translucent render layer");
 
-        for (net.minecraft.fluid.Fluid f : com.ic2port.fabric.v1201.fluid.ModFluids1201.ALL_FLUIDS.values()) {
-            check(net.minecraft.client.render.RenderLayers.getFluidLayer(f.getDefaultState())
-                    == net.minecraft.client.render.RenderLayer.getTranslucent(),
+        for (Fluid f : ModFluids1201.ALL_FLUIDS.values()) {
+            check(RenderLayers.getFluidLayer(f.getDefaultState())
+                    == RenderLayer.getTranslucent(),
                     "fluid translucent render layer: " + Registries.FLUID.getId(f));
         }
-        check(net.minecraft.client.render.RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "bronze_tank")).getDefaultState())
-                == net.minecraft.client.render.RenderLayer.getCutout(),
+        check(RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "bronze_tank")).getDefaultState())
+                == RenderLayer.getCutout(),
                 "bronze_tank cutout render layer");
-        check(net.minecraft.client.render.RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "reinforced_construction_foam")).getDefaultState())
-                == net.minecraft.client.render.RenderLayer.getCutout(),
+        check(RenderLayers.getBlockLayer(Registries.BLOCK.get(new Identifier("ic2port", "reinforced_construction_foam")).getDefaultState())
+                == RenderLayer.getCutout(),
                 "reinforced_construction_foam cutout render layer");
 
         // 7. Capture populated OpenGL screenshots, full item/block contact sheets, active/special states, armor & boats, and screens in BOTH en_us and ru_ru
@@ -296,11 +310,18 @@ public final class ClientSelfTest1201 {
                     renderVerifyAndSave(client, fb, outDir, sc, lang, layoutWarnings);
                 }
                 renderVerifyGuideBook(client, fb, outDir, lang, layoutWarnings);
+                Ic2ConfigScreen1201 cfgScreen = new Ic2ConfigScreen1201(null);
+                cfgScreen.init(client, FB_W, FB_H);
+                for (Ic2ConfigScreen1201.Category cat : Ic2ConfigScreen1201.Category.values()) {
+                    cfgScreen.selectCategory(cat);
+                    check(cfgScreen.activeCategory() == cat,
+                            "Ic2ConfigScreen1201 switched cleanly to " + cat + " [" + lang + "]");
+                }
                 LOGGER.info("ic2port client selftest [{}]: verified and captured {} HandledScreens cleanly", lang, cases.size());
             }
             Files.writeString(Path.of("screenshots", "layout_warnings.txt"),
                     String.join("\n", layoutWarnings) + (layoutWarnings.isEmpty() ? "" : "\n"));
-            String summaryJson = String.format(java.util.Locale.ROOT,
+            String summaryJson = String.format(Locale.ROOT,
                     "{\n  \"creative_items_rendered\": %d,\n  \"item_sheets\": %d,\n  \"visible_blocks_rendered\": %d,\n  \"block_sheets\": %d,\n  \"layout_warnings\": %d\n}\n",
                     itemStats[0], itemStats[1], blockStats[0], blockStats[1], layoutWarnings.size());
             Files.writeString(Path.of("screenshots", "audit_summary.json"), summaryJson);
@@ -410,9 +431,9 @@ public final class ClientSelfTest1201 {
         var mfInv = new SimpleInventory(7);
         mfInv.setStack(0, item("scrap", 32));
         var mfProps = new ArrayPropertyDelegate(9);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(mfProps, 0, 1, 640_000L);
+        EnergyProperties1201.write32(mfProps, 0, 1, 640_000L);
         mfProps.set(2, 3200); mfProps.set(3, 5000); mfProps.set(4, 3200);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(mfProps, 7, 8, 1_000_000L);
+        EnergyProperties1201.write32(mfProps, 7, 8, 1_000_000L);
         list.add(new ScreenCase("mass_fabricator", new MatterScreen1201(
                 new MatterScreenHandler1201(7, pInv, mfInv, mfProps), pInv, Text.translatable("block.ic2port.mass_fabricator")),
                 176, 166, 102, 35));
@@ -421,9 +442,9 @@ public final class ClientSelfTest1201 {
         repInv.setStack(0, item("crystal_memory", 1));
         repInv.setStack(1, item("iridium_ore", 4));
         var repProps = new ArrayPropertyDelegate(9);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(repProps, 0, 1, 120_000L);
+        EnergyProperties1201.write32(repProps, 0, 1, 120_000L);
         repProps.set(2, 11400); repProps.set(3, 20000); repProps.set(4, 2);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(repProps, 7, 8, 200_000L);
+        EnergyProperties1201.write32(repProps, 7, 8, 200_000L);
         list.add(new ScreenCase("replicator", new MatterScreen1201(
                 new MatterScreenHandler1201(8, pInv, repInv, repProps), pInv, Text.translatable("block.ic2port.replicator")),
                 176, 166, 102, 35));
@@ -432,9 +453,9 @@ public final class ClientSelfTest1201 {
         scanInv.setStack(0, item("iridium_ore", 1));
         scanInv.setStack(1, item("crystal_memory", 1));
         var scanProps = new ArrayPropertyDelegate(9);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(scanProps, 0, 1, 240_000L);
+        EnergyProperties1201.write32(scanProps, 0, 1, 240_000L);
         scanProps.set(2, 180); scanProps.set(3, 300); scanProps.set(4, 1);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(scanProps, 7, 8, 512_000L);
+        EnergyProperties1201.write32(scanProps, 7, 8, 512_000L);
         list.add(new ScreenCase("scanner", new MatterScreen1201(
                 new MatterScreenHandler1201(22, pInv, scanInv, scanProps), pInv, Text.translatable("block.ic2port.scanner")),
                 176, 166, 102, 35));
@@ -446,9 +467,9 @@ public final class ClientSelfTest1201 {
         minerInv.setStack(2, item("mining_pipe", 32));
         minerInv.setStack(4, new ItemStack(Items.RAW_IRON, 12));
         var minerProps = new ArrayPropertyDelegate(8);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(minerProps, 0, 5, 650L);
+        EnergyProperties1201.write32(minerProps, 0, 5, 650L);
         minerProps.set(1, 42); minerProps.set(2, 1); minerProps.set(4, 0);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(minerProps, 6, 7, 800L);
+        EnergyProperties1201.write32(minerProps, 6, 7, 800L);
         list.add(new ScreenCase("miner", new MinerScreen1201(
                 new MinerScreenHandler1201(9, pInv, minerInv, minerProps, null), pInv, Text.translatable("block.ic2port.miner")),
                 176, 205, 96, 64));
@@ -458,9 +479,9 @@ public final class ClientSelfTest1201 {
         advMinerInv.setStack(1, chargedItem("advanced_scanner", 5000L));
         advMinerInv.setStack(13, new ItemStack(Items.COBBLESTONE, 1));
         var advMinerProps = new ArrayPropertyDelegate(8);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(advMinerProps, 0, 5, 2_800_000L);
+        EnergyProperties1201.write32(advMinerProps, 0, 5, 2_800_000L);
         advMinerProps.set(1, 18); advMinerProps.set(2, 1); advMinerProps.set(3, 1); advMinerProps.set(4, 1);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(advMinerProps, 6, 7, 4_000_000L);
+        EnergyProperties1201.write32(advMinerProps, 6, 7, 4_000_000L);
         list.add(new ScreenCase("advanced_miner", new MinerScreen1201(
                 new MinerScreenHandler1201(23, pInv, advMinerInv, advMinerProps, null), pInv, Text.translatable("block.ic2port.advanced_miner")),
                 176, 205, 96, 64));
@@ -471,9 +492,9 @@ public final class ClientSelfTest1201 {
         pumpInv.setStack(1, item("water_cell", 8));
         pumpInv.setStack(6, chargedItem("re_battery", 4000L));
         var pumpProps = new ArrayPropertyDelegate(6);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(pumpProps, 0, 3, 650L);
+        EnergyProperties1201.write32(pumpProps, 0, 3, 650L);
         pumpProps.set(1, 5600); pumpProps.set(2, 8000);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(pumpProps, 4, 5, 800L);
+        EnergyProperties1201.write32(pumpProps, 4, 5, 800L);
         list.add(new ScreenCase("pump", new PumpScreen1201(
                 new PumpScreenHandler1201(10, pInv, pumpInv, pumpProps), pInv, Text.translatable("block.ic2port.pump")),
                 176, 166, 146, 35));
@@ -483,9 +504,9 @@ public final class ClientSelfTest1201 {
         cropInv.setStack(0, item("fertilizer", 16));
         cropInv.setStack(1, item("weed_ex", 4));
         var cropProps = new ArrayPropertyDelegate(7);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(cropProps, 0, 4, 2900L);
+        EnergyProperties1201.write32(cropProps, 0, 4, 2900L);
         cropProps.set(1, 3200); cropProps.set(2, 4000); cropProps.set(3, 1);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(cropProps, 5, 6, 4000L);
+        EnergyProperties1201.write32(cropProps, 5, 6, 4000L);
         list.add(new ScreenCase("cropmatron", new CropMachineScreen1201(
                 new CropMachineScreenHandler1201(11, pInv, cropInv, cropProps), pInv, Text.translatable("block.ic2port.cropmatron")),
                 176, 166, 158, 10));
@@ -494,9 +515,9 @@ public final class ClientSelfTest1201 {
         harvInv.setStack(0, new ItemStack(Items.WHEAT, 24));
         harvInv.setStack(1, item("hops", 12));
         var harvProps = new ArrayPropertyDelegate(7);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(harvProps, 0, 4, 3200L);
+        EnergyProperties1201.write32(harvProps, 0, 4, 3200L);
         harvProps.set(1, 0); harvProps.set(2, 4000); harvProps.set(3, 0);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(harvProps, 5, 6, 4000L);
+        EnergyProperties1201.write32(harvProps, 5, 6, 4000L);
         list.add(new ScreenCase("crop_harvester", new CropMachineScreen1201(
                 new CropMachineScreenHandler1201(24, pInv, harvInv, harvProps), pInv, Text.translatable("block.ic2port.crop_harvester")),
                 176, 166, 158, 10));
@@ -519,9 +540,9 @@ public final class ClientSelfTest1201 {
             logInv.setStack(0, item("copper_plate", 16));
             logInv.setStack(1, new ItemStack(Items.REDSTONE, 8));
             var logProps = new ArrayPropertyDelegate(13);
-            com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(logProps, 0, 5, 600L);
+            EnergyProperties1201.write32(logProps, 0, 5, 600L);
             logProps.set(1, 5200); logProps.set(2, 1); logProps.set(3, 400); logProps.set(4, 3);
-            com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(logProps, 6, 7, 800L);
+            EnergyProperties1201.write32(logProps, 6, 7, 800L);
             int kind = "batch_crafter".equals(logId) ? 1 : ("energy_o_mat".equals(logId) ? 2
                     : ("sorting_machine".equals(logId) ? 3 : ("fluid_regulator".equals(logId) ? 4 : 0)));
             logProps.set(9, kind);
@@ -547,7 +568,7 @@ public final class ClientSelfTest1201 {
         caInv.setStack(1, chargedItem("re_battery", 8000L));
         var caProps = new ArrayPropertyDelegate(6);
         caProps.set(0, 4); caProps.set(1, 12); caProps.set(2, 15); caProps.set(3, 8);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(caProps, 4, 5, 8000L);
+        EnergyProperties1201.write32(caProps, 4, 5, 8000L);
         list.add(new ScreenCase("cropnalyzer", new CropnalyzerScreen1201(
                 new CropnalyzerScreenHandler1201(14, pInv, caInv, caProps), pInv, Text.translatable("item.ic2port.cropnalyzer")),
                 176, 223, 10, 10));
@@ -601,7 +622,7 @@ public final class ClientSelfTest1201 {
                 176, 166, 10, 10));
 
         // Nuke
-        var nukeInv = new SimpleInventory(com.ic2port.fabric.v1201.special.NukeBlockEntity1201.SIZE);
+        var nukeInv = new SimpleInventory(NukeBlockEntity1201.SIZE);
         nukeInv.setStack(0, item("plutonium", 4));
         nukeInv.setStack(1, item("industrial_tnt", 32));
         var nukeProps = new ArrayPropertyDelegate(2);
@@ -678,14 +699,14 @@ public final class ClientSelfTest1201 {
         inv.setStack(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, new ItemStack(Items.COAL, 4));
         inv.setStack(ProcessingMachineBlockEntity1201.TOOL_SLOT, new ItemStack(Items.BLAZE_POWDER, 2));
         inv.setStack(ProcessingMachineBlockEntity1201.AUX_OUTPUT_SLOT, item("slag", 3));
-        var spec = com.ic2port.core.machine.MachineCatalog.find(id);
+        var spec = MachineCatalog.find(id);
         long cap = spec != null ? spec.energyCapacity() : 800L;
         long shown = Math.min(Math.max(0L, energy), cap);
         var props = new ArrayPropertyDelegate(13);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(props, 0, 8, shown);
+        EnergyProperties1201.write32(props, 0, 8, shown);
         props.set(1, prog); props.set(2, dur); props.set(3, 2);
         props.set(4, heat); props.set(5, mode); props.set(6, fIn); props.set(7, fOut);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(props, 9, 10, cap);
+        EnergyProperties1201.write32(props, 9, 10, cap);
         int auxFlags = ("induction_furnace".equals(id) || "blast_furnace".equals(id) || "solid_canner".equals(id) || "canner".equals(id)) ? 1 : 0;
         if ("induction_furnace".equals(id) || "blast_furnace".equals(id)) auxFlags |= 2;
         if ("blast_furnace".equals(id)) auxFlags |= 4;
@@ -703,13 +724,13 @@ public final class ClientSelfTest1201 {
         var inv = new SimpleInventory(9);
         inv.setStack(0, in); inv.setStack(1, o1); inv.setStack(2, o2); inv.setStack(3, o3);
         inv.setStack(8, chargedItem("re_battery", 5000L));
-        var spec = com.ic2port.core.machine.MachineCatalog.find(id);
+        var spec = MachineCatalog.find(id);
         long cap = spec != null ? spec.energyCapacity() : 1600L;
         long shown = Math.min(Math.max(0L, energy), cap);
         var props = new ArrayPropertyDelegate(13);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(props, 0, 8, shown);
+        EnergyProperties1201.write32(props, 0, 8, shown);
         props.set(1, prog); props.set(2, dur); props.set(6, waterMb);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(props, 9, 10, cap);
+        EnergyProperties1201.write32(props, 9, 10, cap);
         props.set(12, 2000);
         return new ScreenCase(id, new OreProcessorScreen1201<>(
                 new MultiOutputScreenHandler1201(200, pInv, inv, props), pInv,
@@ -724,10 +745,10 @@ public final class ClientSelfTest1201 {
         inv.setStack(2, chargedItem("re_battery", 2500L));
         var props = new ArrayPropertyDelegate(14);
         props.set(0, burn); props.set(1, totalBurn);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(props, 2, 8, energy);
+        EnergyProperties1201.write32(props, 2, 8, energy);
         props.set(3, heat);
         props.set(4, kinetic); props.set(5, temp); props.set(6, fIn); props.set(7, fOut);
-        com.ic2port.fabric.v1201.screen.EnergyProperties1201.write32(props, 9, 10, Math.max(4000L, energy));
+        EnergyProperties1201.write32(props, 9, 10, Math.max(4000L, energy));
         props.set(11, 220); props.set(12, 10); props.set(13, "steam_generator".equals(id) ? 4 : 0);
         return new ScreenCase(id, new GeneratorStatusScreen1201(
                 new GeneratorScreenHandler1201(300, pInv, inv, props, ScreenHandlerContext.EMPTY), pInv,
@@ -1021,7 +1042,7 @@ public final class ClientSelfTest1201 {
             }
             ctx.draw();
 
-            Path outFile = dir.resolve(String.format(java.util.Locale.ROOT, "sheet_%02d.png", sheet + 1));
+            Path outFile = dir.resolve(String.format(Locale.ROOT, "sheet_%02d.png", sheet + 1));
             try (NativeImage img = ScreenshotRecorder.takeScreenshot(sheetFb)) {
                 for (int idx = from; idx < to; idx++) {
                     int local = idx - from;
@@ -1052,7 +1073,7 @@ public final class ClientSelfTest1201 {
 
         ItemStack saberOff = chargedItem("nano_saber", 160_000L);
         ItemStack saberOn = chargedItem("nano_saber", 160_000L);
-        if (!saberOn.isEmpty()) com.ic2port.fabric.v1201.item.NanoSaberItem1201.setActive(saberOn, true);
+        if (!saberOn.isEmpty()) NanoSaberItem1201.setActive(saberOn, true);
         entries.add(new StateEntry("saber_off", saberOff));
         entries.add(new StateEntry("saber_on", saberOn));
 
@@ -1068,21 +1089,21 @@ public final class ClientSelfTest1201 {
 
         entries.add(new StateEntry("cell_empty", item("universal_fluid_cell", 1)));
         ItemStack waterCell = item("universal_fluid_cell", 1);
-        if (!waterCell.isEmpty()) com.ic2port.fabric.v1201.item.FluidCellItem1201.setFluid(waterCell, FluidVariant.of(Fluids.WATER));
+        if (!waterCell.isEmpty()) FluidCellItem1201.setFluid(waterCell, FluidVariant.of(Fluids.WATER));
         entries.add(new StateEntry("cell_water", waterCell));
         ItemStack lavaCell = item("universal_fluid_cell", 1);
-        if (!lavaCell.isEmpty()) com.ic2port.fabric.v1201.item.FluidCellItem1201.setFluid(lavaCell, FluidVariant.of(Fluids.LAVA));
+        if (!lavaCell.isEmpty()) FluidCellItem1201.setFluid(lavaCell, FluidVariant.of(Fluids.LAVA));
         entries.add(new StateEntry("cell_lava", lavaCell));
         ItemStack coolantCell = item("universal_fluid_cell", 1);
-        var coolantF = com.ic2port.fabric.v1201.fluid.ModFluids1201.ALL_FLUIDS.get("coolant");
-        if (!coolantCell.isEmpty() && coolantF instanceof com.ic2port.fabric.v1201.fluid.Ic2FluidType1201 cf) {
-            com.ic2port.fabric.v1201.item.FluidCellItem1201.setFluid(coolantCell, FluidVariant.of(cf.getStill()));
+        var coolantF = ModFluids1201.ALL_FLUIDS.get("coolant");
+        if (!coolantCell.isEmpty() && coolantF instanceof Ic2FluidType1201 cf) {
+            FluidCellItem1201.setFluid(coolantCell, FluidVariant.of(cf.getStill()));
         }
         entries.add(new StateEntry("cell_cool", coolantCell));
         ItemStack uuCell = item("universal_fluid_cell", 1);
-        var uuF = com.ic2port.fabric.v1201.fluid.ModFluids1201.ALL_FLUIDS.get("uu_matter");
-        if (!uuCell.isEmpty() && uuF instanceof com.ic2port.fabric.v1201.fluid.Ic2FluidType1201 uf) {
-            com.ic2port.fabric.v1201.item.FluidCellItem1201.setFluid(uuCell, FluidVariant.of(uf.getStill()));
+        var uuF = ModFluids1201.ALL_FLUIDS.get("uu_matter");
+        if (!uuCell.isEmpty() && uuF instanceof Ic2FluidType1201 uf) {
+            FluidCellItem1201.setFluid(uuCell, FluidVariant.of(uf.getStill()));
         }
         entries.add(new StateEntry("cell_uu", uuCell));
 
@@ -1317,7 +1338,7 @@ public final class ClientSelfTest1201 {
                 ctx.draw();
             }
 
-            Path outFile = dir.resolve(String.format(java.util.Locale.ROOT, "block_sheet_%02d.png", sheet + 1));
+            Path outFile = dir.resolve(String.format(Locale.ROOT, "block_sheet_%02d.png", sheet + 1));
             try (NativeImage img = ScreenshotRecorder.takeScreenshot(sheetFb)) {
                 img.writeTo(outFile);
             } finally {
@@ -1399,8 +1420,8 @@ public final class ClientSelfTest1201 {
             boolean emissiveLight = "luminator".equals(activeIds[i]) || "luminator_flat".equals(activeIds[i]);
             if (emissiveLight) {
                 RenderSystem.setShaderLights(
-                        new org.joml.Vector3f(0.0f, -1.0f, 1.0f).normalize(),
-                        new org.joml.Vector3f(0.0f, 0.0f, 1.0f));
+                        new Vector3f(0.0f, -1.0f, 1.0f).normalize(),
+                        new Vector3f(0.0f, 0.0f, 1.0f));
             }
             ctx.getMatrices().push();
             ctx.getMatrices().translate(cx + cellW * 0.5f, cy + 24.0f, 150.0f);
@@ -1507,11 +1528,11 @@ public final class ClientSelfTest1201 {
             var consumers = ctx.getVertexConsumers();
             if (i < 8) {
                 BlockState cs = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, "crop"))
-                        .getDefaultState().with(com.ic2port.fabric.v1201.crop.CropBlock1201.STAGE, i);
+                        .getDefaultState().with(CropBlock1201.STAGE, i);
                 brm.renderBlockAsEntity(cs, ctx.getMatrices(), consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
             } else if (i <= 10) {
-                var ax = i == 8 ? net.minecraft.util.math.Direction.Axis.Y
-                        : (i == 9 ? net.minecraft.util.math.Direction.Axis.X : net.minecraft.util.math.Direction.Axis.Z);
+                var ax = i == 8 ? Direction.Axis.Y
+                        : (i == 9 ? Direction.Axis.X : Direction.Axis.Z);
                 BlockState ls = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, "rubber_log_wet"))
                         .getDefaultState().with(Properties.AXIS, ax);
                 brm.renderBlockAsEntity(ls, ctx.getMatrices(), consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
@@ -1524,8 +1545,8 @@ public final class ClientSelfTest1201 {
                 String[] tkFluids = {"minecraft:water", "ic2port:coolant", "ic2port:hot_coolant", "ic2port:uu_matter", "minecraft:lava"};
                 Block tkBlk = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, tkIds[i - 12]));
                 var tkBe = new TankBlockEntity1201(BlockPos.ORIGIN, tkBlk.getDefaultState());
-                net.minecraft.fluid.Fluid fl = Registries.FLUID.get(new Identifier(tkFluids[i - 12]));
-                try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                Fluid fl = Registries.FLUID.get(new Identifier(tkFluids[i - 12]));
+                try (var tx = Transaction.openOuter()) {
                     tkBe.tank.insert(FluidVariant.of(fl), tkBe.capacity() * 3 / 5, tx);
                     tx.commit();
                 }
@@ -1817,7 +1838,7 @@ public final class ClientSelfTest1201 {
             } else {
                 Block tBlk = Registries.BLOCK.get(new Identifier("ic2port", "bronze_tank"));
                 var tBe = new TankBlockEntity1201(BlockPos.ORIGIN, tBlk.getDefaultState());
-                try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                try (var tx = Transaction.openOuter()) {
                     tBe.tank.insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET * 8, tx);
                     tx.commit();
                 }
@@ -1948,7 +1969,7 @@ public final class ClientSelfTest1201 {
         // TankFluidRenderer1201
         Block tankBlock = Registries.BLOCK.get(new Identifier("ic2port", "bronze_tank"));
         var tankBe = new TankBlockEntity1201(BlockPos.ORIGIN, tankBlock.getDefaultState());
-        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+        try (var tx = Transaction.openOuter()) {
             tankBe.tank.insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET * 4, tx);
             tx.commit();
         }
@@ -1966,5 +1987,23 @@ public final class ClientSelfTest1201 {
 
         consumers.draw();
         LOGGER.info("ic2port client selftest: 3D BlockEntityRenderers (Rotor, PersonalSafe, TankFluid) rendered cleanly");
+    }
+
+    private static void checkV011ClientChecks(MinecraftClient client) throws Exception {
+        check(I18n.hasTranslation("config.ic2port.title") && I18n.hasTranslation("jei.ic2port.info_recycler"),
+                "v0.2.0 config & recycler i18n keys present");
+        for (String fk : new String[]{
+                "block.ic2port.air", "block.ic2port.biogas", "block.ic2port.biomass",
+                "block.ic2port.construction_foam_fluid", "block.ic2port.coolant", "block.ic2port.creosote",
+                "block.ic2port.cryotheum", "block.ic2port.distilled_water", "block.ic2port.heavy_water",
+                "block.ic2port.hot_coolant", "block.ic2port.hot_water", "block.ic2port.hydrogen",
+                "block.ic2port.methane", "block.ic2port.milk", "block.ic2port.oxygen",
+                "block.ic2port.pahoehoe_lava", "block.ic2port.steam", "block.ic2port.superheated_steam"
+        }) {
+            check(I18n.hasTranslation(fk), "missing fluid translation key: " + fk);
+        }
+        check(ClientSelfTest1201.class.getClassLoader()
+                        .getResource("com/ic2port/fabric/v1201/compat/Ic2ModMenuApi1201.class") != null,
+                "optional ModMenu entrypoint class bytecode present without hard runtime dep");
     }
 }

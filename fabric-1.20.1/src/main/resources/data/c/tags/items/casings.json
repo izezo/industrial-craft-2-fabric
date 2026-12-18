@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "#c:iron_casings",
+    "#c:copper_casings",
+    "#c:tin_casings",
+    "#c:lead_casings",
+    "#c:gold_casings",
+    "#c:bronze_casings",
+    "#c:steel_casings"
+  ]
+}

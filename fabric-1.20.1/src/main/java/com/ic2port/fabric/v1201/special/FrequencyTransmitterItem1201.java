@@ -5,20 +5,25 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.world.World;
 
 /** Two-click, reciprocal, same-dimension teleporter pairing. Sneak to clear the selection. */
 public final class FrequencyTransmitterItem1201 extends Item {
     public FrequencyTransmitterItem1201() { super(new Settings().maxCount(1)); }
-    @Override public net.minecraft.util.TypedActionResult<ItemStack> use(net.minecraft.world.World world,
-            net.minecraft.entity.player.PlayerEntity user, net.minecraft.util.Hand hand) {
+    @Override public TypedActionResult<ItemStack> use(World world,
+            PlayerEntity user, Hand hand) {
         ItemStack stack = user.getStackInHand(hand);
-        if (!user.isSneaking()) return net.minecraft.util.TypedActionResult.pass(stack);
+        if (!user.isSneaking()) return TypedActionResult.pass(stack);
         if (!world.isClient && stack.getNbt() != null && (stack.getNbt().contains("selected") || stack.getNbt().contains("dimension"))) {
             stack.getNbt().remove("selected");
             stack.getNbt().remove("dimension");
             user.sendMessage(Text.translatable("message.ic2port.link_clear"), true);
         }
-        return net.minecraft.util.TypedActionResult.success(stack, world.isClient);
+        return TypedActionResult.success(stack, world.isClient);
     }
 
     @Override public ActionResult useOnBlock(ItemUsageContext context) {
@@ -38,7 +43,7 @@ public final class FrequencyTransmitterItem1201 extends Item {
         if (!nbt.getString("dimension").equals(world.getRegistryKey().getValue().toString()) || first.equals(context.getBlockPos())) {
             player.sendMessage(Text.translatable("message.ic2port.link_failed"), true); return ActionResult.CONSUME;
         }
-        if (world instanceof net.minecraft.server.world.ServerWorld sw && !world.isChunkLoaded(first)) {
+        if (world instanceof ServerWorld sw && !world.isChunkLoaded(first)) {
             sw.getChunk(first);
         }
         if (!(world.getBlockEntity(first) instanceof SpecialMachineBlockEntity1201 other)

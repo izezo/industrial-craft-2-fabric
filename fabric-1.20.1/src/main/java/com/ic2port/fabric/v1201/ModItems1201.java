@@ -24,6 +24,59 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.ic2port.core.reactor.ReactorComponents;
+import com.ic2port.fabric.v1201.crop.DrinkableMugItem1201;
+import com.ic2port.fabric.v1201.energy.CableBlock1201;
+import com.ic2port.fabric.v1201.energy.StorageBlock1201;
+import com.ic2port.fabric.v1201.energy.StorageBlockEntity1201;
+import com.ic2port.fabric.v1201.item.CFSprayerItem1201;
+import com.ic2port.fabric.v1201.item.ChainsawItem1201;
+import com.ic2port.fabric.v1201.item.ContainmentBoxItem1201;
+import com.ic2port.fabric.v1201.item.CraftingToolItem1201;
+import com.ic2port.fabric.v1201.item.CropSticksItem1201;
+import com.ic2port.fabric.v1201.item.CropnalyzerItem1201;
+import com.ic2port.fabric.v1201.item.DiagnosticMeterItem1201;
+import com.ic2port.fabric.v1201.item.ElectricHoeItem1201;
+import com.ic2port.fabric.v1201.item.FluidCellItem1201;
+import com.ic2port.fabric.v1201.item.FuelCanItem1201;
+import com.ic2port.fabric.v1201.item.GuideBookItem1201;
+import com.ic2port.fabric.v1201.item.Ic2BoatItem1201;
+import com.ic2port.fabric.v1201.item.MiningLaserItem1201;
+import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
+import com.ic2port.fabric.v1201.item.TerraWartItem1201;
+import com.ic2port.fabric.v1201.item.TreetapItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import com.ic2port.fabric.v1201.special.AccessCardItem1201;
+import com.ic2port.fabric.v1201.special.CableDecorationItem1201;
+import com.ic2port.fabric.v1201.special.DynamiteItem1201;
+import com.ic2port.fabric.v1201.special.FrequencyTransmitterItem1201;
+import com.ic2port.fabric.v1201.special.ScrapBoxItem1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.AxeItem;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.FoodComponent;
+import net.minecraft.item.HoeItem;
+import net.minecraft.item.ItemUsageContext;
+import net.minecraft.item.PickaxeItem;
+import net.minecraft.item.ShovelItem;
+import net.minecraft.item.SwordItem;
+import net.minecraft.item.ToolMaterial;
+import net.minecraft.item.ToolMaterials;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.recipe.Ingredient;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.DyeColor;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
 
 /** Material, component, tool and upgrade item registrations for 1.20.1. */
 public final class ModItems1201 {
@@ -36,14 +89,14 @@ public final class ModItems1201 {
     public static final Item PATTERN_STORAGE = Registries.ITEM.get(
             new Identifier(Ic2PortFabric1201.MOD_ID, "pattern_storage"));
 
-    public static final net.minecraft.item.ToolMaterial BRONZE_TOOL_MATERIAL = new net.minecraft.item.ToolMaterial() {
+    public static final ToolMaterial BRONZE_TOOL_MATERIAL = new ToolMaterial() {
         @Override public int getDurability() { return 350; }
         @Override public float getMiningSpeedMultiplier() { return 6.0f; }
         @Override public float getAttackDamage() { return 2.0f; }
         @Override public int getMiningLevel() { return 2; }
         @Override public int getEnchantability() { return 13; }
-        @Override public net.minecraft.recipe.Ingredient getRepairIngredient() {
-            return net.minecraft.recipe.Ingredient.ofItems(
+        @Override public Ingredient getRepairIngredient() {
+            return Ingredient.ofItems(
                     Registries.ITEM.get(new Identifier(Ic2PortFabric1201.MOD_ID, "bronze_ingot")));
         }
     };
@@ -61,134 +114,134 @@ public final class ModItems1201 {
         for (var alias : ContentAliases1201.blocks().entrySet()) {
             var blockId = new Identifier(Ic2PortFabric1201.MOD_ID, alias.getValue());
             if (!Registries.BLOCK.containsId(blockId)) throw new IllegalStateException("Missing alias block: " + blockId);
-            register(alias.getKey(), new net.minecraft.item.BlockItem(Registries.BLOCK.get(blockId), new Item.Settings()) {
+            register(alias.getKey(), new BlockItem(Registries.BLOCK.get(blockId), new Item.Settings()) {
                 @Override
-                public void appendBlocks(Map<net.minecraft.block.Block, Item> map, Item item) {
+                public void appendBlocks(Map<Block, Item> map, Item item) {
                     // Aliases must not replace the canonical pick-block/drop item.
                 }
             });
         }
-        register("frequency_transmitter", new com.ic2port.fabric.v1201.special.FrequencyTransmitterItem1201());
-        register("te_frequency_transmitter", new com.ic2port.fabric.v1201.special.FrequencyTransmitterItem1201());
-        register("scrap_box", new com.ic2port.fabric.v1201.special.ScrapBoxItem1201());
-        register("sticky_dynamite", new com.ic2port.fabric.v1201.special.DynamiteItem1201(true));
-        register("obscurator", new com.ic2port.fabric.v1201.special.CableDecorationItem1201(true, 0xffffff));
-        register("painter", new com.ic2port.fabric.v1201.special.CableDecorationItem1201(false, 0xffffff));
-        for (net.minecraft.util.DyeColor color : net.minecraft.util.DyeColor.values())
-            register("painter_" + color.getName(), new com.ic2port.fabric.v1201.special.CableDecorationItem1201(false, color.getFireworkColor()));
-        register("treetap", new com.ic2port.fabric.v1201.item.TreetapItem1201(false));
-        register("electric_treetap", new com.ic2port.fabric.v1201.item.TreetapItem1201(true));
-        register("crop_sticks", new com.ic2port.fabric.v1201.item.CropSticksItem1201(new Item.Settings(), ModBlocks1201.CROP));
-        register("cropnalyzer", new com.ic2port.fabric.v1201.item.CropnalyzerItem1201(new Item.Settings().maxCount(1)));
-        register("containment_box", new com.ic2port.fabric.v1201.item.ContainmentBoxItem1201(new Item.Settings().maxCount(1)));
-        register("rubber_boat", new com.ic2port.fabric.v1201.item.Ic2BoatItem1201("rubber", new Item.Settings().maxCount(1)));
-        register("carbon_boat", new com.ic2port.fabric.v1201.item.Ic2BoatItem1201("carbon", new Item.Settings().maxCount(1)));
-        register("electric_boat", new com.ic2port.fabric.v1201.item.Ic2BoatItem1201("electric", new Item.Settings().maxCount(1).fireproof()));
-        register("wind_meter", new com.ic2port.fabric.v1201.item.DiagnosticMeterItem1201(
-                com.ic2port.fabric.v1201.item.DiagnosticMeterItem1201.Kind.WIND_METER, new Item.Settings()));
-        register("thermometer", new com.ic2port.fabric.v1201.item.DiagnosticMeterItem1201(
-                com.ic2port.fabric.v1201.item.DiagnosticMeterItem1201.Kind.THERMOMETER, new Item.Settings()));
-        register("meter", new com.ic2port.fabric.v1201.item.UtilityToolItem1201(
-                com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.EU_READER, new Item.Settings(), 0));
-        register("terra_wart", new com.ic2port.fabric.v1201.item.TerraWartItem1201(new Item.Settings()));
-        register("personal_safe_card", new com.ic2port.fabric.v1201.special.AccessCardItem1201(new Item.Settings()));
-        register("trade_o_mat_card", new com.ic2port.fabric.v1201.special.AccessCardItem1201(new Item.Settings()));
+        register("frequency_transmitter", new FrequencyTransmitterItem1201());
+        register("te_frequency_transmitter", new FrequencyTransmitterItem1201());
+        register("scrap_box", new ScrapBoxItem1201());
+        register("sticky_dynamite", new DynamiteItem1201(true));
+        register("obscurator", new CableDecorationItem1201(true, 0xffffff));
+        register("painter", new CableDecorationItem1201(false, 0xffffff));
+        for (DyeColor color : DyeColor.values())
+            register("painter_" + color.getName(), new CableDecorationItem1201(false, color.getFireworkColor()));
+        register("treetap", new TreetapItem1201(false));
+        register("electric_treetap", new TreetapItem1201(true));
+        register("crop_sticks", new CropSticksItem1201(new Item.Settings(), ModBlocks1201.CROP));
+        register("cropnalyzer", new CropnalyzerItem1201(new Item.Settings().maxCount(1)));
+        register("containment_box", new ContainmentBoxItem1201(new Item.Settings().maxCount(1)));
+        register("rubber_boat", new Ic2BoatItem1201("rubber", new Item.Settings().maxCount(1)));
+        register("carbon_boat", new Ic2BoatItem1201("carbon", new Item.Settings().maxCount(1)));
+        register("electric_boat", new Ic2BoatItem1201("electric", new Item.Settings().maxCount(1).fireproof()));
+        register("wind_meter", new DiagnosticMeterItem1201(
+                DiagnosticMeterItem1201.Kind.WIND_METER, new Item.Settings()));
+        register("thermometer", new DiagnosticMeterItem1201(
+                DiagnosticMeterItem1201.Kind.THERMOMETER, new Item.Settings()));
+        register("meter", new UtilityToolItem1201(
+                UtilityToolItem1201.Kind.EU_READER, new Item.Settings(), 0));
+        register("terra_wart", new TerraWartItem1201(new Item.Settings()));
+        register("personal_safe_card", new AccessCardItem1201(new Item.Settings()));
+        register("trade_o_mat_card", new AccessCardItem1201(new Item.Settings()));
         int emptyCanMax = ItemCatalog.find("fuel_can_empty") != null ? ItemCatalog.find("fuel_can_empty").maxStack() : 16;
         Item fuelCanEmpty = register("fuel_can_empty", new Item(new Item.Settings().maxCount(emptyCanMax)));
-        register("fuel_can_full", new com.ic2port.fabric.v1201.item.FuelCanItem1201(
+        register("fuel_can_full", new FuelCanItem1201(
                 new Item.Settings().maxCount(1).recipeRemainder(fuelCanEmpty)));
-        register("filled_fuel_can", new com.ic2port.fabric.v1201.item.FuelCanItem1201(
+        register("filled_fuel_can", new FuelCanItem1201(
                 new Item.Settings().maxCount(1).recipeRemainder(fuelCanEmpty)));
         register("bronze_wrench", new WrenchItem1201(new Item.Settings().maxCount(1).maxDamage(160)));
         register("wrench_maintenance", new WrenchItem1201(new Item.Settings().maxCount(1).maxDamage(500)));
         register("universal_wrench", new WrenchItem1201(new Item.Settings().maxCount(1).maxDamage(500)));
-        register("bronze_hoe", new net.minecraft.item.HoeItem(BRONZE_TOOL_MATERIAL, -2, -1.0f, new Item.Settings()));
-        register("bronze_pickaxe", new net.minecraft.item.PickaxeItem(BRONZE_TOOL_MATERIAL, 1, -2.8f, new Item.Settings()));
-        register("bronze_axe", new net.minecraft.item.AxeItem(BRONZE_TOOL_MATERIAL, 6.0f, -3.1f, new Item.Settings()));
-        register("bronze_shovel", new net.minecraft.item.ShovelItem(BRONZE_TOOL_MATERIAL, 1.5f, -3.0f, new Item.Settings()));
-        register("bronze_sword", new net.minecraft.item.SwordItem(BRONZE_TOOL_MATERIAL, 3, -2.4f, new Item.Settings()));
-        register("crowbar", new net.minecraft.item.PickaxeItem(BRONZE_TOOL_MATERIAL, 2, -2.6f, new Item.Settings()));
-        register("advanced_mining_laser", new com.ic2port.fabric.v1201.item.MiningLaserItem1201(new Item.Settings()));
-        register("quantum_saber", new com.ic2port.fabric.v1201.item.NanoSaberItem1201(new Item.Settings()));
+        register("bronze_hoe", new HoeItem(BRONZE_TOOL_MATERIAL, -2, -1.0f, new Item.Settings()));
+        register("bronze_pickaxe", new PickaxeItem(BRONZE_TOOL_MATERIAL, 1, -2.8f, new Item.Settings()));
+        register("bronze_axe", new AxeItem(BRONZE_TOOL_MATERIAL, 6.0f, -3.1f, new Item.Settings()));
+        register("bronze_shovel", new ShovelItem(BRONZE_TOOL_MATERIAL, 1.5f, -3.0f, new Item.Settings()));
+        register("bronze_sword", new SwordItem(BRONZE_TOOL_MATERIAL, 3, -2.4f, new Item.Settings()));
+        register("crowbar", new PickaxeItem(BRONZE_TOOL_MATERIAL, 2, -2.6f, new Item.Settings()));
+        register("advanced_mining_laser", new MiningLaserItem1201(new Item.Settings()));
+        register("quantum_saber", new NanoSaberItem1201(new Item.Settings()));
         register("upgrade_kit_mfsu", new Item(new Item.Settings().maxCount(16)) {
             @Override
-            public net.minecraft.util.ActionResult useOnBlock(net.minecraft.item.ItemUsageContext context) {
+            public ActionResult useOnBlock(ItemUsageContext context) {
                 var world = context.getWorld();
                 var pos = context.getBlockPos();
                 var player = context.getPlayer();
                 var state = world.getBlockState(pos);
                 String blockPath = Registries.BLOCK.getId(state.getBlock()).getPath();
-                if (!"mfe".equals(blockPath)) return net.minecraft.util.ActionResult.PASS;
-                if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
+                if (!"mfe".equals(blockPath)) return ActionResult.PASS;
+                if (world.isClient) return ActionResult.SUCCESS;
                 if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
-                    return net.minecraft.util.ActionResult.FAIL;
+                    return ActionResult.FAIL;
                 }
-                if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.energy.StorageBlockEntity1201 oldStorage) {
-                    net.minecraft.nbt.NbtCompound saved = oldStorage.createNbt();
+                if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 oldStorage) {
+                    NbtCompound saved = oldStorage.createNbt();
                     var mfsuBlock = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, "mfsu"));
-                    if (mfsuBlock != net.minecraft.block.Blocks.AIR) {
-                        var facing = state.contains(com.ic2port.fabric.v1201.energy.StorageBlock1201.FACING)
-                                ? state.get(com.ic2port.fabric.v1201.energy.StorageBlock1201.FACING)
-                                : net.minecraft.util.math.Direction.NORTH;
+                    if (mfsuBlock != Blocks.AIR) {
+                        var facing = state.contains(StorageBlock1201.FACING)
+                                ? state.get(StorageBlock1201.FACING)
+                                : Direction.NORTH;
                         oldStorage.clear();
                         world.setBlockState(pos, mfsuBlock.getDefaultState()
-                                .with(com.ic2port.fabric.v1201.energy.StorageBlock1201.FACING, facing));
-                        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.energy.StorageBlockEntity1201 newStorage) {
+                                .with(StorageBlock1201.FACING, facing));
+                        if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 newStorage) {
                             saved.remove("storage");
                             newStorage.readNbt(saved);
                             newStorage.markDirty();
                         }
                         if (player == null || !player.isCreative()) context.getStack().decrement(1);
-                        return net.minecraft.util.ActionResult.CONSUME;
+                        return ActionResult.CONSUME;
                     }
                 }
-                return net.minecraft.util.ActionResult.PASS;
+                return ActionResult.PASS;
             }
         });
         register("iodine_tablet", new Item(new Item.Settings()) {
             @Override
-            public net.minecraft.util.TypedActionResult<ItemStack> use(
-                    net.minecraft.world.World world,
-                    net.minecraft.entity.player.PlayerEntity user,
-                    net.minecraft.util.Hand hand) {
+            public TypedActionResult<ItemStack> use(
+                    World world,
+                    PlayerEntity user,
+                    Hand hand) {
                 ItemStack stack = user.getStackInHand(hand);
-                var effect = user.getStatusEffect(com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION);
+                var effect = user.getStatusEffect(RadiationStatusEffect1201.RADIATION);
                 if (effect == null) {
-                    return net.minecraft.util.TypedActionResult.pass(stack);
+                    return TypedActionResult.pass(stack);
                 }
                 if (!world.isClient) {
                     int dur = effect.getDuration();
                     int amp = effect.getAmplifier();
                     int needed = Math.min(stack.getCount(), Math.max(1, (dur + 19) / 20));
                     int remaining = dur - needed * 20;
-                    user.removeStatusEffect(com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION);
+                    user.removeStatusEffect(RadiationStatusEffect1201.RADIATION);
                     if (remaining > 0) {
-                        user.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                                com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION,
+                        user.addStatusEffect(new StatusEffectInstance(
+                                RadiationStatusEffect1201.RADIATION,
                                 remaining, amp, false, true, true));
                     }
                     if (!user.getAbilities().creativeMode) {
                         stack.decrement(needed);
                     }
                 }
-                return net.minecraft.util.TypedActionResult.success(stack, world.isClient);
+                return TypedActionResult.success(stack, world.isClient);
             }
         });
         register("hydration_cell", new Item(new Item.Settings().maxCount(1).maxDamage(10)));
         register("filled_tin_can", new Item(new Item.Settings()) {
             @Override
-            public net.minecraft.util.TypedActionResult<ItemStack> use(
-                    net.minecraft.world.World world,
-                    net.minecraft.entity.player.PlayerEntity user,
-                    net.minecraft.util.Hand hand) {
+            public TypedActionResult<ItemStack> use(
+                    World world,
+                    PlayerEntity user,
+                    Hand hand) {
                 ItemStack stack = user.getStackInHand(hand);
                 if (!user.canConsume(false)) {
-                    return net.minecraft.util.TypedActionResult.pass(stack);
+                    return TypedActionResult.pass(stack);
                 }
                 if (!world.isClient) {
                     int missing = Math.max(0, 20 - user.getHungerManager().getFoodLevel());
                     int eat = Math.min(stack.getCount(), missing);
-                    if (eat <= 0) return net.minecraft.util.TypedActionResult.pass(stack);
+                    if (eat <= 0) return TypedActionResult.pass(stack);
                     user.getHungerManager().add(eat, 0.5f);
                     if (!user.getAbilities().creativeMode) {
                         stack.decrement(eat);
@@ -203,28 +256,28 @@ public final class ModItems1201 {
                         }
                     }
                 }
-                return net.minecraft.util.TypedActionResult.success(stack, world.isClient);
+                return TypedActionResult.success(stack, world.isClient);
             }
         });
-        register("forge_hammer", new com.ic2port.fabric.v1201.item.CraftingToolItem1201(80));
-        register("cutter", new com.ic2port.fabric.v1201.item.CraftingToolItem1201(60));
-        register("wire_cutter", new com.ic2port.fabric.v1201.item.CraftingToolItem1201(60));
+        register("forge_hammer", new CraftingToolItem1201(80));
+        register("cutter", new CraftingToolItem1201(60));
+        register("wire_cutter", new CraftingToolItem1201(60));
         register("cutting_blade_iron", new Item(new Item.Settings().maxDamage(1000)));
         register("cutting_blade_steel", new Item(new Item.Settings().maxDamage(2500)));
         register("cutting_blade_refined_iron", new Item(new Item.Settings().maxDamage(2500)));
         register("cutting_blade_diamond", new Item(new Item.Settings().maxDamage(10000)));
         register("diamond_block_cutting_blade", new Item(new Item.Settings().maxDamage(10000)));
-        register("nano_saber", new com.ic2port.fabric.v1201.item.NanoSaberItem1201(new Item.Settings()));
-        register("od_scanner", new com.ic2port.fabric.v1201.item.UtilityToolItem1201(
-                com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.OD_SCANNER, new Item.Settings(), 100_000));
-        register("advanced_scanner", new com.ic2port.fabric.v1201.item.UtilityToolItem1201(
-                com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.OV_SCANNER, new Item.Settings(), 500_000));
-        register("eu_reader", new com.ic2port.fabric.v1201.item.UtilityToolItem1201(
-                com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.EU_READER, new Item.Settings(), 0));
-        register("tool_box", new com.ic2port.fabric.v1201.item.UtilityToolItem1201(
-                com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.TOOLBOX, new Item.Settings(), 0));
-        register("remote", new com.ic2port.fabric.v1201.item.UtilityToolItem1201(
-                com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.DYNAMITE_REMOTE, new Item.Settings(), 0));
+        register("nano_saber", new NanoSaberItem1201(new Item.Settings()));
+        register("od_scanner", new UtilityToolItem1201(
+                UtilityToolItem1201.Kind.OD_SCANNER, new Item.Settings(), 100_000));
+        register("advanced_scanner", new UtilityToolItem1201(
+                UtilityToolItem1201.Kind.OV_SCANNER, new Item.Settings(), 500_000));
+        register("eu_reader", new UtilityToolItem1201(
+                UtilityToolItem1201.Kind.EU_READER, new Item.Settings(), 0));
+        register("tool_box", new UtilityToolItem1201(
+                UtilityToolItem1201.Kind.TOOLBOX, new Item.Settings(), 0));
+        register("remote", new UtilityToolItem1201(
+                UtilityToolItem1201.Kind.DYNAMITE_REMOTE, new Item.Settings(), 0));
         register("single_use_battery", new ChargeableItem1201.SingleUseBatteryItem1201(new Item.Settings().maxCount(16), 1_200));
         register("re_battery", new ChargeableItem1201(new Item.Settings().maxCount(1), 10_000));
         register("advanced_battery", new ChargeableItem1201(new Item.Settings().maxCount(1), 100_000));
@@ -263,22 +316,22 @@ public final class ModItems1201 {
                             new Item.Settings().maxCount(1), spec.capacity(), spec.energyPerUse()));
                     break;
                 case "mining_laser":
-                    register(spec.id(), new com.ic2port.fabric.v1201.item.MiningLaserItem1201(
+                    register(spec.id(), new MiningLaserItem1201(
                             new Item.Settings()));
                     break;
                 case "chainsaw":
-                    register(spec.id(), new com.ic2port.fabric.v1201.item.ChainsawItem1201(
-                            net.minecraft.item.ToolMaterials.IRON, 2, -2.4f, new Item.Settings(), spec));
+                    register(spec.id(), new ChainsawItem1201(
+                            ToolMaterials.IRON, 2, -2.4f, new Item.Settings(), spec));
                     break;
                 case "electric_hoe":
-                    register(spec.id(), new com.ic2port.fabric.v1201.item.ElectricHoeItem1201(
-                            net.minecraft.item.ToolMaterials.IRON, 0, -3.0f, new Item.Settings()));
+                    register(spec.id(), new ElectricHoeItem1201(
+                            ToolMaterials.IRON, 0, -3.0f, new Item.Settings()));
                     break;
                 default:
                     if (spec.id().contains("chainsaw")) {
                         int atkDmg = spec.id().startsWith("iridium_") ? 6 : spec.id().startsWith("diamond_") ? 4 : 2;
-                        register(spec.id(), new com.ic2port.fabric.v1201.item.ChainsawItem1201(
-                                net.minecraft.item.ToolMaterials.IRON, atkDmg, -2.4f,
+                        register(spec.id(), new ChainsawItem1201(
+                                ToolMaterials.IRON, atkDmg, -2.4f,
                                 new Item.Settings(), spec));
                     } else register(spec.id(), new ElectricToolItem1201(
                             new Item.Settings().maxCount(1), spec));
@@ -300,36 +353,36 @@ public final class ModItems1201 {
                 if (!ALL_ITEMS.contains(item)) ALL_ITEMS.add(item);
             }
             else if (def.id().equals("foam_sprayer")) {
-                register(def.id(), new com.ic2port.fabric.v1201.item.CFSprayerItem1201(new Item.Settings()));
+                register(def.id(), new CFSprayerItem1201(new Item.Settings()));
             } else if (def.id().equals("guide_book")) {
-                register(def.id(), new com.ic2port.fabric.v1201.item.GuideBookItem1201(new Item.Settings().maxCount(1)));
+                register(def.id(), new GuideBookItem1201(new Item.Settings().maxCount(1)));
             } else if (def.id().equals("rubber")) {
                 register(def.id(), new Item(new Item.Settings().maxCount(def.maxStack())) {
                     @Override
-                    public net.minecraft.util.ActionResult useOnBlock(net.minecraft.item.ItemUsageContext context) {
+                    public ActionResult useOnBlock(ItemUsageContext context) {
                         var world = context.getWorld();
                         var pos = context.getBlockPos();
                         var state = world.getBlockState(pos);
-                        if (!(state.getBlock() instanceof com.ic2port.fabric.v1201.energy.CableBlock1201)) {
-                            return net.minecraft.util.ActionResult.PASS;
+                        if (!(state.getBlock() instanceof CableBlock1201)) {
+                            return ActionResult.PASS;
                         }
-                        String nextPath = com.ic2port.fabric.v1201.item.CraftingToolItem1201.addInsulationPath(
+                        String nextPath = CraftingToolItem1201.addInsulationPath(
                                 Registries.BLOCK.getId(state.getBlock()).getPath());
-                        if (nextPath == null) return net.minecraft.util.ActionResult.PASS;
+                        if (nextPath == null) return ActionResult.PASS;
                         var player = context.getPlayer();
                         if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
-                            return net.minecraft.util.ActionResult.FAIL;
+                            return ActionResult.FAIL;
                         }
-                        if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
-                        if (!com.ic2port.fabric.v1201.item.CraftingToolItem1201.swapCableVariant(world, pos, nextPath)) {
-                            return net.minecraft.util.ActionResult.PASS;
+                        if (world.isClient) return ActionResult.SUCCESS;
+                        if (!CraftingToolItem1201.swapCableVariant(world, pos, nextPath)) {
+                            return ActionResult.PASS;
                         }
                         if (player == null || !player.getAbilities().creativeMode) {
                             context.getStack().decrement(1);
                         }
-                        world.playSound(null, pos, net.minecraft.sound.SoundEvents.BLOCK_WOOL_PLACE,
-                                net.minecraft.sound.SoundCategory.BLOCKS, 0.7f, 1.0f);
-                        return net.minecraft.util.ActionResult.CONSUME;
+                        world.playSound(null, pos, SoundEvents.BLOCK_WOOL_PLACE,
+                                SoundCategory.BLOCKS, 0.7f, 1.0f);
+                        return ActionResult.CONSUME;
                     }
                 });
             } else if (def.id().equals("weeding_trowel")) {
@@ -337,67 +390,67 @@ public final class ModItems1201 {
             } else if (def.id().equals("mug_coffee") || def.id().equals("mug_dark_coffee")
                     || def.id().equals("mug_cold_coffee") || def.id().startsWith("booze_mug_")) {
                 boolean isCoffee = def.id().contains("coffee");
-                var builder = new net.minecraft.item.FoodComponent.Builder().alwaysEdible()
+                var builder = new FoodComponent.Builder().alwaysEdible()
                         .hunger(isCoffee ? 0 : 1).saturationModifier(isCoffee ? 0.0f : 0.2f);
                 if (def.id().equals("mug_cold_coffee")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.SPEED, 200, 0), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.HASTE, 200, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.SPEED, 200, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.HASTE, 200, 0), 1.0f);
                 } else if (def.id().equals("mug_dark_coffee")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.SPEED, 600, 1), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.HASTE, 600, 1), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.SPEED, 600, 1), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.HASTE, 600, 1), 1.0f);
                 } else if (def.id().equals("mug_coffee")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.SPEED, 1200, 2), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.HASTE, 1200, 2), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.SPEED, 1200, 2), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.HASTE, 1200, 2), 1.0f);
                 } else if (def.id().equals("booze_mug_rum")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.RESISTANCE, 400, 0), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.FIRE_RESISTANCE, 400, 0), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.NAUSEA, 300, 0), 0.7f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.RESISTANCE, 400, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.FIRE_RESISTANCE, 400, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.NAUSEA, 300, 0), 0.7f);
                 } else if (def.id().contains("dragon_blood")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.STRENGTH, 1200, 1), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.RESISTANCE, 1200, 1), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.NAUSEA, 400, 1), 0.8f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.STRENGTH, 1200, 1), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.RESISTANCE, 1200, 1), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.NAUSEA, 400, 1), 0.8f);
                 } else if (def.id().contains("black_stuff")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.NAUSEA, 1200, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.NAUSEA, 1200, 0), 1.0f);
                 } else if (def.id().contains("brew")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.STRENGTH, 600, 0), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.HASTE, 600, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.STRENGTH, 600, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.HASTE, 600, 0), 1.0f);
                 } else if (def.id().contains("youngster")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.SPEED, 300, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.SPEED, 300, 0), 1.0f);
                 } else if (def.id().contains("ale")) {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.STRENGTH, 500, 0), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.SATURATION, 40, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.STRENGTH, 500, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.SATURATION, 40, 0), 1.0f);
                 } else {
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.STRENGTH, 400, 0), 1.0f);
-                    builder.statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
-                            net.minecraft.entity.effect.StatusEffects.NAUSEA, 300, 0), 0.5f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.STRENGTH, 400, 0), 1.0f);
+                    builder.statusEffect(new StatusEffectInstance(
+                            StatusEffects.NAUSEA, 300, 0), 0.5f);
                 }
-                register(def.id(), new com.ic2port.fabric.v1201.crop.DrinkableMugItem1201(builder.build()));
+                register(def.id(), new DrinkableMugItem1201(builder.build()));
             }
             else if (def.id().equals("empty_cell") || def.id().equals("fluid_cell")
                     || def.id().equals("universal_fluid_cell") || def.id().endsWith("_cell")) {
-                int maxStack = com.ic2port.core.reactor.ReactorComponents.find(def.id()) != null ? 1 : def.maxStack();
-                register(def.id(), new com.ic2port.fabric.v1201.item.FluidCellItem1201(maxStack));
+                int maxStack = ReactorComponents.find(def.id()) != null ? 1 : def.maxStack();
+                register(def.id(), new FluidCellItem1201(maxStack));
             } else {
-                int maxStack = com.ic2port.core.reactor.ReactorComponents.find(def.id()) != null ? 1 : def.maxStack();
+                int maxStack = ReactorComponents.find(def.id()) != null ? 1 : def.maxStack();
                 register(def.id(), new Item(new Item.Settings().maxCount(maxStack)));
             }
         }
@@ -453,8 +506,8 @@ public final class ModItems1201 {
 
     static void addToGroup(ItemGroup.Entries entries) {
         for (Item item : ALL_ITEMS) {
-            if (item instanceof net.minecraft.item.BlockItem) continue;
-            String path = net.minecraft.registry.Registries.ITEM.getId(item).getPath();
+            if (item instanceof BlockItem) continue;
+            String path = Registries.ITEM.getId(item).getPath();
             if (CreativeTabFilter1201.isHiddenItem(path)) continue;
             entries.add(item);
         }

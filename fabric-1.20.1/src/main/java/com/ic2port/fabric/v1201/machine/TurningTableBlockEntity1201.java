@@ -25,6 +25,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 import java.util.Arrays;
+import net.minecraft.item.Item;
 
 /**
  * Turning Table (Lathe): consumes kU from an adjacent Kinetic Generator and carves
@@ -133,7 +134,7 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         if (targetRecipe == 0 && Arrays.equals(profile, IRON_SHAFT_PATTERN)) outId = "iron_shaft";
         else if (targetRecipe == 1 && Arrays.equals(profile, BRONZE_SHAFT_PATTERN)) outId = "bronze_shaft";
         if (outId == null) return;
-        net.minecraft.item.Item outItem = ModItems1201.byId(outId);
+        Item outItem = ModItems1201.byId(outId);
         if (outItem == null) outItem = ModItems1201.byId("lathe_" + outId);
         ItemStack result = new ItemStack(outItem);
         if (!canAcceptOutput(result)) return;

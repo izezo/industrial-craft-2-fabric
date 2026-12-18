@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "#c:copper_small_dusts",
+    "#c:tin_small_dusts",
+    "#c:lead_small_dusts",
+    "#c:iron_small_dusts",
+    "#c:gold_small_dusts",
+    "#c:silver_small_dusts",
+    "#c:bronze_small_dusts",
+    "#c:steel_small_dusts",
+    "#c:lapis_small_dusts",
+    "#c:obsidian_small_dusts",
+    "#c:diamond_small_dusts",
+    "#c:emerald_small_dusts",
+    "#c:sulfur_small_dusts",
+    "#c:lithium_small_dusts",
+    "#c:uranium_small_dusts",
+    "#c:uranium_235_small_dusts",
+    "#c:uranium_238_small_dusts",
+    "#c:plutonium_small_dusts"
+  ]
+}

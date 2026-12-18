@@ -17,6 +17,13 @@ import net.minecraft.world.World;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import net.minecraft.network.listener.ClientPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 
 /**
  * Crop block entity: stores crop state and handles growth/cross-breeding.
@@ -30,7 +37,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
     private final Random random = new Random();
 
     public CropBlockEntity1201(BlockPos pos, BlockState blockState) {
-        super(com.ic2port.fabric.v1201.ModBlocks1201.CROP_ENTITY, pos, blockState);
+        super(ModBlocks1201.CROP_ENTITY, pos, blockState);
         this.state = null;
         this.hasCrossStick = false;
     }
@@ -127,7 +134,8 @@ public final class CropBlockEntity1201 extends BlockEntity {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
-                if (world.isAir(pos.add(dx, 0, dz))) open++;
+                BlockPos checkPos = pos.add(dx, 0, dz);
+                if (world.isChunkLoaded(checkPos) && world.isAir(checkPos)) open++;
             }
         }
         return Math.min(100, score + open * 5);
@@ -156,6 +164,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
 
     private void spreadWeeds(World world, BlockPos pos) {
         for (BlockPos adj : getAdjacentPositions(pos)) {
+            if (!world.isChunkLoaded(adj)) continue;
             if (world.getBlockEntity(adj) instanceof CropBlockEntity1201 neighbor && neighbor.weedExTicks <= 0) {
                 if (!neighbor.hasCrop() && neighbor.hasCrossStick()) {
                     neighbor.setCrossStick(false);
@@ -178,6 +187,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
 
         List<CropState> neighbors = new ArrayList<CropState>();
         for (BlockPos neighborPos : getAdjacentPositions(pos)) {
+            if (!world.isChunkLoaded(neighborPos)) continue;
             BlockEntity be = world.getBlockEntity(neighborPos);
             if (be instanceof CropBlockEntity1201 crop && crop.state != null && crop.state.isMature()) {
                 neighbors.add(crop.state);
@@ -189,7 +199,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
             CropState parent2 = neighbors.get(random.nextInt(neighbors.size()));
             hasCrossStick = false;
             setState(CropState.crossBreed(parent1, parent2, random));
-            world.updateListeners(pos, getCachedState(), getCachedState(), net.minecraft.block.Block.NOTIFY_LISTENERS);
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
         }
     }
 
@@ -216,8 +226,8 @@ public final class CropBlockEntity1201 extends BlockEntity {
         for (String dropId : spec.drops()) {
             Identifier id = Identifier.tryParse(dropId);
             if (id != null) {
-                net.minecraft.item.Item item = Registries.ITEM.get(id);
-                if (item != net.minecraft.item.Items.AIR) {
+                Item item = Registries.ITEM.get(id);
+                if (item != Items.AIR) {
                     int remaining = multiplier;
                     int maxStack = Math.max(1, item.getMaxCount());
                     while (remaining > 0) {
@@ -248,7 +258,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
 
     public ItemStack seedBag() {
         if (state == null) return ItemStack.EMPTY;
-        ItemStack seed = new ItemStack(com.ic2port.fabric.v1201.ModItems1201.byId("crop_seed_bag"));
+        ItemStack seed = new ItemStack(ModItems1201.byId("crop_seed_bag"));
         NbtCompound data = seed.getOrCreateNbt();
         data.putString("crop", state.cropId());
         data.putInt("growth", state.growth());
@@ -258,8 +268,8 @@ public final class CropBlockEntity1201 extends BlockEntity {
     }
 
     @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }
-    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
-        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    @Override public Packet<ClientPlayPacketListener> toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
     }
 
     @Override

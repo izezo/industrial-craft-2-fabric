@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:distilled_water",
+    "ic2port:distilled_water_flowing"
+  ]
+}

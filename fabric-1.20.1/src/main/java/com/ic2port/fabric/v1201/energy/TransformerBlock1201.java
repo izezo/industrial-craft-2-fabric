@@ -24,6 +24,8 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.item.ItemPlacementContext;
 
 /** Generic tier transformer block with 6-way facing and step-down/step-up mode. */
 public final class TransformerBlock1201 extends BlockWithEntity {
@@ -43,7 +45,7 @@ public final class TransformerBlock1201 extends BlockWithEntity {
         builder.add(FACING, LIT);
     }
 
-    @Override public BlockState getPlacementState(net.minecraft.item.ItemPlacementContext context) {
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
         return getDefaultState().with(FACING, context.getPlayerLookDirection().getOpposite()).with(LIT, false);
     }
 
@@ -72,7 +74,7 @@ public final class TransformerBlock1201 extends BlockWithEntity {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player,
             Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;

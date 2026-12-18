@@ -26,12 +26,10 @@ public final class GuideBookItem1201 extends Item {
     public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
         ItemStack stack = user.getStackInHand(hand);
         if (world.isClient) {
-            user.playSound(SoundEvents.ITEM_BOOK_PAGE_TURN, 0.6f, 1.0f);
+            user.playSound(SoundEvents.ITEM_BOOK_PAGE_TURN, 0.5f, 1.0f);
             if (clientOpener != null) {
                 clientOpener.run();
             }
-        } else {
-            world.playSound(null, user.getBlockPos(), SoundEvents.ITEM_BOOK_PAGE_TURN, SoundCategory.PLAYERS, 0.4f, 1.0f);
         }
         return TypedActionResult.success(stack, world.isClient);
     }

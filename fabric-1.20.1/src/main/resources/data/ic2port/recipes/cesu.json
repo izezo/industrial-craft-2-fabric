@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_bronze"
+      "tag": "c:plates/bronze"
     },
     "B": {
       "item": "ic2port:battery"

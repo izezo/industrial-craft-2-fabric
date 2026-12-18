@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:dense_plate_tin"
+    "#c:dense_tin_plates"
   ]
 }

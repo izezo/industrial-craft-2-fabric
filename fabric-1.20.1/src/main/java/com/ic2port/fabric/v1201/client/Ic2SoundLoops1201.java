@@ -14,6 +14,7 @@ import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
 import com.ic2port.fabric.v1201.reactor.ReactorBlock1201;
 import com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.sound.MovingSoundInstance;
@@ -34,6 +35,10 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.math.random.Random;
 
 /**
  * Client-side moving & looping audio manager: player-tracking loops (Jetpack, Nano Saber),
@@ -55,14 +60,10 @@ public final class Ic2SoundLoops1201 {
     private Ic2SoundLoops1201() { }
 
     public static void register() {
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> stopAllLoops(client));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null || client.world != lastWorld) {
-                SoundManager smCleanup = client.getSoundManager();
-                if (jetpackLoop != null) { smCleanup.stop(jetpackLoop); jetpackLoop = null; }
-                if (saberLoop != null) { smCleanup.stop(saberLoop); saberLoop = null; }
-                for (MachineLoopSound m : ACTIVE_MACHINES.values()) smCleanup.stop(m);
-                ACTIVE_MACHINES.clear();
-                com.ic2port.fabric.v1201.network.Ic2ClientPackets1201.clearBeams();
+                stopAllLoops(client);
                 lastWorld = client.world;
             }
             if (client.player == null || client.world == null || client.isPaused()) {
@@ -77,14 +78,16 @@ public final class Ic2SoundLoops1201 {
 
             // Geiger counter clicks when irradiated or carrying unprotected radioactive materials
             if (playersAudible && tickCounter % 15 == 0
+                    && Ic2Config1201.get().enableRadiation()
                     && !player.isCreative() && !player.isSpectator()
                     && (player.hasStatusEffect(RadiationStatusEffect1201.RADIATION)
                     || (!RadiationStatusEffect1201.hasHazmatProtection(player)
                     && RadiationStatusEffect1201.carriesRadioactive(player)))) {
-                var sound = player.hasStatusEffect(RadiationStatusEffect1201.RADIATION)
-                        ? ModSounds1201.GEIGER_HIGH : ModSounds1201.GEIGER_LOW;
-                sm.play(new PositionedSoundInstance(sound, SoundCategory.PLAYERS, 0.35f, 1.0f,
-                        net.minecraft.util.math.random.Random.create(),
+                var radEffect = player.getStatusEffect(RadiationStatusEffect1201.RADIATION);
+                var sound = radEffect == null ? ModSounds1201.GEIGER_LOW
+                        : (radEffect.getAmplifier() >= 1 ? ModSounds1201.GEIGER_HIGH : ModSounds1201.GEIGER_MED);
+                sm.play(new PositionedSoundInstance(sound, SoundCategory.PLAYERS, 0.30f, 1.0f,
+                        Random.create(),
                         player.getX(), player.getY(), player.getZ()));
             }
 
@@ -152,6 +155,16 @@ public final class Ic2SoundLoops1201 {
                 }
             }
         });
+    }
+
+    private static void stopAllLoops(MinecraftClient client) {
+        SoundManager smCleanup = client.getSoundManager();
+        if (jetpackLoop != null) { smCleanup.stop(jetpackLoop); jetpackLoop = null; }
+        if (saberLoop != null) { smCleanup.stop(saberLoop); saberLoop = null; }
+        for (MachineLoopSound m : ACTIVE_MACHINES.values()) smCleanup.stop(m);
+        ACTIVE_MACHINES.clear();
+        Ic2ClientPackets1201.clearBeams();
+        lastWorld = null;
     }
 
     private static boolean isSaberActive(PlayerEntity player) {
@@ -262,10 +275,13 @@ public final class Ic2SoundLoops1201 {
     }
 
     private static final class MachineLoopSound extends MovingSoundInstance {
+        private static final int FADE_TICKS = 8;
         private final PlayerEntity player;
         private final World world;
         private final BlockPos pos;
         private final SoundEvent expectedSound;
+        private int ageTicks;
+        private int fadeOutTicks = -1;
 
         MachineLoopSound(PlayerEntity player, World world, BlockPos pos, SoundEvent sound) {
             super(sound, SoundCategory.BLOCKS, SoundInstance.createRandom());
@@ -278,17 +294,41 @@ public final class Ic2SoundLoops1201 {
             this.x = pos.getX() + 0.5;
             this.y = pos.getY() + 0.5;
             this.z = pos.getZ() + 0.5;
-            this.volume = 0.28f;
+            this.volume = 0.04f;
             this.pitch = 1.0f;
         }
 
         @Override
         public void tick() {
             if (player.isRemoved() || !player.isAlive()
-                    || net.minecraft.client.MinecraftClient.getInstance().world != world
-                    || player.squaredDistanceTo(this.x, this.y, this.z) > 144.0
-                    || activeMachineSound(world, pos, world.getBlockState(pos)) != expectedSound) {
+                    || MinecraftClient.getInstance().world != world) {
                 setDone();
+                return;
+            }
+            double distSq = player.squaredDistanceTo(this.x, this.y, this.z);
+            if (distSq > 144.0) {
+                setDone();
+                return;
+            }
+            boolean stillRunning = distSq <= 100.0
+                    && world.isChunkLoaded(pos)
+                    && activeMachineSound(world, pos, world.getBlockState(pos)) == expectedSound;
+            if (!stillRunning && fadeOutTicks < 0) {
+                fadeOutTicks = FADE_TICKS;
+            } else if (stillRunning && fadeOutTicks >= 0) {
+                fadeOutTicks = -1;
+            }
+            float base = 0.26f / (float) Math.sqrt(Math.max(1, ACTIVE_MACHINES.size()));
+            if (fadeOutTicks >= 0) {
+                if (fadeOutTicks <= 0) {
+                    setDone();
+                    return;
+                }
+                this.volume = Math.max(0.005f, base * ((float) fadeOutTicks / (float) FADE_TICKS));
+                fadeOutTicks--;
+            } else {
+                ageTicks = Math.min(FADE_TICKS, ageTicks + 1);
+                this.volume = Math.max(0.01f, base * ((float) ageTicks / (float) FADE_TICKS));
             }
         }
     }

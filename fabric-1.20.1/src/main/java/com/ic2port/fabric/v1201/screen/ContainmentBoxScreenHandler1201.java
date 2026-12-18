@@ -10,6 +10,7 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.screen.slot.SlotActionType;
 
 /** Screen handler for the 12-slot portable Containment Box. */
 public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
@@ -29,7 +30,8 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
             for (int col = 0; col < 4; col++) {
                 addSlot(new Slot(inventory, col + row * 4, 53 + col * 18, 22 + row * 18) {
                     @Override public boolean canInsert(ItemStack stack) {
-                        return RadiationStatusEffect1201.isRadioactiveItem(stack);
+                        return !(stack.getItem() instanceof ContainmentBoxItem1201)
+                                && RadiationStatusEffect1201.isRadioactiveItem(stack);
                     }
                 });
             }
@@ -58,8 +60,8 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
     }
 
     @Override
-    public void onSlotClick(int slotIndex, int button, net.minecraft.screen.slot.SlotActionType actionType, PlayerEntity player) {
-        if (actionType == net.minecraft.screen.slot.SlotActionType.SWAP) {
+    public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
+        if (actionType == SlotActionType.SWAP) {
             if (button == 40 && player.getOffHandStack().getItem() instanceof ContainmentBoxItem1201) {
                 return;
             }
@@ -94,8 +96,9 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
         ItemStack copy = stack.copy();
         if (index < ContainmentBoxItem1201.SLOTS) {
             if (!insertItem(stack, ContainmentBoxItem1201.SLOTS, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (!insertItem(stack, 0, ContainmentBoxItem1201.SLOTS, false)) {
-            return ItemStack.EMPTY;
+        } else {
+            if (!slots.get(0).canInsert(stack)) return ItemStack.EMPTY;
+            if (!insertItem(stack, 0, ContainmentBoxItem1201.SLOTS, false)) return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setStack(ItemStack.EMPTY);
         else slot.markDirty();

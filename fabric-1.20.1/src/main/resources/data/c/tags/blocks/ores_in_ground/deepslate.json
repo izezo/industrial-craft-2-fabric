@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:deepslate_tin_ore",
+    "ic2port:deepslate_lead_ore",
+    "ic2port:deepslate_silver_ore",
+    "ic2port:deepslate_uranium_ore",
+    "ic2port:deepslate_iridium_ore"
+  ]
+}

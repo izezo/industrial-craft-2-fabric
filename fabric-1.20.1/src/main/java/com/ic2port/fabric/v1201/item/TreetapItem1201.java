@@ -11,6 +11,15 @@ import net.minecraft.item.ItemUsageContext;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
+import com.ic2port.fabric.v1201.Ic2Advancements1201;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.world.RubberLogBlock1201;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.World;
 
 /** A renewable survival source of resin; electric taps share battery charging. */
 public final class TreetapItem1201 extends ChargeableItem1201 {
@@ -20,8 +29,8 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
         this.electric = electric;
     }
     @Override
-    public net.minecraft.util.TypedActionResult<ItemStack> use(net.minecraft.world.World world, PlayerEntity user, net.minecraft.util.Hand hand) {
-        return net.minecraft.util.TypedActionResult.pass(user.getStackInHand(hand));
+    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+        return TypedActionResult.pass(user.getStackInHand(hand));
     }
 
     @Override public ActionResult useOnBlock(ItemUsageContext context) {
@@ -33,36 +42,36 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
         boolean isWet = state.isOf(Registries.BLOCK.get(new Identifier("ic2port:rubber_log_wet")));
         boolean isDry = state.isOf(Registries.BLOCK.get(new Identifier("ic2port:rubber_log_dry")));
         if (!isWet && !isDry) return ActionResult.PASS;
-        if (state.contains(com.ic2port.fabric.v1201.world.RubberLogBlock1201.FACING)
-                && context.getSide() != state.get(com.ic2port.fabric.v1201.world.RubberLogBlock1201.FACING)) {
+        if (state.contains(RubberLogBlock1201.FACING)
+                && context.getSide() != state.get(RubberLogBlock1201.FACING)) {
             return ActionResult.PASS;
         }
         ItemStack stack = context.getStack();
         if (electric && charge(stack) < 50) return ActionResult.FAIL;
         if (!context.getWorld().isClient) {
-            var dirFacing = state.contains(com.ic2port.fabric.v1201.world.RubberLogBlock1201.FACING)
-                    ? state.get(com.ic2port.fabric.v1201.world.RubberLogBlock1201.FACING)
+            var dirFacing = state.contains(RubberLogBlock1201.FACING)
+                    ? state.get(RubberLogBlock1201.FACING)
                     : context.getSide();
             if (isWet) {
                 Block dry = Registries.BLOCK.get(new Identifier("ic2port:rubber_log_dry"));
                 context.getWorld().setBlockState(context.getBlockPos(), dry.getDefaultState()
                         .with(PillarBlock.AXIS, state.get(PillarBlock.AXIS))
-                        .with(com.ic2port.fabric.v1201.world.RubberLogBlock1201.FACING, dirFacing), Block.NOTIFY_ALL);
+                        .with(RubberLogBlock1201.FACING, dirFacing), Block.NOTIFY_ALL);
                 player.getInventory().offerOrDrop(new ItemStack(ModItems1201.byId("resin"), 1 + context.getWorld().random.nextInt(3)));
-                if (player instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
-                    com.ic2port.fabric.v1201.Ic2Advancements1201.grant(sp, "acquire_resin");
+                if (player instanceof ServerPlayerEntity sp) {
+                    Ic2Advancements1201.grant(sp, "acquire_resin");
                 }
             } else if (context.getWorld().random.nextInt(5) == 0) {
                 Block plain = Registries.BLOCK.get(new Identifier("ic2port:rubber_log"));
                 context.getWorld().setBlockState(context.getBlockPos(), plain.getDefaultState()
                         .with(PillarBlock.AXIS, state.get(PillarBlock.AXIS)), Block.NOTIFY_ALL);
                 player.getInventory().offerOrDrop(new ItemStack(ModItems1201.byId("resin"), 1));
-                if (player instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
-                    com.ic2port.fabric.v1201.Ic2Advancements1201.grant(sp, "acquire_resin");
+                if (player instanceof ServerPlayerEntity sp) {
+                    Ic2Advancements1201.grant(sp, "acquire_resin");
                 }
             }
-            context.getWorld().playSound(null, context.getBlockPos(), com.ic2port.fabric.v1201.ModSounds1201.TREETAP,
-                    net.minecraft.sound.SoundCategory.BLOCKS, 0.7f, 1.0f);
+            context.getWorld().playSound(null, context.getBlockPos(), ModSounds1201.TREETAP,
+                    SoundCategory.BLOCKS, 0.7f, 1.0f);
             if (!player.isCreative()) {
                 if (electric) extract(stack, 50);
                 else stack.damage(1, player, p -> p.sendToolBreakStatus(context.getHand()));
@@ -80,6 +89,6 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
         if (electric) return 0x4AA3FF;
         float max = Math.max(1.0f, (float) stack.getMaxDamage());
         float frac = Math.max(0.0f, (max - stack.getDamage()) / max);
-        return net.minecraft.util.math.MathHelper.hsvToRgb(frac / 3.0f, 1.0f, 1.0f);
+        return MathHelper.hsvToRgb(frac / 3.0f, 1.0f, 1.0f);
     }
 }

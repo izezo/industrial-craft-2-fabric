@@ -13,6 +13,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.List;
+import java.util.Locale;
 
 public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHandler1201> {
     private static final ItemStack REDSTONE_ICON = new ItemStack(Items.REDSTONE);
@@ -49,14 +50,14 @@ public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHa
 
     private static String formatEu(long val) {
         if (val >= 1_000_000L) {
-            return String.format(java.util.Locale.ROOT, "%.1fM", val / 1_000_000.0);
+            return String.format(Locale.ROOT, "%.1fM", val / 1_000_000.0);
         }
         return String.valueOf(val);
     }
 
     @Override protected void drawForeground(DrawContext c, int mx, int my) {
         OriginalGui1201.drawFittedTitle(c, textRenderer, title, 8, 6, 140, 0x404040);
-        c.drawText(textRenderer, textRenderer.trimToWidth(Text.translatable("screen.ic2port.power_level").getString(), 88), 79, 25, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.power_level"), 79, 25, 88, 0x404040);
         c.drawText(textRenderer, formatEu(handler.stored()), 110, 35, 0x404040, false);
         c.drawText(textRenderer, "/" + formatEu(handler.capacity()), 110, 45, 0x404040, false);
         if (handler.outputRate() > 0) {

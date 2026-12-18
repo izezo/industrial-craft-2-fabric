@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:hydrogen",
+    "ic2port:hydrogen_flowing"
+  ]
+}

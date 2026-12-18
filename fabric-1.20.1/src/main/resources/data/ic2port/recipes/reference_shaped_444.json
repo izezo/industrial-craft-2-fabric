@@ -10,7 +10,7 @@
       "tag": "c:plates/dense_iron"
     },
     "A": {
-      "item": "ic2port:plutonium"
+      "tag": "c:ingots/plutonium"
     }
   },
   "result": {

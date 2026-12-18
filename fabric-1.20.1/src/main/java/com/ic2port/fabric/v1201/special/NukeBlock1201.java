@@ -18,16 +18,29 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.world.explosion.Explosion;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** IC2 Nuke block with configurable explosive/fuel payload GUI and dynamic blast scaling. */
 public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEntityProvider {
-    private record WorldPos(net.minecraft.registry.RegistryKey<World> dim, BlockPos pos) { }
-    private record ChainPayload(float power, int radiationRange, @org.jetbrains.annotations.Nullable java.util.UUID placer) { }
-    private static final java.util.Map<WorldPos, ChainPayload> CHAIN_PAYLOADS =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private record WorldPos(RegistryKey<World> dim, BlockPos pos) { }
+    private record ChainPayload(float power, int radiationRange, @org.jetbrains.annotations.Nullable UUID placer) { }
+    private static final Map<WorldPos, ChainPayload> CHAIN_PAYLOADS =
+            new ConcurrentHashMap<>();
 
     public NukeBlock1201(Settings settings) {
         super(settings, 16.0f, 300);
+    }
+
+    public static void clearAllState() {
+        CHAIN_PAYLOADS.clear();
     }
 
     public static void prepareChainDetonation(World world, BlockPos pos) {
@@ -44,7 +57,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
 
     @Override
     public void onPlaced(World world, BlockPos pos, BlockState state,
-            @org.jetbrains.annotations.Nullable net.minecraft.entity.LivingEntity placer, ItemStack itemStack) {
+            @org.jetbrains.annotations.Nullable LivingEntity placer, ItemStack itemStack) {
         super.onPlaced(world, pos, state, placer, itemStack);
         if (!world.isClient && placer instanceof PlayerEntity p
                 && world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
@@ -60,7 +73,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
     @Override
     public boolean prime(World world, BlockPos pos, boolean chain) {
         if (world.isClient || !world.getBlockState(pos).isOf(this)
-                || !com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableNuke()) return false;
+                || !Ic2Config1201.get().enableNuke()) return false;
         ChainPayload payload = computeAndClearNuke(world, pos);
         if (payload.power() < 0.0f) return false;
         world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
@@ -72,8 +85,8 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
     }
 
     @Override
-    public void onDestroyedByExplosion(World world, BlockPos pos, net.minecraft.world.explosion.Explosion explosion) {
-        if (world.isClient || !com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableNuke()) return;
+    public void onDestroyedByExplosion(World world, BlockPos pos, Explosion explosion) {
+        if (world.isClient || !Ic2Config1201.get().enableNuke()) return;
         ChainPayload payload = computeAndClearNuke(world, pos);
         if (payload.power() < 0.0f) return;
         int fuse = 20 + world.random.nextInt(30);
@@ -84,7 +97,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
     }
 
     private ChainPayload computeAndClearNuke(World world, BlockPos pos) {
-        float limit = Math.max(0.0f, com.ic2port.fabric.v1201.config.Ic2Config1201.get().nukeExplosionPowerLimit());
+        float limit = Math.max(0.0f, Ic2Config1201.get().nukeExplosionPowerLimit());
         ChainPayload cached = CHAIN_PAYLOADS.remove(new WorldPos(world.getRegistryKey(), pos.toImmutable()));
         if (cached != null) {
             return new ChainPayload(cached.power() < 0.0f ? -1.0f : Math.min(limit, cached.power()),
@@ -92,7 +105,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         }
         float blastPower = -1.0f;
         int radRange = 0;
-        java.util.UUID placer = null;
+        UUID placer = null;
         if (world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
             blastPower = nuke.computeBlastPower();
             radRange = nuke.computeRadiationRange();
@@ -108,12 +121,12 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
     public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(held)) {
+        if (UtilityToolItem1201.isBlockBypassTool(held)) {
             return ActionResult.PASS;
         }
-        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             if (world.isClient) return ActionResult.SUCCESS;
-            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (held.isOf(Items.FLINT_AND_STEEL) || held.isOf(Items.FIRE_CHARGE)) {
             return super.onUse(state, world, pos, player, hand, hit);

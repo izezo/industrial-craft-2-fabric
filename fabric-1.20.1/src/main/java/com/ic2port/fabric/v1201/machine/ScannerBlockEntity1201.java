@@ -12,10 +12,11 @@ import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 
 /** Scans samples into an encoded Memory Crystal and/or adjacent Pattern Storage. */
 public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
-        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.MachineActionHandler {
+        implements Ic2Packets1201.MachineActionHandler {
     public static final int INPUT_SLOT = 0, CRYSTAL_SLOT = 1, OUTPUT_SLOT = 2, SIZE = 3;
     public static final int ACTION_SCANNER_SAVE = 10, ACTION_SCANNER_DELETE = 11;
     private String lastScannedId = "";

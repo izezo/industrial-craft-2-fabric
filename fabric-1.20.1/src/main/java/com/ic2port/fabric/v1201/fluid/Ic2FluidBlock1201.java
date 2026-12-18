@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v1201.fluid;
 
+import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidBlock;
@@ -33,13 +34,22 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
             }
             case "hot_coolant" -> {
                 entity.setOnFireFor(3);
-                if (world.getTime() % 10 == 0) entity.damage(world.getDamageSources().inFire(), 2.0f);
+                if (world.getTime() % 10 == 0) {
+                    entity.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.SCALDING,
+                            world.getDamageSources().inFire()), 2.0f);
+                }
             }
             case "superheated_steam" -> {
-                if (world.getTime() % 10 == 0) entity.damage(world.getDamageSources().inFire(), 3.0f);
+                if (world.getTime() % 10 == 0) {
+                    entity.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.SCALDING,
+                            world.getDamageSources().inFire()), 3.0f);
+                }
             }
             case "steam" -> {
-                if (world.getTime() % 15 == 0) entity.damage(world.getDamageSources().inFire(), 1.5f);
+                if (world.getTime() % 15 == 0) {
+                    entity.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.SCALDING,
+                            world.getDamageSources().inFire()), 1.5f);
+                }
             }
             case "hot_water" -> {
                 entity.extinguish();

@@ -10,7 +10,7 @@
       "item": "ic2port:wood_rotor_blade"
     },
     "B": {
-      "item": "minecraft:iron_ingot"
+      "tag": "c:ingots/iron"
     }
   },
   "result": {

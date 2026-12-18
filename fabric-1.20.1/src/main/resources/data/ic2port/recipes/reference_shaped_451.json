@@ -7,7 +7,7 @@
   ],
   "key": {
     "X": {
-      "item": "minecraft:iron_ingot"
+      "tag": "c:ingots/iron"
     },
     "C": {
       "item": "ic2port:coil"

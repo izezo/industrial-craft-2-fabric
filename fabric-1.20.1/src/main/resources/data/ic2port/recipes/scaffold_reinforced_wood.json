@@ -10,7 +10,7 @@
       "item": "ic2port:scaffold_wood"
     },
     "R": {
-      "item": "ic2port:rubber"
+      "tag": "c:rubber"
     }
   },
   "result": {

@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:tin_block",
+    "ic2port:lead_block",
+    "ic2port:silver_block",
+    "ic2port:bronze_block",
+    "ic2port:steel_block",
+    "ic2port:refined_iron_block",
+    "ic2port:uranium_block"
+  ]
+}

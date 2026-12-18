@@ -12,6 +12,7 @@ import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
+import net.minecraft.item.ArmorItem;
 
 /**
  * Special crafting recipe combining an electric chestplate, a jetpack,
@@ -47,9 +48,11 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
                 if (result.getItem() instanceof ElectricArmorItem1201 armor && armor.spec().isElectric()) {
                     ElectricArmorItem1201.setCharge(result, ElectricArmorItem1201.charge(result) + jEu);
                 } else {
-                    com.ic2port.fabric.v1201.item.ChargeableItem1201.setCharge(result, jEu);
+                    ChargeableItem1201.setCharge(result, jEu);
                 }
             }
+        } else {
+            result.getOrCreateNbt().putBoolean("jetpackElectric", false);
         }
         return result;
     }
@@ -72,8 +75,8 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
                 if (jetpack != null) return null;
                 jetpack = st;
                 jetpackPath = path;
-            } else if (st.getItem() instanceof net.minecraft.item.ArmorItem armor
-                    && armor.getType() == net.minecraft.item.ArmorItem.Type.CHESTPLATE
+            } else if (st.getItem() instanceof ArmorItem armor
+                    && armor.getType() == ArmorItem.Type.CHESTPLATE
                     && !"quantum_chestplate".equals(path)
                     && !ElectricArmorItem1201.isJetpackAttached(st)) {
                 if (chest != null) return null;
@@ -86,7 +89,7 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
         if ("jetpack".equals(jetpackPath)
                 && !("nano_chestplate".equals(Registries.ITEM.getId(chest.getItem()).getPath())
                 || chest.getItem() instanceof ElectricArmorItem1201)) {
-            // Fuel jetpack attachment preserved only for IC2 chestplates; electric_jetpack attaches to any chestplate
+            return null;
         }
         return new MatchedIngredients(chest, jetpack);
     }

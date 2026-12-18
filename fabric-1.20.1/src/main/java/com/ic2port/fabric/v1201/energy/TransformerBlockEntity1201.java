@@ -16,6 +16,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import net.minecraft.block.Block;
 
 /** Converts between voltage tiers in step-down or step-up mode; energy is buffered, never created. */
 public final class TransformerBlockEntity1201 extends BlockEntity
@@ -100,7 +101,7 @@ public final class TransformerBlockEntity1201 extends BlockEntity
         if (state.contains(TransformerBlock1201.LIT)) {
             boolean lit = entity.node.stepUp() || entity.node.buffer().stored() > 0;
             if (state.get(TransformerBlock1201.LIT) != lit) {
-                world.setBlockState(pos, state.with(TransformerBlock1201.LIT, lit), net.minecraft.block.Block.NOTIFY_LISTENERS);
+                world.setBlockState(pos, state.with(TransformerBlock1201.LIT, lit), Block.NOTIFY_LISTENERS);
             }
         }
         WorldEnergyNetworks1201.get(world).networkFor(pos);

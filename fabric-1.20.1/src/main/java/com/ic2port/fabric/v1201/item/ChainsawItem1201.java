@@ -14,14 +14,32 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import net.fabricmc.fabric.api.mininglevel.v1.MiningLevelManager;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.Shearable;
+import net.minecraft.entity.attribute.EntityAttribute;
+import net.minecraft.entity.attribute.EntityAttributeModifier;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 
 /**
  * Chainsaw: cuts trees instantly when charged, efficient weapon.
  */
 public final class ChainsawItem1201 extends SwordItem
-        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ModeSwitchableItem {
+        implements Ic2Packets1201.ModeSwitchableItem {
     private final String toolId;
-    private final com.ic2port.core.energy.VoltageTier tier;
+    private final VoltageTier tier;
     private final long capacity;
     private final long energyPerBlock;
     private final float miningSpeed;
@@ -45,16 +63,16 @@ public final class ChainsawItem1201 extends SwordItem
     }
 
     @Override
-    public void toggleItemMode(net.minecraft.server.network.ServerPlayerEntity player, ItemStack stack) {
+    public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
         boolean nextNoShear = isShearMode(stack);
         stack.getOrCreateNbt().putBoolean("noShear", nextNoShear);
         if (player != null) {
-            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.chainsaw_shear",
-                    net.minecraft.text.Text.translatable(nextNoShear ? "message.ic2port.off" : "message.ic2port.on")), true);
+            player.sendMessage(Text.translatable("message.ic2port.chainsaw_shear",
+                    Text.translatable(nextNoShear ? "message.ic2port.off" : "message.ic2port.on")), true);
         }
     }
 
-    public com.ic2port.core.energy.VoltageTier tier() { return tier; }
+    public VoltageTier tier() { return tier; }
 
     public long capacity() { return capacity; }
 
@@ -72,55 +90,55 @@ public final class ChainsawItem1201 extends SwordItem
     @Override public float getMiningSpeedMultiplier(ItemStack stack, BlockState state) {
         if (charge(stack) < energyPerBlock) return 1.0f;
         if (state.isIn(BlockTags.AXE_MINEABLE) || state.isIn(BlockTags.LEAVES)
-                || state.isIn(BlockTags.WOOL) || state.isOf(net.minecraft.block.Blocks.COBWEB)
-                || state.isOf(net.minecraft.block.Blocks.VINE) || state.isIn(BlockTags.CLIMBABLE)
-                || state.isOf(net.minecraft.block.Blocks.GRASS) || state.isOf(net.minecraft.block.Blocks.TALL_GRASS)
-                || state.isOf(net.minecraft.block.Blocks.FERN) || state.isOf(net.minecraft.block.Blocks.DEAD_BUSH)) {
+                || state.isIn(BlockTags.WOOL) || state.isOf(Blocks.COBWEB)
+                || state.isOf(Blocks.VINE) || state.isIn(BlockTags.CLIMBABLE)
+                || state.isOf(Blocks.GRASS) || state.isOf(Blocks.TALL_GRASS)
+                || state.isOf(Blocks.FERN) || state.isOf(Blocks.DEAD_BUSH)) {
             return miningSpeed;
         }
         return 1.0f;
     }
 
     @Override
-    public com.google.common.collect.Multimap<net.minecraft.entity.attribute.EntityAttribute, net.minecraft.entity.attribute.EntityAttributeModifier> getAttributeModifiers(
-            ItemStack stack, net.minecraft.entity.EquipmentSlot slot) {
-        if (slot == net.minecraft.entity.EquipmentSlot.MAINHAND) {
-            var builder = com.google.common.collect.ImmutableMultimap.<net.minecraft.entity.attribute.EntityAttribute, net.minecraft.entity.attribute.EntityAttributeModifier>builder();
+    public com.google.common.collect.Multimap<EntityAttribute, EntityAttributeModifier> getAttributeModifiers(
+            ItemStack stack, EquipmentSlot slot) {
+        if (slot == EquipmentSlot.MAINHAND) {
+            var builder = com.google.common.collect.ImmutableMultimap.<EntityAttribute, EntityAttributeModifier>builder();
             double dmg = charge(stack) >= ENERGY_PER_HIT ? chargedAttackDamage : 0.0;
-            builder.put(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ATTACK_DAMAGE,
-                    new net.minecraft.entity.attribute.EntityAttributeModifier(ATTACK_DAMAGE_MODIFIER_ID,
-                            "Weapon modifier", dmg, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADDITION));
-            builder.put(net.minecraft.entity.attribute.EntityAttributes.GENERIC_ATTACK_SPEED,
-                    new net.minecraft.entity.attribute.EntityAttributeModifier(ATTACK_SPEED_MODIFIER_ID,
-                            "Weapon modifier", -2.4, net.minecraft.entity.attribute.EntityAttributeModifier.Operation.ADDITION));
+            builder.put(EntityAttributes.GENERIC_ATTACK_DAMAGE,
+                    new EntityAttributeModifier(ATTACK_DAMAGE_MODIFIER_ID,
+                            "Weapon modifier", dmg, EntityAttributeModifier.Operation.ADDITION));
+            builder.put(EntityAttributes.GENERIC_ATTACK_SPEED,
+                    new EntityAttributeModifier(ATTACK_SPEED_MODIFIER_ID,
+                            "Weapon modifier", -2.4, EntityAttributeModifier.Operation.ADDITION));
             return builder.build();
         }
         return super.getAttributeModifiers(stack, slot);
     }
 
     @Override
-    public net.minecraft.util.ActionResult useOnEntity(ItemStack stack, net.minecraft.entity.player.PlayerEntity user,
-            LivingEntity entity, net.minecraft.util.Hand hand) {
-        if (charge(stack) < energyPerBlock) return net.minecraft.util.ActionResult.PASS;
-        if (entity instanceof net.minecraft.entity.Shearable shearable && shearable.isShearable()) {
+    public ActionResult useOnEntity(ItemStack stack, PlayerEntity user,
+            LivingEntity entity, Hand hand) {
+        if (charge(stack) < energyPerBlock) return ActionResult.PASS;
+        if (entity instanceof Shearable shearable && shearable.isShearable()) {
             if (!user.getWorld().isClient) {
-                shearable.sheared(net.minecraft.sound.SoundCategory.PLAYERS);
+                shearable.sheared(SoundCategory.PLAYERS);
                 if (!user.getAbilities().creativeMode) setCharge(stack, charge(stack) - energyPerBlock);
             }
-            return net.minecraft.util.ActionResult.success(user.getWorld().isClient);
+            return ActionResult.success(user.getWorld().isClient);
         }
         return super.useOnEntity(stack, user, entity, hand);
     }
 
     @Override public boolean isSuitableFor(BlockState state) {
-        if (net.fabricmc.fabric.api.mininglevel.v1.MiningLevelManager.getRequiredMiningLevel(state) > getMaterial().getMiningLevel()) {
+        if (MiningLevelManager.getRequiredMiningLevel(state) > getMaterial().getMiningLevel()) {
             return false;
         }
         return state.isIn(BlockTags.AXE_MINEABLE) || state.isIn(BlockTags.LEAVES)
-                || state.isIn(BlockTags.WOOL) || state.isOf(net.minecraft.block.Blocks.COBWEB)
-                || state.isOf(net.minecraft.block.Blocks.VINE)
-                || state.isOf(net.minecraft.block.Blocks.GRASS) || state.isOf(net.minecraft.block.Blocks.TALL_GRASS)
-                || state.isOf(net.minecraft.block.Blocks.FERN) || state.isOf(net.minecraft.block.Blocks.DEAD_BUSH);
+                || state.isIn(BlockTags.WOOL) || state.isOf(Blocks.COBWEB)
+                || state.isOf(Blocks.VINE)
+                || state.isOf(Blocks.GRASS) || state.isOf(Blocks.TALL_GRASS)
+                || state.isOf(Blocks.FERN) || state.isOf(Blocks.DEAD_BUSH);
     }
 
     @Override public boolean isSuitableFor(ItemStack stack, BlockState state) {
@@ -128,30 +146,30 @@ public final class ChainsawItem1201 extends SwordItem
     }
 
     private static boolean isShearableBlock(BlockState state) {
-        return state.isIn(BlockTags.LEAVES) || state.isOf(net.minecraft.block.Blocks.COBWEB)
-                || state.isOf(net.minecraft.block.Blocks.VINE)
-                || state.isOf(net.minecraft.block.Blocks.GRASS) || state.isOf(net.minecraft.block.Blocks.TALL_GRASS)
-                || state.isOf(net.minecraft.block.Blocks.FERN) || state.isOf(net.minecraft.block.Blocks.LARGE_FERN)
-                || state.isOf(net.minecraft.block.Blocks.DEAD_BUSH)
-                || state.isOf(net.minecraft.block.Blocks.SEAGRASS) || state.isOf(net.minecraft.block.Blocks.TALL_SEAGRASS);
+        return state.isIn(BlockTags.LEAVES) || state.isOf(Blocks.COBWEB)
+                || state.isOf(Blocks.VINE)
+                || state.isOf(Blocks.GRASS) || state.isOf(Blocks.TALL_GRASS)
+                || state.isOf(Blocks.FERN) || state.isOf(Blocks.LARGE_FERN)
+                || state.isOf(Blocks.DEAD_BUSH)
+                || state.isOf(Blocks.SEAGRASS) || state.isOf(Blocks.TALL_SEAGRASS);
     }
 
     @Override
     public boolean postMine(ItemStack stack, World world, BlockState state, BlockPos pos, LivingEntity miner) {
         if (world.isClient) return true;
-        boolean creative = miner instanceof net.minecraft.entity.player.PlayerEntity p && p.getAbilities().creativeMode;
+        boolean creative = miner instanceof PlayerEntity p && p.getAbilities().creativeMode;
         long stored = charge(stack);
         if (isShearableBlock(state) && stored >= energyPerBlock) {
             if (!creative) {
                 if (isShearMode(stack)) {
-                    net.minecraft.block.Block.dropStack(world, pos, new ItemStack(state.getBlock()));
+                    Block.dropStack(world, pos, new ItemStack(state.getBlock()));
                 }
                 setCharge(stack, stored - energyPerBlock);
             } else if (isShearMode(stack)) {
-                net.minecraft.block.Block.dropStack(world, pos, new ItemStack(state.getBlock()));
+                Block.dropStack(world, pos, new ItemStack(state.getBlock()));
             }
-            world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.CHAINSAW_USE,
-                    net.minecraft.sound.SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
+            world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
+                    SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
         } else if (state.isIn(BlockTags.LOGS)) {
             if (stored >= energyPerBlock) {
                 List<BlockPos> tree = findTree(world, pos);
@@ -159,7 +177,7 @@ public final class ChainsawItem1201 extends SwordItem
 
                 if (stored >= maxCost && tree.size() < MAX_TREE_SIZE) {
                     int broken = 0;
-                    net.minecraft.entity.player.PlayerEntity owner = miner instanceof net.minecraft.entity.player.PlayerEntity p ? p : null;
+                    PlayerEntity owner = miner instanceof PlayerEntity p ? p : null;
                     for (BlockPos logPos : tree) {
                         if (logPos.equals(pos)) continue;
                         if (owner != null && (!owner.canModifyBlocks() || !world.canPlayerModifyAt(owner, logPos))) continue;
@@ -172,13 +190,13 @@ public final class ChainsawItem1201 extends SwordItem
                 } else {
                     if (!creative) setCharge(stack, stored - energyPerBlock);
                 }
-                world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.CHAINSAW_USE,
-                        net.minecraft.sound.SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
+                world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
+                        SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
             }
         } else if (state.getHardness(world, pos) != 0.0f && stored >= energyPerBlock) {
             if (!creative) setCharge(stack, stored - energyPerBlock);
-            world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.CHAINSAW_USE,
-                    net.minecraft.sound.SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
+            world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
+                    SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
         }
 
         return super.postMine(stack, world, state, pos, miner);
@@ -231,13 +249,13 @@ public final class ChainsawItem1201 extends SwordItem
         return tree;
     }
 
-    @Override public boolean allowContinuingBlockBreaking(net.minecraft.entity.player.PlayerEntity player,
+    @Override public boolean allowContinuingBlockBreaking(PlayerEntity player,
             ItemStack oldStack, ItemStack newStack) {
         return true;
     }
 
-    @Override public boolean allowNbtUpdateAnimation(net.minecraft.entity.player.PlayerEntity player,
-            net.minecraft.util.Hand hand, ItemStack oldStack, ItemStack newStack) {
+    @Override public boolean allowNbtUpdateAnimation(PlayerEntity player,
+            Hand hand, ItemStack oldStack, ItemStack newStack) {
         return false;
     }
 
@@ -245,7 +263,7 @@ public final class ChainsawItem1201 extends SwordItem
     public boolean postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (attacker.getWorld().isClient) return true;
         long stored = charge(stack);
-        if (stored >= ENERGY_PER_HIT && !(attacker instanceof net.minecraft.entity.player.PlayerEntity p && p.getAbilities().creativeMode)) {
+        if (stored >= ENERGY_PER_HIT && !(attacker instanceof PlayerEntity p && p.getAbilities().creativeMode)) {
             setCharge(stack, stored - ENERGY_PER_HIT);
         }
         return super.postHit(stack, target, attacker);
@@ -268,9 +286,10 @@ public final class ChainsawItem1201 extends SwordItem
 
     @Override
     public void appendTooltip(ItemStack stack, @org.jetbrains.annotations.Nullable World world,
-            List<net.minecraft.text.Text> tooltip, net.minecraft.client.item.TooltipContext context) {
-        tooltip.add(net.minecraft.text.Text.translatable("tooltip.ic2port.charge", charge(stack), capacity));
-        tooltip.add(net.minecraft.text.Text.translatable("message.ic2port.chainsaw_shear",
-                net.minecraft.text.Text.translatable(isShearMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+            List<Text> tooltip, TooltipContext context) {
+        tooltip.add(Text.translatable("tooltip.ic2port.charge", charge(stack), capacity));
+        tooltip.add(Text.translatable("tooltip.ic2port.tier", tier.label()));
+        tooltip.add(Text.translatable("message.ic2port.chainsaw_shear",
+                Text.translatable(isShearMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
     }
 }

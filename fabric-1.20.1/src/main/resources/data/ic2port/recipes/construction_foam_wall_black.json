@@ -5,7 +5,7 @@
       "item": "ic2port:construction_foam_wall"
     },
     {
-      "item": "minecraft:black_dye"
+      "tag": "c:dyes/black"
     }
   ],
   "result": {

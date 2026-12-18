@@ -21,6 +21,16 @@ import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.*;
 import net.minecraft.world.World;
 import java.util.UUID;
+import com.ic2port.fabric.v1201.Ic2Advancements1201;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.decoration.AbstractDecorationEntity;
+import net.minecraft.network.listener.ClientPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.server.network.ServerPlayerEntity;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.IntStream;
 
 /** Server-owned special machine state. Values are local gameplay baselines. */
 public final class SpecialMachineBlockEntity1201 extends BlockEntity implements SidedInventory, EnergyNodeProvider1201 {
@@ -34,7 +44,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         public void refund(long amount) { }
     };
     private UUID owner;
-    private final java.util.Set<UUID> allowedPlayers = new java.util.HashSet<>();
+    private final Set<UUID> allowedPlayers = new HashSet<>();
     private BlockPos target;
     private int cursor;
     private int cooldown;
@@ -89,9 +99,9 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (machine.cooldown > 0) { machine.cooldown--; machine.markDirty(); return; }
         if (kind.equals("teleporter")) {
             if (world.isReceivingRedstonePower(pos)) {
-                for (net.minecraft.entity.Entity entity : world.getEntitiesByClass(
-                        net.minecraft.entity.Entity.class, new Box(pos).stretch(0, 2, 0),
-                        e -> !e.isSpectator() && !(e instanceof net.minecraft.entity.decoration.AbstractDecorationEntity))) {
+                for (Entity entity : world.getEntitiesByClass(
+                        Entity.class, new Box(pos).stretch(0, 2, 0),
+                        e -> !e.isSpectator() && !(e instanceof AbstractDecorationEntity))) {
                     if (machine.teleport(entity)) break;
                 }
             }
@@ -108,7 +118,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         }
     }
 
-    public static int teleportWeight(net.minecraft.entity.Entity entity) {
+    public static int teleportWeight(Entity entity) {
         if (entity instanceof PlayerEntity player) {
             int carried = 0;
             for (int i = 0; i < player.getInventory().size(); i++) carried += player.getInventory().getStack(i).getCount();
@@ -121,7 +131,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return (long) Math.ceil(Math.max(1, weight) * Math.pow(Math.max(0.0, distance) + 10.0, 0.7) * 5.0);
     }
 
-    public boolean teleport(net.minecraft.entity.Entity entity) {
+    public boolean teleport(Entity entity) {
         if (!(world instanceof ServerWorld server) || target == null || cooldown > 0 || entity.hasPortalCooldown()
                 || entity.hasVehicle() || entity.hasPassengers()
                 || !world.getWorldBorder().contains(target)) return false;
@@ -136,14 +146,14 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         int weight = teleportWeight(entity);
         long cost = teleportCost(Math.sqrt(pos.getSquaredDistance(target)), weight);
         if (energy.buffer().stored() < cost) return false;
-        if (!entity.teleport(server, landing.x, landing.y, landing.z, java.util.Set.of(), entity.getYaw(), entity.getPitch())) return false;
+        if (!entity.teleport(server, landing.x, landing.y, landing.z, Set.of(), entity.getYaw(), entity.getPitch())) return false;
         energy.buffer().extract(cost);
         entity.setPortalCooldown(40);
         entity.fallDistance = 0;
         cooldown = destination.cooldown = 40;
         markDirty(); destination.markDirty();
-        if (Math.sqrt(pos.getSquaredDistance(target)) >= 1000.0 && entity instanceof net.minecraft.server.network.ServerPlayerEntity sp) {
-            com.ic2port.fabric.v1201.Ic2Advancements1201.grant(sp, "teleport_far_away");
+        if (Math.sqrt(pos.getSquaredDistance(target)) >= 1000.0 && entity instanceof ServerPlayerEntity sp) {
+            Ic2Advancements1201.grant(sp, "teleport_far_away");
         }
         return true;
     }
@@ -249,7 +259,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (!server.setBlockState(p, next, Block.NOTIFY_ALL)) return false;
         energy.buffer().extract(500); markDirty();
         if ("tfbp_cultivation".equals(program) && server.getRegistryKey().equals(World.END)) {
-            com.ic2port.fabric.v1201.Ic2Advancements1201.grantNearby(server, pos, 32.0, "terraform_end_cultivation");
+            Ic2Advancements1201.grantNearby(server, pos, 32.0, "terraform_end_cultivation");
         }
         return true;
     }
@@ -283,7 +293,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return !kind().equals("teleporter");
     }
     @Override public int[] getAvailableSlots(Direction side) {
-        if (isTrade()) return java.util.stream.IntStream.range(2, 27).toArray();
+        if (isTrade()) return IntStream.range(2, 27).toArray();
         return new int[0];
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) { return side != null && isTrade() && slot >= 2 && slot < 14 && ItemStack.canCombine(stack, items.get(1)); }
@@ -317,7 +327,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         nbt.putInt("openers", openers);
         return nbt;
     }
-    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
-        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    @Override public Packet<ClientPlayPacketListener> toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
     }
 }

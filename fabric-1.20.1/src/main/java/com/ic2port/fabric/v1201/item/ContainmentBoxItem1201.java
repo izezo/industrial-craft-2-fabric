@@ -16,6 +16,7 @@ import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.World;
 
 import java.util.List;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
 
 /**
  * Portable 12-slot lead-lined storage box that shields all stored radioactive items
@@ -76,7 +77,7 @@ public final class ContainmentBoxItem1201 extends Item {
 
     public static boolean insertItem(ItemStack box, ItemStack item) {
         if (box.isEmpty() || item.isEmpty()
-                || !com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.isRadioactiveItem(item)) {
+                || !RadiationStatusEffect1201.isRadioactiveItem(item)) {
             return false;
         }
         SimpleInventory inv = readInventory(box);

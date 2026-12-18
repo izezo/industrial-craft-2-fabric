@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v1201.radiation;
 
+import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.Ic2PortFabric1201;
 import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import net.minecraft.entity.EquipmentSlot;
@@ -13,6 +14,11 @@ import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
+import com.ic2port.fabric.v1201.item.ContainmentBoxItem1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtList;
 
 /** IC2 Radiation status effect and server-side inventory/hazmat evaluation. */
 public final class RadiationStatusEffect1201 extends StatusEffect {
@@ -32,7 +38,9 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
 
     @Override public void applyUpdateEffect(LivingEntity entity, int amplifier) {
         if (!entity.getWorld().isClient && !hasHazmatProtection(entity)) {
-            entity.damage(entity.getDamageSources().magic(), 2.0f * (amplifier + 1));
+            entity.damage(Ic2DamageTypes1201.source(entity.getWorld(),
+                    Ic2DamageTypes1201.RADIATION, entity.getDamageSources().magic()),
+                    2.0f * (amplifier + 1));
         }
     }
 
@@ -58,23 +66,23 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         String feet = itemPath(feetStack);
         boolean okHead = "scuba_helmet".equals(head) || "hazmat_helmet".equals(head)
                 || ("quantum_helmet".equals(head)
-                        && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(headStack) > 0);
+                        && ElectricArmorItem1201.charge(headStack) > 0);
         boolean okChest = "hazmat_chestplate".equals(chest) || "hazmat_suit_piece".equals(chest)
                 || ("quantum_chestplate".equals(chest)
-                        && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(chestStack) > 0);
+                        && ElectricArmorItem1201.charge(chestStack) > 0);
         boolean okLegs = "hazmat_leggings".equals(legs)
                 || ("quantum_leggings".equals(legs)
-                        && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(legsStack) > 0);
+                        && ElectricArmorItem1201.charge(legsStack) > 0);
         boolean okFeet = "rubber_boots".equals(feet) || "hazmat_boots".equals(feet)
                 || ("quantum_boots".equals(feet)
-                        && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(feetStack) > 0);
+                        && ElectricArmorItem1201.charge(feetStack) > 0);
         return okHead && okChest && okLegs && okFeet;
     }
 
     /** Returns {@code [durationTicks, amplifier]} for a radioactive item, or {@code null} if safe. */
     public static int[] radiationProfile(ItemStack stack) {
         if (stack.isEmpty()) return null;
-        if (stack.getItem() instanceof com.ic2port.fabric.v1201.item.ContainmentBoxItem1201) return null;
+        if (stack.getItem() instanceof ContainmentBoxItem1201) return null;
         String path = itemPath(stack);
         return switch (path) {
             case "rtg_pellet", "radioisotope_heat_generator_pellet" -> new int[]{40, 0};
@@ -125,7 +133,7 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
 
     private static int[] strongestCarriedRadiation(LivingEntity entity) {
         int[] best = null;
-        if (entity instanceof net.minecraft.entity.player.PlayerEntity player) {
+        if (entity instanceof PlayerEntity player) {
             for (int i = 0; i < player.getInventory().size(); i++) {
                 best = strongerProfile(best, profileOrToolbox(player.getInventory().getStack(i)));
             }
@@ -146,10 +154,10 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
     private static int[] profileOrToolbox(ItemStack stack) {
         int[] direct = radiationProfile(stack);
         if (direct != null) return direct;
-        if (stack.getItem() instanceof com.ic2port.fabric.v1201.item.UtilityToolItem1201 tool
-                && tool.kind() == com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.TOOLBOX
+        if (stack.getItem() instanceof UtilityToolItem1201 tool
+                && tool.kind() == UtilityToolItem1201.Kind.TOOLBOX
                 && stack.getNbt() != null && stack.getNbt().contains("toolbox")) {
-            net.minecraft.nbt.NbtList list = stack.getNbt().getList("toolbox", 10);
+            NbtList list = stack.getNbt().getList("toolbox", 10);
             int[] best = null;
             for (int i = 0; i < list.size(); i++) {
                 if (!list.getCompound(i).isEmpty()) {

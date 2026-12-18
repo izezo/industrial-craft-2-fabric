@@ -4,6 +4,7 @@ import com.ic2port.core.energy.BufferedEnergyNode;
 import com.ic2port.core.energy.EnergyNetwork;
 import com.ic2port.core.energy.EnergyNode;
 import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
 import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
@@ -22,6 +23,21 @@ import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
 
 import java.util.List;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.Vec3d;
 
 /** Tesla Coil block: when powered & redstone-activated, zaps nearby unprotected entities. */
 public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
@@ -41,24 +57,24 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
         EnergyNetworkHooks1201.invalidate(world, pos);
     }
 
-    @Override public net.minecraft.util.ActionResult onUse(BlockState state, World world, BlockPos pos,
-            net.minecraft.entity.player.PlayerEntity player, net.minecraft.util.Hand hand, net.minecraft.util.hit.BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
-            return net.minecraft.util.ActionResult.PASS;
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
         }
-        if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
-        net.minecraft.item.ItemStack held = player.getStackInHand(hand);
-        if (!held.isEmpty() && held.getItem() instanceof com.ic2port.fabric.v1201.item.WrenchItem1201) {
-            return com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(world, pos, player, held);
+        if (world.isClient) return ActionResult.SUCCESS;
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held);
         }
         if (world.getBlockEntity(pos) instanceof TeslaCoilBlockEntity1201 coil) {
-            player.sendMessage(net.minecraft.text.Text.translatable("message.ic2port.tesla_status",
+            player.sendMessage(Text.translatable("message.ic2port.tesla_status",
                     coil.energy.buffer().stored(), coil.energy.buffer().capacity(),
-                    net.minecraft.text.Text.translatable(world.isReceivingRedstonePower(pos)
+                    Text.translatable(world.isReceivingRedstonePower(pos)
                             ? "message.ic2port.on" : "message.ic2port.off")), true);
-            return net.minecraft.util.ActionResult.CONSUME;
+            return ActionResult.CONSUME;
         }
-        return net.minecraft.util.ActionResult.PASS;
+        return ActionResult.PASS;
     }
 
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
@@ -87,21 +103,22 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
             coil.cooldown = 0;
             List<LivingEntity> targets = world.getEntitiesByClass(LivingEntity.class, new Box(pos).expand(4.0),
                     e -> e.isAlive() && !e.isSpectator()
-                            && !(e instanceof net.minecraft.entity.decoration.ArmorStandEntity)
-                            && !(e instanceof net.minecraft.entity.player.PlayerEntity p && p.isCreative())
+                            && !(e instanceof ArmorStandEntity)
+                            && !(e instanceof PlayerEntity p && p.isCreative())
                             && !RadiationStatusEffect1201.hasHazmatProtection(e));
             float damage = Math.max(1.0f, (float) stored / 400.0f);
             long zapCost = Math.min(stored, 5_000L);
             if (!targets.isEmpty() && coil.energy.buffer().extract(zapCost) > 0) {
-                world.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.ELECTROSHOCK,
-                        net.minecraft.sound.SoundCategory.BLOCKS, 0.9f, 1.1f);
+                world.playSound(null, pos, ModSounds1201.ELECTROSHOCK,
+                        SoundCategory.BLOCKS, 0.65f, 1.1f);
                 for (LivingEntity target : targets) {
-                    target.damage(world.getDamageSources().lightningBolt(), damage);
-                    if (world instanceof net.minecraft.server.world.ServerWorld sw) {
-                        com.ic2port.fabric.v1201.network.Ic2Packets1201.sendLaserBeam(sw,
-                                net.minecraft.util.math.Vec3d.ofCenter(pos).add(0, 0.5, 0),
+                    target.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.ELECTRICITY,
+                            world.getDamageSources().lightningBolt()), damage);
+                    if (world instanceof ServerWorld sw) {
+                        Ic2Packets1201.sendLaserBeam(sw,
+                                Vec3d.ofCenter(pos).add(0, 0.5, 0),
                                 target.getEyePos(), 0xFF66DDFF);
-                        sw.spawnParticles(net.minecraft.particle.ParticleTypes.ELECTRIC_SPARK,
+                        sw.spawnParticles(ParticleTypes.ELECTRIC_SPARK,
                                 target.getX(), target.getBodyY(0.5), target.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
                     }
                 }

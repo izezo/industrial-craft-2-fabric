@@ -17,7 +17,8 @@
     "client": ["com.ic2port.fabric.v1201.Ic2PortFabric1201Client"],
     "rei_client": ["com.ic2port.fabric.v1201.compat.Ic2ReiPlugin1201"],
     "jei_mod_plugin": ["com.ic2port.fabric.v1201.compat.Ic2JeiPlugin1201"],
-    "jade": ["com.ic2port.fabric.v1201.compat.Ic2JadePlugin1201"]
+    "jade": ["com.ic2port.fabric.v1201.compat.Ic2JadePlugin1201"],
+    "modmenu": ["com.ic2port.fabric.v1201.compat.Ic2ModMenuApi1201"]
   },
   "mixins": [
     "ic2port.mixins.json"

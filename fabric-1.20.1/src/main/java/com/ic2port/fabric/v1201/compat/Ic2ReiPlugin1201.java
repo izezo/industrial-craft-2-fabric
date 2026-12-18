@@ -10,6 +10,11 @@ import com.ic2port.core.recipe.RecipeBook;
 import com.ic2port.core.recipe.ReplicationRecipes;
 import com.ic2port.fabric.v1201.CreativeTabFilter1201;
 import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
+import com.ic2port.fabric.v1201.screen.LatheScreen1201;
+import com.ic2port.fabric.v1201.screen.MatterScreen1201;
+import com.ic2port.fabric.v1201.screen.OreProcessorScreen1201;
 import me.shedaniel.math.Point;
 import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.client.gui.Renderer;
@@ -19,61 +24,517 @@ import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
 import me.shedaniel.rei.api.client.registry.display.DisplayCategory;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
+import me.shedaniel.rei.api.client.registry.screen.ClickArea;
+import me.shedaniel.rei.api.client.registry.screen.ScreenRegistry;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.display.basic.BasicDisplay;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.util.EntryIngredients;
 import me.shedaniel.rei.api.common.util.EntryStacks;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.minecraft.client.gui.screen.ingame.FurnaceScreen;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Optional REI Client Plugin exposing all IC2 machine TSV recipe books and UU-Matter replication costs.
+ * Optional REI Client Plugin exposing all IC2 machine TSV recipe books, fluid/heat chains,
+ * lathe profiles, recycling, UU-Matter replication, and screen click areas.
  */
 public final class Ic2ReiPlugin1201 implements REIClientPlugin {
-    private static final String[] SINGLE_MACHINES = {
+    private static final CategoryIdentifier<?> VANILLA_SMELTING =
+            CategoryIdentifier.of("minecraft", "plugins/smelting");
+
+    private static final String[] BOOK_SINGLE_MACHINES = {
             "macerator", "compressor", "extractor", "metal_former_rolling",
-            "metal_former_extruding", "metal_former_cutting",
-            "block_cutter", "electric_furnace", "canner"
+            "metal_former_extruding", "metal_former_cutting", "electric_furnace"
+    };
+    private static final String[] SPECIAL_CATEGORIES = {
+            "block_cutter", "canner", "fermenter", "electrolyzer", "condenser",
+            "solar_distiller", "coke_kiln", "lathe", "replicator", "mass_fabricator", "recycler",
+            "foam_hardening"
     };
     private static final String[] MULTI_MACHINES = {
             "ore_washer", "thermal_centrifuge", "blast_furnace"
     };
 
+    private static CategoryIdentifier<Ic2MachineDisplay> cat(String path) {
+        return CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, path);
+    }
+
     @Override
     public void registerCategories(CategoryRegistry registry) {
-        for (String id : SINGLE_MACHINES) {
+        for (String id : BOOK_SINGLE_MACHINES) {
             registerMachineCategory(registry, id);
-        }
-        Item inductionIcon = Registries.ITEM.get(new Identifier(Ic2PortFabric1201.MOD_ID, "induction_furnace"));
-        if (inductionIcon != Items.AIR) {
-            registry.addWorkstations(CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, "electric_furnace"),
-                    EntryStacks.of(inductionIcon));
         }
         for (String id : MULTI_MACHINES) {
             registerMachineCategory(registry, id);
         }
-        registerMachineCategory(registry, "replicator");
+        for (String id : SPECIAL_CATEGORIES) {
+            registerMachineCategory(registry, id);
+        }
+
+        addWorkstation(registry, "induction_furnace", cat("electric_furnace"));
+        addWorkstation(registry, "solid_canner", cat("canner"));
+        addWorkstation(registry, "fluid_bottler", cat("canner"));
+
+        addWorkstation(registry, "iron_furnace", VANILLA_SMELTING);
+        addWorkstation(registry, "electric_furnace", VANILLA_SMELTING);
+        addWorkstation(registry, "induction_furnace", VANILLA_SMELTING);
+    }
+
+    private static void addWorkstation(CategoryRegistry registry, String blockId, CategoryIdentifier<?>... categories) {
+        Item item = findItem(Ic2PortFabric1201.MOD_ID + ":" + blockId);
+        if (item != Items.AIR) {
+            registry.addWorkstations(categories[0], EntryStacks.of(item));
+        }
     }
 
     private static void registerMachineCategory(CategoryRegistry registry, String machineId) {
-        CategoryIdentifier<Ic2MachineDisplay> catId = CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, machineId);
-        String blockId = machineId.startsWith("metal_former_") ? "metal_former" : machineId;
-        String titleKey = machineId.startsWith("metal_former_")
+        CategoryIdentifier<Ic2MachineDisplay> catId = cat(machineId);
+        String blockId = machineId.startsWith("metal_former_")
+                ? "metal_former"
+                : ("foam_hardening".equals(machineId) ? "cf_sprayer" : machineId);
+        String titleKey = machineId.startsWith("metal_former_") || "foam_hardening".equals(machineId)
                 ? "jei.ic2port." + machineId : "block.ic2port." + machineId;
-        Item icon = Registries.ITEM.get(new Identifier(Ic2PortFabric1201.MOD_ID, blockId));
+        Item icon = findItem(Ic2PortFabric1201.MOD_ID + ":" + blockId);
         registry.add(new Ic2MachineCategory(catId, titleKey, icon));
         if (icon != Items.AIR) {
             registry.addWorkstations(catId, EntryStacks.of(icon));
         }
+    }
+
+    @Override
+    public void registerDisplays(DisplayRegistry registry) {
+        for (String machineId : BOOK_SINGLE_MACHINES) {
+            CategoryIdentifier<Ic2MachineDisplay> catId = cat(machineId);
+            RecipeBook book = RecipeBooks.book(machineId);
+            if (book == null) continue;
+            for (MachineRecipe recipe : book.all()) {
+                if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
+                EntryIngredient in = inputIngredient(recipe.input(), recipe.inputCount());
+                Item out = findItem(recipe.output());
+                if (in.isEmpty() || out == Items.AIR) continue;
+                registry.add(new Ic2MachineDisplay(catId,
+                        List.of(in),
+                        List.of(EntryIngredients.of(new ItemStack(out, recipe.outputCount()))),
+                        Text.translatable("jei.ic2port.info_eu_ticks", recipe.energyCost(), recipe.duration())));
+            }
+        }
+
+        registerBlockCutterDisplays(registry);
+        registerMultiOutputDisplays(registry);
+        registerCannerDisplays(registry);
+        registerFluidChainDisplays(registry);
+        registerLatheDisplays(registry);
+        registerReplicatorDisplays(registry);
+        registerMassFabricatorDisplays(registry);
+        registerRecyclerDisplays(registry);
+        registerFoamHardeningDisplays(registry);
+    }
+
+    private static void registerBlockCutterDisplays(DisplayRegistry registry) {
+        CategoryIdentifier<Ic2MachineDisplay> catId = cat("block_cutter");
+        RecipeBook book = RecipeBooks.book("block_cutter");
+        if (book == null) return;
+        for (MachineRecipe recipe : book.all()) {
+            if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
+            EntryIngredient in = inputIngredient(recipe.input(), recipe.inputCount());
+            Item out = findItem(recipe.output());
+            if (in.isEmpty() || out == Items.AIR) continue;
+            int reqHardness = recipe.hardness() > 0 ? recipe.hardness() : 2;
+            EntryIngredient blades = validBladesIngredient(reqHardness);
+            List<EntryIngredient> inputs = blades.isEmpty() ? List.of(in) : List.of(in, blades);
+            registry.add(new Ic2MachineDisplay(catId, inputs,
+                    List.of(EntryIngredients.of(new ItemStack(out, recipe.outputCount()))),
+                    Text.translatable("jei.ic2port.info_cutter", recipe.energyCost(), reqHardness)));
+        }
+    }
+
+    private static void registerMultiOutputDisplays(DisplayRegistry registry) {
+        Item airCell = findItem("ic2port:air_cell");
+        for (String machineId : MULTI_MACHINES) {
+            CategoryIdentifier<Ic2MachineDisplay> catId = cat(machineId);
+            MultiOutputRecipeBook book = MultiOutputRecipeBooks.book(machineId);
+            if (book == null) continue;
+            for (MultiOutputRecipe recipe : book.all()) {
+                if (isHiddenRecipeItem(recipe.input())) continue;
+                EntryIngredient in = inputIngredient(recipe.input(), recipe.inputCount());
+                if (in.isEmpty()) continue;
+                List<EntryIngredient> outputs = new ArrayList<>();
+                for (MachineOutput entry : recipe.outputs()) {
+                    if (isHiddenRecipeItem(entry.itemId())) continue;
+                    Item out = findItem(entry.itemId());
+                    if (out != Items.AIR) outputs.add(EntryIngredients.of(new ItemStack(out, entry.count())));
+                }
+                if (outputs.isEmpty()) continue;
+                List<EntryIngredient> inputs = new ArrayList<>();
+                inputs.add(in);
+                if ("ore_washer".equals(machineId)) {
+                    inputs.add(EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET));
+                } else if ("blast_furnace".equals(machineId) && airCell != Items.AIR) {
+                    inputs.add(EntryIngredients.of(new ItemStack(airCell)));
+                }
+                Text info = switch (machineId) {
+                    case "blast_furnace" -> Text.translatable("jei.ic2port.info_heat_ticks",
+                            Math.max(100, recipe.minHeat()), recipe.duration());
+                    case "thermal_centrifuge" -> Text.translatable("jei.ic2port.info_centrifuge",
+                            recipe.energyCost(), recipe.minHeat());
+                    default -> Text.translatable("jei.ic2port.info_eu_ticks",
+                            recipe.energyCost(), recipe.duration());
+                };
+                registry.add(new Ic2MachineDisplay(catId, inputs, outputs, info));
+            }
+        }
+    }
+
+    private static void registerCannerDisplays(DisplayRegistry registry) {
+        CategoryIdentifier<Ic2MachineDisplay> catId = cat("canner");
+        EntryIngredient emptyRods = firstMatchingIngredient(1, "ic2port:fuel_rod", "ic2port:empty_fuel_rod");
+        EntryIngredient uFuels = firstMatchingIngredient(1, "ic2port:enriched_uranium_nuclear_fuel", "ic2port:uranium_fuel_ingot");
+        EntryIngredient mFuels = firstMatchingIngredient(1, "ic2port:mox_nuclear_fuel", "ic2port:mox_fuel", "ic2port:mox_fuel_ingot");
+
+        Item uRod = findItem("ic2port:uranium_fuel_rod");
+        if (!emptyRods.isEmpty() && !uFuels.isEmpty() && uRod != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId, List.of(emptyRods, uFuels),
+                    List.of(EntryIngredients.of(new ItemStack(uRod))),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Item mRod = findItem("ic2port:mox_fuel_rod");
+        if (!emptyRods.isEmpty() && !mFuels.isEmpty() && mRod != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId, List.of(emptyRods, mFuels),
+                    List.of(EntryIngredients.of(new ItemStack(mRod))),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Item tinCan = findItem("ic2port:tin_can");
+        Item filledCan = findItem("ic2port:filled_tin_can");
+        if (tinCan != Items.AIR && filledCan != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(tinCan, 4)), EntryIngredients.of(new ItemStack(Items.COOKED_BEEF))),
+                    List.of(EntryIngredients.of(new ItemStack(filledCan, 4))),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Item bioChaff = findItem("ic2port:bio_chaff");
+        Fluid biomass = findFluid("ic2port:biomass");
+        if (bioChaff != Items.AIR && biomass != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(bioChaff)), EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(biomass, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        EntryIngredient cfPowders = firstMatchingIngredient(1, "ic2port:cf_powder", "ic2port:construction_foam_powder");
+        Fluid cfFluid = findFluid("ic2port:construction_foam");
+        if (!cfPowders.isEmpty() && cfFluid != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(cfPowders, EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(cfFluid, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Fluid distilled = findFluid("ic2port:distilled_water");
+        Fluid coolant = findFluid("ic2port:coolant");
+        if (distilled != Fluids.EMPTY && coolant != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(Items.LAPIS_LAZULI)), EntryIngredients.of(distilled, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(coolant, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Item emptyCell = findItem("ic2port:empty_cell");
+        Item waterCell = findItem("ic2port:water_cell");
+        if (emptyCell != Items.AIR && waterCell != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(emptyCell)), EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(new ItemStack(waterCell))),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        RecipeBook book = RecipeBooks.book("canner");
+        if (book != null) {
+            for (MachineRecipe recipe : book.all()) {
+                if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
+                Item in = findItem(recipe.input());
+                Item out = findItem(recipe.output());
+                if (in == Items.AIR || out == Items.AIR) continue;
+                if (in == emptyCell && out == waterCell) continue;
+                registry.add(new Ic2MachineDisplay(catId,
+                        List.of(inputIngredient(recipe.input(), recipe.inputCount())),
+                        List.of(EntryIngredients.of(new ItemStack(out, recipe.outputCount()))),
+                        Text.translatable("jei.ic2port.info_eu_ticks", recipe.energyCost(), recipe.duration())));
+            }
+        }
+    }
+
+    private static void registerFluidChainDisplays(DisplayRegistry registry) {
+        Fluid biomass = findFluid("ic2port:biomass");
+        Fluid biogas = findFluid("ic2port:biogas");
+        Item fertilizer = findItem("ic2port:fertilizer");
+        if (biomass != Fluids.EMPTY && biogas != Fluids.EMPTY) {
+            List<EntryIngredient> outs = new ArrayList<>();
+            outs.add(EntryIngredients.of(biogas, FluidConstants.BUCKET));
+            if (fertilizer != Items.AIR) outs.add(EntryIngredients.of(new ItemStack(fertilizer)));
+            registry.add(new Ic2MachineDisplay(cat("fermenter"),
+                    List.of(EntryIngredients.of(biomass, FluidConstants.BUCKET)),
+                    outs,
+                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)));
+        }
+        Fluid distilled = findFluid("ic2port:distilled_water");
+        Fluid hydrogen = findFluid("ic2port:hydrogen");
+        Fluid oxygen = findFluid("ic2port:oxygen");
+        if (distilled != Fluids.EMPTY && hydrogen != Fluids.EMPTY && oxygen != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(cat("electrolyzer"),
+                    List.of(EntryIngredients.of(distilled, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(hydrogen, FluidConstants.BUCKET / 2),
+                            EntryIngredients.of(oxygen, FluidConstants.BUCKET / 2)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100)));
+        }
+        Fluid steam = findFluid("ic2port:steam");
+        if (steam != Fluids.EMPTY && distilled != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(cat("condenser"),
+                    List.of(EntryIngredients.of(steam, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(distilled, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100)));
+        }
+        if (distilled != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(cat("solar_distiller"),
+                    List.of(EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(distilled, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_sunlight", 200)));
+        }
+        Item coke = findItem("ic2port:coke");
+        Fluid creosote = findFluid("ic2port:creosote");
+        if (coke != Items.AIR && creosote != Fluids.EMPTY) {
+            EntryIngredient.Builder fuelBuilder = EntryIngredient.builder();
+            fuelBuilder.add(EntryStacks.of(Items.COAL));
+            fuelBuilder.add(EntryStacks.of(Items.CHARCOAL));
+            fuelBuilder.add(EntryStacks.of(Items.OAK_LOG));
+            registry.add(new Ic2MachineDisplay(cat("coke_kiln"),
+                    List.of(fuelBuilder.build()),
+                    List.of(EntryIngredients.of(new ItemStack(coke)),
+                            EntryIngredients.of(creosote, FluidConstants.BUCKET / 4)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)));
+        }
+    }
+
+    private static void registerLatheDisplays(DisplayRegistry registry) {
+        EntryIngredient blanks = firstMatchingIngredient(1, "ic2port:turning_blank", "ic2port:iron_turning_blank");
+        if (blanks.isEmpty()) return;
+        EntryIngredient tools = firstMatchingIngredient(1, "ic2port:forge_hammer", "ic2port:cutter", "ic2port:lathing_tool", "ic2port:lathe_tool");
+        List<EntryIngredient> inputs = tools.isEmpty() ? List.of(blanks) : List.of(blanks, tools);
+        CategoryIdentifier<Ic2MachineDisplay> catId = cat("lathe");
+        Item ironShaft = findItem("ic2port:iron_shaft");
+        if (ironShaft == Items.AIR) ironShaft = findItem("ic2port:lathe_iron_shaft");
+        if (ironShaft != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId, inputs, List.of(EntryIngredients.of(ironShaft)),
+                    Text.translatable("jei.ic2port.info_lathe", "5-4-3-4-5", 400)));
+        }
+        Item bronzeShaft = findItem("ic2port:bronze_shaft");
+        if (bronzeShaft == Items.AIR) bronzeShaft = findItem("ic2port:lathe_bronze_shaft");
+        if (bronzeShaft != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId, inputs, List.of(EntryIngredients.of(bronzeShaft)),
+                    Text.translatable("jei.ic2port.info_lathe", "4-3-2-3-4", 900)));
+        }
+    }
+
+    private static void registerReplicatorDisplays(DisplayRegistry registry) {
+        CategoryIdentifier<Ic2MachineDisplay> repCat = cat("replicator");
+        Fluid uuFluid = findFluid("ic2port:uu_matter");
+        Item uuCell = findItem("ic2port:uu_matter_cell");
+        long dropletsPerMb = FluidConstants.BUCKET / 1000L;
+        for (String itemId : ReplicationRecipes.allReplicatable()) {
+            Item out = findItem(itemId);
+            if (out == Items.AIR) continue;
+            int mb = ReplicationRecipes.getCost(itemId);
+            long eu = ReplicationRecipes.getEnergyCost(itemId);
+            EntryIngredient in = uuFluid != Fluids.EMPTY
+                    ? EntryIngredients.of(uuFluid, Math.max(1L, mb) * dropletsPerMb)
+                    : EntryIngredients.of(new ItemStack(uuCell != Items.AIR ? uuCell : Items.BUCKET));
+            registry.add(new Ic2MachineDisplay(repCat,
+                    List.of(in),
+                    List.of(EntryIngredients.of(new ItemStack(out))),
+                    Text.translatable("jei.ic2port.info_replicator", mb, eu / 1000L)));
+        }
+    }
+
+    private static void registerMassFabricatorDisplays(DisplayRegistry registry) {
+        CategoryIdentifier<Ic2MachineDisplay> mfCat = cat("mass_fabricator");
+        Fluid uuFluid = findFluid("ic2port:uu_matter");
+        Item uuCell = findItem("ic2port:uu_matter_cell");
+        if (uuFluid == Fluids.EMPTY && uuCell == Items.AIR) return;
+        EntryIngredient out = uuFluid != Fluids.EMPTY
+                ? EntryIngredients.of(uuFluid, FluidConstants.BUCKET)
+                : EntryIngredients.of(new ItemStack(uuCell));
+        Item scrap = findItem("ic2port:scrap");
+        if (scrap != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(mfCat,
+                    List.of(EntryIngredients.of(new ItemStack(scrap))), List.of(out),
+                    Text.translatable("jei.ic2port.info_amplifier", 5000)));
+        }
+        Item scrapBox = findItem("ic2port:scrap_box");
+        if (scrapBox != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(mfCat,
+                    List.of(EntryIngredients.of(new ItemStack(scrapBox))), List.of(out),
+                    Text.translatable("jei.ic2port.info_amplifier", 45000)));
+        }
+    }
+
+    private static void registerRecyclerDisplays(DisplayRegistry registry) {
+        Item scrap = findItem("ic2port:scrap");
+        if (scrap == Items.AIR) return;
+        int denom = Math.max(1, Ic2Config1201.get().recyclerChanceDenominator());
+        EntryIngredient.Builder sampleInputs = EntryIngredient.builder();
+        sampleInputs.add(EntryStacks.of(Items.COBBLESTONE));
+        sampleInputs.add(EntryStacks.of(Items.DIRT));
+        sampleInputs.add(EntryStacks.of(Items.NETHERRACK));
+        sampleInputs.add(EntryStacks.of(Items.GRAVEL));
+        sampleInputs.add(EntryStacks.of(Items.SAND));
+        registry.add(new Ic2MachineDisplay(cat("recycler"),
+                List.of(sampleInputs.build()),
+                List.of(EntryIngredients.of(new ItemStack(scrap))),
+                Text.translatable("jei.ic2port.info_recycler", 45, denom)));
+    }
+
+    private static void registerFoamHardeningDisplays(DisplayRegistry registry) {
+        Item sprayer = findItem("ic2port:cf_sprayer");
+        Item ironScaffold = findItem("ic2port:scaffold_iron");
+        Item woodScaffold = findItem("ic2port:scaffold_wood");
+        Item reinforcedStone = findItem("ic2port:reinforced_stone");
+        Item foamWall = findItem("ic2port:construction_foam_wall");
+        if (sprayer == Items.AIR) return;
+        CategoryIdentifier<Ic2MachineDisplay> catId = cat("foam_hardening");
+        if (ironScaffold != Items.AIR && reinforcedStone != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(sprayer)),
+                            EntryIngredients.of(new ItemStack(ironScaffold))),
+                    List.of(EntryIngredients.of(new ItemStack(reinforcedStone))),
+                    Text.translatable("jei.ic2port.info_foam_harden")));
+        }
+        if (woodScaffold != Items.AIR && foamWall != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(sprayer)),
+                            EntryIngredients.of(new ItemStack(woodScaffold))),
+                    List.of(EntryIngredients.of(new ItemStack(foamWall))),
+                    Text.translatable("jei.ic2port.info_foam_harden")));
+        }
+    }
+
+    @Override
+    public void registerScreens(ScreenRegistry registry) {
+        Map<String, List<CategoryIdentifier<?>>> machineMap = new LinkedHashMap<>();
+        machineMap.put("macerator", List.of(cat("macerator")));
+        machineMap.put("compressor", List.of(cat("compressor")));
+        machineMap.put("extractor", List.of(cat("extractor")));
+        machineMap.put("metal_former", List.of(cat("metal_former_rolling"), cat("metal_former_extruding"), cat("metal_former_cutting")));
+        machineMap.put("block_cutter", List.of(cat("block_cutter")));
+        machineMap.put("electric_furnace", List.of(cat("electric_furnace"), VANILLA_SMELTING));
+        machineMap.put("induction_furnace", List.of(cat("electric_furnace"), VANILLA_SMELTING));
+        machineMap.put("ore_washer", List.of(cat("ore_washer")));
+        machineMap.put("thermal_centrifuge", List.of(cat("thermal_centrifuge")));
+        machineMap.put("blast_furnace", List.of(cat("blast_furnace")));
+        machineMap.put("canner", List.of(cat("canner")));
+        machineMap.put("solid_canner", List.of(cat("canner")));
+        machineMap.put("fluid_bottler", List.of(cat("canner")));
+        machineMap.put("fermenter", List.of(cat("fermenter")));
+        machineMap.put("electrolyzer", List.of(cat("electrolyzer")));
+        machineMap.put("condenser", List.of(cat("condenser")));
+        machineMap.put("solar_distiller", List.of(cat("solar_distiller")));
+        machineMap.put("coke_kiln", List.of(cat("coke_kiln")));
+        machineMap.put("recycler", List.of(cat("recycler")));
+
+        registry.registerClickArea(OreProcessorScreen1201.class, context -> {
+            OreProcessorScreen1201<?> screen = context.getScreen();
+            int guiX = (screen.width - 176) / 2;
+            int guiY = (screen.height - 166) / 2;
+            Point mouse = context.getMousePosition();
+            if (mouse.x < guiX + 80 || mouse.x >= guiX + 104 || mouse.y < guiY + 35 || mouse.y >= guiY + 52) {
+                return ClickArea.Result.fail();
+            }
+            List<CategoryIdentifier<?>> cats = machineMap.get(screen.machineKey());
+            if (cats == null || cats.isEmpty()) return ClickArea.Result.fail();
+            return ClickArea.Result.success().categories(cats);
+        });
+
+        registry.registerClickArea(MatterScreen1201.class, context -> {
+            MatterScreen1201 screen = context.getScreen();
+            int guiX = (screen.width - 176) / 2;
+            int guiY = (screen.height - 166) / 2;
+            Point mouse = context.getMousePosition();
+            if (screen.isReplicator()) {
+                if (mouse.x >= guiX + 98 && mouse.x < guiX + 110 && mouse.y >= guiY + 20 && mouse.y < guiY + 70) {
+                    return ClickArea.Result.success().category(cat("replicator"));
+                }
+            } else if (!screen.isScanner()) {
+                if (mouse.x >= guiX + 100 && mouse.x < guiX + 112 && mouse.y >= guiY + 26 && mouse.y < guiY + 73) {
+                    return ClickArea.Result.success().category(cat("mass_fabricator"));
+                }
+            }
+            return ClickArea.Result.fail();
+        });
+
+        registry.registerContainerClickArea(new Rectangle(44, 15, 88, 24), LatheScreen1201.class, cat("lathe"));
+        registry.registerContainerClickArea(new Rectangle(78, 32, 28, 23), FurnaceScreen.class, VANILLA_SMELTING);
+    }
+
+    private static EntryIngredient inputIngredient(String canonicalId, int count) {
+        Item primary = findItem(canonicalId);
+        Set<Item> seen = new LinkedHashSet<>();
+        if (primary != Items.AIR && !isHiddenRecipeItem(canonicalId)) {
+            seen.add(primary);
+        }
+        for (TagKey<Item> tag : TagRecipeResolver1201.tagsForCanonicalInput(canonicalId)) {
+            for (RegistryEntry<Item> entry : Registries.ITEM.iterateEntries(tag)) {
+                Item item = entry.value();
+                if (item != Items.AIR && !isHiddenRecipeItem(Registries.ITEM.getId(item).toString())) {
+                    seen.add(item);
+                }
+            }
+        }
+        if (seen.isEmpty()) return EntryIngredient.empty();
+        EntryIngredient.Builder builder = EntryIngredient.builder(seen.size());
+        for (Item item : seen) {
+            builder.add(EntryStacks.of(new ItemStack(item, count)));
+        }
+        return builder.build();
+    }
+
+    private static EntryIngredient validBladesIngredient(int reqHardness) {
+        EntryIngredient.Builder builder = EntryIngredient.builder();
+        if (reqHardness <= 2) addIfPresent(builder, "ic2port:cutting_blade_iron");
+        if (reqHardness <= 5) {
+            addIfPresent(builder, "ic2port:cutting_blade_steel");
+            addIfPresent(builder, "ic2port:cutting_blade_refined_iron");
+        }
+        if (reqHardness <= 8) {
+            addIfPresent(builder, "ic2port:cutting_blade_diamond");
+            addIfPresent(builder, "ic2port:diamond_block_cutting_blade");
+        }
+        return builder.build();
+    }
+
+    private static EntryIngredient firstMatchingIngredient(int count, String... ids) {
+        EntryIngredient.Builder builder = EntryIngredient.builder();
+        for (String id : ids) {
+            Item item = findItem(id);
+            if (item != Items.AIR) builder.add(EntryStacks.of(new ItemStack(item, count)));
+        }
+        return builder.build();
+    }
+
+    private static void addIfPresent(EntryIngredient.Builder builder, String id) {
+        Item item = findItem(id);
+        if (item != Items.AIR) builder.add(EntryStacks.of(item));
     }
 
     private static boolean isHiddenRecipeItem(String id) {
@@ -82,76 +543,28 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                 && CreativeTabFilter1201.isHiddenItem(parsed.getPath());
     }
 
-    @Override
-    public void registerDisplays(DisplayRegistry registry) {
-        for (String machineId : SINGLE_MACHINES) {
-            CategoryIdentifier<Ic2MachineDisplay> catId = CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, machineId);
-            RecipeBook book = RecipeBooks.book(machineId);
-            if (book == null) continue;
-            for (MachineRecipe recipe : book.all()) {
-                if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
-                Item in = Registries.ITEM.get(Identifier.tryParse(recipe.input()));
-                Item out = Registries.ITEM.get(Identifier.tryParse(recipe.output()));
-                if (in == Items.AIR || out == Items.AIR) continue;
-                String info = recipe.energyCost() + " EU (" + recipe.duration() + "t)";
-                registry.add(new Ic2MachineDisplay(catId,
-                        Collections.singletonList(EntryIngredients.of(new ItemStack(in, recipe.inputCount()))),
-                        Collections.singletonList(EntryIngredients.of(new ItemStack(out, recipe.outputCount()))),
-                        info));
-            }
-        }
-        Item airCell = Registries.ITEM.get(new Identifier(Ic2PortFabric1201.MOD_ID, "air_cell"));
-        for (String machineId : MULTI_MACHINES) {
-            CategoryIdentifier<Ic2MachineDisplay> catId = CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, machineId);
-            MultiOutputRecipeBook book = MultiOutputRecipeBooks.book(machineId);
-            if (book == null) continue;
-            for (MultiOutputRecipe recipe : book.all()) {
-                if (isHiddenRecipeItem(recipe.input())) continue;
-                Item in = Registries.ITEM.get(Identifier.tryParse(recipe.input()));
-                if (in == Items.AIR) continue;
-                List<EntryIngredient> outputs = new ArrayList<>();
-                for (MachineOutput entry : recipe.outputs()) {
-                    Item out = Registries.ITEM.get(Identifier.tryParse(entry.itemId()));
-                    if (out != Items.AIR) outputs.add(EntryIngredients.of(new ItemStack(out, entry.count())));
-                }
-                if (outputs.isEmpty()) continue;
-                List<EntryIngredient> inputs = new ArrayList<>();
-                inputs.add(EntryIngredients.of(new ItemStack(in, recipe.inputCount())));
-                if ("blast_furnace".equals(machineId) && airCell != Items.AIR) {
-                    inputs.add(EntryIngredients.of(new ItemStack(airCell)));
-                }
-                String info = "blast_furnace".equals(machineId)
-                        ? Math.max(100, recipe.minHeat()) + " hU (" + recipe.duration() + "t)"
-                        : recipe.energyCost() + " EU (" + recipe.duration() + "t)";
-                registry.add(new Ic2MachineDisplay(catId, inputs, outputs, info));
-            }
-        }
-        CategoryIdentifier<Ic2MachineDisplay> repCat = CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, "replicator");
-        Item uuCell = Registries.ITEM.get(new Identifier(Ic2PortFabric1201.MOD_ID, "uu_matter_cell"));
-        for (String itemId : ReplicationRecipes.allReplicatable()) {
-            Item out = Registries.ITEM.get(Identifier.tryParse(itemId));
-            if (out == Items.AIR) continue;
-            int mb = ReplicationRecipes.getCost(itemId);
-            long eu = ReplicationRecipes.getEnergyCost(itemId);
-            registry.add(new Ic2MachineDisplay(repCat,
-                    Collections.singletonList(EntryIngredients.of(new ItemStack(uuCell != Items.AIR ? uuCell : Items.BUCKET))),
-                    Collections.singletonList(EntryIngredients.of(new ItemStack(out))),
-                    mb + " mB UU | " + (eu / 1000L) + "k EU"));
-        }
+    private static Item findItem(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        return parsed == null ? Items.AIR : Registries.ITEM.get(parsed);
+    }
+
+    private static Fluid findFluid(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        return parsed == null ? Fluids.EMPTY : Registries.FLUID.get(parsed);
     }
 
     public static final class Ic2MachineDisplay extends BasicDisplay {
         private final CategoryIdentifier<Ic2MachineDisplay> categoryId;
-        private final String info;
+        private final Text info;
 
         public Ic2MachineDisplay(CategoryIdentifier<Ic2MachineDisplay> categoryId,
-                List<EntryIngredient> inputs, List<EntryIngredient> outputs, String info) {
+                List<EntryIngredient> inputs, List<EntryIngredient> outputs, Text info) {
             super(inputs, outputs);
             this.categoryId = categoryId;
             this.info = info;
         }
 
-        public String info() { return info; }
+        public Text info() { return info; }
 
         @Override public CategoryIdentifier<?> getCategoryIdentifier() { return categoryId; }
     }
@@ -194,7 +607,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                         .entries(outs.get(i)).markOutput());
             }
             widgets.add(Widgets.createLabel(new Point(bounds.getCenterX(), bounds.getMaxY() - 14),
-                    Text.literal(display.info())).color(0xFF404040, 0xFFBBBBBB).noShadow());
+                    display.info()).color(0xFF404040, 0xFFBBBBBB).noShadow());
             return widgets;
         }
     }

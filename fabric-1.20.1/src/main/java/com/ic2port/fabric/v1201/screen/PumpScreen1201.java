@@ -28,7 +28,7 @@ public final class PumpScreen1201 extends HandledScreen<PumpScreenHandler1201> {
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawText(textRenderer, title, 8, 6, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
     }
 
@@ -39,8 +39,8 @@ public final class PumpScreen1201 extends HandledScreen<PumpScreenHandler1201> {
         if (GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 24, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 92, y + 18, 16, 48)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.fluid_amount",
-                    handler.fluidMb(), handler.capacityMb()), mouseX, mouseY);
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
+                    handler.fluid(), handler.fluidMb(), handler.capacityMb()), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

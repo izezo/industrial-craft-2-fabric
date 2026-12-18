@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:creosote",
+    "ic2port:creosote_flowing"
+  ]
+}

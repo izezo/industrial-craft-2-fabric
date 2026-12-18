@@ -8,16 +8,22 @@ import net.minecraft.recipe.RecipeType;
 import net.minecraft.screen.*;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 
 public final class IronFurnaceBlockEntity1201 extends AbstractFurnaceBlockEntity {
     private int speedCounter;
 
     public IronFurnaceBlockEntity1201(BlockPos pos, BlockState state) { super(ModBlocks1201.IRON_FURNACE_ENTITY, pos, state, RecipeType.SMELTING); }
+    public int cookProgressPercent() {
+        int total = propertyDelegate.get(3);
+        int cook = propertyDelegate.get(2);
+        return (propertyDelegate.get(0) > 0 && total > 0 && cook > 0) ? Math.min(100, cook * 100 / total) : 0;
+    }
     @Override protected Text getContainerName() { return Text.translatable("block.ic2port.iron_furnace"); }
     @Override protected ScreenHandler createScreenHandler(int id, PlayerInventory player) { return new FurnaceScreenHandler(id, player, this, propertyDelegate); }
 
     /** 1.25x smelting speed (160 ticks/item, 10 items per coal) with zero extra fuel consumption. */
-    public static void tick(net.minecraft.world.World world, BlockPos pos, BlockState state, IronFurnaceBlockEntity1201 entity) {
+    public static void tick(World world, BlockPos pos, BlockState state, IronFurnaceBlockEntity1201 entity) {
         AbstractFurnaceBlockEntity.tick(world, pos, state, entity);
         if (world.isClient) return;
         int burn = entity.propertyDelegate.get(0);

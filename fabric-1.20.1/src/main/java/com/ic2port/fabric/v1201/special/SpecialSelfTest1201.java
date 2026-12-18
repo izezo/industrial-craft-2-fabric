@@ -10,6 +10,11 @@ import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.*;
 import net.minecraft.util.math.*;
+import com.ic2port.fabric.v1201.ModBlocks1201;
+import net.minecraft.loot.context.LootContextParameterSet;
+import net.minecraft.loot.context.LootContextParameters;
+import net.minecraft.loot.context.LootContextTypes;
+import java.util.UUID;
 
 /** Real registry/world regressions for the special-content slice. */
 public final class SpecialSelfTest1201 {
@@ -21,10 +26,10 @@ public final class SpecialSelfTest1201 {
         return (SpecialMachineBlockEntity1201) world.getBlockEntity(pos);
     }
     public static void run(ServerWorld world, BlockPos origin) {
-        PlayerEntity owner = new PlayerEntity(world, origin, 0, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "shop_owner")) {
+        PlayerEntity owner = new PlayerEntity(world, origin, 0, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "shop_owner")) {
             public boolean isSpectator() { return false; } public boolean isCreative() { return false; }
         };
-        PlayerEntity buyer = new PlayerEntity(world, origin, 0, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "shop_buyer")) {
+        PlayerEntity buyer = new PlayerEntity(world, origin, 0, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "shop_buyer")) {
             public boolean isSpectator() { return false; } public boolean isCreative() { return false; }
         };
         owner.setPosition(Vec3d.ofCenter(origin)); buyer.setPosition(Vec3d.ofCenter(origin));
@@ -61,7 +66,7 @@ public final class SpecialSelfTest1201 {
         check(safe.canPlayerUse(owner) && !safe.canPlayerUse(buyer) && safe.getAvailableSlots(Direction.UP).length == 0, "safe authorization and automation");
         safe.readNbt(safe.createNbt()); check(safe.ownedBy(owner) && safe.getStack(0).getCount() == 7, "safe persistence");
         ItemStack packed = new ItemStack(safe.getCachedState().getBlock());
-        BlockItem.setBlockEntityNbt(packed, com.ic2port.fabric.v1201.ModBlocks1201.SPECIAL_ENTITY, safe.createNbt());
+        BlockItem.setBlockEntityNbt(packed, ModBlocks1201.SPECIAL_ENTITY, safe.createNbt());
         safe.clear();
         check(BlockItem.writeNbtToBlockEntity(world, owner, safe.getPos(), packed)
                 && safe.ownedBy(owner) && safe.getStack(0).getCount() == 7, "safe item NBT placement restores owner and contents");
@@ -79,7 +84,7 @@ public final class SpecialSelfTest1201 {
         check(source.energy.buffer().stored() == expectedStored && !target.teleport(pig), "distance cost and bounce cooldown");
         source.readNbt(source.createNbt()); check(b.equals(source.target()) && source.energy.buffer().stored() == expectedStored, "teleporter persistence");
         pig.discard();
-        var itemEnt = new net.minecraft.entity.ItemEntity(world, a.getX() + 0.5, a.getY() + 1.0, a.getZ() + 0.5, new ItemStack(Items.DIAMOND));
+        var itemEnt = new ItemEntity(world, a.getX() + 0.5, a.getY() + 1.0, a.getZ() + 0.5, new ItemStack(Items.DIAMOND));
         world.spawnEntity(itemEnt);
         check(!source.teleport(itemEnt), "teleporter cooldown blocks immediate second warp");
         itemEnt.discard();
@@ -99,7 +104,7 @@ public final class SpecialSelfTest1201 {
             check(terraformer.terraform(world) && terraformer.energy.buffer().stored() == 500, "program " + program);
         }
 
-        BlockPos cablePos = origin.add(3, 0, 12); world.setBlockState(cablePos, com.ic2port.fabric.v1201.ModBlocks1201.CABLE.getDefaultState());
+        BlockPos cablePos = origin.add(3, 0, 12); world.setBlockState(cablePos, ModBlocks1201.CABLE.getDefaultState());
         var cable = (CableAppearance1201) world.getBlockEntity(cablePos); cable.color = 0x123456; cable.cover = Blocks.STONE.getDefaultState(); cable.readNbt(cable.createNbt());
         check(cable.color == 0x123456 && cable.cover.isOf(Blocks.STONE), "cable decoration persistence");
         for (String id : new String[]{"industrial_tnt", "itnt", "nuke", "dynamite", "fluid_dynamite"}) {
@@ -117,19 +122,19 @@ public final class SpecialSelfTest1201 {
                 explosive.discard();
             }
         }
-        var explosive = new ExplosiveEntity1201(com.ic2port.fabric.v1201.ModBlocks1201.EXPLOSIVE_ENTITY, world);
+        var explosive = new ExplosiveEntity1201(ModBlocks1201.EXPLOSIVE_ENTITY, world);
         explosive.configure(5, 17, true); explosive.setPosition(Vec3d.ofCenter(origin.add(0, 0, 25)));
         NbtCompound explosiveNbt = new NbtCompound(); explosive.writeNbt(explosiveNbt);
-        var reloaded = new ExplosiveEntity1201(com.ic2port.fabric.v1201.ModBlocks1201.EXPLOSIVE_ENTITY, world); reloaded.readNbt(explosiveNbt);
+        var reloaded = new ExplosiveEntity1201(ModBlocks1201.EXPLOSIVE_ENTITY, world); reloaded.readNbt(explosiveNbt);
         check(reloaded.power() == 5 && reloaded.sticky() && reloaded.getFuse() == 17, "explosive persistence");
         reloaded.tick(); check(reloaded.getFuse() == 16 && reloaded.getPos().equals(explosive.getPos()), "sticky charge fixed");
         world.setBlockState(reloaded.getBlockPos(), Blocks.DIRT.getDefaultState()); reloaded.configure(2, 1, true); reloaded.tick();
         check(reloaded.isRemoved() && !world.getBlockState(explosive.getBlockPos()).isOf(Blocks.DIRT), "fuse creates world explosion");
         var loot = world.getServer().getLootManager().getLootTable(new Identifier("ic2port", "gameplay/scrap_box"));
         for (int i = 0; i < 30; i++) {
-            var result = loot.generateLoot(new net.minecraft.loot.context.LootContextParameterSet.Builder(world)
-                    .add(net.minecraft.loot.context.LootContextParameters.ORIGIN, Vec3d.ofCenter(origin))
-                    .build(net.minecraft.loot.context.LootContextTypes.CHEST));
+            var result = loot.generateLoot(new LootContextParameterSet.Builder(world)
+                    .add(LootContextParameters.ORIGIN, Vec3d.ofCenter(origin))
+                    .build(LootContextTypes.CHEST));
             check(result.size() == 1 && !result.get(0).isEmpty(), "weighted scrap loot");
         }
         System.out.println("ic2port selftest: special machines, trades, safe, 8 TFBPs, cables, explosives and scrap loot PASS");

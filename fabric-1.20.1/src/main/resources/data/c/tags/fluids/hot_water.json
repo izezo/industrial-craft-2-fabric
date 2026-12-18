@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:hot_water",
+    "ic2port:hot_water_flowing"
+  ]
+}

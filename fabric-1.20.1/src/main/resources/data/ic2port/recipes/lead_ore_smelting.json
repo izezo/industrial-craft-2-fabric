@@ -1,7 +1,7 @@
 {
   "type": "minecraft:smelting",
   "ingredient": {
-    "item": "ic2port:lead_ore"
+    "tag": "c:ores/lead"
   },
   "result": "ic2port:lead_ingot",
   "experience": 0.7,

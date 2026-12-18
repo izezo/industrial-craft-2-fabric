@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_steel"
+      "tag": "c:plates/steel"
     },
     "G": {
       "item": "ic2port:glass_fiber_cable"

@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:small_uranium_235"
+    "#c:nuggets/uranium_235"
   ]
 }

@@ -1,0 +1,50 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "ic2port:painter",
+              "ic2port:painter_black",
+              "ic2port:painter_blue",
+              "ic2port:painter_brown",
+              "ic2port:painter_cyan",
+              "ic2port:painter_gray",
+              "ic2port:painter_green",
+              "ic2port:painter_light_blue",
+              "ic2port:painter_light_gray",
+              "ic2port:painter_lime",
+              "ic2port:painter_magenta",
+              "ic2port:painter_orange",
+              "ic2port:painter_pink",
+              "ic2port:painter_purple",
+              "ic2port:painter_red",
+              "ic2port:painter_white",
+              "ic2port:painter_yellow"
+            ]
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "ic2port:reference_shapeless_113"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ingredient",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "ic2port:reference_shapeless_113"
+    ]
+  }
+}

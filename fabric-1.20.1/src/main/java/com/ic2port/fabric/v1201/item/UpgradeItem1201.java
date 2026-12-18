@@ -45,7 +45,8 @@ public final class UpgradeItem1201 extends Item {
             if (!context.getWorld().isClient) {
                 Direction dir = context.getSide();
                 context.getStack().getOrCreateNbt().putInt("direction", dir.ordinal());
-                context.getPlayer().sendMessage(Text.translatable("message.ic2port.upgrade_direction", dir.getName()), true);
+                context.getPlayer().sendMessage(Text.translatable("message.ic2port.upgrade_direction",
+                        Text.translatable("direction.ic2port." + dir.getName())), true);
             }
             return ActionResult.SUCCESS;
         }
@@ -56,7 +57,8 @@ public final class UpgradeItem1201 extends Item {
         tooltip.add(Text.translatable("tooltip.ic2port.upgrade." + spec.type().name().toLowerCase()));
         if (isDirectional() && stack.hasNbt() && stack.getNbt().contains("direction")) {
             Direction dir = configuredDirection(stack, Direction.NORTH);
-            tooltip.add(Text.translatable("tooltip.ic2port.upgrade_direction", dir.getName()));
+            tooltip.add(Text.translatable("tooltip.ic2port.upgrade_direction",
+                    Text.translatable("direction.ic2port." + dir.getName())));
         }
     }
 }

@@ -21,6 +21,9 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import com.ic2port.fabric.v1201.screen.CropnalyzerScreenHandler1201;
+import net.minecraft.screen.ArrayPropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 
 /**
  * Electric Cropnalyzer (100k EU, MV tier, 128 EU/t): scans planted crops and seed bags, persisting internal slots in NBT.
@@ -39,9 +42,9 @@ public final class CropnalyzerItem1201 extends Item {
         if (!world.isClient) {
             SimpleInventory inv = readInventory(stack);
             inv.addListener(sender -> writeInventory(stack, inv));
-            user.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
-                    (syncId, playerInv, p) -> new com.ic2port.fabric.v1201.screen.CropnalyzerScreenHandler1201(
-                            syncId, playerInv, inv, new net.minecraft.screen.ArrayPropertyDelegate(6), stack),
+            user.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                    (syncId, playerInv, p) -> new CropnalyzerScreenHandler1201(
+                            syncId, playerInv, inv, new ArrayPropertyDelegate(6), stack),
                     Text.translatable("item.ic2port.cropnalyzer")));
         }
         return TypedActionResult.success(stack, world.isClient);

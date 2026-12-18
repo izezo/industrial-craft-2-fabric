@@ -10,7 +10,7 @@
       "tag": "c:plates/iron"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "tag": "c:ingots/iron"
     }
   },
   "result": {

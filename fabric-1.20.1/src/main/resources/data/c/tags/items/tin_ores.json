@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:tin_ore",
+    "ic2port:deepslate_tin_ore"
+  ]
+}

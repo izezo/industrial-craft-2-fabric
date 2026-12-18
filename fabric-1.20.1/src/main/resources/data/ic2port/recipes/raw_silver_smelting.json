@@ -1,7 +1,7 @@
 {
   "type": "minecraft:smelting",
   "ingredient": {
-    "item": "ic2port:raw_silver"
+    "tag": "c:raw_materials/silver"
   },
   "result": "ic2port:silver_ingot",
   "experience": 0.7,

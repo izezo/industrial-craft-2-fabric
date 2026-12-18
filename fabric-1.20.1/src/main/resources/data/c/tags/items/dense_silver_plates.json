@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:dense_plate_silver",
+    "ic2port:dense_silver_plate",
+    "ic2port:dense_silver"
+  ]
+}

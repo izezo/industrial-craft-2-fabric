@@ -10,11 +10,14 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.registry.Registries;
 
 /** Client GUI for logistics, batch crafter, fluid distributor/regulator, Energy-O-Mat and Chunk Loader. */
 public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHandler1201> {
     private ButtonWidget sortFaceBtn;
     private ButtonWidget sortDefBtn;
+    private ButtonWidget rateUnitBtn;
 
     public LogisticsScreen1201(LogisticsScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
@@ -42,9 +45,13 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
         return key.equals("fluid_distributor") || key.equals("weighted_fluid_distributor");
     }
 
-    private static String dirShort(int ord) {
-        String[] names = {"D", "U", "N", "S", "W", "E"};
-        return names[Math.max(0, Math.min(5, ord))];
+    private static Text dirShort(int ord) {
+        String[] keys = {
+                "direction.ic2port.short.down", "direction.ic2port.short.up",
+                "direction.ic2port.short.north", "direction.ic2port.short.south",
+                "direction.ic2port.short.west", "direction.ic2port.short.east"
+        };
+        return Text.translatable(keys[Math.max(0, Math.min(5, ord))]);
     }
 
     @Override
@@ -55,15 +62,16 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
         int y = (height - backgroundHeight) / 2;
         sortFaceBtn = null;
         sortDefBtn = null;
+        rateUnitBtn = null;
         if ("sorting_machine".equals(key)) {
             sortFaceBtn = addDrawableChild(ButtonWidget.builder(
                     Text.translatable("screen.ic2port.sort_face", dirShort(handler.selectedSortDir())), btn ->
                             Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_CYCLE_SORT_FACE, -1))
-                    .dimensions(x + 8, y + 76, 56, 13).build());
+                    .dimensions(x + 6, y + 76, 58, 13).build());
             sortDefBtn = addDrawableChild(ButtonWidget.builder(
                     Text.translatable("screen.ic2port.sort_def", dirShort(handler.defaultSortDir())), btn ->
                             Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_CYCLE_DEF_FACE, -1))
-                    .dimensions(x + 66, y + 76, 56, 13).build());
+                    .dimensions(x + 66, y + 76, 58, 13).build());
         } else if ("energy_o_mat".equals(key)) {
             addDrawableChild(ButtonWidget.builder(Text.literal("-10k"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_SET_EU_TRADE,
@@ -82,10 +90,10 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                             Math.min(100, handler.euPerTradeK() + 10)))
                     .dimensions(x + 96, y + 76, 30, 13).build());
         } else if ("fluid_regulator".equals(key)) {
-            addDrawableChild(ButtonWidget.builder(
+            rateUnitBtn = addDrawableChild(ButtonWidget.builder(
                     Text.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt"), btn ->
                             Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
-                    .dimensions(x + 8, y + 20, 44, 13).build());
+                    .dimensions(x + 8, y + 20, 48, 13).build());
             int[] deltas = {-1000, -100, -10, -1};
             int[] bx = {8, 48, 84, 114};
             int[] bw = {38, 34, 28, 24};
@@ -131,15 +139,15 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                 Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
         if ("fluid_regulator".equals(key)) {
             int rawId = handler.fluidRawId();
-            net.minecraft.fluid.Fluid fluid = rawId > 0
-                    ? net.minecraft.registry.Registries.FLUID.get(rawId) : Fluids.WATER;
+            Fluid fluid = rawId > 0
+                    ? Registries.FLUID.get(rawId) : Fluids.WATER;
             if (fluid == Fluids.EMPTY) fluid = Fluids.WATER;
             GuiWidgets1201.drawFluidBar(context, x + 148, y + 20, 14, 48, fluid,
                     (double) Math.max(0, handler.fluidMb()) / 8000.0);
         } else if (isFluidMachine(key)) {
             int rawId = handler.fluidRawId();
-            net.minecraft.fluid.Fluid fluid = rawId > 0
-                    ? net.minecraft.registry.Registries.FLUID.get(rawId) : Fluids.WATER;
+            Fluid fluid = rawId > 0
+                    ? Registries.FLUID.get(rawId) : Fluids.WATER;
             if (fluid == Fluids.EMPTY) fluid = Fluids.WATER;
             GuiWidgets1201.drawFluidBar(context, x + 114, y + 77, 54, 11, fluid,
                     (double) Math.max(0, handler.fluidMb()) / 8000.0);
@@ -189,19 +197,26 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
         if (sortDefBtn != null) {
             sortDefBtn.setMessage(Text.translatable("screen.ic2port.sort_def", dirShort(handler.defaultSortDir())));
         }
+        if (rateUnitBtn != null) {
+            rateUnitBtn.setMessage(Text.translatable(
+                    handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt"));
+        }
         renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
         String key = machineKey();
+        Fluid fluid = handler.fluidRawId() > 0
+                ? Registries.FLUID.get(handler.fluidRawId()) : Fluids.WATER;
+        if (fluid == Fluids.EMPTY) fluid = Fluids.WATER;
         if (GuiWidgets1201.inRect(mouseX, mouseY, x + 154, y + 2, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 148, y + 20, 14, 48)) {
             context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.fluid_amount", handler.fluidMb(), 8000), mouseX, mouseY);
+                    GuiWidgets1201.fluidAmountTooltip(fluid, handler.fluidMb(), 8000), mouseX, mouseY);
         } else if (!"fluid_regulator".equals(key) && isFluidMachine(key)
                 && GuiWidgets1201.inRect(mouseX, mouseY, x + 114, y + 77, 54, 11)) {
             context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.fluid_amount", handler.fluidMb(), 8000), mouseX, mouseY);
+                    GuiWidgets1201.fluidAmountTooltip(fluid, handler.fluidMb(), 8000), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

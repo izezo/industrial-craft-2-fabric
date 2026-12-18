@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:raw_tin_block"
+      "tag": "c:storage_blocks/raw_tin"
     }
   ],
   "result": {

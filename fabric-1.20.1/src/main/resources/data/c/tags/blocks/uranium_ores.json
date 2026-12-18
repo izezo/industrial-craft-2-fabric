@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:uranium_ore",
+    "ic2port:deepslate_uranium_ore"
+  ]
+}

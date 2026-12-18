@@ -9,6 +9,7 @@ import net.minecraft.item.ItemUsageContext;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.util.math.Direction;
 
 /**
  * Crop sticks: place on farmland to create a crop block.
@@ -31,7 +32,7 @@ public final class CropSticksItem1201 extends Item {
         // Check if clicking on farmland
         if (targetState.isOf(Blocks.FARMLAND)) {
             BlockPos abovePos = pos.up();
-            if (context.getSide() == net.minecraft.util.math.Direction.UP && player != null
+            if (context.getSide() == Direction.UP && player != null
                     && player.canModifyBlocks() && world.canPlayerModifyAt(player, abovePos)
                     && world.getBlockState(abovePos).isAir()) {
                 if (world.isClient) return ActionResult.SUCCESS;

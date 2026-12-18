@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:dense_plate_lead"
+    "#c:dense_lead_plates"
   ]
 }

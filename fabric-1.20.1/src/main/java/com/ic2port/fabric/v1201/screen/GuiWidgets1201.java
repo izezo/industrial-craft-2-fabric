@@ -10,6 +10,7 @@ import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.util.Identifier;
+import net.minecraft.text.Text;
 
 /**
  * Shared IC2 GUI gauge, progress sprite, fluid bar, and tooltip geometry helpers
@@ -24,6 +25,15 @@ public final class GuiWidgets1201 {
 
     public static boolean inRect(int mouseX, int mouseY, int x, int y, int w, int h) {
         return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+    }
+
+    /** Returns a localized tooltip showing fluid name + mB / max mB when non-empty. */
+    public static Text fluidAmountTooltip(Fluid fluid, int mb, int maxMb) {
+        if (fluid == null || fluid == Fluids.EMPTY || mb <= 0) {
+            return Text.translatable("tooltip.ic2port.fluid_amount", mb, maxMb);
+        }
+        return Text.translatable("tooltip.ic2port.fluid_named_amount",
+                fluid.getDefaultState().getBlockState().getBlock().getName(), mb, maxMb);
     }
 
     /** Draws the 16x16 IC2 lightning bolt gauge filling bottom-to-top. */

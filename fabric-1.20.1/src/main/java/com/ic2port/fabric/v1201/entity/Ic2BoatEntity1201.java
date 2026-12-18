@@ -12,6 +12,11 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.world.World;
+import com.ic2port.core.armor.ArmorCatalog;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.TreetapItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.util.math.Vec3d;
 
 /** IC2 Boat entity supporting rubber (fragile), carbon (fireproof/fast), and electric (EU-powered) variants. */
 public final class Ic2BoatEntity1201 extends BoatEntity {
@@ -89,7 +94,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                     double hSq = v.x * v.x + v.z * v.z;
                     if (hSq > maxSq) {
                         double scale = Math.sqrt(maxSq / hSq);
-                        v = new net.minecraft.util.math.Vec3d(v.x * scale, v.y, v.z * scale);
+                        v = new Vec3d(v.x * scale, v.y, v.z * scale);
                     }
                     setVelocity(v);
                 }
@@ -109,7 +114,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                     double hSq = v.x * v.x + v.z * v.z;
                     if (hSq > maxSq) {
                         double scale = Math.sqrt(maxSq / hSq);
-                        v = new net.minecraft.util.math.Vec3d(v.x * scale, v.y, v.z * scale);
+                        v = new Vec3d(v.x * scale, v.y, v.z * scale);
                     }
                     setVelocity(v);
                 } else if (moving) {
@@ -133,8 +138,8 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
         // Prefer worn energy packs (BatPack / AdvBatPack / EnergyPack / Lappack)
         for (int i = 0; i < player.getInventory().armor.size(); i++) {
             ItemStack armor = player.getInventory().armor.get(i);
-            if (armor.getItem() instanceof com.ic2port.fabric.v1201.item.ElectricArmorItem1201 e
-                    && e.spec().hasEffect(com.ic2port.core.armor.ArmorCatalog.Effect.PACK_CHARGE)
+            if (armor.getItem() instanceof ElectricArmorItem1201 e
+                    && e.spec().hasEffect(ArmorCatalog.Effect.PACK_CHARGE)
                     && ChargeableItem1201.extract(armor, amount) >= amount) {
                 return true;
             }
@@ -143,9 +148,9 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
         for (int i = 0; i < player.getInventory().size(); i++) {
             ItemStack st = player.getInventory().getStack(i);
             if (!(st.getItem() instanceof ChargeableItem1201)) continue;
-            if (st.getItem() instanceof com.ic2port.fabric.v1201.item.TreetapItem1201) continue;
-            if (st.getItem() instanceof com.ic2port.fabric.v1201.item.UtilityToolItem1201 u
-                    && u.kind() != com.ic2port.fabric.v1201.item.UtilityToolItem1201.Kind.TOOLBOX) continue;
+            if (st.getItem() instanceof TreetapItem1201) continue;
+            if (st.getItem() instanceof UtilityToolItem1201 u
+                    && u.kind() != UtilityToolItem1201.Kind.TOOLBOX) continue;
             if (ChargeableItem1201.extract(st, amount) >= amount) return true;
         }
         return false;

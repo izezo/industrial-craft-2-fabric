@@ -7,7 +7,7 @@
   ],
   "key": {
     "C": {
-      "item": "ic2port:coal_dust"
+      "tag": "c:dusts/coal"
     },
     "W": {
       "item": "minecraft:water_bucket"

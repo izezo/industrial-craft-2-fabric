@@ -11,6 +11,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.List;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
 
 /** Exposes fluid transfer on reactor_fluid_port (inserts coolant, extracts hot_coolant). */
 public final class ReactorPortBlockEntity1201 extends BlockEntity {
@@ -30,7 +31,8 @@ public final class ReactorPortBlockEntity1201 extends BlockEntity {
         }
         Storage<FluidVariant> in = new FilteringStorage<>(reactor.coolantTank()) {
             @Override protected boolean canInsert(FluidVariant resource) {
-                return Registries.FLUID.getId(resource.getFluid()).toString().equals("ic2port:coolant");
+                return TagRecipeResolver1201.isFluid(
+                        resource, TagRecipeResolver1201.FLUID_COOLANT);
             }
             @Override protected boolean canExtract(FluidVariant resource) { return false; }
         };

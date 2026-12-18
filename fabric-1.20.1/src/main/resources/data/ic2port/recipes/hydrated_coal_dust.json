@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:coal_dust"
+      "tag": "c:dusts/coal"
     },
     {
       "item": "minecraft:water_bucket"

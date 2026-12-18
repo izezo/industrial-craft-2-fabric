@@ -10,7 +10,7 @@
       "item": "ic2port:scaffold_iron"
     },
     "P": {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     }
   },
   "result": {

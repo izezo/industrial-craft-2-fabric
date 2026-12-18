@@ -9,6 +9,7 @@ import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
 
 /** Stateful filler crafting: preserve a component and reduce its stored heat. */
 public final class CondensatorRepairRecipe1201 extends SpecialCraftingRecipe {
@@ -27,8 +28,10 @@ public final class CondensatorRepairRecipe1201 extends SpecialCraftingRecipe {
             if (id.equals("ic2port:rsh_condensator") || id.equals("ic2port:lzh_condensator")) {
                 if (!component.isEmpty()) return ItemStack.EMPTY;
                 component = stack;
-            } else if (stack.isOf(Items.REDSTONE)) redstone++;
-            else if (stack.isOf(Items.LAPIS_LAZULI)) lapis++;
+            } else if (stack.isOf(Items.REDSTONE)
+                    || TagRecipeResolver1201.isRedstoneDust(stack)) redstone++;
+            else if (stack.isOf(Items.LAPIS_LAZULI)
+                    || TagRecipeResolver1201.isLapis(stack)) lapis++;
             else return ItemStack.EMPTY;
         }
         if (component.isEmpty() || redstone + lapis == 0) return ItemStack.EMPTY;

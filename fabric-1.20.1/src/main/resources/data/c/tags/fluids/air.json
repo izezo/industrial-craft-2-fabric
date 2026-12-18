@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:air",
+    "ic2port:air_flowing"
+  ]
+}

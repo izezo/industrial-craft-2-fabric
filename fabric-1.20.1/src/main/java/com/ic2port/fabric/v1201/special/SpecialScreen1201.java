@@ -7,6 +7,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 import com.ic2port.fabric.v1201.screen.OriginalGui1201;
+import net.minecraft.client.gui.widget.ButtonWidget;
 
 public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1201> {
     public SpecialScreen1201(SpecialScreenHandler1201 handler, PlayerInventory inventory, Text title) {
@@ -14,7 +15,7 @@ public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1
     }
     @Override protected void init() {
         super.init();
-        addDrawableChild(net.minecraft.client.gui.widget.ButtonWidget.builder(Text.translatable("screen.ic2port.buy"), button -> {
+        addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.buy"), button -> {
             if (client != null && client.interactionManager != null) client.interactionManager.clickButton(handler.syncId, 0);
         }).dimensions(x + 38, y + 92, 100, 20).build());
     }
@@ -35,20 +36,21 @@ public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1
     }
 
     @Override protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawText(textRenderer, textRenderer.trimToWidth(title.getString(), 160), 8, 6, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         Text help = handler.isCustomer()
                 ? Text.translatable("screen.ic2port.trade_customer")
                 : handler.isTrade() ? Text.translatable("screen.ic2port.trade_help")
                 : handler.isSafe() ? Text.translatable("screen.ic2port.safe_help")
                 : Text.translatable("screen.ic2port.terraform_help");
-        context.drawText(textRenderer, textRenderer.trimToWidth(help.getString(), 160), 8, 22, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, help, 8, 22, 160, 0x404040);
         if (!handler.isTrade() && !handler.isSafe()) {
-            context.drawText(textRenderer, Text.literal(handler.energy() + " EU"), 36, 40, 0x404040, false);
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.literal(handler.energy() + " / 100000 EU"), 36, 40, 132, 0x404040);
         }
         context.drawText(textRenderer, playerInventoryTitle, 8, 118, 0x404040, false);
     }
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        for (var child : children()) if (child instanceof net.minecraft.client.gui.widget.ButtonWidget button) button.visible = handler.isCustomer();
+        for (var child : children()) if (child instanceof ButtonWidget button) button.visible = handler.isCustomer();
         renderBackground(context); super.render(context, mouseX, mouseY, delta); drawMouseoverTooltip(context, mouseX, mouseY);
     }
 }

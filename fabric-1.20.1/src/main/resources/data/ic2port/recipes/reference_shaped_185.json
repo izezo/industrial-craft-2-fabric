@@ -10,7 +10,7 @@
       "item": "ic2port:coil"
     },
     "R": {
-      "item": "minecraft:iron_ingot"
+      "tag": "c:ingots/iron"
     },
     "A": {
       "item": "ic2port:advanced_machine"

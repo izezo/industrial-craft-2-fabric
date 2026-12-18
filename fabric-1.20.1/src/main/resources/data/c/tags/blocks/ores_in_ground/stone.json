@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:tin_ore",
+    "ic2port:lead_ore",
+    "ic2port:silver_ore",
+    "ic2port:uranium_ore",
+    "ic2port:iridium_ore",
+    "ic2port:copper_ore"
+  ]
+}

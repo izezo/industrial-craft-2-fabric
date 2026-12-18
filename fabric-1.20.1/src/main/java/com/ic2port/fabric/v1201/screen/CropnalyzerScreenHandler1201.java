@@ -15,6 +15,8 @@ import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.server.network.ServerPlayerEntity;
+import com.ic2port.fabric.v1201.item.CropnalyzerItem1201;
+import net.minecraft.screen.slot.SlotActionType;
 
 /**
  * Interactive Cropnalyzer GUI: place a crop_seed_bag + battery and scan levels 1..4 for EU.
@@ -55,18 +57,27 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         });
         addSlot(new Slot(analyzerInv, BATTERY_SLOT, 152, 7) {
             @Override public boolean canInsert(ItemStack stack) {
-                return ChargeableItem1201.capacityOf(stack) > 0;
+                return !(stack.getItem() instanceof CropnalyzerItem1201)
+                        && ChargeableItem1201.capacityOf(stack) > 0;
             }
             @Override public void markDirty() { super.markDirty(); syncStats(); }
         });
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 141 + row * 18));
+                addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 141 + row * 18) {
+                    @Override public boolean canTakeItems(PlayerEntity player) {
+                        return hostStack.isEmpty() || getStack() != hostStack;
+                    }
+                });
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInv, col, 8 + col * 18, 199));
+            addSlot(new Slot(playerInv, col, 8 + col * 18, 199) {
+                @Override public boolean canTakeItems(PlayerEntity player) {
+                    return hostStack.isEmpty() || getStack() != hostStack;
+                }
+            });
         }
         addProperties(properties);
         syncStats();
@@ -137,17 +148,36 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
     }
 
     @Override
+    public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
+        if (actionType == SlotActionType.SWAP && !hostStack.isEmpty()) {
+            if (button == 40 && player.getOffHandStack() == hostStack) {
+                return;
+            }
+            if (button >= 0 && button < 9 && player.getInventory().getStack(button) == hostStack) {
+                return;
+            }
+        }
+        if (slotIndex >= 0 && slotIndex < slots.size() && !hostStack.isEmpty()
+                && slots.get(slotIndex).getStack() == hostStack) {
+            return;
+        }
+        super.onSlotClick(slotIndex, button, actionType, player);
+    }
+
+    @Override
     public ItemStack quickMove(PlayerEntity player, int index) {
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(index);
         if (!slot.hasStack()) return ItemStack.EMPTY;
         ItemStack stack = slot.getStack();
+        if (!hostStack.isEmpty() && stack == hostStack) return ItemStack.EMPTY;
         ItemStack copy = stack.copy();
         if (index < 2) {
             if (!insertItem(stack, 2, slots.size(), true)) return ItemStack.EMPTY;
         } else if (stack.isOf(ModItems1201.byId("crop_seed_bag"))) {
             if (!insertItem(stack, 0, 1, false)) return ItemStack.EMPTY;
-        } else if (ChargeableItem1201.capacityOf(stack) > 0) {
+        } else if (!(stack.getItem() instanceof CropnalyzerItem1201)
+                && ChargeableItem1201.capacityOf(stack) > 0) {
             if (!insertItem(stack, 1, 2, false)) return ItemStack.EMPTY;
         } else {
             return ItemStack.EMPTY;
@@ -162,15 +192,18 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
     public void onClosed(PlayerEntity player) {
         super.onClosed(player);
         if (!hostStack.isEmpty()) {
-            com.ic2port.fabric.v1201.item.CropnalyzerItem1201.writeInventory(hostStack, analyzerInv);
+            CropnalyzerItem1201.writeInventory(hostStack, analyzerInv);
         } else {
             dropInventory(player, analyzerInv);
         }
     }
 
     @Override public boolean canUse(PlayerEntity player) {
-        return player != null && player.isAlive()
-                && (player.getMainHandStack().isOf(com.ic2port.fabric.v1201.ModItems1201.byId("cropnalyzer"))
-                || player.getOffHandStack().isOf(com.ic2port.fabric.v1201.ModItems1201.byId("cropnalyzer")));
+        if (player == null || !player.isAlive()) return false;
+        if (!hostStack.isEmpty()) {
+            return player.getMainHandStack() == hostStack || player.getOffHandStack() == hostStack;
+        }
+        return player.getMainHandStack().isOf(ModItems1201.byId("cropnalyzer"))
+                || player.getOffHandStack().isOf(ModItems1201.byId("cropnalyzer"));
     }
 }

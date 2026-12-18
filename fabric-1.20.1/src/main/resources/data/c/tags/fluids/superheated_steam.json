@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:superheated_steam",
+    "ic2port:superheated_steam_flowing"
+  ]
+}

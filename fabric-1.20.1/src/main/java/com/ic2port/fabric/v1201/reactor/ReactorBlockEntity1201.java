@@ -36,6 +36,16 @@ import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.ic2port.core.reactor.ComponentState;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
+import net.minecraft.network.listener.ClientPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.util.ItemScatterer;
 
 /** Nuclear reactor block entity: 6x3..6x9 EU reactor or 5x5 Fluid Reactor. */
 public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyNodeProvider1201 {
@@ -58,19 +68,19 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         @Override public int get(int index) {
             long outRate = fluidReactor ? state.heatPerTick() * 2L : state.euPerTick();
             return switch (index) {
-                case 0 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(state.heat());
-                case 1 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(state.maxHeat());
-                case 2 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(node.stored());
+                case 0 -> EnergyProperties1201.low16(state.heat());
+                case 1 -> EnergyProperties1201.low16(state.maxHeat());
+                case 2 -> EnergyProperties1201.low16(node.stored());
                 case 3 -> state.melted() ? 1 : 0;
                 case 4 -> chambers;
                 case 5 -> fluidReactor ? 1 : 0;
-                case 6 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(outRate);
+                case 6 -> EnergyProperties1201.low16(outRate);
                 case 7 -> (int) (coolantTank.getAmount() * 1000L / FluidConstants.BUCKET);
                 case 8 -> (int) (hotCoolantTank.getAmount() * 1000L / FluidConstants.BUCKET);
-                case 9 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(state.heat());
-                case 10 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(state.maxHeat());
-                case 11 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(node.stored());
-                case 12 -> com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(outRate);
+                case 9 -> EnergyProperties1201.high16(state.heat());
+                case 10 -> EnergyProperties1201.high16(state.maxHeat());
+                case 11 -> EnergyProperties1201.high16(node.stored());
+                case 12 -> EnergyProperties1201.high16(outRate);
                 default -> 0;
             };
         }
@@ -91,15 +101,19 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         long prevStored = entity.node.stored();
         int prevTickCounter = entity.tickCounter;
 
-        int newChambers = countChambers(world, pos);
+        int newChambers = countChambersIfLoaded(world, pos);
+        if (newChambers < 0) return;
         if (newChambers < prevChambers) {
             entity.dropDeactivatedColumnComponents(newChambers);
         }
         entity.chambers = newChambers;
         entity.layout.setChambers(entity.chambers);
         if (!entity.cachedFluidChecked || world.getTime() % 20L == 0L) {
-            entity.fluidReactor = isFluidReactorComplete(world, pos);
-            entity.cachedFluidChecked = true;
+            Boolean fluidComplete = checkFluidReactorComplete(world, pos);
+            if (fluidComplete != null) {
+                entity.fluidReactor = fluidComplete;
+                entity.cachedFluidChecked = true;
+            }
         }
         entity.state.setFluidMode(entity.fluidReactor);
 
@@ -138,23 +152,24 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         if (exploded) return;
         boolean cooled;
         if (fluidReactor) {
-            Fluid coolant = Registries.FLUID.get(new Identifier("ic2port:coolant"));
             Fluid hotCoolant = Registries.FLUID.get(new Identifier("ic2port:hot_coolant"));
             long freeHot = (hotCoolantTank.getResource().isBlank() || hotCoolantTank.getResource().isOf(hotCoolant))
                     ? Math.max(0L, hotCoolantTank.getCapacity() - hotCoolantTank.getAmount()) : 0L;
-            long availDroplets = (coolant != Fluids.EMPTY && hotCoolant != Fluids.EMPTY
-                    && coolantTank.getResource().isOf(coolant))
+            long availDroplets = (hotCoolant != Fluids.EMPTY
+                    && TagRecipeResolver1201.isFluid(
+                            coolantTank.getResource(),
+                            TagRecipeResolver1201.FLUID_COOLANT))
                     ? Math.min(coolantTank.getAmount(), freeHot) : 0L;
             long availMb = availDroplets / DROPLETS_PER_MB;
             cooled = availMb > 0L;
-            node.tick(cooled, Ic2Config1201.get().nuclearFactor());
+            node.tick(cooled, Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor());
             if (cooled && state.lastFluidHeat() > 0) {
                 long targetMb = Math.min(availMb, state.lastFluidHeat());
                 long conv = targetMb * DROPLETS_PER_MB;
                 long convertedMb = 0L;
                 if (conv > 0L) {
                     try (Transaction tx = Transaction.openOuter()) {
-                        if (coolantTank.extract(FluidVariant.of(coolant), conv, tx) == conv
+                        if (coolantTank.extract(coolantTank.getResource(), conv, tx) == conv
                                 && hotCoolantTank.insert(FluidVariant.of(hotCoolant), conv, tx) == conv) {
                             tx.commit();
                             convertedMb = targetMb;
@@ -169,7 +184,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             }
         } else {
             cooled = layout.coolingPerTick() > 0;
-            node.tick(cooled, Ic2Config1201.get().nuclearFactor() * 20.0);
+            node.tick(cooled, Ic2Config1201.get().nuclearFactor() * 20.0 * Ic2Config1201.get().globalEuGenerationFactor());
         }
         if (world != null && Ic2Config1201.get().enableReactorMeltdown()) {
             applyHullHeatEffects(world, pos);
@@ -188,10 +203,13 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             }
         }
         if (ratio >= 0.50) {
+            boolean radEnabled = Ic2Config1201.get().enableRadiation();
             List<LivingEntity> entities = world.getEntitiesByClass(LivingEntity.class,
                     new Box(pos).expand(8.0), e -> !RadiationStatusEffect1201.hasHazmatProtection(e));
             for (LivingEntity e : entities) {
-                e.addStatusEffect(new StatusEffectInstance(RadiationStatusEffect1201.RADIATION, 100, 0));
+                if (radEnabled) {
+                    e.addStatusEffect(new StatusEffectInstance(RadiationStatusEffect1201.RADIATION, 100, 0));
+                }
                 if (ratio >= 0.85) {
                     e.setOnFireFor(3);
                     e.damage(e.getDamageSources().inFire(), 4.0f);
@@ -218,10 +236,12 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
                     Math.min(Ic2Config1201.get().explosionPowerLimit(), (6.0 + layout.fuelRodCount() * 1.5) * reduction));
             for (int slot = 0; slot < SLOTS; slot++) layout.clear(slot);
             world.removeBlock(pos, false);
-            List<LivingEntity> victims = world.getEntitiesByClass(LivingEntity.class,
-                    new Box(pos).expand(16.0), e -> !RadiationStatusEffect1201.hasHazmatProtection(e));
-            for (LivingEntity victim : victims) {
-                victim.addStatusEffect(new StatusEffectInstance(RadiationStatusEffect1201.RADIATION, 600, 1));
+            if (Ic2Config1201.get().enableRadiation()) {
+                List<LivingEntity> victims = world.getEntitiesByClass(LivingEntity.class,
+                        new Box(pos).expand(16.0), e -> !RadiationStatusEffect1201.hasHazmatProtection(e));
+                for (LivingEntity victim : victims) {
+                    victim.addStatusEffect(new StatusEffectInstance(RadiationStatusEffect1201.RADIATION, 600, 1));
+                }
             }
             world.createExplosion(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                     power, true, World.ExplosionSourceType.BLOCK);
@@ -232,6 +252,18 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             }
             markDirty();
         }
+    }
+
+    private static int countChambersIfLoaded(World world, BlockPos pos) {
+        if (world == null) return -1;
+        Block chamberBlock = Registries.BLOCK.get(new Identifier("ic2port:reactor_chamber"));
+        int count = 0;
+        for (Direction d : Direction.values()) {
+            BlockPos p = pos.offset(d);
+            if (!world.isChunkLoaded(p)) return -1;
+            if (world.getBlockState(p).isOf(chamberBlock)) count++;
+        }
+        return count;
     }
 
     public static int countChambers(World world, BlockPos pos) {
@@ -245,8 +277,11 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         return count;
     }
 
-    public static boolean isFluidReactorComplete(World world, BlockPos pos) {
-        if (world == null || countChambers(world, pos) != 6) return false;
+    public static Boolean checkFluidReactorComplete(World world, BlockPos pos) {
+        if (world == null) return null;
+        int chambersLoaded = countChambersIfLoaded(world, pos);
+        if (chambersLoaded < 0) return null;
+        if (chambersLoaded != 6) return Boolean.FALSE;
         Block vessel = Registries.BLOCK.get(new Identifier("ic2port:reactor_vessel"));
         Block fluidPort = Registries.BLOCK.get(new Identifier("ic2port:reactor_fluid_port"));
         Block redPort = Registries.BLOCK.get(new Identifier("ic2port:reactor_redstone_port"));
@@ -258,17 +293,21 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
                     int maxAbs = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
                     if (maxAbs != 2) continue;
                     BlockPos p = pos.add(dx, dy, dz);
-                    if (!world.isChunkLoaded(p)) return false;
+                    if (!world.isChunkLoaded(p)) return null;
                     BlockState bs = world.getBlockState(p);
                     if (bs.isOf(fluidPort)) {
                         hasFluidPort = true;
                     } else if (!bs.isOf(vessel) && !bs.isOf(redPort) && !bs.isOf(hatch)) {
-                        return false;
+                        return Boolean.FALSE;
                     }
                 }
             }
         }
         return hasFluidPort;
+    }
+
+    public static boolean isFluidReactorComplete(World world, BlockPos pos) {
+        return Boolean.TRUE.equals(checkFluidReactorComplete(world, pos));
     }
 
     public static boolean isReactorPowered(World world, BlockPos pos, boolean fluidMode) {
@@ -316,17 +355,17 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             if ((slot % ReactorLayout.COLUMNS) < nextActiveCols) continue;
             String id = layout.get(slot);
             if (id == null) continue;
-            net.minecraft.item.Item item = Registries.ITEM.get(new net.minecraft.util.Identifier(
-                    com.ic2port.fabric.v1201.Ic2PortFabric1201.MOD_ID, id));
-            if (item != net.minecraft.item.Items.AIR) {
+            Item item = Registries.ITEM.get(new Identifier(
+                    Ic2PortFabric1201.MOD_ID, id));
+            if (item != Items.AIR) {
                 ItemStack stack = new ItemStack(item);
-                com.ic2port.core.reactor.ComponentState cs = layout.getState(slot);
+                ComponentState cs = layout.getState(slot);
                 if (cs != null && (cs.damage() > 0 || cs.storedHeat() > 0)) {
                     NbtCompound componentNbt = stack.getOrCreateNbt();
                     componentNbt.putInt("reactorDamage", cs.damage());
                     componentNbt.putLong("reactorHeat", cs.storedHeat());
                 }
-                net.minecraft.util.ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
+                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack);
             }
             layout.clear(slot);
         }
@@ -340,17 +379,17 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         for (int slot = 0; slot < SLOTS; slot++) {
             String id = layout.get(slot);
             if (id == null) continue;
-            net.minecraft.item.Item item = Registries.ITEM.get(new net.minecraft.util.Identifier(
-                    com.ic2port.fabric.v1201.Ic2PortFabric1201.MOD_ID, id));
-            if (item != net.minecraft.item.Items.AIR) {
+            Item item = Registries.ITEM.get(new Identifier(
+                    Ic2PortFabric1201.MOD_ID, id));
+            if (item != Items.AIR) {
                 ItemStack stack = new ItemStack(item);
-                com.ic2port.core.reactor.ComponentState componentState = layout.getState(slot);
+                ComponentState componentState = layout.getState(slot);
                 if (componentState != null && (componentState.damage() > 0 || componentState.storedHeat() > 0)) {
                     NbtCompound componentNbt = stack.getOrCreateNbt();
                     componentNbt.putInt("reactorDamage", componentState.damage());
                     componentNbt.putLong("reactorHeat", componentState.storedHeat());
                 }
-                net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), stack);
+                ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), stack);
             }
             layout.clear(slot);
         }
@@ -363,6 +402,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         nbt.putBoolean("melted", state.melted());
         nbt.putLong("stored", node.stored());
         nbt.putInt("chambers", chambers);
+        nbt.putInt("tickCounter", tickCounter);
         nbt.putBoolean("fluidReactor", fluidReactor);
         nbt.putBoolean("exploded", exploded);
         NbtCompound cNbt = new NbtCompound();
@@ -377,7 +417,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             String id = layout.get(slot);
             if (id != null) {
                 entry.putString("id", id);
-                com.ic2port.core.reactor.ComponentState compState = layout.getState(slot);
+                ComponentState compState = layout.getState(slot);
                 if (compState != null) {
                     entry.putInt("damage", compState.damage());
                     entry.putLong("heat", compState.storedHeat());
@@ -405,7 +445,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         for (int slot = 0; slot < SLOTS && slot < components.size(); slot++) {
             NbtCompound entry = components.getCompound(slot);
             if (!entry.contains("id")) continue;
-            com.ic2port.core.reactor.ComponentState compState = layout.getState(slot);
+            ComponentState compState = layout.getState(slot);
             if (compState != null) {
                 compState.restore(Math.max(0, Math.min(1_000_000, entry.getInt("damage"))),
                         Math.max(0, Math.min(1_000_000, entry.getLong("heat"))));
@@ -414,6 +454,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
 
         node.restore(nbt.getLong("stored"));
         chambers = Math.max(0, Math.min(6, nbt.getInt("chambers")));
+        tickCounter = Math.max(0, Math.min(19, nbt.getInt("tickCounter")));
         layout.setChambers(chambers);
         fluidReactor = nbt.getBoolean("fluidReactor");
         state.setFluidMode(fluidReactor);
@@ -434,7 +475,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
     }
 
     @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }
-    @Override public net.minecraft.network.packet.Packet<net.minecraft.network.listener.ClientPlayPacketListener> toUpdatePacket() {
-        return net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket.create(this);
+    @Override public Packet<ClientPlayPacketListener> toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
     }
 }

@@ -29,6 +29,12 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import com.ic2port.fabric.v1201.config.Ic2Config1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.loot.context.LootContextParameterSet;
+import net.minecraft.loot.context.LootContextParameters;
+import java.util.List;
 
 /** Generic EU storage block (BatBox, CESU, MFE, MFSU, Chargepads). */
 public final class StorageBlock1201 extends BlockWithEntity {
@@ -49,7 +55,7 @@ public final class StorageBlock1201 extends BlockWithEntity {
         builder.add(FACING, LIT);
     }
 
-    @Override public BlockState getPlacementState(net.minecraft.item.ItemPlacementContext context) {
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
         Direction facing = storageId.startsWith("chargepad_")
                 ? context.getHorizontalPlayerFacing().getOpposite()
                 : context.getPlayerLookDirection().getOpposite();
@@ -70,13 +76,13 @@ public final class StorageBlock1201 extends BlockWithEntity {
         }
     }
 
-    @Override public java.util.List<ItemStack> getDroppedStacks(BlockState state,
-            net.minecraft.loot.context.LootContextParameterSet.Builder builder) {
-        java.util.List<ItemStack> drops = super.getDroppedStacks(state, builder);
-        BlockEntity be = builder.getOptional(net.minecraft.loot.context.LootContextParameters.BLOCK_ENTITY);
+    @Override public List<ItemStack> getDroppedStacks(BlockState state,
+            LootContextParameterSet.Builder builder) {
+        List<ItemStack> drops = super.getDroppedStacks(state, builder);
+        BlockEntity be = builder.getOptional(LootContextParameters.BLOCK_ENTITY);
         if (be instanceof StorageBlockEntity1201 storage) {
             long stored = storage.node().buffer().stored();
-            long retained = Math.round(stored * com.ic2port.fabric.v1201.config.Ic2Config1201.get().energyRetainedInStorageBlockDrops());
+            long retained = Math.round(stored * Ic2Config1201.get().energyRetainedInStorageBlockDrops());
             if (retained > 0) {
                 for (ItemStack drop : drops) {
                     if (drop.isOf(this.asItem())) {
@@ -103,6 +109,17 @@ public final class StorageBlock1201 extends BlockWithEntity {
         return 0;
     }
 
+    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+
+    @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
+            long stored = storage.node().buffer().stored();
+            long cap = Math.max(1L, storage.node().buffer().capacity());
+            return stored > 0L ? (int) Math.min(15L, 1L + (stored * 14L) / cap) : 0;
+        }
+        return 0;
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
@@ -120,7 +137,7 @@ public final class StorageBlock1201 extends BlockWithEntity {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player,
             Hand hand, BlockHitResult hit) {
-        if (com.ic2port.fabric.v1201.item.UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;

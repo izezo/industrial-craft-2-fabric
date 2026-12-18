@@ -11,6 +11,13 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.block.Block;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.event.GameEvent;
 
 /**
  * Electric Hoe: tills 3x3 area when shift+right-clicking.
@@ -25,16 +32,16 @@ public final class ElectricHoeItem1201 extends HoeItem {
         super(material, attackDamage, attackSpeed, settings.maxCount(1).maxDamage(-1));
     }
 
-    public static long charge(net.minecraft.item.ItemStack stack) {
+    public static long charge(ItemStack stack) {
         return stack.getNbt() == null ? 0 : stack.getNbt().getLong("charge");
     }
 
-    public static void setCharge(net.minecraft.item.ItemStack stack, long amount) {
+    public static void setCharge(ItemStack stack, long amount) {
         stack.getOrCreateNbt().putLong("charge", Math.max(0, Math.min(CAPACITY, amount)));
     }
 
     private boolean till(World world, BlockPos pos, PlayerEntity player,
-            net.minecraft.item.ItemStack stack) {
+            ItemStack stack) {
         BlockState soil = world.getBlockState(pos);
         boolean creative = player != null && player.getAbilities().creativeMode;
         if ((!creative && charge(stack) < ENERGY_PER_TILL) || !world.canPlayerModifyAt(player, pos)
@@ -43,20 +50,20 @@ public final class ElectricHoeItem1201 extends HoeItem {
         if (soil.isOf(Blocks.COARSE_DIRT)) result = Blocks.DIRT.getDefaultState();
         else if (soil.isOf(Blocks.ROOTED_DIRT)) {
             result = Blocks.DIRT.getDefaultState();
-            net.minecraft.block.Block.dropStack(world, pos.up(), new net.minecraft.item.ItemStack(net.minecraft.item.Items.HANGING_ROOTS));
+            Block.dropStack(world, pos.up(), new ItemStack(Items.HANGING_ROOTS));
         } else if (soil.isOf(Blocks.DIRT) || soil.isOf(Blocks.GRASS_BLOCK)
                 || soil.isOf(Blocks.DIRT_PATH) || soil.isOf(Blocks.MYCELIUM)) result = Blocks.FARMLAND.getDefaultState();
         else return false;
         world.setBlockState(pos, result, 3);
         if (!creative) setCharge(stack, charge(stack) - ENERGY_PER_TILL);
         world.playSound(null, pos, SoundEvents.ITEM_HOE_TILL, SoundCategory.BLOCKS, 1.0f, 1.0f);
-        world.emitGameEvent(net.minecraft.world.event.GameEvent.BLOCK_CHANGE, pos,
-                net.minecraft.world.event.GameEvent.Emitter.of(player, result));
+        world.emitGameEvent(GameEvent.BLOCK_CHANGE, pos,
+                GameEvent.Emitter.of(player, result));
         return true;
     }
 
     @Override
-    public float getMiningSpeedMultiplier(net.minecraft.item.ItemStack stack, BlockState state) {
+    public float getMiningSpeedMultiplier(ItemStack stack, BlockState state) {
         return charge(stack) >= ENERGY_PER_TILL ? 16.0f : 1.0f;
     }
 
@@ -66,13 +73,13 @@ public final class ElectricHoeItem1201 extends HoeItem {
     }
 
     @Override
-    public boolean isSuitableFor(net.minecraft.item.ItemStack stack, BlockState state) {
+    public boolean isSuitableFor(ItemStack stack, BlockState state) {
         return charge(stack) >= ENERGY_PER_TILL && super.isSuitableFor(state);
     }
 
     @Override
-    public boolean postMine(net.minecraft.item.ItemStack stack, World world, BlockState state, BlockPos pos,
-            net.minecraft.entity.LivingEntity miner) {
+    public boolean postMine(ItemStack stack, World world, BlockState state, BlockPos pos,
+            LivingEntity miner) {
         if (!world.isClient && state.getHardness(world, pos) != 0.0f
                 && !(miner instanceof PlayerEntity p && p.getAbilities().creativeMode)) {
             long stored = charge(stack);
@@ -94,10 +101,10 @@ public final class ElectricHoeItem1201 extends HoeItem {
         World world = context.getWorld();
         BlockPos pos = context.getBlockPos();
         PlayerEntity player = context.getPlayer();
-        net.minecraft.item.ItemStack stack = context.getStack();
+        ItemStack stack = context.getStack();
 
         if (player == null) return ActionResult.PASS;
-        if (!player.canModifyBlocks() || context.getSide() == net.minecraft.util.math.Direction.DOWN
+        if (!player.canModifyBlocks() || context.getSide() == Direction.DOWN
                 || !world.canPlayerModifyAt(player, pos)) return ActionResult.PASS;
         if (!player.getAbilities().creativeMode && charge(stack) < ENERGY_PER_TILL) return ActionResult.PASS;
 
@@ -127,28 +134,28 @@ public final class ElectricHoeItem1201 extends HoeItem {
 
     @Override
     public boolean allowContinuingBlockBreaking(PlayerEntity player,
-            net.minecraft.item.ItemStack oldStack, net.minecraft.item.ItemStack newStack) {
+            ItemStack oldStack, ItemStack newStack) {
         return true;
     }
 
     @Override
-    public boolean allowNbtUpdateAnimation(PlayerEntity player, net.minecraft.util.Hand hand,
-            net.minecraft.item.ItemStack oldStack, net.minecraft.item.ItemStack newStack) {
+    public boolean allowNbtUpdateAnimation(PlayerEntity player, Hand hand,
+            ItemStack oldStack, ItemStack newStack) {
         return false;
     }
 
     @Override
-    public boolean isItemBarVisible(net.minecraft.item.ItemStack stack) {
+    public boolean isItemBarVisible(ItemStack stack) {
         return true;
     }
 
     @Override
-    public int getItemBarStep(net.minecraft.item.ItemStack stack) {
+    public int getItemBarStep(ItemStack stack) {
         return (int) Math.min(13, charge(stack) * 13 / CAPACITY);
     }
 
     @Override
-    public int getItemBarColor(net.minecraft.item.ItemStack stack) {
+    public int getItemBarColor(ItemStack stack) {
         return 0x00FF00;  // Green bar
     }
 }

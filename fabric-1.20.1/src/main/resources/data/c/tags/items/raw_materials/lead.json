@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:raw_lead"
+    "#c:raw_lead_ores"
   ]
 }

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#c:raw_tin_ores",
+    "#c:raw_lead_ores",
+    "#c:raw_silver_ores",
+    "#c:raw_uranium_ores",
+    "#c:raw_copper_ores"
+  ]
+}

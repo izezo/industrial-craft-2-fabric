@@ -3,12 +3,24 @@ package com.ic2port.fabric.v1201.block;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.block.Waterloggable;
 import net.minecraft.entity.Entity;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.fluid.Fluids;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.registry.tag.DamageTypeTags;
 
 /**
  * IC2 Sheet blocks:
@@ -16,7 +28,8 @@ import net.minecraft.world.World;
  * - {@code sheet_resin}: sticky surface slowing movement;
  * - {@code sheet_wool}: cushioned landing reducing fall damage by 90%.
  */
-public final class Ic2SheetBlock1201 extends Block {
+public final class Ic2SheetBlock1201 extends Block implements Waterloggable {
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     private static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0);
     private static final ThreadLocal<Boolean> REDUCING_WOOL_FALL = ThreadLocal.withInitial(() -> false);
     private final String sheetId;
@@ -24,14 +37,40 @@ public final class Ic2SheetBlock1201 extends Block {
     public Ic2SheetBlock1201(String sheetId, Settings settings) {
         super(settings);
         this.sheetId = sheetId;
+        setDefaultState(getStateManager().getDefaultState().with(WATERLOGGED, false));
+    }
+
+    @Override
+    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(WATERLOGGED);
+    }
+
+    @Override
+    public BlockState getPlacementState(ItemPlacementContext context) {
+        boolean water = context.getWorld().getFluidState(context.getBlockPos()).getFluid() == Fluids.WATER;
+        return getDefaultState().with(WATERLOGGED, water);
+    }
+
+    @Override
+    public FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
+
+    @Override
+    public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
+            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (state.get(WATERLOGGED)) {
+            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+        }
+        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
     }
 
     public String sheetId() { return sheetId; }
 
-    public static boolean onAllowDamage(net.minecraft.entity.LivingEntity entity,
-            net.minecraft.entity.damage.DamageSource source, float amount) {
+    public static boolean onAllowDamage(LivingEntity entity,
+            DamageSource source, float amount) {
         if (REDUCING_WOOL_FALL.get()) return true;
-        if (amount <= 0 || !source.isIn(net.minecraft.registry.tag.DamageTypeTags.IS_FALL)) return true;
+        if (amount <= 0 || !source.isIn(DamageTypeTags.IS_FALL)) return true;
         World world = entity.getWorld();
         if (world.isClient) return true;
         BlockState state = world.getBlockState(entity.getBlockPos());

@@ -5,7 +5,7 @@
   ],
   "key": {
     "I": {
-      "item": "minecraft:gold_ingot"
+      "tag": "c:ingots/gold"
     }
   },
   "result": {

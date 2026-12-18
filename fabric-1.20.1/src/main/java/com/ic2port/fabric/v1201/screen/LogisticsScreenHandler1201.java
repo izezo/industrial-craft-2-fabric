@@ -13,6 +13,7 @@ import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.screen.slot.SlotActionType;
 
 /** Screen handler for IC2 logistics, batch crafter, fluid distributor/regulator, Energy-O-Mat and Chunk Loader. */
 public final class LogisticsScreenHandler1201 extends ScreenHandler implements Ic2Packets1201.ScreenActionTarget {
@@ -67,7 +68,7 @@ public final class LogisticsScreenHandler1201 extends ScreenHandler implements I
     }
 
     @Override
-    public void onSlotClick(int slotIndex, int button, net.minecraft.screen.slot.SlotActionType actionType, PlayerEntity player) {
+    public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
         if (machineKind() == 3 && slotIndex >= 18 && slotIndex < 25) {
             ItemStack cursor = getCursorStack();
             if (entity != null) {

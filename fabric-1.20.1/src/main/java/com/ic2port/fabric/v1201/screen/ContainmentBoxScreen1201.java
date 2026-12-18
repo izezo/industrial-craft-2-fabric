@@ -25,7 +25,7 @@ public final class ContainmentBoxScreen1201 extends HandledScreen<ContainmentBox
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawText(textRenderer, title, 8, 6, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         int invX = (backgroundWidth - textRenderer.getWidth(playerInventoryTitle)) / 2;
         context.drawText(textRenderer, playerInventoryTitle, invX, 74, 0x404040, false);
     }

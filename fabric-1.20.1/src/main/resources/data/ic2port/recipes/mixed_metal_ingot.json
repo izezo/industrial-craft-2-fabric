@@ -2,13 +2,13 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:plate_bronze"
+      "tag": "c:plates/bronze"
     },
     {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     },
     {
-      "item": "ic2port:plate_tin"
+      "tag": "c:plates/tin"
     }
   ],
   "result": {

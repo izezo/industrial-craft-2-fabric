@@ -11,7 +11,7 @@
       "item": "ic2port:water_cell"
     },
     {
-      "item": "ic2port:tin_dust"
+      "tag": "c:dusts/tin"
     }
   ],
   "result": {

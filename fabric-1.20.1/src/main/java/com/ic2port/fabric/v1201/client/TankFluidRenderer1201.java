@@ -41,9 +41,9 @@ public final class TankFluidRenderer1201 implements BlockEntityRenderer<TankBloc
                 : MinecraftClient.getInstance().getSpriteAtlas(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE)
                         .apply(new Identifier("minecraft", "block/water_still"));
 
-        int rgb = handler != null && handler.getFluidColor(entity.getWorld(), entity.getPos(), fluid.getDefaultState()) != -1
-                ? handler.getFluidColor(entity.getWorld(), entity.getPos(), fluid.getDefaultState())
-                : fluidColor(fluid);
+        int handlerColor = handler != null
+                ? handler.getFluidColor(entity.getWorld(), entity.getPos(), fluid.getDefaultState()) : -1;
+        int rgb = handlerColor != -1 ? handlerColor : fluidColor(fluid);
         float r = ((rgb >>> 16) & 0xFF) / 255.0f;
         float g = ((rgb >>> 8) & 0xFF) / 255.0f;
         float b = (rgb & 0xFF) / 255.0f;

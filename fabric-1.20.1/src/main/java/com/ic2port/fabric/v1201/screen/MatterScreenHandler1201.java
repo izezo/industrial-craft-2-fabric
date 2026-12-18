@@ -10,9 +10,15 @@ import net.minecraft.screen.ArrayPropertyDelegate;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import com.ic2port.core.machine.UpgradeCatalog;
+import com.ic2port.fabric.v1201.Ic2PortFabric1201;
+import com.ic2port.fabric.v1201.network.Ic2Packets1201;
+import net.minecraft.registry.Registries;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
 
 public final class MatterScreenHandler1201 extends ScreenHandler
-        implements com.ic2port.fabric.v1201.network.Ic2Packets1201.ScreenActionTarget {
+        implements Ic2Packets1201.ScreenActionTarget {
     private final Inventory inventory;
     private final PropertyDelegate properties;
 
@@ -45,9 +51,9 @@ public final class MatterScreenHandler1201 extends ScreenHandler
                 @Override public int getMaxItemCount() { return 16; }
                 @Override public boolean canInsert(ItemStack stack) {
                     if (!isEnabled() || stack.isEmpty()) return false;
-                    net.minecraft.util.Identifier id = net.minecraft.registry.Registries.ITEM.getId(stack.getItem());
-                    return com.ic2port.fabric.v1201.Ic2PortFabric1201.MOD_ID.equals(id.getNamespace())
-                            && com.ic2port.core.machine.UpgradeCatalog.find(id.getPath()) != null
+                    Identifier id = Registries.ITEM.getId(stack.getItem());
+                    return Ic2PortFabric1201.MOD_ID.equals(id.getNamespace())
+                            && UpgradeCatalog.find(id.getPath()) != null
                             && upgradeInv.isValid(getIndex(), stack);
                 }
             });
@@ -75,8 +81,8 @@ public final class MatterScreenHandler1201 extends ScreenHandler
     public int machineKind() { return properties.size() > 6 ? properties.get(6) : 0; }
 
     @Override
-    public void handleScreenAction(net.minecraft.server.network.ServerPlayerEntity player, int actionId, int arg) {
-        if (inventory instanceof com.ic2port.fabric.v1201.network.Ic2Packets1201.MachineActionHandler handler
+    public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {
+        if (inventory instanceof Ic2Packets1201.MachineActionHandler handler
                 && canUse(player)) {
             handler.handleMachineAction(player, actionId, arg);
         }

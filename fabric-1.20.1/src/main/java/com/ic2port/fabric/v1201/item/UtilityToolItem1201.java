@@ -24,6 +24,25 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import com.ic2port.core.energy.BufferedEnergyNode;
+import com.ic2port.core.energy.GeneratorNode;
+import com.ic2port.core.energy.SteamBoilerState;
+import com.ic2port.core.energy.StorageNode;
+import com.ic2port.core.energy.TransformerNode;
+import com.ic2port.core.reactor.ReactorNode;
+import com.ic2port.core.recipe.MultiOutputMachineNode;
+import com.ic2port.core.recipe.ProcessingMachineNode;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import com.ic2port.fabric.v1201.energy.CableBlock1201;
+import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
+import net.minecraft.block.Block;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.MutableText;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Shared implementation for IC2 utility tools:
@@ -63,15 +82,15 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                 return TypedActionResult.fail(stack);
             }
             extract(stack, cost);
-            java.util.Map<net.minecraft.block.Block, Integer> oreCounts = scanOreBreakdown(world, user.getBlockPos(), radius);
+            Map<Block, Integer> oreCounts = scanOreBreakdown(world, user.getBlockPos(), radius);
             int ores = oreCounts.values().stream().mapToInt(Integer::intValue).sum();
-            world.playSound(null, user.getBlockPos(), com.ic2port.fabric.v1201.ModSounds1201.OD_SCANNER,
-                    net.minecraft.sound.SoundCategory.PLAYERS, 0.7f, 1.0f);
+            world.playSound(null, user.getBlockPos(), ModSounds1201.OD_SCANNER,
+                    SoundCategory.PLAYERS, 0.7f, 1.0f);
             int span = radius * 2 + 1;
-            net.minecraft.text.MutableText msg = Text.translatable("message.ic2port.scanner_result",
+            MutableText msg = Text.translatable("message.ic2port.scanner_result",
                     kind == Kind.OV_SCANNER ? "OV" : "OD", span, span, ores);
             if (!oreCounts.isEmpty()) {
-                java.util.List<java.util.Map.Entry<net.minecraft.block.Block, Integer>> top = oreCounts.entrySet().stream()
+                List<Map.Entry<Block, Integer>> top = oreCounts.entrySet().stream()
                         .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                         .limit(3)
                         .toList();
@@ -97,8 +116,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                         }
 
                         @Override
-                        public void onSlotClick(int slotIndex, int button, net.minecraft.screen.slot.SlotActionType actionType, PlayerEntity clicker) {
-                            if (actionType == net.minecraft.screen.slot.SlotActionType.SWAP) {
+                        public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity clicker) {
+                            if (actionType == SlotActionType.SWAP) {
                                 ItemStack swapped = ItemStack.EMPTY;
                                 if (button >= 0 && button < 9) swapped = playerInv.getStack(button);
                                 else if (button == 40) swapped = clicker.getOffHandStack();
@@ -147,7 +166,7 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
         PlayerEntity player = context.getPlayer();
         if (world.isClient) {
             if (kind == Kind.EU_READER) {
-                return (world.getBlockState(pos).getBlock() instanceof com.ic2port.fabric.v1201.energy.CableBlock1201
+                return (world.getBlockState(pos).getBlock() instanceof CableBlock1201
                         || world.getBlockEntity(pos) instanceof EnergyNodeProvider1201)
                         ? ActionResult.SUCCESS : ActionResult.PASS;
             }
@@ -159,22 +178,22 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
         }
         if (kind == Kind.EU_READER) {
             BlockState state = world.getBlockState(pos);
-            if (state.getBlock() instanceof com.ic2port.fabric.v1201.energy.CableBlock1201 cable) {
+            if (state.getBlock() instanceof CableBlock1201 cable) {
                 if (player != null) {
                     var spec = cable.spec();
                     player.sendMessage(Text.translatable("message.ic2port.eu_reader_cable",
                             spec.tier().name(), spec.packetSize(),
-                            String.format(java.util.Locale.ROOT, "%.2f", spec.lossPerBlockMilliEu() / 1000.0)), true);
+                            String.format(Locale.ROOT, "%.2f", spec.lossPerBlockMilliEu() / 1000.0)), true);
                 }
                 return ActionResult.CONSUME;
             }
             BlockEntity be = world.getBlockEntity(pos);
-            if (be instanceof com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201 gen && gen.isNonEuBlock()) {
+            if (be instanceof GeneratorBlockEntity1201 gen && gen.isNonEuBlock()) {
                 if (player != null) {
                     if ("steam_generator".equals(gen.spec().id())) {
                         player.sendMessage(Text.translatable("message.ic2port.thermometer_boiler",
                                 gen.properties().get(5),
-                                gen.boiler().calcification() * 100 / com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION), true);
+                                gen.boiler().calcification() * 100 / SteamBoilerState.MAX_CALCIFICATION), true);
                     } else if (gen.heatNode().buffer() > 0 || gen.spec().id().contains("heat")) {
                         player.sendMessage(Text.translatable("message.ic2port.thermometer_machine", gen.heatNode().buffer()), true);
                     } else {
@@ -186,22 +205,22 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
             if (be instanceof EnergyNodeProvider1201 provider) {
                 var node = provider.energyNode();
                 if (player != null) {
-                    net.minecraft.text.MutableText msg = Text.translatable("message.ic2port.eu_reader",
+                    MutableText msg = Text.translatable("message.ic2port.eu_reader",
                             node.tier().name(), node.packetLimit());
                     long stored = -1L, cap = -1L;
-                    if (node instanceof com.ic2port.core.energy.BufferedEnergyNode buffered) {
+                    if (node instanceof BufferedEnergyNode buffered) {
                         stored = buffered.buffer().stored(); cap = buffered.buffer().capacity();
-                    } else if (node instanceof com.ic2port.core.energy.StorageNode sn) {
+                    } else if (node instanceof StorageNode sn) {
                         stored = sn.buffer().stored(); cap = sn.buffer().capacity();
-                    } else if (node instanceof com.ic2port.core.energy.TransformerNode tn) {
+                    } else if (node instanceof TransformerNode tn) {
                         stored = tn.buffer().stored(); cap = tn.buffer().capacity();
-                    } else if (node instanceof com.ic2port.core.energy.GeneratorNode gn) {
+                    } else if (node instanceof GeneratorNode gn) {
                         stored = gn.available(); cap = gn.capacity();
-                    } else if (node instanceof com.ic2port.core.recipe.ProcessingMachineNode pm) {
+                    } else if (node instanceof ProcessingMachineNode pm) {
                         stored = pm.storedEnergy(); cap = pm.energyCapacity();
-                    } else if (node instanceof com.ic2port.core.recipe.MultiOutputMachineNode mm) {
+                    } else if (node instanceof MultiOutputMachineNode mm) {
                         stored = mm.storedEnergy(); cap = mm.energyCapacity();
-                    } else if (node instanceof com.ic2port.core.reactor.ReactorNode rn) {
+                    } else if (node instanceof ReactorNode rn) {
                         stored = rn.stored(); cap = rn.bufferCapacity();
                     }
                     if (cap >= 0L) {
@@ -228,8 +247,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
         return scanOreBreakdown(world, center, radius).values().stream().mapToInt(Integer::intValue).sum();
     }
 
-    public static java.util.Map<net.minecraft.block.Block, Integer> scanOreBreakdown(World world, BlockPos center, int radius) {
-        java.util.Map<net.minecraft.block.Block, Integer> counts = new java.util.HashMap<>();
+    public static Map<Block, Integer> scanOreBreakdown(World world, BlockPos center, int radius) {
+        Map<Block, Integer> counts = new HashMap<>();
         int bottom = world.getBottomY();
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {

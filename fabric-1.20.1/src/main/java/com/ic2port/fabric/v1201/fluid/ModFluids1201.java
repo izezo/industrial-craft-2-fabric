@@ -18,6 +18,13 @@ import net.minecraft.util.Identifier;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.ic2port.fabric.v1201.ModItems1201;
+import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.world.World;
 
 /** Registered fluid pairs, world blocks and buckets for every core fluid. */
 public final class ModFluids1201 {
@@ -55,35 +62,35 @@ public final class ModFluids1201 {
             Item bucket = "biogas".equals(path)
                     ? new BucketItem(still, new Item.Settings().recipeRemainder(Items.BUCKET).maxCount(1)) {
                         @Override
-                        public net.minecraft.util.TypedActionResult<ItemStack> use(
-                                net.minecraft.world.World world,
-                                net.minecraft.entity.player.PlayerEntity user,
-                                net.minecraft.util.Hand hand) {
+                        public TypedActionResult<ItemStack> use(
+                                World world,
+                                PlayerEntity user,
+                                Hand hand) {
                             ItemStack st = user.getStackInHand(hand);
                             if (user.isSneaking()) {
-                                Item jetpackItem = com.ic2port.fabric.v1201.ModItems1201.byId("jetpack");
+                                Item jetpackItem = ModItems1201.byId("jetpack");
                                 if (jetpackItem != null) {
-                                    ItemStack chest = user.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST);
+                                    ItemStack chest = user.getEquippedStack(EquipmentSlot.CHEST);
                                     ItemStack target = (chest.isOf(jetpackItem)
-                                            && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.getFuel(chest) < 30_000)
+                                            && ElectricArmorItem1201.getFuel(chest) < 30_000)
                                             ? chest : ItemStack.EMPTY;
                                     if (target.isEmpty()) {
-                                        ItemStack other = user.getStackInHand(hand == net.minecraft.util.Hand.MAIN_HAND
-                                                ? net.minecraft.util.Hand.OFF_HAND : net.minecraft.util.Hand.MAIN_HAND);
+                                        ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND
+                                                ? Hand.OFF_HAND : Hand.MAIN_HAND);
                                         if (other.isOf(jetpackItem)
-                                                && com.ic2port.fabric.v1201.item.ElectricArmorItem1201.getFuel(other) < 30_000) {
+                                                && ElectricArmorItem1201.getFuel(other) < 30_000) {
                                             target = other;
                                         }
                                     }
                                     if (!target.isEmpty()) {
                                         if (!world.isClient) {
-                                            com.ic2port.fabric.v1201.item.ElectricArmorItem1201.addFuel(target, 1000);
+                                            ElectricArmorItem1201.addFuel(target, 1000);
                                             if (!user.getAbilities().creativeMode) {
-                                                return net.minecraft.util.TypedActionResult.success(
+                                                return TypedActionResult.success(
                                                         new ItemStack(Items.BUCKET), false);
                                             }
                                         }
-                                        return net.minecraft.util.TypedActionResult.success(st, world.isClient);
+                                        return TypedActionResult.success(st, world.isClient);
                                     }
                                 }
                             }

@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:tin_dust"
+    "#c:tin_dusts"
   ]
 }

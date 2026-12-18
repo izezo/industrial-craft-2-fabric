@@ -6,9 +6,12 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.block.Waterloggable;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.fluid.FluidState;
+import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
@@ -19,9 +22,19 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
 
 /** Fluid Pipe block with 6-way connections linking tanks, pumps, reactors, and fluid machines. */
-public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 {
+public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 implements Waterloggable {
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final BooleanProperty[] CONNECTIONS = {
             Properties.DOWN, Properties.UP, Properties.NORTH,
             Properties.SOUTH, Properties.WEST, Properties.EAST
@@ -51,17 +64,31 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 {
 
     public FluidPipeBlock1201(Settings settings) {
         super(settings);
-        BlockState def = getStateManager().getDefaultState();
+        BlockState def = getStateManager().getDefaultState().with(WATERLOGGED, false);
         for (BooleanProperty prop : CONNECTIONS) def = def.with(prop, false);
         setDefaultState(def);
     }
 
     @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
         for (BooleanProperty prop : CONNECTIONS) builder.add(prop);
+        builder.add(WATERLOGGED);
     }
 
     @Override public BlockState getPlacementState(ItemPlacementContext context) {
-        return withConnections(getDefaultState(), context.getWorld(), context.getBlockPos());
+        boolean water = context.getWorld().getFluidState(context.getBlockPos()).getFluid() == Fluids.WATER;
+        return withConnections(getDefaultState(), context.getWorld(), context.getBlockPos()).with(WATERLOGGED, water);
+    }
+
+    @Override public FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? Fluids.WATER.getStill(false) : super.getFluidState(state);
+    }
+
+    @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
+            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (state.get(WATERLOGGED)) {
+            world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
+        }
+        return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
     }
 
     @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
@@ -95,51 +122,54 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 {
     }
 
     @Override
-    public net.minecraft.util.ActionResult onUse(BlockState state, World world, BlockPos pos,
-            net.minecraft.entity.player.PlayerEntity player, net.minecraft.util.Hand hand,
-            net.minecraft.util.hit.BlockHitResult hit) {
+    public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand,
+            BlockHitResult hit) {
         if (!(world.getBlockEntity(pos) instanceof FluidPipeBlockEntity1201 pipe)) {
-            return net.minecraft.util.ActionResult.PASS;
+            return ActionResult.PASS;
         }
-        net.minecraft.item.ItemStack held = player.getStackInHand(hand);
-        if (held.isEmpty()) return net.minecraft.util.ActionResult.PASS;
-        String path = net.minecraft.registry.Registries.ITEM.getId(held.getItem()).getPath();
+        ItemStack held = player.getStackInHand(hand);
+        if (held.isEmpty()) return ActionResult.PASS;
+        String path = Registries.ITEM.getId(held.getItem()).getPath();
         if ("crowbar".equals(path)) {
-            if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
+            if (world.isClient) return ActionResult.SUCCESS;
             String removed = pipe.removeCoverOrUpgrade(hit.getSide());
-            if (removed == null) return net.minecraft.util.ActionResult.PASS;
-            var remItem = net.minecraft.registry.Registries.ITEM.get(new net.minecraft.util.Identifier("ic2port", removed));
-            if (remItem != net.minecraft.item.Items.AIR) {
-                player.getInventory().offerOrDrop(new net.minecraft.item.ItemStack(remItem));
+            if (removed == null) return ActionResult.PASS;
+            var remItem = Registries.ITEM.get(new Identifier("ic2port", removed));
+            if (remItem != Items.AIR) {
+                player.getInventory().offerOrDrop(new ItemStack(remItem));
             }
             if (!player.isCreative()) held.damage(1, player, p -> p.sendToolBreakStatus(hand));
-            return net.minecraft.util.ActionResult.CONSUME;
+            return ActionResult.CONSUME;
         }
         if (FluidPipeBlockEntity1201.rateForPipeItem(path) > 0) {
-            if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
+            if (path.equals(pipe.installedPipeId())) return ActionResult.PASS;
+            if (world.isClient) return ActionResult.SUCCESS;
             String prev = pipe.installPipeTier(path);
             if (!player.isCreative()) held.decrement(1);
             if (prev != null) {
-                var prevItem = net.minecraft.registry.Registries.ITEM.get(new net.minecraft.util.Identifier("ic2port", prev));
-                if (prevItem != net.minecraft.item.Items.AIR) {
-                    player.getInventory().offerOrDrop(new net.minecraft.item.ItemStack(prevItem));
+                var prevItem = Registries.ITEM.get(new Identifier("ic2port", prev));
+                if (prevItem != Items.AIR) {
+                    player.getInventory().offerOrDrop(new ItemStack(prevItem));
                 }
             }
-            return net.minecraft.util.ActionResult.CONSUME;
+            return ActionResult.CONSUME;
         }
         if (path.startsWith("cover_pump_") && FluidPipeBlockEntity1201.rateForPumpCover(path.substring("cover_pump_".length())) > 0) {
-            if (world.isClient) return net.minecraft.util.ActionResult.SUCCESS;
+            String tier = path.substring("cover_pump_".length());
+            if (tier.equals(pipe.pumpCover(hit.getSide()))) return ActionResult.PASS;
+            if (world.isClient) return ActionResult.SUCCESS;
             String prev = pipe.installPumpCover(hit.getSide(), path);
             if (!player.isCreative()) held.decrement(1);
             if (prev != null) {
-                var prevItem = net.minecraft.registry.Registries.ITEM.get(new net.minecraft.util.Identifier("ic2port", prev));
-                if (prevItem != net.minecraft.item.Items.AIR) {
-                    player.getInventory().offerOrDrop(new net.minecraft.item.ItemStack(prevItem));
+                var prevItem = Registries.ITEM.get(new Identifier("ic2port", prev));
+                if (prevItem != Items.AIR) {
+                    player.getInventory().offerOrDrop(new ItemStack(prevItem));
                 }
             }
-            return net.minecraft.util.ActionResult.CONSUME;
+            return ActionResult.CONSUME;
         }
-        return net.minecraft.util.ActionResult.PASS;
+        return ActionResult.PASS;
     }
 
     @Override

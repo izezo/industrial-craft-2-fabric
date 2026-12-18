@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_tin"
+      "tag": "c:plates/tin"
     },
     "B": {
       "item": "ic2port:battery"

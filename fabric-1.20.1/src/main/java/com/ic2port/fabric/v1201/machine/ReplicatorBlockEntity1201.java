@@ -25,6 +25,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import com.ic2port.fabric.v1201.Ic2Advancements1201;
+import net.minecraft.server.world.ServerWorld;
 
 /** Fluid UU-Matter Replicator: accepts ic2port:uu_matter fluid/cells/items & adjacent Pattern Storage. */
 public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity1201
@@ -183,8 +185,8 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                     if (output.isEmpty()) inventory[OUTPUT_SLOT] = new ItemStack(item);
                     else output.increment(1);
                     if (mode == MODE_SINGLE) mode = MODE_STOP;
-                    if (world instanceof net.minecraft.server.world.ServerWorld sw) {
-                        com.ic2port.fabric.v1201.Ic2Advancements1201.grantNearby(sw, pos, 24.0, "replicate_object");
+                    if (world instanceof ServerWorld sw) {
+                        Ic2Advancements1201.grantNearby(sw, pos, 24.0, "replicate_object");
                     }
                 }
             }

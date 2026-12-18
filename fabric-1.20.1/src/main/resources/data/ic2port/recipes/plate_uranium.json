@@ -5,7 +5,7 @@
       "item": "ic2port:forge_hammer"
     },
     {
-      "item": "ic2port:uranium_ingot"
+      "tag": "c:ingots/uranium"
     }
   ],
   "result": {

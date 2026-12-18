@@ -15,6 +15,11 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.ItemScatterer;
 
 /** Transfer-API Fluid Pipe: pulls from upstream tanks/pumps and pushes/equalizes downstream without oscillation. */
 public final class FluidPipeBlockEntity1201 extends BlockEntity {
@@ -109,18 +114,18 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         if (world == null || world.isClient) return;
         for (int i = 0; i < 6; i++) {
             if (pumpCovers[i] != null) {
-                var item = net.minecraft.registry.Registries.ITEM.get(
-                        new net.minecraft.util.Identifier("ic2port", "cover_pump_" + pumpCovers[i]));
-                if (item != net.minecraft.item.Items.AIR) {
-                    net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), new net.minecraft.item.ItemStack(item));
+                var item = Registries.ITEM.get(
+                        new Identifier("ic2port", "cover_pump_" + pumpCovers[i]));
+                if (item != Items.AIR) {
+                    ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(item));
                 }
                 pumpCovers[i] = null;
             }
         }
         if (!installedPipeId.isEmpty()) {
-            var item = net.minecraft.registry.Registries.ITEM.get(new net.minecraft.util.Identifier("ic2port", installedPipeId));
-            if (item != net.minecraft.item.Items.AIR) {
-                net.minecraft.util.ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), new net.minecraft.item.ItemStack(item));
+            var item = Registries.ITEM.get(new Identifier("ic2port", installedPipeId));
+            if (item != Items.AIR) {
+                ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(item));
             }
             installedPipeId = "";
         }

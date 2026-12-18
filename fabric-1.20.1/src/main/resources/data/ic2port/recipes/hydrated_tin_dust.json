@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:tin_dust"
+      "tag": "c:dusts/tin"
     },
     {
       "item": "minecraft:water_bucket"

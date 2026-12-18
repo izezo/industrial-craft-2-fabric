@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:plate_tin"
+    "#c:tin_plates"
   ]
 }

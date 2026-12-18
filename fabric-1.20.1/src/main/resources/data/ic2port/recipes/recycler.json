@@ -7,13 +7,13 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:plate_iron"
+      "tag": "c:plates/iron"
     },
     "C": {
       "item": "ic2port:electronic_circuit"
     },
     "P": {
-      "item": "ic2port:plate_bronze"
+      "tag": "c:plates/bronze"
     }
   },
   "result": {

@@ -25,14 +25,14 @@ public final class NukeScreen1201 extends HandledScreen<NukeScreenHandler1201> {
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawTextWrapped(textRenderer, title, 6, 6, 44, 0x404040);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 6, 6, 46, 0x404040);
         int power = handler.blastPower();
         Text powerText = Text.translatable("screen.ic2port.nuke_power", power > 0 ? power : "--");
-        context.drawTextWrapped(textRenderer, powerText, 126, 6, 44, 0x802020);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, powerText, 124, 6, 46, 0x802020);
         int rad = handler.radiationRange();
         if (rad > 0) {
             Text radText = Text.translatable("screen.ic2port.nuke_radiation", rad);
-            context.drawTextWrapped(textRenderer, radText, 126, 22, 44, 0x206020);
+            OriginalGui1201.drawFittedTitle(context, textRenderer, radText, 124, 18, 46, 0x206020);
         }
     }
 

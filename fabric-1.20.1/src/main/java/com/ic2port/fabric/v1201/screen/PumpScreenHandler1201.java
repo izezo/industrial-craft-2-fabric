@@ -14,6 +14,7 @@ import net.minecraft.screen.ArrayPropertyDelegate;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 
 /** Screen handler for IC2 Pump (cell input/output, 4 upgrades, 8-bucket fluid gauge). */
 public final class PumpScreenHandler1201 extends ScreenHandler {
@@ -90,7 +91,7 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
             if (!insertItem(stack, SLOTS, slots.size(), true)) return ItemStack.EMPTY;
         } else {
             boolean moved = false;
-            if (com.ic2port.fabric.v1201.item.ChargeableItem1201.isDischargeable(stack)
+            if (ChargeableItem1201.isDischargeable(stack)
                     && slots.get(SLOTS - 1).canInsert(stack)
                     && insertItem(stack, SLOTS - 1, SLOTS, false)) {
                 moved = true;

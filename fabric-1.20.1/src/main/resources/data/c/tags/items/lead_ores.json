@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:lead_ore",
+    "ic2port:deepslate_lead_ore"
+  ]
+}

@@ -5,7 +5,7 @@
   ],
   "key": {
     "B": {
-      "item": "ic2port:tin_block"
+      "tag": "c:storage_blocks/tin"
     }
   },
   "result": {

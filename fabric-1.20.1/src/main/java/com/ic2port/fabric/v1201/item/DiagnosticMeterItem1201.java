@@ -18,6 +18,12 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import com.ic2port.core.energy.SteamBoilerState;
+import com.ic2port.fabric.v1201.reactor.ReactorChamberBlock1201;
+import com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201;
+import com.ic2port.fabric.v1201.reactor.ReactorPortBlock1201;
+import com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201;
+import java.util.Locale;
 
 /**
  * Diagnostic meters:
@@ -61,7 +67,7 @@ public final class DiagnosticMeterItem1201 extends Item {
             }
             double wind = measureWindStrength(world, user.getBlockPos());
             user.sendMessage(Text.translatable("message.ic2port.wind_meter",
-                    String.format(java.util.Locale.ROOT, "%.1f", wind)), true);
+                    String.format(Locale.ROOT, "%.1f", wind)), true);
         }
         return TypedActionResult.success(stack, world.isClient);
     }
@@ -75,8 +81,8 @@ public final class DiagnosticMeterItem1201 extends Item {
         if (world.isClient || player == null) {
             if (kind == Kind.WIND_METER) return ActionResult.SUCCESS;
             boolean thermometerTarget = be instanceof ReactorBlockEntity1201
-                    || be instanceof com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201
-                    || be instanceof com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201
+                    || be instanceof ReactorChamberBlockEntity1201
+                    || be instanceof ReactorPortBlockEntity1201
                     || be instanceof GeneratorBlockEntity1201
                     || be instanceof ProcessingMachineBlockEntity1201;
             return thermometerTarget ? ActionResult.SUCCESS : ActionResult.PASS;
@@ -108,23 +114,23 @@ public final class DiagnosticMeterItem1201 extends Item {
                 double wind = measureWindStrength(world, pos.up());
                 boolean hasRotor = gen.rotorRadius() > 0.0f || "wind_generator".equals(gen.spec().id());
                 player.sendMessage(Text.translatable("message.ic2port.wind_meter_gen",
-                        String.format(java.util.Locale.ROOT, "%.1f", wind),
+                        String.format(Locale.ROOT, "%.1f", wind),
                         Text.translatable(hasRotor ? "message.ic2port.on" : "message.ic2port.off"),
                         obstructed), true);
                 return ActionResult.CONSUME;
             }
             double wind = measureWindStrength(world, pos.up());
             player.sendMessage(Text.translatable("message.ic2port.wind_meter",
-                    String.format(java.util.Locale.ROOT, "%.1f", wind)), true);
+                    String.format(Locale.ROOT, "%.1f", wind)), true);
             return ActionResult.CONSUME;
         }
         ReactorBlockEntity1201 reactor = null;
         if (be instanceof ReactorBlockEntity1201 r) {
             reactor = r;
-        } else if (be instanceof com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201) {
-            reactor = com.ic2port.fabric.v1201.reactor.ReactorChamberBlock1201.findAdjacentReactor(world, pos);
-        } else if (be instanceof com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201) {
-            reactor = com.ic2port.fabric.v1201.reactor.ReactorPortBlock1201.findCoreReactor(world, pos);
+        } else if (be instanceof ReactorChamberBlockEntity1201) {
+            reactor = ReactorChamberBlock1201.findAdjacentReactor(world, pos);
+        } else if (be instanceof ReactorPortBlockEntity1201) {
+            reactor = ReactorPortBlock1201.findCoreReactor(world, pos);
         }
         if (reactor != null) {
             player.sendMessage(Text.translatable("message.ic2port.thermometer_reactor",
@@ -136,7 +142,7 @@ public final class DiagnosticMeterItem1201 extends Item {
         if (be instanceof GeneratorBlockEntity1201 gen) {
             if ("steam_generator".equals(gen.spec().id()) || gen.properties().get(5) > 25) {
                 player.sendMessage(Text.translatable("message.ic2port.thermometer_boiler",
-                        gen.properties().get(5), gen.boiler().calcification() * 100 / com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION), true);
+                        gen.properties().get(5), gen.boiler().calcification() * 100 / SteamBoilerState.MAX_CALCIFICATION), true);
             } else {
                 player.sendMessage(Text.translatable("message.ic2port.thermometer_machine", gen.heatNode().buffer()), true);
             }

@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    "#c:copper_plates",
+    "#c:tin_plates",
+    "#c:lead_plates",
+    "#c:iron_plates",
+    "#c:gold_plates",
+    "#c:silver_plates",
+    "#c:bronze_plates",
+    "#c:steel_plates",
+    "#c:lapis_plates",
+    "#c:obsidian_plates",
+    "#c:uranium_plates",
+    "#c:iridium_plates",
+    "#c:iridium_alloy_plates",
+    "#c:dense_copper_plates",
+    "#c:dense_tin_plates",
+    "#c:dense_lead_plates",
+    "#c:dense_iron_plates",
+    "#c:dense_gold_plates",
+    "#c:dense_silver_plates",
+    "#c:dense_bronze_plates",
+    "#c:dense_steel_plates",
+    "#c:dense_lapis_plates",
+    "#c:dense_obsidian_plates",
+    "#c:dense_uranium_plates"
+  ]
+}

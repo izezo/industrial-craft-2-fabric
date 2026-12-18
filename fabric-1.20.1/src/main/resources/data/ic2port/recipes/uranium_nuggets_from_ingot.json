@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:uranium_ingot"
+      "tag": "c:ingots/uranium"
     }
   ],
   "result": {
