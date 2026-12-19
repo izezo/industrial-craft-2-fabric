@@ -1,4 +1,4 @@
-![Industrial Craft 2 — Unofficial Fabric 1.20.1 Port](docs/banner.png)
+![Industrial Craft 2 — Unofficial Fabric 1.20.1 Port]
 
 <p align="center">
   <a href="https://github.com/izezo/industrial-craft-2-fabric/releases/latest">
