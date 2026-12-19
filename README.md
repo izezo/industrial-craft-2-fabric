@@ -1,5 +1,4 @@
-![Industrial Craft 2 — Unofficial Fabric 1.20.1 Port]
-
+# Industrial Craft 2 — Fabric 1.20.1 Port (`ic2port`)
 <p align="center">
   <a href="https://github.com/izezo/industrial-craft-2-fabric/releases/latest">
     <img src="https://img.shields.io/github/v/release/izezo/industrial-craft-2-fabric?style=for-the-badge&label=Latest%20Release&color=2EA043" alt="Latest Release" />
@@ -13,8 +12,6 @@
     <img src="https://img.shields.io/badge/Support_on-Boosty-F15F2C?style=for-the-badge&logo=boosty&logoColor=white" alt="Support on Boosty" />
   </a>
 </p>
-
-# Industrial Craft 2 — Fabric 1.20.1 Port (`ic2port`)
 
 [English](#english) | [Русский](#русский) | [Boosty](https://boosty.to/ic2port)
 
