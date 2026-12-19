@@ -22,7 +22,7 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
 
     public PatternStorageScreenHandler1201(int syncId, PlayerInventory playerInv) {
         this(syncId, playerInv, new SimpleInventory(PatternStorageBlockEntity1201.SIZE),
-                new ArrayPropertyDelegate(4), null);
+                new ArrayPropertyDelegate(5), null);
     }
 
     public PatternStorageScreenHandler1201(int syncId, PlayerInventory playerInv,
@@ -56,6 +56,7 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
     public int selectedIndex() { return properties.get(1); }
     public int selectedUuMb() { return properties.get(2); }
     public int selectedEuK() { return properties.get(3); }
+    public int selectedItemRawId() { return properties.size() > 4 ? properties.get(4) : 0; }
 
     @Override
     public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {

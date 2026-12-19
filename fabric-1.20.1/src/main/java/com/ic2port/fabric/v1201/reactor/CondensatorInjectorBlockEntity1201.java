@@ -117,10 +117,16 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
             if (cs == null) continue;
             long wear = (long) cs.damage() + cs.storedHeat();
             if (wear * 100L <= (long) maxDmg * 85L) continue;
-            if (!consumeReagentBlock(lzh)) return false;
+            int repairBudget = consumeReagent(lzh, maxDmg);
+            if (repairBudget <= 0) return false;
             energy.buffer().extract(EU_PER_REPAIR);
-            repairedTotal += (int) Math.min(Integer.MAX_VALUE - repairedTotal, wear);
-            cs.restore(0, 0);
+            long curHeat = cs.storedHeat();
+            long healHeat = Math.min(curHeat, repairBudget);
+            int curDmg = cs.damage();
+            int healDmg = Math.min(curDmg, (int) (repairBudget - healHeat));
+            int healed = (int) Math.min(Integer.MAX_VALUE - repairedTotal, healHeat + healDmg);
+            repairedTotal += healed;
+            cs.restore(curDmg - healDmg, curHeat - healHeat);
             reactor.markDirty();
             markDirty();
             return true;
@@ -128,20 +134,34 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
         return false;
     }
 
-    private boolean consumeReagentBlock(boolean lzh) {
+    private int consumeReagent(boolean lzh, int maxDmg) {
         for (int i = 0; i < SIZE; i++) {
             ItemStack st = inventory[i];
             if (st.isEmpty()) continue;
-            if ((!lzh && (st.isOf(Items.REDSTONE_BLOCK)
-                    || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)))
-                    || (lzh && (st.isOf(Items.LAPIS_BLOCK)
-                    || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK)))) {
+            int value = 0;
+            if (!lzh) {
+                if (st.isOf(Items.REDSTONE_BLOCK) || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)) {
+                    value = maxDmg;
+                } else if (st.isOf(Items.REDSTONE) || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE)
+                        || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE_FLAT)) {
+                    value = 10_000;
+                }
+            } else {
+                if (st.isOf(Items.LAPIS_BLOCK) || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK)) {
+                    value = maxDmg;
+                } else if (st.isOf(Items.LAPIS_LAZULI) || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_GEM)
+                        || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST)
+                        || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST_FLAT)) {
+                    value = 40_000;
+                }
+            }
+            if (value > 0) {
                 st.decrement(1);
                 if (st.isEmpty()) inventory[i] = ItemStack.EMPTY;
-                return true;
+                return value;
             }
         }
-        return false;
+        return 0;
     }
 
     private static ReactorBlockEntity1201 findTargetReactor(World world, BlockPos pos, Direction targetDir) {
@@ -230,10 +250,17 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
         if (stack.isEmpty() || slot < 0 || slot >= SIZE) return false;
         if ("rci_lzh".equals(injectorId)) {
             return stack.isOf(Items.LAPIS_BLOCK)
-                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK);
+                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK)
+                    || stack.isOf(Items.LAPIS_LAZULI)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_GEM)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST_FLAT);
         }
         return stack.isOf(Items.REDSTONE_BLOCK)
-                || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK);
+                || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)
+                || stack.isOf(Items.REDSTONE)
+                || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE)
+                || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_FLAT);
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) {
         return isValid(slot, stack);

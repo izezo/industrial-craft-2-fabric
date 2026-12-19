@@ -64,6 +64,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
     private int chambers;
     private boolean fluidReactor;
     private boolean cachedFluidChecked;
+    private long lastCycleEuPerTick;
     private final PropertyDelegate properties = new PropertyDelegate() {
         @Override public int get(int index) {
             long outRate = fluidReactor ? state.heatPerTick() * 2L : state.euPerTick();
@@ -125,6 +126,13 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
                 entity.stepReactorCycle(world, pos);
                 stepped = true;
             }
+            if (!entity.fluidReactor && entity.lastCycleEuPerTick > 0L && !entity.state.melted()) {
+                double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
+                entity.node.setPacketTier(ReactorNode.tierForOutput(Math.round(entity.lastCycleEuPerTick * mult)));
+                entity.node.depositPerTickEu(entity.lastCycleEuPerTick, mult);
+            }
+        } else {
+            entity.lastCycleEuPerTick = 0L;
         }
         if (blockState.contains(ReactorBlock1201.LIT)) {
             boolean lit = powered && entity.layout.fuelRodCount() > 0;
@@ -183,8 +191,12 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
                 state.restore(state.maxHeat(), 0, true);
             }
         } else {
-            cooled = layout.coolingPerTick() > 0;
-            node.tick(cooled, Ic2Config1201.get().nuclearFactor() * 20.0 * Ic2Config1201.get().globalEuGenerationFactor());
+            cooled = true;
+            lastCycleEuPerTick = state.tick(cooled);
+            double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
+            node.setPacketTier(ReactorNode.tierForOutput(Math.round(lastCycleEuPerTick * mult)));
+            // When stepReactorCycle is invoked directly inside ReactorBlockEntity1201.tick (tickCounter == 0
+            // on powered tick), tick() deposits this tick's 1x slice; skip dumping 20x lump-sum packets!
         }
         if (world != null && Ic2Config1201.get().enableReactorMeltdown()) {
             applyHullHeatEffects(world, pos);
@@ -220,8 +232,16 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             BlockPos melt = pos.add(world.random.nextInt(5) - 2, -1, world.random.nextInt(5) - 2);
             if (world.isChunkLoaded(melt)) {
                 BlockState s = world.getBlockState(melt);
+                BlockEntity meltBe = world.getBlockEntity(melt);
+                String meltPath = Registries.BLOCK.getId(s.getBlock()).getPath();
                 if (!s.isAir() && s.getHardness(world, melt) >= 0 && !s.isOf(Blocks.BEDROCK)
-                        && !(world.getBlockEntity(melt) instanceof ReactorBlockEntity1201)) {
+                        && !(meltBe instanceof ReactorBlockEntity1201)
+                        && !(meltBe instanceof ReactorChamberBlockEntity1201)
+                        && !(meltBe instanceof ReactorPortBlockEntity1201)
+                        && !"reactor_vessel".equals(meltPath)
+                        && !"reinforced_stone".equals(meltPath)
+                        && !"reinforced_glass".equals(meltPath)
+                        && !"reinforced_door".equals(meltPath)) {
                     world.setBlockState(melt, Blocks.LAVA.getDefaultState(), Block.NOTIFY_ALL);
                 }
             }
@@ -291,6 +311,12 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     int maxAbs = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
+                    if (maxAbs == 1 && (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1)) {
+                        BlockPos interiorPos = pos.add(dx, dy, dz);
+                        if (!world.isChunkLoaded(interiorPos)) return null;
+                        if (!world.getBlockState(interiorPos).isAir()) return Boolean.FALSE;
+                        continue;
+                    }
                     if (maxAbs != 2) continue;
                     BlockPos p = pos.add(dx, dy, dz);
                     if (!world.isChunkLoaded(p)) return null;
@@ -405,6 +431,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         nbt.putInt("tickCounter", tickCounter);
         nbt.putBoolean("fluidReactor", fluidReactor);
         nbt.putBoolean("exploded", exploded);
+        nbt.putLong("lastCycleEu", lastCycleEuPerTick);
         NbtCompound cNbt = new NbtCompound();
         coolantTank.writeNbt(cNbt);
         nbt.put("coolantTank", cNbt);
@@ -459,6 +486,11 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         fluidReactor = nbt.getBoolean("fluidReactor");
         state.setFluidMode(fluidReactor);
         exploded = nbt.getBoolean("exploded");
+        lastCycleEuPerTick = Math.max(0L, nbt.getLong("lastCycleEu"));
+        if (!fluidReactor) {
+            node.setPacketTier(lastCycleEuPerTick > 0L
+                    ? ReactorNode.tierForOutput(lastCycleEuPerTick) : VoltageTier.LV);
+        }
         if (nbt.contains("coolantTank")) {
             coolantTank.readNbt(nbt.getCompound("coolantTank"));
             coolantTank.amount = Math.max(0L, Math.min(FluidConstants.BUCKET * 10, coolantTank.amount));

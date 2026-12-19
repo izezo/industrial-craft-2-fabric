@@ -112,6 +112,7 @@ public final class TransformerBlockEntity1201 extends BlockEntity
         nbt.putString("transformer", transformerId);
         nbt.putLong("stored", node.buffer().stored());
         nbt.putInt("mode", mode.ordinal());
+        nbt.putBoolean("stepUp", node.stepUp());
     }
 
     @Override public void readNbt(NbtCompound nbt) {
@@ -120,7 +121,7 @@ public final class TransformerBlockEntity1201 extends BlockEntity
         int idx = nbt.getInt("mode");
         Mode[] values = Mode.values();
         mode = (idx >= 0 && idx < values.length) ? values[idx] : Mode.REDSTONE_STEP_UP;
-        node.setStepUp(mode == Mode.FIXED_STEP_UP);
+        node.setStepUp(nbt.contains("stepUp") ? nbt.getBoolean("stepUp") : (mode == Mode.FIXED_STEP_UP));
     }
 
     public TransformerNode node() { return node; }

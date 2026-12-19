@@ -5,6 +5,7 @@ import com.ic2port.fabric.v1201.screen.MachineStatusScreen1201;
 import com.ic2port.fabric.v1201.screen.GeneratorStatusScreen1201;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
+import com.ic2port.core.energy.CableTypes;
 import com.ic2port.core.energy.GeneratorCatalog;
 import com.ic2port.core.energy.RotorSpec;
 import com.ic2port.core.energy.StorageCatalog;
@@ -21,6 +22,7 @@ import com.ic2port.fabric.v1201.client.MiningLaserRenderer1201;
 import com.ic2port.fabric.v1201.client.PersonalSafeRenderer1201;
 import com.ic2port.fabric.v1201.client.RotorBlockEntityRenderer1201;
 import com.ic2port.fabric.v1201.client.TankFluidRenderer1201;
+import com.ic2port.fabric.v1201.crop.CropBlockEntity1201;
 import com.ic2port.fabric.v1201.energy.CableBlock1201;
 import com.ic2port.fabric.v1201.fluid.Ic2FluidType1201;
 import com.ic2port.fabric.v1201.fluid.ModFluids1201;
@@ -109,10 +111,26 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                 ExplosiveEntityRenderer1201::new);
         EntityRendererRegistry.register(ModBlocks1201.IC2_BOAT_ENTITY,
                 Ic2BoatRenderer1201::new);
-        for (Block block : ModBlocks1201.ALL_BLOCKS) if (block instanceof CableBlock1201)
-            ColorProviderRegistry.BLOCK.register((state, view, pos, tint) ->
-                    view != null && pos != null && view.getBlockEntity(pos) instanceof CableAppearance1201 cable
-                            ? cable.color : 0xffffff, block);
+        for (Block block : ModBlocks1201.ALL_BLOCKS) if (block instanceof CableBlock1201 cableBlock)
+            ColorProviderRegistry.BLOCK.register((state, view, pos, tint) -> {
+                int raw = view != null && pos != null && view.getBlockEntity(pos) instanceof CableAppearance1201 cable
+                        ? cable.color : 0xffffff;
+                if (raw == 0xffffff
+                        && cableBlock.spec().insulated()
+                        && cableBlock.spec() != CableTypes.GLASS_FIBER
+                        && cableBlock.spec() != CableTypes.DETECTOR
+                        && cableBlock.spec() != CableTypes.SPLITTER) {
+                    return 0x2E2E2E;
+                }
+                return raw;
+            }, block);
+        ColorProviderRegistry.BLOCK.register((state, view, pos, tint) -> {
+            if (view != null && pos != null && view.getBlockEntity(pos) instanceof CropBlockEntity1201 crop
+                    && crop.hasCrop()) {
+                return cropSpeciesTint(crop.state().cropId(), crop.state().isWeed());
+            }
+            return 0xFFFFFF;
+        }, ModBlocks1201.CROP);
         HandledScreens.<OreProcessorScreenHandler1201,
                 OreProcessorScreen1201<OreProcessorScreenHandler1201>>register(ModBlocks1201.ORE_PROCESSOR_SCREEN,
                 (handler, inventory, title) -> new OreProcessorScreen1201<>(handler, inventory, title));
@@ -261,6 +279,30 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
     private static final Set<String> STILL_ONLY_TEXTURES = Set.of(
             "air", "biogas", "hydrogen", "oxygen", "pahoehoe_lava", "steam", "superheated_steam", "weed_ex");
 
+    private static int cropSpeciesTint(String cropId, boolean isWeed) {
+        if (isWeed) return 0x6D7B3B;
+        if (cropId == null) return 0xFFFFFF;
+        return switch (cropId) {
+            case "ferru" -> 0xD8D0C8;
+            case "aurel" -> 0xFFE14D;
+            case "cyprium" -> 0xE88D48;
+            case "stannum" -> 0xC8D8E0;
+            case "plumbum" -> 0x8F8FA8;
+            case "argentum" -> 0xE8F0FF;
+            case "red_wheat" -> 0xD9483B;
+            case "oil_berry" -> 0x30363C;
+            case "venomilia" -> 0x9B4DCA;
+            case "bobs_yer_uncle_ranks_berry" -> 0x4CE07A;
+            case "coffee" -> 0x8C5E3C;
+            case "hops" -> 0x8AD64A;
+            case "milk_wart" -> 0xF7F2E2;
+            case "terra_wart" -> 0x4FD8E8;
+            case "stickreed" -> 0xA8B84A;
+            case "nether_wart" -> 0xC83C3C;
+            default -> 0xFFFFFF;
+        };
+    }
+
     private static void registerFluidRenderers() {
         Identifier vanillaStill = new Identifier("minecraft", "block/water_still");
         Identifier vanillaFlow = new Identifier("minecraft", "block/water_flow");
@@ -309,6 +351,9 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                     lines.add(Text.translatable("tooltip.ic2port.charge",
                             ChargeableItem1201.charge(stack), 30_000L));
                     lines.add(Text.translatable("tooltip.ic2port.tier", "LV"));
+                } else {
+                    lines.add(Text.translatable("tooltip.ic2port.fuel",
+                            ElectricArmorItem1201.getFuel(stack), 30_000));
                 }
                 lines.add(Text.translatable("message.ic2port.hover_mode",
                         Text.translatable(

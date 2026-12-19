@@ -21,6 +21,7 @@ import java.util.List;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import com.ic2port.fabric.v1201.special.CableDecorationItem1201;
 import net.minecraft.entity.Entity;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 /** A portable energy storage item (battery, energy crystal, lapotron crystal). */
@@ -101,6 +102,7 @@ public class ChargeableItem1201 extends Item {
                     ? VoltageTier.LV : item.spec().tier();
         }
         if (ElectricArmorItem1201.isAttachedElectricJetpack(stack)) return VoltageTier.LV;
+        if ("od_scanner".equals(Registries.ITEM.getId(stack.getItem()).getPath())) return VoltageTier.LV;
         long cap = capacityOf(stack);
         if (cap >= 10_000_000L) return VoltageTier.EV;
         if (cap >= 1_000_000L) return VoltageTier.HV;

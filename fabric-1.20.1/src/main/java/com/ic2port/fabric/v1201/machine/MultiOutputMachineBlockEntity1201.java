@@ -554,9 +554,12 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (machine.active()) {
             MultiOutputRecipe recipe = recipes.find(machine.activeInput());
             if (recipe != null) {
-                Item item = Registries.ITEM.get(new Identifier(machine.activeInput()));
-                ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(),
-                        new ItemStack(item, recipe.inputCount()));
+                Identifier parsed = Identifier.tryParse(machine.activeInput());
+                Item item = parsed == null ? Items.AIR : Registries.ITEM.get(parsed);
+                if (item != Items.AIR) {
+                    ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(),
+                            new ItemStack(item, recipe.inputCount()));
+                }
             }
             machine.restoreProgress(null, 0);
         }

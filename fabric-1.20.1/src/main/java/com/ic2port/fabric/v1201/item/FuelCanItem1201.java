@@ -23,11 +23,15 @@ public final class FuelCanItem1201 extends Item {
         ItemStack stack = user.getStackInHand(hand);
         ItemStack target = user.getEquippedStack(EquipmentSlot.CHEST);
         String targetPath = target.isEmpty() ? "" : Registries.ITEM.getId(target.getItem()).getPath();
-        boolean acceptsFuel = "jetpack".equals(targetPath) || ElectricArmorItem1201.isJetpackAttached(target);
+        boolean acceptsFuel = "jetpack".equals(targetPath)
+                || (ElectricArmorItem1201.isJetpackAttached(target)
+                        && !ElectricArmorItem1201.isAttachedElectricJetpack(target));
         if (!acceptsFuel || ElectricArmorItem1201.getFuel(target) >= 30_000) {
             ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
             String otherPath = other.isEmpty() ? "" : Registries.ITEM.getId(other.getItem()).getPath();
-            boolean otherAccepts = "jetpack".equals(otherPath) || ElectricArmorItem1201.isJetpackAttached(other);
+            boolean otherAccepts = "jetpack".equals(otherPath)
+                    || (ElectricArmorItem1201.isJetpackAttached(other)
+                            && !ElectricArmorItem1201.isAttachedElectricJetpack(other));
             if (!otherAccepts || ElectricArmorItem1201.getFuel(other) >= 30_000) {
                 return TypedActionResult.pass(stack);
             }

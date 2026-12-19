@@ -113,7 +113,8 @@ public final class MiningLaserItem1201 extends Item
         cycleMode(stack);
         LaserMode mode = getMode(stack);
         if (player != null) {
-            player.sendMessage(Text.translatable("message.ic2port.laser_mode", mode.name, mode.energyCost), true);
+            player.sendMessage(Text.translatable("message.ic2port.laser_mode",
+                    Text.translatable(mode.translationKey()), mode.energyCost), true);
         }
     }
 
@@ -126,7 +127,8 @@ public final class MiningLaserItem1201 extends Item
             if (!world.isClient) {
                 cycleMode(stack);
                 LaserMode mode = getMode(stack);
-                user.sendMessage(Text.translatable("message.ic2port.laser_mode", mode.name, mode.energyCost), true);
+                user.sendMessage(Text.translatable("message.ic2port.laser_mode",
+                        Text.translatable(mode.translationKey()), mode.energyCost), true);
             }
             return TypedActionResult.success(stack, world.isClient);
         }
@@ -149,7 +151,8 @@ public final class MiningLaserItem1201 extends Item
         LaserMode mode = getMode(stack);
         long stored = charge(stack);
 
-        if (stored < mode.energyCost) {
+        boolean creative = user instanceof PlayerEntity p && p.getAbilities().creativeMode;
+        if (!creative && stored < mode.energyCost) {
             if (user instanceof PlayerEntity player) {
                 player.sendMessage(Text.translatable("message.ic2port.insufficient_energy"), true);
             }

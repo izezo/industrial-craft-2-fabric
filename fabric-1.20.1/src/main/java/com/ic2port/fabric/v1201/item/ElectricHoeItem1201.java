@@ -6,6 +6,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.HoeItem;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.ToolMaterial;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
@@ -64,17 +65,17 @@ public final class ElectricHoeItem1201 extends HoeItem {
 
     @Override
     public float getMiningSpeedMultiplier(ItemStack stack, BlockState state) {
-        return charge(stack) >= ENERGY_PER_TILL ? 16.0f : 1.0f;
+        return charge(stack) >= ENERGY_PER_TILL && state.isIn(BlockTags.HOE_MINEABLE) ? 16.0f : 1.0f;
     }
 
     @Override
     public boolean isSuitableFor(BlockState state) {
-        return false;
+        return state.isIn(BlockTags.HOE_MINEABLE);
     }
 
     @Override
     public boolean isSuitableFor(ItemStack stack, BlockState state) {
-        return charge(stack) >= ENERGY_PER_TILL && super.isSuitableFor(state);
+        return charge(stack) >= ENERGY_PER_TILL && isSuitableFor(state);
     }
 
     @Override

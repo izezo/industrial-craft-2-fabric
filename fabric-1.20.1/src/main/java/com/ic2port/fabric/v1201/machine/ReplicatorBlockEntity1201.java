@@ -60,6 +60,13 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
     public void setMode(int mode) { this.mode = Math.max(0, Math.min(2, mode)); markDirty(); }
     @Override protected int extraMetric() { return mode; }
     @Override protected int machineKind() { return 2; }
+    @Override protected int selectedItemRawId() {
+        String p = patternId();
+        if (p.isEmpty()) return 0;
+        Identifier id = Identifier.tryParse(p);
+        if (id == null || !Registries.ITEM.containsId(id)) return 0;
+        return Registries.ITEM.getRawId(Registries.ITEM.get(id));
+    }
 
     @Override public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
         if (actionId == ACTION_SET_MODE) {

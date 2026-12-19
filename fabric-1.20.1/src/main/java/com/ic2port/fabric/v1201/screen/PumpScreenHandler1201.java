@@ -34,10 +34,10 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
         this.properties = properties;
         inventory.onOpen(playerInv.player);
 
-        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_INPUT_SLOT, 56, 22) {
+        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_INPUT_SLOT, 56, 17) {
             @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(PumpBlockEntity1201.CELL_INPUT_SLOT, stack); }
         });
-        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_OUTPUT_SLOT, 56, 56) {
+        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_OUTPUT_SLOT, 56, 53) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
         });
         for (int i = 0; i < PumpBlockEntity1201.UPGRADE_SLOTS; i++) {

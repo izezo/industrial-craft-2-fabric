@@ -98,10 +98,10 @@ public final class DiagnosticMeterItem1201 extends Item {
                 ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
             }
             if (be instanceof GeneratorBlockEntity1201 gen && ("wind_generator".equals(gen.spec().id())
-                    || "kinetic_wind_generator".equals(gen.spec().id()))) {
+                    || "wind_kinetic_generator".equals(gen.spec().id()))) {
                 int obstructed = 0;
                 for (int dx = -4; dx <= 4; dx++) {
-                    for (int dy = -2; dy <= 2; dy++) {
+                    for (int dy = 0; dy <= 5; dy++) {
                         for (int dz = -4; dz <= 4; dz++) {
                             if (dx == 0 && dy == 0 && dz == 0) continue;
                             BlockPos check = pos.add(dx, dy, dz);
@@ -112,7 +112,7 @@ public final class DiagnosticMeterItem1201 extends Item {
                     }
                 }
                 double wind = measureWindStrength(world, pos.up());
-                boolean hasRotor = gen.rotorRadius() > 0.0f || "wind_generator".equals(gen.spec().id());
+                boolean hasRotor = gen.hasInstalledRotor() || "wind_generator".equals(gen.spec().id());
                 player.sendMessage(Text.translatable("message.ic2port.wind_meter_gen",
                         String.format(Locale.ROOT, "%.1f", wind),
                         Text.translatable(hasRotor ? "message.ic2port.on" : "message.ic2port.off"),

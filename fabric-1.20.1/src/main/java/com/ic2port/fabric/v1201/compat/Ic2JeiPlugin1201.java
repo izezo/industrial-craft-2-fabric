@@ -21,11 +21,13 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
@@ -34,11 +36,12 @@ import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.runtime.IRecipesGui;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.FurnaceScreen;
+import net.minecraft.client.util.math.Rect2i;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
@@ -48,6 +51,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
@@ -657,7 +661,11 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                             OreProcessorScreen1201<?> screen, double guiMouseX, double guiMouseY) {
                         List<RecipeType<?>> types = machineMap.get(screen.machineKey());
                         if (types == null || types.isEmpty()) return Collections.emptyList();
-                        return List.of(IGuiClickableArea.createBasic(80, 35, 24, 17,
+                        var h = screen.getScreenHandler();
+                        int pct = h.duration() <= 0 ? 0
+                                : Math.min(100, h.progress() * 100 / Math.max(1, h.duration()));
+                        return List.of(clickableAreaWithInfo(80, 35, 24, 17,
+                                Text.translatable("tooltip.ic2port.progress", pct),
                                 types.toArray(RecipeType<?>[]::new)));
                     }
                 });
@@ -667,18 +675,39 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     @Override
                     public Collection<IGuiClickableArea> getGuiClickableAreas(
                             MatterScreen1201 screen, double guiMouseX, double guiMouseY) {
+                        if (screen.isScanner()) return Collections.emptyList();
+                        Fluid uuFluid = findFluid("ic2port:uu_matter");
+                        if (uuFluid == Fluids.EMPTY) uuFluid = Fluids.WATER;
+                        int mb = screen.getScreenHandler().matter();
                         if (screen.isReplicator()) {
-                            return List.of(IGuiClickableArea.createBasic(98, 20, 12, 50, REPLICATOR));
+                            return List.of(clickableAreaWithInfo(98, 20, 12, 50,
+                                    GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 16000), REPLICATOR));
                         }
-                        if (!screen.isScanner()) {
-                            return List.of(IGuiClickableArea.createBasic(100, 26, 12, 47, MASS_FABRICATOR));
-                        }
-                        return Collections.emptyList();
+                        return List.of(clickableAreaWithInfo(100, 26, 12, 47,
+                                GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 8000), MASS_FABRICATOR));
                     }
                 });
 
         registration.addRecipeClickArea(LatheScreen1201.class, 44, 15, 88, 24, LATHE);
-        registration.addRecipeClickArea(FurnaceScreen.class, 78, 32, 28, 23, RecipeTypes.SMELTING);
+    }
+
+    private static IGuiClickableArea clickableAreaWithInfo(
+            int xPos, int yPos, int width, int height, Text infoLine, RecipeType<?>... recipeTypes) {
+        IGuiClickableArea base = IGuiClickableArea.createBasic(xPos, yPos, width, height, recipeTypes);
+        return new IGuiClickableArea() {
+            @Override public Rect2i getArea() { return base.getArea(); }
+            @Override public boolean isTooltipEnabled() { return base.isTooltipEnabled(); }
+            @Override public void onClick(IFocusFactory focusFactory, IRecipesGui recipesGui) {
+                base.onClick(focusFactory, recipesGui);
+            }
+            @Override public List<Text> getTooltipStrings() {
+                return List.of(infoLine, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY));
+            }
+            @Override public void getTooltip(ITooltipBuilder tooltip) {
+                tooltip.add(infoLine);
+                tooltip.add(Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY));
+            }
+        };
     }
 
     private static List<ItemStack> inputVariants(String canonicalId, int count) {

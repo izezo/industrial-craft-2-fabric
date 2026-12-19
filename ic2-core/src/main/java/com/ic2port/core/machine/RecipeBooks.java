@@ -124,73 +124,70 @@ public final class RecipeBooks {
 
     private static List<MachineRecipe> extraMacerator() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("minecraft:raw_iron", "ic2port:crushed_iron", 2, 200, 100));
-        list.add(recipe("minecraft:raw_copper", "ic2port:crushed_copper", 2, 200, 100));
-        list.add(recipe("minecraft:raw_gold", "ic2port:crushed_gold", 2, 200, 100));
-        list.add(recipe("ic2port:raw_tin", "ic2port:crushed_tin", 2, 200, 100));
-        list.add(recipe("ic2port:raw_lead", "ic2port:crushed_lead", 2, 200, 100));
-        list.add(recipe("ic2port:raw_silver", "ic2port:crushed_silver", 2, 200, 100));
-        list.add(recipe("ic2port:raw_uranium", "ic2port:crushed_uranium", 2, 200, 100));
-        list.add(recipe("minecraft:copper_ingot", "ic2port:copper_dust", 1, 200, 100));
+        list.add(recipe("minecraft:raw_iron", "ic2port:crushed_iron", 2, 600, 300));
+        list.add(recipe("minecraft:raw_copper", "ic2port:crushed_copper", 2, 600, 300));
+        list.add(recipe("minecraft:raw_gold", "ic2port:crushed_gold", 2, 600, 300));
+        list.add(recipe("ic2port:raw_tin", "ic2port:crushed_tin", 2, 600, 300));
+        list.add(recipe("ic2port:raw_lead", "ic2port:crushed_lead", 2, 600, 300));
+        list.add(recipe("ic2port:raw_silver", "ic2port:crushed_silver", 2, 600, 300));
+        list.add(recipe("ic2port:raw_uranium", "ic2port:crushed_uranium", 2, 600, 300));
+        list.add(recipe("minecraft:copper_ingot", "ic2port:copper_dust", 1, 600, 300));
         return list;
     }
 
     private static List<MachineRecipe> extraCompressor() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(new MachineRecipe("minecraft:copper_ingot", 9, "minecraft:copper_block", 1, 200, 100));
-        list.add(new MachineRecipe("ic2port:raw_tin", 9, "ic2port:raw_tin_block", 1, 200, 100));
-        list.add(new MachineRecipe("ic2port:raw_lead", 9, "ic2port:raw_lead_block", 1, 200, 100));
-        list.add(new MachineRecipe("ic2port:raw_silver", 9, "ic2port:raw_silver_block", 1, 200, 100));
-        list.add(new MachineRecipe("ic2port:raw_uranium", 9, "ic2port:raw_uranium_block", 1, 200, 100));
+        list.add(new MachineRecipe("minecraft:copper_ingot", 9, "minecraft:copper_block", 1, 600, 300));
+        list.add(new MachineRecipe("ic2port:raw_tin", 9, "ic2port:raw_tin_block", 1, 600, 300));
+        list.add(new MachineRecipe("ic2port:raw_lead", 9, "ic2port:raw_lead_block", 1, 600, 300));
+        list.add(new MachineRecipe("ic2port:raw_silver", 9, "ic2port:raw_silver_block", 1, 600, 300));
+        list.add(new MachineRecipe("ic2port:raw_uranium", 9, "ic2port:raw_uranium_block", 1, 600, 300));
         return list;
     }
 
     private static List<MachineRecipe> extraMetalFormerRolling() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("minecraft:copper_ingot", "ic2port:plate_copper", 1, 200, 100));
+        list.add(recipe("minecraft:copper_ingot", "ic2port:plate_copper", 1, 2000, 200));
         return list;
     }
 
     private static List<MachineRecipe> extraMetalFormerExtruding() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("minecraft:copper_ingot", "ic2port:copper_cable", 3, 200, 100));
+        list.add(recipe("minecraft:copper_ingot", "ic2port:copper_cable", 3, 2000, 200));
         return list;
     }
 
     private static List<MachineRecipe> extraExtractor() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("ic2port:sticky_resin", "ic2port:rubber", 3, 200, 100));
-        String[] logs = {"oak_log", "birch_log", "spruce_log", "jungle_log",
-                "acacia_log", "dark_oak_log", "mangrove_log", "cherry_log"};
-        for (String log : logs) list.add(recipe("minecraft:" + log, "ic2port:rubber", 1, 200, 100));
+        list.add(recipe("ic2port:sticky_resin", "ic2port:rubber", 3, 600, 300));
+        list.add(recipe("ic2port:oil_berry", "ic2port:resin", 1, 600, 300));
         return list;
     }
 
     private static List<MachineRecipe> extraElectricFurnace() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("minecraft:raw_iron", "minecraft:iron_ingot", 1, 100, 50));
-        list.add(recipe("minecraft:raw_copper", "minecraft:copper_ingot", 1, 100, 50));
-        list.add(recipe("minecraft:copper_ore", "minecraft:copper_ingot", 1, 100, 50));
-        list.add(recipe("minecraft:deepslate_copper_ore", "minecraft:copper_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:copper_ore", "minecraft:copper_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:resin", "ic2port:rubber", 1, 100, 50));
-        list.add(recipe("ic2port:sticky_resin", "ic2port:rubber", 1, 100, 50));
-        list.add(recipe("minecraft:raw_gold", "minecraft:gold_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:raw_tin", "ic2port:tin_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:raw_lead", "ic2port:lead_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:raw_silver", "ic2port:silver_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:raw_uranium", "ic2port:uranium_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:deepslate_tin_ore", "ic2port:tin_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:deepslate_lead_ore", "ic2port:lead_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:silver_ore", "ic2port:silver_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:uranium_ore", "ic2port:uranium_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:deepslate_silver_ore", "ic2port:silver_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:deepslate_uranium_ore", "ic2port:uranium_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:uranium_dust", "ic2port:uranium_ingot", 1, 100, 50));
-        list.add(recipe("ic2port:steel_dust", "ic2port:steel_ingot", 1, 100, 50));
-        list.add(recipe("minecraft:sand", "minecraft:glass", 1, 100, 50));
-        list.add(recipe("minecraft:cobblestone", "minecraft:stone", 1, 100, 50));
-        list.add(recipe("minecraft:clay_ball", "minecraft:brick", 1, 100, 50));
+        list.add(recipe("minecraft:raw_iron", "minecraft:iron_ingot", 1, 300, 100));
+        list.add(recipe("minecraft:raw_copper", "minecraft:copper_ingot", 1, 300, 100));
+        list.add(recipe("minecraft:copper_ore", "minecraft:copper_ingot", 1, 300, 100));
+        list.add(recipe("minecraft:deepslate_copper_ore", "minecraft:copper_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:copper_ore", "minecraft:copper_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:resin", "ic2port:rubber", 1, 300, 100));
+        list.add(recipe("ic2port:sticky_resin", "ic2port:rubber", 1, 300, 100));
+        list.add(recipe("minecraft:raw_gold", "minecraft:gold_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:raw_tin", "ic2port:tin_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:raw_lead", "ic2port:lead_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:raw_silver", "ic2port:silver_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:raw_uranium", "ic2port:uranium_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:deepslate_tin_ore", "ic2port:tin_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:deepslate_lead_ore", "ic2port:lead_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:silver_ore", "ic2port:silver_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:uranium_ore", "ic2port:uranium_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:deepslate_silver_ore", "ic2port:silver_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:deepslate_uranium_ore", "ic2port:uranium_ingot", 1, 300, 100));
+        list.add(recipe("ic2port:uranium_dust", "ic2port:uranium_ingot", 1, 300, 100));
+        list.add(recipe("minecraft:sand", "minecraft:glass", 1, 300, 100));
+        list.add(recipe("minecraft:cobblestone", "minecraft:stone", 1, 300, 100));
+        list.add(recipe("minecraft:clay_ball", "minecraft:brick", 1, 300, 100));
         return list;
     }
 

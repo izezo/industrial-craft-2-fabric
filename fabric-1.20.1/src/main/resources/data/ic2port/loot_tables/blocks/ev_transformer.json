@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "ic2port:ev_transformer"
+          "name": "ic2port:advanced_machine"
         }
       ],
       "conditions": [

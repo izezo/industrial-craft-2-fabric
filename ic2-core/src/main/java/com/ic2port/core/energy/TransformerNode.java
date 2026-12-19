@@ -33,6 +33,7 @@ public final class TransformerNode implements EnergyNode {
 
     @Override public long offer(long requested) {
         if (requested < 0) throw new IllegalArgumentException("requested must not be negative");
+        if (stepUp && buffer.stored() < packetLimit()) return 0L;
         return buffer.extract(Math.min(requested, packetLimit()));
     }
 

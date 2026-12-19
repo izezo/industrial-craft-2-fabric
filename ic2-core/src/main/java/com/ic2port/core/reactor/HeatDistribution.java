@@ -194,7 +194,10 @@ public final class HeatDistribution {
                             int nc = col + offset[0];
                             int nr = row + offset[1];
                             if (nc < 0 || nc >= layout.activeColumns() || nr < 0 || nr >= ReactorLayout.ROWS) continue;
-                            ComponentState adj = layout.getState(nr * ReactorLayout.COLUMNS + nc);
+                            int adjSlot = nr * ReactorLayout.COLUMNS + nc;
+                            ReactorComponents.Component adjComp = ReactorComponents.find(layout.get(adjSlot));
+                            if (adjComp == null || adjComp.kind() == ReactorComponents.Kind.CONDENSATOR) continue;
+                            ComponentState adj = layout.getState(adjSlot);
                             if (adj != null && adj.storedHeat() > 0) {
                                 long cooled = Math.min(4L, adj.storedHeat());
                                 adj.addHeat(-cooled);

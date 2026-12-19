@@ -5,7 +5,9 @@ import com.ic2port.fabric.v1201.ModItems1201;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.fluid.Fluids;
@@ -38,14 +40,20 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     private int batchWaterMb;
     private String brewType = "";
     private boolean spigotInstalled;
+    private int spigotDamage;
 
     public BarrelBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.BARREL_ENTITY, pos, state);
     }
 
     public boolean isSpigotInstalled() { return spigotInstalled; }
+    public int spigotDamage() { return spigotDamage; }
     public void setSpigotInstalled(boolean installed) {
+        setSpigotInstalled(installed, 0);
+    }
+    public void setSpigotInstalled(boolean installed, int damage) {
         this.spigotInstalled = installed;
+        this.spigotDamage = installed ? Math.max(0, damage) : 0;
         markDirty();
     }
 
@@ -58,6 +66,22 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
             }
             @Override protected boolean canExtract(FluidVariant resource) {
                 return false;
+            }
+            @Override public long insert(FluidVariant resource, long maxAmount,
+                    TransactionContext transaction) {
+                long inserted = super.insert(resource, maxAmount, transaction);
+                if (inserted > 0) {
+                    transaction.addCloseCallback((t, result) -> {
+                        if (result.wasCommitted()) {
+                            ageTicks = 0;
+                            servings = 0;
+                            batchWaterMb = 0;
+                            updateBrewState();
+                            markDirty();
+                        }
+                    });
+                }
+                return inserted;
             }
         };
     }
@@ -179,8 +203,11 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
             long drain = Math.min(waterTank.getAmount(), 250L * FluidConstants.BUCKET / 1000L);
             if (drain > 0) {
                 try (Transaction tx = Transaction.openOuter()) {
-                    waterTank.extract(FluidVariant.of(Fluids.WATER), drain, tx);
-                    tx.commit();
+                    FluidVariant res = waterTank.getResource();
+                    if (!res.isBlank()) {
+                        waterTank.extract(res, drain, tx);
+                        tx.commit();
+                    }
                 }
             }
         }
@@ -233,6 +260,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
         nbt.putInt("batchWaterMb", batchWaterMb);
         nbt.putString("brewType", brewType);
         nbt.putBoolean("spigot", spigotInstalled);
+        nbt.putInt("spigotDamage", spigotDamage);
     }
 
     @Override
@@ -247,5 +275,6 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
         batchWaterMb = nbt.getInt("batchWaterMb");
         brewType = nbt.getString("brewType");
         spigotInstalled = nbt.getBoolean("spigot");
+        spigotDamage = Math.max(0, nbt.getInt("spigotDamage"));
     }
 }

@@ -2,6 +2,7 @@ package com.ic2port.fabric.v1201.machine;
 
 import com.ic2port.core.energy.EnergyNetwork;
 import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.core.recipe.ProcessingMachineNode;
 import com.ic2port.core.machine.UpgradeCatalog;
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.ModItems1201;
@@ -100,7 +101,8 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             active = true;
         } else if (entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
             BlockPos sourcePos = entity.findLiquidSource(world);
-            if (sourcePos != null && entity.energyNode.tryConsume(200)) {
+            if (sourcePos != null
+                    && entity.energyNode.tryConsume(ProcessingMachineNode.scaledCost(200L, entity.overclockLevel))) {
                 Fluid fluid = world.getFluidState(sourcePos).getFluid();
                 FluidVariant variant = FluidVariant.of(fluid);
                 try (Transaction tx = Transaction.openOuter()) {
@@ -157,7 +159,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                     BlockPos p = center.add(dx, 0, dz);
                     if (!world.isInBuildLimit(p) || !world.isChunkLoaded(p)) continue;
                     FluidState fs = world.getFluidState(p);
-                    if (!fs.isEmpty() && (tank.isResourceBlank() || tank.getResource().isOf(fs.getFluid()))) {
+                    if (!fs.isEmpty() && (tank.isResourceBlank() || tank.getResource().getFluid().matchesType(fs.getFluid()))) {
                         seed = p;
                     }
                 }
@@ -177,7 +179,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             BlockPos cur = queue.poll();
             scanned++;
             FluidState cfs = world.getFluidState(cur);
-            if (cfs.isStill() && cfs.getFluid() == targetFluid) {
+            if (cfs.isStill() && cfs.getFluid().matchesType(targetFluid)) {
                 double d = cur.getSquaredDistance(center);
                 if (cur.getY() > bestY || (cur.getY() == bestY && d > bestDistSq)) {
                     best = cur;
@@ -190,7 +192,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                 if (!world.isInBuildLimit(next) || !world.isChunkLoaded(next)) continue;
                 if (!visited.add(next.asLong())) continue;
                 FluidState nfs = world.getFluidState(next);
-                if (!nfs.isEmpty() && nfs.getFluid() == targetFluid) {
+                if (!nfs.isEmpty() && nfs.getFluid().matchesType(targetFluid)) {
                     queue.add(next);
                 }
             }

@@ -112,6 +112,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
             return false;
         }
         nbt.putInt("scan", level + 1);
+        analyzerInv.markDirty();
         syncStats();
         return true;
     }

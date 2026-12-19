@@ -27,8 +27,11 @@ import com.ic2port.fabric.v1201.crop.CropBlockEntity1201;
 import com.ic2port.fabric.v1201.fluid.TankBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.PatternStorageBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import com.ic2port.fabric.v1201.special.CfWallBlockEntity1201;
 import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemUsageContext;
@@ -71,8 +74,9 @@ public class WrenchItem1201 extends Item {
             return special.getCachedState().getBlock().onUse(special.getCachedState(), world, pos,
                     player, context.getHand(), new BlockHitResult(context.getHitPos(), context.getSide(), pos, false));
         }
+        boolean adminBypass = player != null && player.isCreative() && player.hasPermissionLevel(2);
         if (world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 log
-                && "energy_o_mat".equals(log.machineId()) && !log.ownedBy(player)) {
+                && "energy_o_mat".equals(log.machineId()) && !adminBypass && !log.ownedBy(player)) {
             player.sendMessage(Text.translatable("message.ic2port.locked"), true);
             return ActionResult.CONSUME;
         }
@@ -92,8 +96,9 @@ public class WrenchItem1201 extends Item {
                 && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
             return ActionResult.PASS;
         }
+        boolean adminBypass = player.isCreative() && player.hasPermissionLevel(2);
         if (world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 log
-                && "energy_o_mat".equals(log.machineId()) && !log.ownedBy(player)) {
+                && "energy_o_mat".equals(log.machineId()) && !adminBypass && !log.ownedBy(player)) {
             player.sendMessage(Text.translatable("message.ic2port.locked"), true);
             return ActionResult.CONSUME;
         }
@@ -108,7 +113,10 @@ public class WrenchItem1201 extends Item {
         }
         BlockEntity entity = world.getBlockEntity(pos);
         boolean canAct = player.isSneaking()
-                ? ((entity != null && isIc2Block && !(entity instanceof CropBlockEntity1201))
+                ? ((entity != null && isIc2Block
+                        && !(entity instanceof CropBlockEntity1201)
+                        && !(entity instanceof CfWallBlockEntity1201)
+                        && !(entity instanceof CableAppearance1201))
                         || ModBlocks1201.machineId(state) != null
                         || ModBlocks1201.generatorId(state) != null
                         || ModBlocks1201.storageId(state) != null
@@ -123,15 +131,15 @@ public class WrenchItem1201 extends Item {
             return ActionResult.PASS;
         }
         boolean isElectric = wrench.getItem() instanceof ElectricWrenchItem1201;
-        boolean lossless = isElectric && ElectricWrenchItem1201.isLossless(wrench);
-        if (isElectric && !ElectricWrenchItem1201.hasCharge(wrench, lossless)) {
+        boolean useLossless = isElectric && player.isSneaking() && ElectricWrenchItem1201.isLossless(wrench);
+        if (isElectric && !player.getAbilities().creativeMode && !ElectricWrenchItem1201.hasCharge(wrench, useLossless)) {
             player.sendMessage(Text.translatable(
-                    "message.ic2port.wrench_needs_eu", ElectricWrenchItem1201.costFor(wrench, lossless)), true);
+                    "message.ic2port.wrench_needs_eu", ElectricWrenchItem1201.costFor(wrench, useLossless)), true);
             return ActionResult.CONSUME;
         }
         ActionResult result;
         if (player.isSneaking()) {
-            result = dismantle(world, pos, player, state, lossless);
+            result = dismantle(world, pos, player, state, useLossless);
         } else if (state.contains(ProcessingMachineBlock1201.FACING)) {
             ProcessingMachineBlock1201.rotateFacing(world, pos, player);
             EnergyNetworkHooks1201.invalidate(world, pos);
@@ -174,7 +182,7 @@ public class WrenchItem1201 extends Item {
                     SoundCategory.BLOCKS, 0.7f, 1.0f);
             if (!player.getAbilities().creativeMode) {
                 if (isElectric) {
-                    ElectricWrenchItem1201.consumeUse(wrench, lossless);
+                    ElectricWrenchItem1201.consumeUse(wrench, useLossless);
                 } else {
                     EquipmentSlot slot = player.getOffHandStack() == wrench ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
                     wrench.damage(1, player, broken -> broken.sendEquipmentBreakStatus(slot));
@@ -201,7 +209,9 @@ public class WrenchItem1201 extends Item {
         BlockEntity entity = world.getBlockEntity(pos);
         boolean isIc2BlockEntity = entity != null
                 && "ic2port".equals(Registries.BLOCK.getId(block).getNamespace())
-                && !(entity instanceof CropBlockEntity1201);
+                && !(entity instanceof CropBlockEntity1201)
+                && !(entity instanceof CfWallBlockEntity1201)
+                && !(entity instanceof CableAppearance1201);
         if (!isIc2BlockEntity
                 && ModBlocks1201.machineId(state) == null
                 && ModBlocks1201.generatorId(state) == null
@@ -212,6 +222,8 @@ public class WrenchItem1201 extends Item {
         ItemStack drop = new ItemStack(block);
         if (entity instanceof ProcessingMachineBlockEntity1201 proc) {
             proc.dropInventory();
+        } else if (entity instanceof MultiOutputMachineBlockEntity1201 multi) {
+            multi.dropInventory();
         } else if (entity instanceof GeneratorBlockEntity1201 generator) {
             ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeFuel());
             ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), generator.takeContainer());

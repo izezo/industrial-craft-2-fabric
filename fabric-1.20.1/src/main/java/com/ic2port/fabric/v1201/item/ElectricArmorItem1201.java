@@ -170,9 +170,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             if (!hasJetpack) return false;
             long stored = charge(stack);
             if (armor.spec.hasEffect(ArmorCatalog.Effect.FLIGHT)) return stored >= 7L;
+            if (isJetpackAttached(stack)) {
+                return isAttachedElectricJetpack(stack) ? stored >= 7L : getFuel(stack) > 0;
+            }
             if (armor.spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)) return getFuel(stack) > 0;
-            if (isAttachedElectricJetpack(stack)) return stored >= 7L;
-            return (armor.spec.isElectric() && stored >= 7L) || getFuel(stack) > 0;
+            return false;
         }
         return isJetpackAttached(stack) && (isAttachedElectricJetpack(stack) ? charge(stack) >= 7L : getFuel(stack) > 0);
     }
@@ -460,9 +462,13 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         boolean boostKey = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isBoostDown(sp);
 
         // Jetpack / Quantum Chestplate / Attached-Jetpack server tracking: EU/fuel consumption, fallDistance=0, particles, hard ceiling & fly-kick suppression
-        boolean electricCapable = (spec.isElectric() && !spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT))
+        boolean electricCapable = spec.hasEffect(ArmorCatalog.Effect.FLIGHT)
                 || isAttachedElectricJetpack(stack);
-        tickJetpackServer(world, player, stack, spec.id(), electricCapable);
+        boolean fuelCapable = spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || (isJetpackAttached(stack) && !isAttachedElectricJetpack(stack));
+        if (electricCapable || fuelCapable) {
+            tickJetpackServer(world, player, stack, spec.id(), electricCapable);
+        }
 
         // Solar Helmet: recharges chestplate when in clear daylight under open sky
         if (spec.hasEffect(ArmorCatalog.Effect.SOLAR_CHARGE) && world.getDimension().hasSkyLight()
@@ -630,8 +636,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             consume(stack, 1L);
         }
 
-        // Extinguish fire (Quantum Chestplate, 0 EU)
-        if (spec.hasEffect(ArmorCatalog.Effect.FIRE_IMMUNITY) && stored > 0L && player.isOnFire()) {
+        // Extinguish fire (charged electric armor with FIRE_IMMUNITY or full Hazmat Suit, 0 EU)
+        if (spec.hasEffect(ArmorCatalog.Effect.FIRE_IMMUNITY)
+                && ((spec.isElectric() && stored > 0L)
+                || (!spec.isElectric() && RadiationStatusEffect1201.hasFullHazmatOnly(player)))
+                && player.isOnFire()) {
             player.extinguish();
         }
     }

@@ -128,6 +128,12 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                             if (slotIndex >= 0 && slotIndex < this.slots.size() && this.slots.get(slotIndex).getStack() == stack) {
                                 return;
                             }
+                            if (actionType == SlotActionType.QUICK_CRAFT) {
+                                ItemStack cursor = getCursorStack();
+                                if (!cursor.isEmpty() && cursor.getItem() instanceof UtilityToolItem1201 u && u.kind == Kind.TOOLBOX) {
+                                    return;
+                                }
+                            }
                             if (slotIndex >= 0 && slotIndex < 9) {
                                 ItemStack cursor = getCursorStack();
                                 if (!cursor.isEmpty() && cursor.getItem() instanceof UtilityToolItem1201 u && u.kind == Kind.TOOLBOX) {

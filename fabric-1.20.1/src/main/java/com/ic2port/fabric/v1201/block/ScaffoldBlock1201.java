@@ -84,7 +84,7 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
         String reinforcedId = null;
         if ("scaffold_wood".equals(path) && held.isOf(Items.STICK)) {
             reinforcedId = "ic2port:scaffold_reinforced_wood";
-        } else if ("scaffold_iron".equals(path) && held.isOf(ModItems1201.byId("iron_fence"))) {
+        } else if ("scaffold_iron".equals(path) && held.isOf(Registries.ITEM.get(new Identifier("ic2port:iron_fence")))) {
             reinforcedId = "ic2port:scaffold_reinforced_iron";
         }
         if (reinforcedId == null) return ActionResult.PASS;
@@ -129,7 +129,7 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
         queue.add(origin);
         visited.add(origin.asLong());
         int checked = 0;
-        while (!queue.isEmpty() && checked < 512) {
+        while (!queue.isEmpty() && checked < 2048) {
             BlockPos cur = queue.poll();
             checked++;
             BlockPos d = cur.down();
@@ -137,7 +137,7 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
                 BlockState dState = world.getBlockState(d);
                 if (dState.getBlock() instanceof ScaffoldBlock1201) {
                     int dist = Math.abs(d.getX() - origin.getX()) + Math.abs(d.getZ() - origin.getZ());
-                    if (dist <= maxRadius && visited.add(d.asLong())) queue.add(d);
+                    if (dist <= maxRadius && visited.add(d.asLong())) queue.addFirst(d);
                 } else if (dState.isSideSolidFullSquare(world, d, Direction.UP)) {
                     return true;
                 }

@@ -23,7 +23,7 @@ public final class MatterScreenHandler1201 extends ScreenHandler
     private final PropertyDelegate properties;
 
     public MatterScreenHandler1201(int syncId, PlayerInventory playerInventory) {
-        this(syncId, playerInventory, new SimpleInventory(7), new ArrayPropertyDelegate(10));
+        this(syncId, playerInventory, new SimpleInventory(7), new ArrayPropertyDelegate(11));
     }
 
     public MatterScreenHandler1201(int syncId, PlayerInventory playerInventory,
@@ -34,8 +34,8 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         this.inventory = inventory;
         this.properties = properties;
         inventory.onOpen(playerInventory.player);
-        int[] slotX = {70, 124, 124};
-        int[] slotY = {40, 22, 58};
+        int[] slotX = {72, 125, 125};
+        int[] slotY = {40, 23, 59};
         for (int i = 0; i < 3; i++) {
             addSlot(new Slot(inventory, i, slotX[i], slotY[i]) {
                 @Override public boolean canInsert(ItemStack stack) {
@@ -79,6 +79,7 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         return properties.size() > 5 ? (properties.get(5) & 0xffff) : 0;
     }
     public int machineKind() { return properties.size() > 6 ? properties.get(6) : 0; }
+    public int selectedItemRawId() { return properties.size() > 10 ? properties.get(10) : 0; }
 
     @Override
     public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {

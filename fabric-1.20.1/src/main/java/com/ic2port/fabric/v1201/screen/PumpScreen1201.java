@@ -21,7 +21,7 @@ public final class PumpScreen1201 extends HandledScreen<PumpScreenHandler1201> {
         OriginalGui1201.drawSlotFrames(context, x, y, handler);
         GuiWidgets1201.drawEnergyBolt(context, x + 10, y + 24,
                 Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
-        GuiWidgets1201.drawProgressArrow(context, x + 32, y + 36, handler.isPumping() ? 1.0 : 0.0, "pump");
+        GuiWidgets1201.drawProgressArrow(context, x + 28, y + 37, handler.isPumping() ? 1.0 : 0.0, "pump");
         GuiWidgets1201.drawFluidBar(context, x + 92, y + 18, 16, 48, handler.fluid(),
                 Math.max(0.0, (double) handler.fluidMb() / (double) handler.capacityMb()));
     }

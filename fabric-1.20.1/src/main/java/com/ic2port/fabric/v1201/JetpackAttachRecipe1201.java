@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v1201;
 
+import com.ic2port.core.armor.ArmorCatalog;
 import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
 import net.minecraft.inventory.RecipeInputInventory;
@@ -78,7 +79,17 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
             } else if (st.getItem() instanceof ArmorItem armor
                     && armor.getType() == ArmorItem.Type.CHESTPLATE
                     && !"quantum_chestplate".equals(path)
+                    && !"hazmat_chestplate".equals(path)
                     && !ElectricArmorItem1201.isJetpackAttached(st)) {
+                if (st.getItem() instanceof ElectricArmorItem1201 ea) {
+                    ArmorCatalog.ArmorSpec sp = ea.spec();
+                    if (sp.hasEffect(ArmorCatalog.Effect.FLIGHT)
+                            || sp.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                            || sp.hasEffect(ArmorCatalog.Effect.PACK_CHARGE)
+                            || sp.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) {
+                        return null;
+                    }
+                }
                 if (chest != null) return null;
                 chest = st;
             } else {
@@ -86,11 +97,6 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
             }
         }
         if (chest == null || jetpack == null || !hasPlate) return null;
-        if ("jetpack".equals(jetpackPath)
-                && !("nano_chestplate".equals(Registries.ITEM.getId(chest.getItem()).getPath())
-                || chest.getItem() instanceof ElectricArmorItem1201)) {
-            return null;
-        }
         return new MatchedIngredients(chest, jetpack);
     }
 

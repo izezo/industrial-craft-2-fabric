@@ -25,7 +25,7 @@ import net.minecraft.util.ItemScatterer;
 public final class FluidPipeBlockEntity1201 extends BlockEntity {
     private static final long PIPE_HYSTERESIS = FluidConstants.BUCKET / 1000L;
 
-    public final SingleFluidStorage buffer = SingleFluidStorage.withFixedCapacity(FluidConstants.BUCKET * 4, this::markDirty);
+    public final SingleFluidStorage buffer = SingleFluidStorage.withFixedCapacity(FluidConstants.BUCKET * 32, this::markDirty);
     private final int[] pushCooldown = new int[6];
     private final String[] pumpCovers = new String[6];
     private String installedPipeId = "";
@@ -208,6 +208,12 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
 
         // Pass 3: push downstream to non-pipe storages we didn't just pull from
         if (pipe.buffer.getAmount() > 0) {
+            long pushStep = stepAmount;
+            for (String ct : pipe.pumpCovers) {
+                if (ct != null) {
+                    pushStep = Math.max(pushStep, (long) rateForPumpCover(ct) * FluidConstants.BUCKET / 1000L);
+                }
+            }
             int skipMask = pulledMask | pipe.recentPipeInputMask;
             for (Direction dir : Direction.values()) {
                 if (pipe.buffer.getAmount() <= 0) break;
@@ -216,7 +222,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                 if (!world.isChunkLoaded(adjPos) || world.getBlockEntity(adjPos) instanceof FluidPipeBlockEntity1201) continue;
                 Storage<FluidVariant> adjStorage = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
                 if (adjStorage == null) continue;
-                long moved = StorageUtil.move(pipe.buffer, adjStorage, fv -> true, stepAmount, null);
+                long moved = StorageUtil.move(pipe.buffer, adjStorage, fv -> true, pushStep, null);
                 if (moved > 0) pipe.pushCooldown[dir.ordinal()] = 5;
             }
         }

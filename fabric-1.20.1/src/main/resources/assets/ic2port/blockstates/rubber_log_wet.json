@@ -17,39 +17,39 @@
     },
     "axis=x,facing=north": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90,
+      "x": 270,
       "y": 90
     },
     "axis=x,facing=east": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90,
+      "x": 270,
       "y": 90
     },
     "axis=x,facing=south": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90,
+      "x": 270,
       "y": 90
     },
     "axis=x,facing=west": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90,
+      "x": 270,
       "y": 90
     },
     "axis=z,facing=north": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90
+      "x": 270
     },
     "axis=z,facing=east": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90
+      "x": 270
     },
     "axis=z,facing=south": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90
+      "x": 270
     },
     "axis=z,facing=west": {
       "model": "ic2port:block/rubber_log_wet",
-      "x": 90
+      "x": 270
     }
   }
 }

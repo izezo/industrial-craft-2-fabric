@@ -2,17 +2,16 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:uranium_235"
+      "item": "ic2port:fuel_rod"
     },
-    {
-      "item": "ic2port:uranium_235"
-    },
-    {
-      "item": "ic2port:uranium_235"
-    },
-    {
-      "item": "ic2port:tin_can"
-    }
+    [
+      {
+        "item": "ic2port:uranium_fuel_ingot"
+      },
+      {
+        "item": "ic2port:enriched_uranium_nuclear_fuel"
+      }
+    ]
   ],
   "result": {
     "item": "ic2port:uranium_fuel_rod",

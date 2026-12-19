@@ -37,19 +37,19 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         super.init();
         if ("steam_generator".equals(generatorKey())) {
             int x = (width - backgroundWidth) / 2, y = (height - backgroundHeight) / 2;
-            addDrawableChild(ButtonWidget.builder(Text.literal("P-"), btn ->
+            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_p_down"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_DOWN, hasShiftDown() ? 5 : 1))
                     .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_down")))
                     .dimensions(x + 30, y + 40, 18, 11).build());
-            addDrawableChild(ButtonWidget.builder(Text.literal("P+"), btn ->
+            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_p_up"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_UP, hasShiftDown() ? 5 : 1))
                     .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_up")))
                     .dimensions(x + 50, y + 40, 18, 11).build());
-            addDrawableChild(ButtonWidget.builder(Text.literal("R-"), btn ->
+            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_r_down"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_DOWN, hasShiftDown() ? 10 : 1))
                     .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_down")))
                     .dimensions(x + 30, y + 53, 18, 11).build());
-            addDrawableChild(ButtonWidget.builder(Text.literal("R+"), btn ->
+            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_r_up"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_UP, hasShiftDown() ? 10 : 1))
                     .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_up")))
                     .dimensions(x + 50, y + 53, 18, 11).build());
@@ -192,9 +192,7 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
                         Text.translatable("screen.ic2port.wind_val", handler.windStrength()), 8, 20, 68, 0x404040);
             }
-            Text rateText = Text.literal(handler.kineticRate() > 0
-                    ? (handler.kineticRate() + " kU/t")
-                    : (handler.kinetic() > 0 ? handler.kinetic() + " kU" : "0 kU/t"));
+            Text rateText = Text.literal(handler.kineticRate() + " kU/t");
             OriginalGui1201.drawFittedTitle(c, textRenderer, rateText, 8, 32, 68, 0x404040);
 
             int statusCode = handler.kineticStatus();
@@ -216,29 +214,29 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
                 OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.kinetic() + " kU"), 102, 22, 66, 0x404040);
             }
         } else if ("steam_generator".equals(key)) {
-            OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, 18, 66, 0x404040);
+            OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, 18, 47, 0x404040);
             if (handler.heat() > 0) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.heat() + " hU/t"), 30, 28, 66, 0x404040);
+                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.hu_rate", handler.heat()), 30, 28, 47, 0x404040);
             } else if (handler.boilerCalcificationPct() > 0) {
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
                         Text.translatable("screen.ic2port.steam_calcification", handler.boilerCalcificationPct()),
-                        30, 28, 66, handler.boilerCalcificationPct() >= 80 ? 0xA02020 : 0x404040);
+                        30, 28, 47, handler.boilerCalcificationPct() >= 80 ? 0xA02020 : 0x404040);
             }
             OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.pressure_val", handler.pressureSetting()),
-                    100, 18, 68, 0x404040);
+                    100, 18, 49, 0x404040);
             OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.rate_val", handler.waterRateMb()),
-                    100, 28, 68, 0x404040);
+                    100, 28, 49, 0x404040);
         } else {
             StringBuilder leftStatus = new StringBuilder();
             if (handler.heat() > 0) leftStatus.append(handler.heat()).append(" hU ");
             if (handler.kinetic() > 0) leftStatus.append(handler.kinetic()).append(" kU ");
             String leftLine = leftStatus.toString().trim();
             if (!leftLine.isEmpty()) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(leftLine), 30, 22, 96, 0x404040);
+                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(leftLine), 30, 22, 47, 0x404040);
             }
             if (handler.boilerTemp() > 25) {
                 int ty = leftLine.isEmpty() ? 22 : 32;
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, ty, 96, 0x404040);
+                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, ty, 47, 0x404040);
             }
         }
         c.drawText(textRenderer, playerInventoryTitle, 8, backgroundHeight - 94, 0x404040, false);
@@ -264,6 +262,10 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
             int pct = handler.totalBurnTicks() == 0 ? 0
                     : Math.min(100, handler.burnTicks() * 100 / Math.max(1, handler.totalBurnTicks()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.burn_time", pct), mouseX, mouseY);
+        } else if ("solar_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 57, y + 45, 14, 14)) {
+            context.drawTooltip(textRenderer, Text.translatable(
+                    handler.isLit() ? "tooltip.ic2port.solar_active" : "tooltip.ic2port.solar_inactive"),
+                    mouseX, mouseY);
         } else if (focusedSlot != null && !focusedSlot.hasStack() && focusedSlot.id >= 0 && focusedSlot.id < 3) {
             String slotKey = switch (focusedSlot.id) {
                 case 0 -> rotorKinetic ? "tooltip.ic2port.gen_slot_rotor" : "tooltip.ic2port.gen_slot_fuel";

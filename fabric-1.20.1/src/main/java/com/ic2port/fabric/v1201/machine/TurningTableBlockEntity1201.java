@@ -4,6 +4,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.energy.KineticSourceProvider1201;
 import com.ic2port.fabric.v1201.inventory.SidedAccessPolicy1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import com.ic2port.fabric.v1201.screen.LatheScreenHandler1201;
 import net.minecraft.block.BlockState;
@@ -129,11 +130,20 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
     }
 
     private void checkCompletion() {
-        if (!isLatheTool(inventory[TOOL_SLOT])) return;
+        ItemStack tool = inventory[TOOL_SLOT];
+        if (!isLatheTool(tool)) return;
+        String blankPath = Registries.ITEM.getId(inventory[BLANK_SLOT].getItem()).getPath();
         String outId = null;
-        if (targetRecipe == 0 && Arrays.equals(profile, IRON_SHAFT_PATTERN)) outId = "iron_shaft";
-        else if (targetRecipe == 1 && Arrays.equals(profile, BRONZE_SHAFT_PATTERN)) outId = "bronze_shaft";
+        if (targetRecipe == 0 && Arrays.equals(profile, IRON_SHAFT_PATTERN)) {
+            outId = "iron_shaft";
+        } else if (targetRecipe == 1 && !"iron_turning_blank".equals(blankPath)
+                && Arrays.equals(profile, BRONZE_SHAFT_PATTERN)) {
+            outId = "bronze_shaft";
+        }
         if (outId == null) return;
+        String toolPath = Registries.ITEM.getId(tool.getItem()).getPath();
+        boolean isElecCutter = "electric_cutter".equals(toolPath);
+        if (isElecCutter && ChargeableItem1201.charge(tool) < 100L) return;
         Item outItem = ModItems1201.byId(outId);
         if (outItem == null) outItem = ModItems1201.byId("lathe_" + outId);
         ItemStack result = new ItemStack(outItem);
@@ -145,11 +155,13 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         } else {
             inventory[OUTPUT_SLOT].increment(1);
         }
-        if (!inventory[TOOL_SLOT].isEmpty() && inventory[TOOL_SLOT].isDamageable()) {
-            if (inventory[TOOL_SLOT].getDamage() + 1 >= inventory[TOOL_SLOT].getMaxDamage()) {
+        if (isElecCutter) {
+            ChargeableItem1201.extract(tool, 100L);
+        } else if (!tool.isEmpty() && tool.isDamageable()) {
+            if (tool.getDamage() + 1 >= tool.getMaxDamage()) {
                 inventory[TOOL_SLOT] = ItemStack.EMPTY;
             } else {
-                inventory[TOOL_SLOT].setDamage(inventory[TOOL_SLOT].getDamage() + 1);
+                tool.setDamage(tool.getDamage() + 1);
             }
         }
         Arrays.fill(profile, 5);

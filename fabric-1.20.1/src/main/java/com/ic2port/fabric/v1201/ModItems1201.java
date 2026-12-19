@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.ic2port.core.energy.RotorSpec;
 import com.ic2port.core.reactor.ReactorComponents;
 import com.ic2port.fabric.v1201.crop.DrinkableMugItem1201;
 import com.ic2port.fabric.v1201.energy.CableBlock1201;
@@ -240,9 +241,9 @@ public final class ModItems1201 {
                 }
                 if (!world.isClient) {
                     int missing = Math.max(0, 20 - user.getHungerManager().getFoodLevel());
-                    int eat = Math.min(stack.getCount(), missing);
+                    int eat = Math.min(stack.getCount(), (missing + 1) / 2);
                     if (eat <= 0) return TypedActionResult.pass(stack);
-                    user.getHungerManager().add(eat, 0.5f);
+                    user.getHungerManager().add(eat * 2, 0.6f);
                     if (!user.getAbilities().creativeMode) {
                         stack.decrement(eat);
                         Item tinCan = byId("tin_can");
@@ -450,8 +451,58 @@ public final class ModItems1201 {
                 int maxStack = ReactorComponents.find(def.id()) != null ? 1 : def.maxStack();
                 register(def.id(), new FluidCellItem1201(maxStack));
             } else {
-                int maxStack = ReactorComponents.find(def.id()) != null ? 1 : def.maxStack();
-                register(def.id(), new Item(new Item.Settings().maxCount(maxStack)));
+                var rc = ReactorComponents.find(def.id());
+                var rs = RotorSpec.find(def.id());
+                if (rc != null) {
+                    final int maxDmg = Math.max(rc.durability(), rc.maxDamage());
+                    final boolean isHeatCap = rc.kind() == ReactorComponents.Kind.VENT
+                            || rc.kind() == ReactorComponents.Kind.EXCHANGER;
+                    register(def.id(), new Item(new Item.Settings().maxCount(1)) {
+                        @Override public boolean isItemBarVisible(ItemStack stack) {
+                            var nbt = stack.getNbt();
+                            if (nbt == null) return false;
+                            return (maxDmg > 0 && nbt.getInt("reactorDamage") > 0)
+                                    || (isHeatCap && nbt.getLong("reactorHeat") > 0);
+                        }
+                        @Override public int getItemBarStep(ItemStack stack) {
+                            var nbt = stack.getNbt();
+                            if (nbt == null) return 13;
+                            if (maxDmg > 0 && nbt.getInt("reactorDamage") > 0) {
+                                int rem = Math.max(0, maxDmg - nbt.getInt("reactorDamage"));
+                                return Math.round(13.0f * rem / (float) maxDmg);
+                            }
+                            long h = Math.max(0L, nbt.getLong("reactorHeat"));
+                            int cap = Math.max(1, maxDmg);
+                            return Math.min(13, Math.round(13.0f * h / (float) cap));
+                        }
+                        @Override public int getItemBarColor(ItemStack stack) {
+                            var nbt = stack.getNbt();
+                            if (nbt != null && maxDmg > 0 && nbt.getInt("reactorDamage") > 0) {
+                                float ratio = Math.max(0.0f, 1.0f - nbt.getInt("reactorDamage") / (float) maxDmg);
+                                return ratio > 0.5f ? 0x4CE04C : (ratio > 0.25f ? 0xE8C030 : 0xE04040);
+                            }
+                            return 0xFF7020;
+                        }
+                    });
+                } else if (rs != null) {
+                    final int maxDmg = rs.maxDamage();
+                    register(def.id(), new Item(new Item.Settings().maxCount(1)) {
+                        @Override public boolean isItemBarVisible(ItemStack stack) {
+                            return maxDmg > 0 && stack.getNbt() != null && stack.getNbt().getInt("rotorDamage") > 0;
+                        }
+                        @Override public int getItemBarStep(ItemStack stack) {
+                            int dmg = stack.getNbt() == null ? 0 : stack.getNbt().getInt("rotorDamage");
+                            return Math.round(13.0f * Math.max(0, maxDmg - dmg) / (float) maxDmg);
+                        }
+                        @Override public int getItemBarColor(ItemStack stack) {
+                            int dmg = stack.getNbt() == null ? 0 : stack.getNbt().getInt("rotorDamage");
+                            float ratio = Math.max(0.0f, 1.0f - dmg / (float) maxDmg);
+                            return ratio > 0.5f ? 0x4CE04C : (ratio > 0.25f ? 0xE8C030 : 0xE04040);
+                        }
+                    });
+                } else {
+                    register(def.id(), new Item(new Item.Settings().maxCount(def.maxStack())));
+                }
             }
         }
     }
@@ -462,10 +513,10 @@ public final class ModItems1201 {
         if (id.startsWith("hazmat_") || id.startsWith("scuba_")) return Ic2ArmorMaterials.HAZMAT;
         if (id.equals("solar_helmet")) return Ic2ArmorMaterials.SOLAR;
         if (id.equals("nightvision_goggles")) return Ic2ArmorMaterials.NIGHTVISION;
-        if (id.equals("batpack") || id.equals("cf_pack")) return Ic2ArmorMaterials.BATPACK;
+        if (id.equals("batpack")) return Ic2ArmorMaterials.BATPACK;
         if (id.equals("advanced_batpack") || id.equals("batpack_advanced")) return Ic2ArmorMaterials.ADV_BATPACK;
         if (id.equals("lappack")) return Ic2ArmorMaterials.LAPPACK;
-        if (id.equals("energy_pack") || id.equals("lappack_advanced")) return Ic2ArmorMaterials.ENERGYPACK;
+        if (id.equals("energy_pack") || id.equals("lappack_advanced") || id.equals("cf_pack")) return Ic2ArmorMaterials.ENERGYPACK;
         if (id.contains("jetpack")) return Ic2ArmorMaterials.JETPACK;
         if (id.startsWith("nano_")) return Ic2ArmorMaterials.NANO;
         if (id.startsWith("quantum_")) return Ic2ArmorMaterials.QUANTUM;

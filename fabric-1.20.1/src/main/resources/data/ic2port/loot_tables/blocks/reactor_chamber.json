@@ -11,7 +11,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "ic2port:reactor_chamber"
+          "name": "ic2port:machine"
         }
       ]
     }

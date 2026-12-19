@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "ic2port:nuclear_reactor"
+          "name": "ic2port:machine"
         }
       ],
       "conditions": [

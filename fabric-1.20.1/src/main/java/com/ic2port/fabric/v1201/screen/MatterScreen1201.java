@@ -3,6 +3,7 @@ package com.ic2port.fabric.v1201.screen;
 import com.ic2port.fabric.v1201.machine.ReplicatorBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.ScannerBlockEntity1201;
 import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -15,6 +16,7 @@ import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import com.ic2port.core.recipe.ReplicationRecipes;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 
 /** Client GUI for Mass Fabricator, Scanner, and Replicator with UU-Matter sprite bar & tooltips. */
@@ -47,21 +49,21 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
                     .dimensions(x + 40, y + 44, 22, 12).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.repeat"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, ReplicatorBlockEntity1201.ACTION_SET_MODE, ReplicatorBlockEntity1201.MODE_REPEAT))
-                    .dimensions(x + 8, y + 58, 44, 12).build());
+                    .dimensions(x + 8, y + 56, 44, 12).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.pattern_prev"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, ReplicatorBlockEntity1201.ACTION_PREV_PATTERN, 0))
-                    .dimensions(x + 54, y + 58, 14, 12).build());
+                    .dimensions(x + 54, y + 56, 14, 12).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.pattern_next"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, ReplicatorBlockEntity1201.ACTION_NEXT_PATTERN, 0))
-                    .dimensions(x + 70, y + 58, 14, 12).build());
+                    .dimensions(x + 70, y + 56, 14, 12).build());
         } else if (isScanner()) {
             int x = (width - backgroundWidth) / 2, y = (height - backgroundHeight) / 2;
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.scanner_save"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, ScannerBlockEntity1201.ACTION_SCANNER_SAVE, 0))
-                    .dimensions(x + 8, y + 58, 36, 12).build());
+                    .dimensions(x + 8, y + 56, 36, 12).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.scanner_delete"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, ScannerBlockEntity1201.ACTION_SCANNER_DELETE, 0))
-                    .dimensions(x + 46, y + 58, 36, 12).build());
+                    .dimensions(x + 46, y + 56, 36, 12).build());
         }
     }
 
@@ -104,24 +106,44 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
             context.drawText(textRenderer, Text.literal(progressTxt), 8, 20, 0x404040, false);
             String[] modeKeys = {"screen.ic2port.rep_mode_stop", "screen.ic2port.rep_mode_single", "screen.ic2port.rep_mode_repeat"};
             String key = modeKeys[Math.max(0, Math.min(2, handler.extraMetric()))];
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 8, 32, 60, 0x6a22aa);
+            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 8, 32, 30, 0x6a22aa);
             var patStack = handler.slots.get(0).getStack();
+            String scanned = "";
             if (!patStack.isEmpty() && patStack.getNbt() != null && patStack.getNbt().contains("scanned")) {
-                String scanned = patStack.getNbt().getString("scanned");
+                scanned = patStack.getNbt().getString("scanned");
+            } else if (handler.selectedItemRawId() > 0) {
+                var rawItem = Registries.ITEM.get(handler.selectedItemRawId());
+                if (rawItem != Items.AIR) {
+                    scanned = Registries.ITEM.getId(rawItem).toString();
+                }
+            }
+            if (!scanned.isEmpty()) {
                 Identifier sid = Identifier.tryParse(scanned);
                 var sItem = sid == null ? Items.AIR : Registries.ITEM.get(sid);
                 if (sItem != Items.AIR && ReplicationRecipes.canReplicate(scanned)) {
                     int uuCost = ReplicationRecipes.getCost(scanned);
+                    context.drawItem(new ItemStack(sItem), 44, 18);
                     OriginalGui1201.drawFittedTitle(context, textRenderer,
-                            Text.literal(sItem.getName().getString() + " (" + uuCost + " mB)"),
-                            8, 72, 140, 0x206080);
+                            Text.translatable("screen.ic2port.mb_value", uuCost),
+                            39, 35, 30, 0x206080);
                 }
             }
         } else if (isScanner()) {
             int pct = Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawText(textRenderer, Text.literal(pct + "%"), 8, 20, 0x404040, false);
             String stateKey = handler.extraMetric() > 0 ? "screen.ic2port.scanner_stored" : "screen.ic2port.scanner_ready";
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(stateKey), 8, 42, 38, 0x404040);
+            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(stateKey), 8, 32, 54, 0x404040);
+            if (handler.selectedItemRawId() > 0) {
+                var rawItem = Registries.ITEM.get(handler.selectedItemRawId());
+                if (rawItem != Items.AIR) {
+                    String sid = Registries.ITEM.getId(rawItem).toString();
+                    if (ReplicationRecipes.canReplicate(sid)) {
+                        int uuCost = ReplicationRecipes.getCost(sid);
+                        OriginalGui1201.drawFittedTitle(context, textRenderer,
+                                Text.translatable("screen.ic2port.mb_value", uuCost), 8, 44, 54, 0x206080);
+                    }
+                }
+            }
         } else {
             int pct = Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawText(textRenderer, Text.literal(pct + "%"), 8, 20, 0x404040, false);
@@ -140,10 +162,13 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
         int barX = isReplicator() ? x + 98 : x + 100;
         int barY = isReplicator() ? y + 20 : y + 26;
         int barH = isReplicator() ? 50 : 47;
+        FabricLoader loader = FabricLoader.getInstance();
+        boolean hasRecipeViewer = loader.isModLoaded("jei")
+                || loader.isModLoaded("roughlyenoughitems") || loader.isModLoaded("emi");
         if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if (!isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, 12, barH)) {
+        } else if (!isScanner() && !hasRecipeViewer && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, 12, barH)) {
             Identifier uuId = new Identifier("ic2port", "uu_matter");
             Fluid uuFluid = Registries.FLUID.containsId(uuId) ? Registries.FLUID.get(uuId) : Fluids.WATER;
             context.drawTooltip(textRenderer,

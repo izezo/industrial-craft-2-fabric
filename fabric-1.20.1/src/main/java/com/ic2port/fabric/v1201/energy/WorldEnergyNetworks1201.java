@@ -172,6 +172,7 @@ public final class WorldEnergyNetworks1201 {
         boolean explosions = Ic2Config1201.get().enableOvervoltageExplosions();
         boolean electrocution = Ic2Config1201.get().enableCableElectrocution();
         Set<BlockPos> newlyEnergizedCables = new HashSet<BlockPos>();
+        Set<BlockPos> newlyDetectedCables = new HashSet<BlockPos>();
         Map<BlockPos, VoltageTier> cableVoltage = new HashMap<BlockPos, VoltageTier>();
         List<Runnable> postTickEffects = new ArrayList<Runnable>();
 
@@ -196,12 +197,14 @@ public final class WorldEnergyNetworks1201 {
                     if (dstBe != null) dstBe.markDirty();
                 }
                 List<BlockPos> path = built.edgeCables.get(edgeKey(edge.sourceId(), edge.sinkId()));
-                if (path != null && srcPos != null && world.isChunkLoaded(srcPos)) {
-                    EnergyNodeProvider1201 src = world.getBlockEntity(srcPos) instanceof EnergyNodeProvider1201 p ? p : null;
-                    VoltageTier tier = src != null ? src.energyNode().tier() : VoltageTier.LV;
-                    for (BlockPos cablePos : path) {
-                        newlyEnergizedCables.add(cablePos);
-                        cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
+                if (path != null && edge.amount() > 0L) {
+                    newlyDetectedCables.addAll(path);
+                    if (edge.amount() >= 5L) {
+                        VoltageTier tier = tierForPacket(edge.amount());
+                        for (BlockPos cablePos : path) {
+                            newlyEnergizedCables.add(cablePos);
+                            cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
+                        }
                     }
                 }
             }
@@ -212,7 +215,7 @@ public final class WorldEnergyNetworks1201 {
             }
         }
 
-        updateDetectors(world, newlyEnergizedCables);
+        updateDetectors(world, newlyDetectedCables);
 
         if (electrocution) {
             for (Map.Entry<BlockPos, VoltageTier> entry : cableVoltage.entrySet()) {
@@ -278,6 +281,14 @@ public final class WorldEnergyNetworks1201 {
                 }
             }
         }
+    }
+
+    private static VoltageTier tierForPacket(long amount) {
+        if (amount <= VoltageTier.LV.packetLimit()) return VoltageTier.LV;
+        if (amount <= VoltageTier.MV.packetLimit()) return VoltageTier.MV;
+        if (amount <= VoltageTier.HV.packetLimit()) return VoltageTier.HV;
+        if (amount <= VoltageTier.EV.packetLimit()) return VoltageTier.EV;
+        return VoltageTier.IV;
     }
 
     public static boolean isSafeForVoltage(CableSpec spec, VoltageTier tier) {
@@ -468,18 +479,19 @@ public final class WorldEnergyNetworks1201 {
         }
     }
 
+    private record QueueEntry(BlockPos pos, long lossMilliEu, long packetSize) implements Comparable<QueueEntry> {
+        @Override public int compareTo(QueueEntry other) {
+            if (this.lossMilliEu != other.lossMilliEu) return Long.compare(this.lossMilliEu, other.lossMilliEu);
+            if (this.packetSize != other.packetSize) return Long.compare(other.packetSize, this.packetSize);
+            return this.pos.compareTo(other.pos);
+        }
+    }
+
     private Map<BlockPos, PathInfo> cablePaths(ServerWorld world, BlockPos source,
             EnergyNodeProvider1201 sourceProvider, Set<BlockPos> componentCables) {
         Map<BlockPos, PathInfo> machines = new HashMap<BlockPos, PathInfo>();
         Map<BlockPos, PathInfo> best = new HashMap<BlockPos, PathInfo>();
-        PriorityQueue<BlockPos> queue = new PriorityQueue<BlockPos>(16, new Comparator<BlockPos>() {
-            @Override public int compare(BlockPos left, BlockPos right) {
-                long a = best.containsKey(left) ? best.get(left).lossMilliEu : Long.MAX_VALUE;
-                long b = best.containsKey(right) ? best.get(right).lossMilliEu : Long.MAX_VALUE;
-                if (a != b) return a < b ? -1 : 1;
-                return left.compareTo(right);
-            }
-        });
+        PriorityQueue<QueueEntry> queue = new PriorityQueue<QueueEntry>(16);
 
         for (Direction direction : Direction.values()) {
             if (!sourceProvider.canEmitTo(direction)) continue;
@@ -493,16 +505,19 @@ public final class WorldEnergyNetworks1201 {
             }
             if (isConductingCable(world, adjacent) && componentCables.contains(adjacent) && !best.containsKey(adjacent)) {
                 CableSpec spec = cableSpec(world, adjacent);
-                best.put(adjacent, new PathInfo(1, scaledCableLoss(spec),
+                long firstLoss = scaledCableLoss(spec);
+                best.put(adjacent, new PathInfo(1, firstLoss,
                         spec.packetSize(), spec.tier().packetLimit(), Collections.singletonList(adjacent)));
-                queue.add(adjacent);
+                queue.add(new QueueEntry(adjacent, firstLoss, spec.packetSize()));
             }
         }
 
         while (!queue.isEmpty()) {
-            BlockPos cable = queue.poll();
+            QueueEntry entry = queue.poll();
+            BlockPos cable = entry.pos();
             PathInfo current = best.get(cable);
-            if (current == null) continue;
+            if (current == null || entry.lossMilliEu() != current.lossMilliEu
+                    || entry.packetSize() != current.packetSize) continue;
             for (Direction direction : Direction.values()) {
                 BlockPos adjacent = cable.offset(direction);
                 if (!world.isChunkLoaded(adjacent)) continue;
@@ -531,7 +546,7 @@ public final class WorldEnergyNetworks1201 {
                     nextCables.add(adjacent);
                     best.put(adjacent, new PathInfo(current.blocks + 1, loss, packetSize, tierLimit,
                             Collections.unmodifiableList(nextCables)));
-                    queue.add(adjacent);
+                    queue.add(new QueueEntry(adjacent, loss, packetSize));
                 }
             }
         }

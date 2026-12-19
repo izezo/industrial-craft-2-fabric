@@ -1,6 +1,7 @@
 package com.ic2port.fabric.v1201.screen;
 
 import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -15,6 +16,9 @@ import net.minecraft.util.math.BlockPos;
 
 /** Processing machine GUI with authentic IC2 bolt, flame, gear/arrow sprites, fluid bars, and tooltips. */
 public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler1201> extends HandledScreen<T> {
+    private static final Identifier SOLAR_SUN = OriginalGui1201.texture("overlay/solar_sun.png");
+    private ButtonWidget modeBtn;
+
     public OreProcessorScreen1201(T handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
         backgroundWidth = 176;
@@ -28,15 +32,28 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         return "";
     }
 
+    private Text currentModeLabel(String id) {
+        if (id.equals("metal_former")) {
+            String[] keys = {"screen.ic2port.former.roll", "screen.ic2port.former.extrude", "screen.ic2port.former.cut"};
+            return Text.translatable(keys[Math.abs(handler.machineMode()) % keys.length]);
+        }
+        if (id.equals("canner") || id.equals("fluid_bottler")) {
+            String[] keys = {"screen.ic2port.canner.fill", "screen.ic2port.canner.drain",
+                    "screen.ic2port.canner.bottle", "screen.ic2port.canner.enrich"};
+            return Text.translatable(keys[Math.abs(handler.machineMode()) % keys.length]);
+        }
+        return Text.translatable("screen.ic2port.mode_button");
+    }
+
     @Override protected void init() {
         super.init();
         String id = machineKey();
         if (id.equals("metal_former") || id.equals("canner") || id.equals("fluid_bottler")) {
             int x = (width - backgroundWidth) / 2;
             int y = (height - backgroundHeight) / 2;
-            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.mode_button"), btn ->
+            modeBtn = addDrawableChild(ButtonWidget.builder(currentModeLabel(id), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, -1))
-                    .dimensions(x + 78, y + 54, 46, 14).build());
+                    .dimensions(x + 74, y + 54, 60, 14).build());
         }
     }
 
@@ -54,6 +71,9 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         double energyRatio = Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity());
         if (!isNonEuKey(key)) {
             GuiWidgets1201.drawEnergyBolt(context, x + 56, y + 36, energyRatio);
+        } else if ("solar_distiller".equals(key)) {
+            boolean sunLit = handler.progress() > 0 || handler.inputFluidMb() > 0;
+            context.drawTexture(SOLAR_SUN, x + 57, y + 37, 0, sunLit ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
         }
 
         int maxHeat = Math.max(1, handler.maxHeat());
@@ -143,27 +163,42 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
     @Override protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
         OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 142, 0x404040);
         String id = machineKey();
-        if (id.equals("metal_former")) {
-            String[] keys = {"screen.ic2port.former.roll", "screen.ic2port.former.extrude", "screen.ic2port.former.cut"};
-            String key = keys[Math.abs(handler.machineMode()) % keys.length];
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 78, 20, 56, 0x404040);
-        } else if (id.equals("canner") || id.equals("fluid_bottler")) {
-            String[] keys = {"screen.ic2port.canner.fill", "screen.ic2port.canner.drain",
-                    "screen.ic2port.canner.bottle", "screen.ic2port.canner.enrich"};
-            String key = keys[Math.abs(handler.machineMode()) % keys.length];
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 78, 20, 56, 0x404040);
+        if (hasHeatBar(id)) {
+            int heatPct = Math.min(100, Math.max(0, handler.heat() * 100 / Math.max(1, handler.maxHeat())));
+            int hx = "blast_furnace".equals(id) ? 54 : 30;
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.literal(heatPct + "%"), hx, 56, 24, heatPct >= 50 ? 0xA03010 : 0x404040);
         }
         context.drawText(textRenderer, playerInventoryTitle, 8, backgroundHeight - 94, 0x404040, false);
     }
 
+    private static boolean hasRecipeViewerOverlay() {
+        FabricLoader loader = FabricLoader.getInstance();
+        return loader.isModLoaded("jei") || loader.isModLoaded("roughlyenoughitems") || loader.isModLoaded("emi");
+    }
+
+    private static boolean hasRecipeClickArea(String key) {
+        return switch (key) {
+            case "macerator", "compressor", "extractor", "metal_former", "block_cutter",
+                    "electric_furnace", "induction_furnace", "ore_washer", "thermal_centrifuge",
+                    "blast_furnace", "canner", "solid_canner", "fluid_bottler", "fermenter",
+                    "electrolyzer", "condenser", "solar_distiller", "coke_kiln", "recycler" -> true;
+            default -> false;
+        };
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (modeBtn != null) {
+            modeBtn.setMessage(currentModeLabel(machineKey()));
+        }
         renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
         String key = machineKey();
         if (!isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 56, y + 36, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 80, y + 35, 24, 17)) {
+        } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + 80, y + 35, 24, 17)) {
             int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
         } else if (hasHeatBar(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 34, y + 36, 16, 16)) {

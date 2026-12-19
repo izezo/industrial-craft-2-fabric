@@ -7,8 +7,7 @@
         "items": [
           {
             "items": [
-              "ic2port:mox_fuel_ingot",
-              "ic2port:mox_fuel"
+              "ic2port:fuel_rod"
             ]
           }
         ]

@@ -17,17 +17,60 @@ import com.ic2port.fabric.v1201.block.ScaffoldBlock1201;
 import com.ic2port.fabric.v1201.energy.CableBlock1201;
 import com.ic2port.fabric.v1201.special.CableAppearance1201;
 import net.minecraft.block.Blocks;
+import net.minecraft.client.item.TooltipContext;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
+import java.util.List;
 
 /**
  * CF Sprayer: sprays construction foam (drawing from worn CF Pack first, then internal reserve).
+ * Starts empty (0/256) when crafted and is refilled via Shift+Right-Click with CF cells or in a Canner.
  */
 public final class CFSprayerItem1201 extends Item {
-    private static final int MAX_FOAM = 256;
+    public static final int MAX_FOAM = 256;
+    private static final String NBT_FOAM = "cfFoam";
 
     public CFSprayerItem1201(Settings settings) {
-        super(settings.maxDamage(MAX_FOAM));
+        super(settings.maxCount(1));
+    }
+
+    public static int getFoam(ItemStack stack) {
+        NbtCompound nbt = stack.getNbt();
+        if (nbt == null) return 0;
+        return Math.max(0, Math.min(MAX_FOAM, nbt.getInt(NBT_FOAM)));
+    }
+
+    public static void setFoam(ItemStack stack, int foam) {
+        int clamped = Math.max(0, Math.min(MAX_FOAM, foam));
+        stack.getOrCreateNbt().putInt(NBT_FOAM, clamped);
+    }
+
+    public static void addFoam(ItemStack stack, int delta) {
+        setFoam(stack, getFoam(stack) + delta);
+    }
+
+    @Override
+    public boolean isItemBarVisible(ItemStack stack) {
+        return getFoam(stack) > 0;
+    }
+
+    @Override
+    public int getItemBarStep(ItemStack stack) {
+        return Math.round(13.0f * getFoam(stack) / (float) MAX_FOAM);
+    }
+
+    @Override
+    public int getItemBarColor(ItemStack stack) {
+        return 0x8FA8B8;
+    }
+
+    @Override
+    public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+        tooltip.add(Text.translatable("tooltip.ic2port.cf_foam", getFoam(stack), MAX_FOAM)
+                .formatted(Formatting.GRAY));
     }
 
     @Override
@@ -46,9 +89,9 @@ public final class CFSprayerItem1201 extends Item {
             boolean usePack = chest.getItem() instanceof ElectricArmorItem1201 armor
                     && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
                     && ElectricArmorItem1201.getCfFoam(chest) > 0;
-            int damage = context.getStack().getDamage();
+            int foam = getFoam(context.getStack());
             boolean creative = player != null && player.getAbilities().creativeMode;
-            if (!creative && !usePack && damage >= MAX_FOAM) return ActionResult.FAIL;
+            if (!creative && !usePack && foam <= 0) return ActionResult.FAIL;
             if (world.isClient) return ActionResult.SUCCESS;
             if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, clicked))) {
                 return ActionResult.FAIL;
@@ -59,7 +102,7 @@ public final class CFSprayerItem1201 extends Item {
                 if (usePack) {
                     ElectricArmorItem1201.addCfFoam(chest, -Math.min(10, ElectricArmorItem1201.getCfFoam(chest)));
                 } else {
-                    context.getStack().setDamage(damage + 1);
+                    addFoam(context.getStack(), -1);
                 }
             }
             return ActionResult.SUCCESS;
@@ -74,27 +117,27 @@ public final class CFSprayerItem1201 extends Item {
         boolean usePack = chest.getItem() instanceof ElectricArmorItem1201 armor
                 && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
                 && ElectricArmorItem1201.getCfFoam(chest) > 0;
-        int damage = context.getStack().getDamage();
+        int foam = getFoam(context.getStack());
         boolean creative = player != null && player.getAbilities().creativeMode;
-        if (!creative && !usePack && damage >= MAX_FOAM) return ActionResult.FAIL;
+        if (!creative && !usePack && foam <= 0) return ActionResult.FAIL;
 
         if (world.isClient) return ActionResult.SUCCESS;
 
         String clickedId = Registries.BLOCK.getId(clickedState.getBlock()).getPath();
         boolean ironScaffold = clickedScaffold && clickedId.contains("iron");
-        Block foam = Registries.BLOCK.get(new Identifier(
+        Block foamBlock = Registries.BLOCK.get(new Identifier(
                 ironScaffold ? "ic2port:reinforced_construction_foam" : "ic2port:construction_foam"));
-        if (foam == Blocks.AIR) return ActionResult.FAIL;
+        if (foamBlock == Blocks.AIR) return ActionResult.FAIL;
 
         if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, targetPos))) {
             return ActionResult.FAIL;
         }
-        world.setBlockState(targetPos, foam.getDefaultState());
+        world.setBlockState(targetPos, foamBlock.getDefaultState());
         if (!creative) {
             if (usePack) {
                 ElectricArmorItem1201.addCfFoam(chest, -Math.min(10, ElectricArmorItem1201.getCfFoam(chest)));
             } else {
-                context.getStack().setDamage(damage + 1);
+                addFoam(context.getStack(), -1);
             }
         }
         return ActionResult.SUCCESS;
@@ -109,7 +152,7 @@ public final class CFSprayerItem1201 extends Item {
         boolean packNeeds = chest.getItem() instanceof ElectricArmorItem1201 armor
                 && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
                 && ElectricArmorItem1201.getCfFoam(chest) < 2560;
-        boolean sprayerNeeds = stack.getDamage() > 0;
+        boolean sprayerNeeds = getFoam(stack) < MAX_FOAM;
         if (!packNeeds && !sprayerNeeds) return TypedActionResult.pass(stack);
         for (int i = 0; i < user.getInventory().size(); i++) {
             ItemStack inv = user.getInventory().getStack(i);
@@ -136,7 +179,7 @@ public final class CFSprayerItem1201 extends Item {
                 if (packNeeds) {
                     ElectricArmorItem1201.addCfFoam(chest, 640);
                 } else {
-                    stack.setDamage(Math.max(0, stack.getDamage() - 64));
+                    addFoam(stack, 64);
                 }
                 return TypedActionResult.consume(stack);
             }

@@ -26,7 +26,7 @@ public final class MachineCatalog {
         add(new MachineSpec("recycler", VoltageTier.LV, 800, "recycler"));
         add(new MachineSpec("canner", VoltageTier.LV, 800, "canner"));
         add(new MachineSpec("blast_furnace", VoltageTier.LV, 1_600, "blast_furnace"));
-        add(new MachineSpec("block_cutter", VoltageTier.LV, 1_600, "block_cutter"));
+        add(new MachineSpec("block_cutter", VoltageTier.MV, 24_000, "block_cutter"));
         add(new MachineSpec("centrifuge", VoltageTier.MV, 4_000, "centrifuge"));
         add(new MachineSpec("mass_fabricator", VoltageTier.EV, 1_000_000, "mass_fabricator"));
         add(new MachineSpec("matter_generator", VoltageTier.HV, 1_000_000, "matter_generator"));

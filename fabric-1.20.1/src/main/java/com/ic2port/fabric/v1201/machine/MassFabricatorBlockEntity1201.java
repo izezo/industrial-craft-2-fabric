@@ -55,8 +55,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             amplifierRemaining = "scrap_box".equals(id) ? 45_000 : 5_000;
             inventory[SCRAP_SLOT].decrement(1);
         }
-        long bucketCost = Math.max(1000L, Ic2Config1201.get().uuEnergyCost());
-        long costPerMb = Math.max(1L, bucketCost / 1000L);
+        long costPerMb = Math.max(1000L, Ic2Config1201.get().uuEnergyCost());
         long multiplier = amplifierRemaining > 0 ? 6 : 1;
         long amount = Math.min(energy.packetLimit(), energy.buffer().stored());
         if (amplifierRemaining > 0) amount = Math.min(amount, amplifierRemaining);
@@ -84,10 +83,8 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     }
 
     private int computeDisplayProgress(long costPerMb) {
-        long cycleCost = Math.max(1L, 100L * costPerMb);
-        long storedMbCycle = (uuTank.getAmount() / DROPLETS_PER_MB) % 100L;
-        long accumulated = storedMbCycle * costPerMb + invested;
-        return (int) Math.min(10_000L, (accumulated * 10_000L) / cycleCost);
+        long cycleCost = Math.max(1L, costPerMb);
+        return (int) Math.min(10_000L, (invested * 10_000L) / cycleCost);
     }
 
     private void fillCellFromTank() {
@@ -172,8 +169,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         invested = Math.max(0, nbt.getLong("invested"));
         amplifierRemaining = Math.max(0, Math.min(45_000, nbt.getLong("amplifier")));
         if (nbt.contains("uuTank")) uuTank.readNbt(nbt.getCompound("uuTank"));
-        long bucketCost = Math.max(1000L, Ic2Config1201.get().uuEnergyCost());
-        long costPerMb = Math.max(1L, bucketCost / 1000L);
+        long costPerMb = Math.max(1L, Ic2Config1201.get().uuEnergyCost());
         progress = computeDisplayProgress(costPerMb);
     }
 }

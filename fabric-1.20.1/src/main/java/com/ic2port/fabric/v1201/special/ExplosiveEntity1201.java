@@ -27,6 +27,8 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** Registered primed explosive; fuse, strength, radiation range and defusal match IC2. */
@@ -251,52 +253,72 @@ public final class ExplosiveEntity1201 extends TntEntity {
                 entity.damage(dmgSrc, dmg);
             }
         }
-        int rad = (int) Math.ceil(power);
-        BlockPos center = BlockPos.ofFloored(x, y, z);
-        for (int dx = -rad; dx <= rad; dx++) {
-            for (int dy = -rad; dy <= rad; dy++) {
-                for (int dz = -rad; dz <= rad; dz++) {
-                    double dSq = dx * dx + dy * dy + dz * dz;
-                    if (dSq > (power + 0.5) * (power + 0.5)) continue;
-                    BlockPos p = center.add(dx, dy, dz);
-                    if (!world.isChunkLoaded(p) || !world.getWorldBorder().contains(p)) continue;
-                    var be = world.getBlockEntity(p);
-                    if (be instanceof SpecialMachineBlockEntity1201 special
-                            && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
-                        continue;
-                    }
-                    if (be instanceof LogisticsBlockEntity1201 log
-                            && "energy_o_mat".equals(log.machineId())) {
-                        continue;
-                    }
-                    var st = world.getBlockState(p);
-                    if (st.isAir()) continue;
-                    float hardness = st.getHardness(world, p);
-                    float blastRes = st.getBlock().getBlastResistance();
-                    if (hardness < 0.0f || blastRes >= Math.max(25.0f, power * 4.5f)) continue;
-                    if (st.getBlock() instanceof ExplosiveBlock1201 exp) {
-                        if (st.getBlock() instanceof NukeBlock1201) {
-                            NukeBlock1201.prepareChainDetonation(world, p);
+        Set<BlockPos> affected = new HashSet<>();
+        for (int gx = 0; gx < 16; gx++) {
+            for (int gy = 0; gy < 16; gy++) {
+                for (int gz = 0; gz < 16; gz++) {
+                    if (gx != 0 && gx != 15 && gy != 0 && gy != 15 && gz != 0 && gz != 15) continue;
+                    double dx = (double) gx / 15.0 * 2.0 - 1.0;
+                    double dy = (double) gy / 15.0 * 2.0 - 1.0;
+                    double dz = (double) gz / 15.0 * 2.0 - 1.0;
+                    double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    dx /= len;
+                    dy /= len;
+                    dz /= len;
+                    float rayPower = power * (0.7f + world.random.nextFloat() * 0.6f);
+                    double rx = x;
+                    double ry = y;
+                    double rz = z;
+                    while (rayPower > 0.0f) {
+                        BlockPos p = BlockPos.ofFloored(rx, ry, rz);
+                        if (!world.isInBuildLimit(p) || !world.isChunkLoaded(p) || !world.getWorldBorder().contains(p)) break;
+                        var st = world.getBlockState(p);
+                        var fl = st.getFluidState();
+                        float resistance = Math.max(fl.isEmpty() ? 0.0f : fl.getBlastResistance(), st.getBlock().getBlastResistance());
+                        if (!st.isAir() || !fl.isEmpty()) {
+                            if (st.getHardness(world, p) < 0.0f) break;
+                            rayPower -= (Math.max(0.0f, resistance) + 0.3f) * 0.3f;
                         }
-                        world.setBlockState(p, Blocks.AIR.getDefaultState(),
-                                Block.NOTIFY_ALL);
-                        exp.onDestroyedByExplosion(world, p, null);
-                        continue;
-                    }
-                    boolean shouldDrop = world.random.nextFloat() < dropChance;
-                    if (world instanceof ServerWorld sw && shouldDrop) {
-                        var drops = Block.getDroppedStacks(
-                                st, sw, p, be, source, ItemStack.EMPTY);
-                        world.setBlockState(p, Blocks.AIR.getDefaultState(),
-                                Block.NOTIFY_ALL);
-                        for (ItemStack drop : drops) {
-                            Block.dropStack(world, p, drop);
+                        if (rayPower > 0.0f && !st.isAir()) {
+                            var be = world.getBlockEntity(p);
+                            boolean protectedTile = (be instanceof SpecialMachineBlockEntity1201 special
+                                    && (special.isSafe() || special.isTrade() || special.isWirelessTrade()))
+                                    || (be instanceof LogisticsBlockEntity1201 log
+                                    && "energy_o_mat".equals(log.machineId()));
+                            if (protectedTile || resistance >= Math.max(25.0f, power * 4.5f)) {
+                                break;
+                            }
+                            affected.add(p);
                         }
-                    } else {
-                        world.setBlockState(p, Blocks.AIR.getDefaultState(),
-                                Block.NOTIFY_ALL);
+                        rx += dx * 0.3;
+                        ry += dy * 0.3;
+                        rz += dz * 0.3;
+                        rayPower -= 0.225f;
                     }
                 }
+            }
+        }
+        for (BlockPos p : affected) {
+            var st = world.getBlockState(p);
+            if (st.isAir()) continue;
+            var be = world.getBlockEntity(p);
+            if (st.getBlock() instanceof ExplosiveBlock1201 exp) {
+                if (st.getBlock() instanceof NukeBlock1201) {
+                    NukeBlock1201.prepareChainDetonation(world, p);
+                }
+                world.setBlockState(p, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                exp.onDestroyedByExplosion(world, p, null);
+                continue;
+            }
+            boolean shouldDrop = world.random.nextFloat() < dropChance;
+            if (world instanceof ServerWorld sw && shouldDrop) {
+                var drops = Block.getDroppedStacks(st, sw, p, be, source, ItemStack.EMPTY);
+                world.setBlockState(p, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                for (ItemStack drop : drops) {
+                    Block.dropStack(world, p, drop);
+                }
+            } else {
+                world.setBlockState(p, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
             }
         }
     }

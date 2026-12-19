@@ -45,7 +45,7 @@ public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHa
             c.drawTexture(texture, x, y, 0, 0.0f, 0.0f, backgroundWidth, backgroundHeight, 256, 256);
         }
         int amount = (int) Math.min(24L, handler.stored() * 24 / capacity);
-        if (amount > 0) c.fill(x + 80, y + 39, x + 80 + amount, y + 47, 0xff35c5a4);
+        if (amount > 0) c.fill(x + 79, y + 38, x + 79 + amount, y + 47, 0xff35c5a4);
     }
 
     private static String formatEu(long val) {
@@ -61,8 +61,8 @@ public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHa
         c.drawText(textRenderer, formatEu(handler.stored()), 110, 35, 0x404040, false);
         c.drawText(textRenderer, "/" + formatEu(handler.capacity()), 110, 45, 0x404040, false);
         if (handler.outputRate() > 0) {
-            c.drawText(textRenderer, Text.translatable("screen.ic2port.eu_output", handler.outputRate()),
-                    80, 58, 0x404040, false);
+            OriginalGui1201.drawFittedTitle(c, textRenderer,
+                    Text.translatable("screen.ic2port.eu_output", handler.outputRate()), 80, 58, 90, 0x404040);
         }
         c.drawText(textRenderer, Text.translatable("screen.ic2port.armor"), 8, 73, 0x404040, false);
 

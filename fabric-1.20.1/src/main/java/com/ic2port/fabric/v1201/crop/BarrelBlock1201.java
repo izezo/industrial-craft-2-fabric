@@ -96,7 +96,7 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         boolean holdingMug = mugEmpty != null && held.isOf(mugEmpty);
         boolean holdingTap = held.isOf(ModItems1201.byId("treetap"));
         if (holdingTap && !barrel.isSpigotInstalled()) {
-            barrel.setSpigotInstalled(true);
+            barrel.setSpigotInstalled(true, held.getDamage());
             if (!player.isCreative()) held.decrement(1);
             player.sendMessage(Text.translatable("message.ic2port.barrel_spigot_installed"), true);
             return ActionResult.SUCCESS;
@@ -130,26 +130,30 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
     @Override
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !world.isClient
-                && world.getBlockEntity(pos) instanceof BarrelBlockEntity1201 barrel
-                && barrel.servings() <= 0) {
-            if (barrel.wheatCount() > 0) {
-                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                        new ItemStack(Items.WHEAT, barrel.wheatCount()));
-            }
-            Item hops = ModItems1201.byId("hops");
-            if (hops != null && barrel.hopsCount() > 0) {
-                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                        new ItemStack(hops, barrel.hopsCount()));
-            }
-            if (barrel.sugarCaneCount() > 0) {
-                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                        new ItemStack(Items.SUGAR_CANE, barrel.sugarCaneCount()));
+                && world.getBlockEntity(pos) instanceof BarrelBlockEntity1201 barrel) {
+            if (barrel.servings() <= 0) {
+                if (barrel.wheatCount() > 0) {
+                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                            new ItemStack(Items.WHEAT, barrel.wheatCount()));
+                }
+                Item hops = ModItems1201.byId("hops");
+                if (hops != null && barrel.hopsCount() > 0) {
+                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                            new ItemStack(hops, barrel.hopsCount()));
+                }
+                if (barrel.sugarCaneCount() > 0) {
+                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                            new ItemStack(Items.SUGAR_CANE, barrel.sugarCaneCount()));
+                }
             }
             if (barrel.isSpigotInstalled()) {
                 Item treetap = ModItems1201.byId("treetap");
                 if (treetap != null) {
-                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                            new ItemStack(treetap));
+                    ItemStack tapDrop = new ItemStack(treetap);
+                    if (barrel.spigotDamage() > 0 && tapDrop.isDamageable()) {
+                        tapDrop.setDamage(Math.min(tapDrop.getMaxDamage() - 1, barrel.spigotDamage()));
+                    }
+                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, tapDrop);
                 }
             }
         }

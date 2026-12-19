@@ -35,7 +35,7 @@ import java.util.stream.IntStream;
 /** Server-owned special machine state. Values are local gameplay baselines. */
 public final class SpecialMachineBlockEntity1201 extends BlockEntity implements SidedInventory, EnergyNodeProvider1201 {
     private final DefaultedList<ItemStack> items = DefaultedList.ofSize(27, ItemStack.EMPTY);
-    public final BufferedEnergyNode energy = new BufferedEnergyNode(VoltageTier.HV, 10_000_000);
+    public final BufferedEnergyNode energy = new BufferedEnergyNode(VoltageTier.EV, 10_000_000);
     private static final EnergyNode INACTIVE = new EnergyNode() {
         public VoltageTier tier() { return VoltageTier.HV; }
         public long packetLimit() { return 0; }
@@ -137,7 +137,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
                 || !world.getWorldBorder().contains(target)) return false;
         server.getChunk(target);
         if (!(world.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201 destination)
-                || !destination.kind().equals("teleporter") || !pos.equals(destination.target)) return false;
+                || !destination.kind().equals("teleporter")) return false;
         Vec3d landing = Vec3d.ofBottomCenter(target.up());
         Box box = entity.getBoundingBox().offset(landing.subtract(entity.getPos()));
         if (box.maxY > world.getTopY() || !world.isSpaceEmpty(entity, box)
@@ -246,7 +246,11 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             }
             case "tfbp_flatification" -> {
                 if (p.getY() > pos.getY() && (before.isIn(BlockTags.DIRT) || before.isIn(BlockTags.SAND)
-                        || before.isIn(BlockTags.BASE_STONE_OVERWORLD) || before.isIn(BlockTags.LEAVES))) next = Blocks.AIR.getDefaultState();
+                        || before.isIn(BlockTags.BASE_STONE_OVERWORLD) || before.isIn(BlockTags.LEAVES))) {
+                    next = Blocks.AIR.getDefaultState();
+                } else if (p.getY() < pos.getY() && before.isAir()) {
+                    next = Blocks.DIRT.getDefaultState();
+                }
             }
             case "tfbp_mushroom" -> {
                 if (soil && p.getY() < server.getTopY() - 1 && server.isAir(p.up())) {

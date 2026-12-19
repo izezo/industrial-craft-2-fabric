@@ -7,6 +7,8 @@ import com.ic2port.core.content.ContentDefinition;
 import com.ic2port.core.content.DefaultContent;
 import com.ic2port.core.recipe.DefaultRecipes;
 import com.ic2port.core.recipe.MachineRecipe;
+import com.ic2port.core.energy.TransformerCatalog;
+import com.ic2port.core.energy.TransformerNode;
 import com.ic2port.core.energy.VoltageTier;
 import com.ic2port.core.fluid.FluidStack;
 import com.ic2port.core.fluid.FluidTank;
@@ -176,10 +178,12 @@ public final class SystemsSmokeTest {
         MachineRecipe quartzStairs = com.ic2port.core.machine.RecipeBooks.book("macerator").find("minecraft:quartz_stairs");
         check(quartzStairs != null && quartzStairs.outputCount() <= 4,
                 "macerator quartz_stairs yields <= 4 quartz");
-        check(com.ic2port.core.recipe.ReplicationRecipes.getCost("ic2port:iridium_plate") == 10000
-                        && com.ic2port.core.recipe.ReplicationRecipes.getCost("ic2port:iridium_ore") == 5000
+        check(com.ic2port.core.recipe.ReplicationRecipes.getCost("ic2port:iridium_plate") == 500
+                        && com.ic2port.core.recipe.ReplicationRecipes.getCost("ic2port:iridium_ore") == 120
+                        && com.ic2port.core.recipe.ReplicationRecipes.getCost("ic2port:tin_ore") == 2
+                        && com.ic2port.core.recipe.ReplicationRecipes.getCost("ic2port:uranium_ore") == 0
                         && com.ic2port.core.recipe.ReplicationRecipes.getCost("minecraft:cobblestone") < 100,
-                "uu_values preserves rare costs while using realistic basic material costs");
+                "uu_values uses authentic mB costs and blacklists uranium");
 
         // v0.1.1-beta PortConfig expansion + toBuilder() + legacy INI compatibility
         PortConfig expanded = defaults.toBuilder()
@@ -210,6 +214,39 @@ public final class SystemsSmokeTest {
         check(legacy.enableCableLoss() && legacy.generateTinOre() && legacy.generateSilverOre()
                         && legacy.generateRubberTrees() && Math.abs(legacy.globalEuGenerationFactor() - 1.0) < 1e-6,
                 "legacy INI without v0.1.1 keys preserves defaults");
+
+        // v0.2.0 balance & parity regressions
+        MachineRecipe macCopper = com.ic2port.core.machine.RecipeBooks.book("macerator").find("minecraft:copper_ingot");
+        MachineRecipe extResin = com.ic2port.core.machine.RecipeBooks.book("extractor").find("ic2port:sticky_resin");
+        MachineRecipe extOilBerry = com.ic2port.core.machine.RecipeBooks.book("extractor").find("ic2port:oil_berry");
+        MachineRecipe efSand = com.ic2port.core.machine.RecipeBooks.book("electric_furnace").find("minecraft:sand");
+        check(macCopper != null && macCopper.energyCost() == 600 && macCopper.duration() == 300
+                        && extResin != null && extResin.energyCost() == 600 && extResin.duration() == 300
+                        && extOilBerry != null && "ic2port:resin".equals(extOilBerry.output())
+                        && com.ic2port.core.machine.RecipeBooks.book("extractor").find("minecraft:oak_log") == null
+                        && com.ic2port.core.machine.RecipeBooks.book("electric_furnace").find("ic2port:steel_dust") == null
+                        && efSand != null && efSand.energyCost() == 300 && efSand.duration() == 100,
+                "authentic machine recipe books enforce IC2 EU/duration and no bypasses");
+        check(com.ic2port.core.machine.MachineCatalog.find("block_cutter").tier() == VoltageTier.MV
+                        && Math.abs(com.ic2port.core.machine.UpgradeCatalog.find("overclocker_upgrade").speedMultiplier() - 0.7) < 1e-6,
+                "block_cutter MV tier and overclocker 0.7 curve match IC2");
+        TransformerNode stepUpWait = new TransformerNode(TransformerCatalog.find("lv_transformer"));
+        stepUpWait.setStepUp(true);
+        stepUpWait.accept(32);
+        check(stepUpWait.offer(128) == 0L, "step-up transformer waits for full output packet");
+        check("ic2port:milk_wart".equals(com.ic2port.core.crop.CropRegistry.find("milk_wart").drops()[0])
+                        && "minecraft:redstone".equals(com.ic2port.core.crop.CropRegistry.find("red_wheat").drops()[0])
+                        && "ic2port:small_iron_dust".equals(com.ic2port.core.crop.CropRegistry.find("ferru").drops()[0])
+                        && com.ic2port.core.crop.CropRegistry.find("bobs_yer_uncle_ranks_berry").tier() == 11
+                        && com.ic2port.core.crop.CropRegistry.find("wheat").tier() == 1,
+                "crop drops and tiers match IC2");
+        com.ic2port.core.reactor.ReactorLayout condLayout = new com.ic2port.core.reactor.ReactorLayout();
+        condLayout.set(0, "rsh_condensator");
+        condLayout.set(1, "component_heat_vent");
+        condLayout.getState(0).addHeat(500);
+        com.ic2port.core.reactor.HeatDistribution.distribute(condLayout,
+                new ReactorState(new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 1000, 3)));
+        check(condLayout.getState(0).storedHeat() == 500, "component_heat_vent does not cool RSH condensator");
 
         System.out.println("SystemsSmokeTest: OK");
     }

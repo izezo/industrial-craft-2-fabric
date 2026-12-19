@@ -47,8 +47,8 @@ public final class ToolCatalog {
         add(new ToolSpec("diamond_drill", VoltageTier.LV, 30_000, 80, 0));
         add(new ToolSpec("iridium_drill", VoltageTier.HV, 300_000, 800, 0));
         add(new ToolSpec("chainsaw", VoltageTier.LV, 30_000, 100, 0));
-        add(new ToolSpec("diamond_chainsaw", VoltageTier.MV, 100_000, 50, 0));
-        add(new ToolSpec("iridium_chainsaw", VoltageTier.HV, 1_000_000, 50, 0));
+        add(new ToolSpec("diamond_chainsaw", VoltageTier.MV, 100_000, 120, 0));
+        add(new ToolSpec("iridium_chainsaw", VoltageTier.HV, 1_000_000, 250, 0));
         add(new ToolSpec("mining_laser", VoltageTier.HV, 300_000, 1_000, 0));
         add(new ToolSpec("electric_hoe", VoltageTier.LV, 10_000, 50, 0));
     }

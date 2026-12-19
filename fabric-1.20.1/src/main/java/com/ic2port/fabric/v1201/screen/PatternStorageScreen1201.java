@@ -6,6 +6,10 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -51,12 +55,24 @@ public final class PatternStorageScreen1201 extends HandledScreen<PatternStorage
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
         OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         int idx = handler.patternCount() == 0 ? 0 : handler.selectedIndex() + 1;
-        OriginalGui1201.drawFittedTitle(context, textRenderer,
-                Text.translatable("screen.ic2port.pattern_index", idx, handler.patternCount()),
-                12, 46, 130, 0x55FF88);
-        OriginalGui1201.drawFittedTitle(context, textRenderer,
-                Text.translatable("screen.ic2port.pattern_cost", handler.selectedUuMb(), handler.selectedEuK()),
-                12, 57, 130, 0x55DDFF);
+        int rawId = handler.selectedItemRawId();
+        Item selItem = rawId > 0 ? Registries.ITEM.get(rawId) : Items.AIR;
+        if (selItem != Items.AIR) {
+            context.drawItem(new ItemStack(selItem), 11, 48);
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.literal(selItem.getName().getString() + " (" + idx + "/" + handler.patternCount() + ")"),
+                    30, 46, 112, 0x55FF88);
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable("screen.ic2port.pattern_cost", handler.selectedUuMb(), handler.selectedEuK()),
+                    30, 56, 112, 0x55DDFF);
+        } else {
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable("screen.ic2port.pattern_index", idx, handler.patternCount()),
+                    12, 46, 130, 0x55FF88);
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable("screen.ic2port.pattern_cost", handler.selectedUuMb(), handler.selectedEuK()),
+                    12, 57, 130, 0x55DDFF);
+        }
         context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
     }
 

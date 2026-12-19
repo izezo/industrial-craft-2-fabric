@@ -18,33 +18,32 @@ public final class ReplicationRecipes {
     private static final Map<String, Long> ENERGY_COSTS = new HashMap<String, Long>();
 
     static {
-        // Ores (low cost, abundant)
-        add("minecraft:iron_ore", 100);
-        add("minecraft:gold_ore", 200);
-        add("minecraft:diamond_ore", 1000);
-        add("minecraft:emerald_ore", 1500);
-        add("minecraft:redstone_ore", 150);
-        add("minecraft:lapis_ore", 150);
-        add("minecraft:coal_ore", 50);
+        // Ores (authentic IC2 mB)
+        add("minecraft:iron_ore", 1);
+        add("minecraft:gold_ore", 3);
+        add("minecraft:diamond_ore", 10);
+        add("minecraft:emerald_ore", 15);
+        add("minecraft:redstone_ore", 2);
+        add("minecraft:lapis_ore", 2);
+        add("minecraft:coal_ore", 1);
 
         // Raw materials
-        add("minecraft:iron_ingot", 50);
-        add("minecraft:gold_ingot", 100);
-        add("minecraft:diamond", 500);
-        add("minecraft:emerald", 750);
-        add("minecraft:redstone", 25);
-        add("minecraft:lapis_lazuli", 25);
-        add("minecraft:coal", 10);
-        add("minecraft:quartz", 75);
+        add("minecraft:iron_ingot", 1);
+        add("minecraft:gold_ingot", 2);
+        add("minecraft:diamond", 5);
+        add("minecraft:emerald", 6);
+        add("minecraft:redstone", 1);
+        add("minecraft:lapis_lazuli", 1);
+        add("minecraft:coal", 1);
+        add("minecraft:quartz", 1);
 
         // IC2 materials
-        add("minecraft:copper_ingot", 40);
-        add("ic2port:tin_ingot", 40);
-        add("ic2port:silver_ingot", 120);
-        add("ic2port:lead_ingot", 80);
-        add("ic2port:uranium_ingot", 500);
-        add("ic2port:iridium_ore", 5000); // Very expensive
-        add("ic2port:iridium_plate", 10000);
+        add("minecraft:copper_ingot", 1);
+        add("ic2port:tin_ingot", 1);
+        add("ic2port:silver_ingot", 2);
+        add("ic2port:lead_ingot", 1);
+        add("ic2port:iridium_ore", 120);
+        add("ic2port:iridium_plate", 500);
 
         // Mob drops (moderate cost)
         add("minecraft:ender_pearl", 250);
@@ -68,7 +67,7 @@ public final class ReplicationRecipes {
 
     private static void add(String itemId, int uuMatterMillibuckets) {
         COSTS.put(itemId, uuMatterMillibuckets);
-        ENERGY_COSTS.put(itemId, Math.max(6400L, 64L * (100L + uuMatterMillibuckets / 10L)));
+        ENERGY_COSTS.put(itemId, Math.max(6400L, 64L * (100L + uuMatterMillibuckets * 10L)));
     }
 
     private static void loadTsv(String resourcePath) {
@@ -86,7 +85,7 @@ public final class ReplicationRecipes {
                 if (uuMb > 0) {
                     COSTS.put(itemId, uuMb);
                     long energy = parts.length > 2 ? Long.parseLong(parts[2].trim())
-                            : Math.max(6400L, 64L * (100L + uuMb / 10L));
+                            : Math.max(6400L, 64L * (100L + uuMb * 10L));
                     ENERGY_COSTS.put(itemId, energy);
                 }
             }

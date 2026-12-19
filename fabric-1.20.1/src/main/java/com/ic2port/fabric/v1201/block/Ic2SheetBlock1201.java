@@ -100,12 +100,8 @@ public final class Ic2SheetBlock1201 extends Block implements Waterloggable {
 
     @Override
     public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
-        if ("sheet_rubber".equals(sheetId)) {
+        if ("sheet_rubber".equals(sheetId) && !entity.bypassesLandingEffects()) {
             entity.handleFallDamage(fallDistance, 0.0f, world.getDamageSources().fall());
-            return;
-        }
-        if ("sheet_wool".equals(sheetId)) {
-            entity.handleFallDamage(fallDistance, 0.1f, world.getDamageSources().fall());
             return;
         }
         super.onLandedUpon(world, state, pos, entity, fallDistance);

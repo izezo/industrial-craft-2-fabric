@@ -48,7 +48,7 @@ public final class CropMachineScreen1201 extends HandledScreen<CropMachineScreen
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (handler.isMatron() && GuiWidgets1201.inRect(mouseX, mouseY, x + 161, y + 27, 8, 36)) {
             context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.fluid_amount", handler.waterMb(), handler.waterCapMb()),
+                    GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, handler.waterMb(), handler.waterCapMb()),
                     mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);

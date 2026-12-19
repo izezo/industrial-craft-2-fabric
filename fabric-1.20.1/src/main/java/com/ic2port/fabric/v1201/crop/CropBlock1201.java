@@ -72,6 +72,7 @@ public final class CropBlock1201 extends BlockWithEntity {
                     }
                     crop.state().removeWeeds();
                 }
+                if (!player.isCreative()) held.damage(1, player, p -> p.sendToolBreakStatus(hand));
                 crop.markDirty();
                 syncStage(world, pos);
             }
@@ -127,8 +128,10 @@ public final class CropBlock1201 extends BlockWithEntity {
         if (!crop.hasCrop() && species != null) {
             if (!world.isClient) {
                 NbtCompound data = held.getNbt();
-                crop.setState(new CropState(species, data == null ? 1 : data.getInt("growth"),
-                        data == null ? 1 : data.getInt("gain"), data == null ? 1 : data.getInt("resistance")));
+                int growth = (data != null && data.contains("growth")) ? Math.max(1, data.getInt("growth")) : 1;
+                int gain = (data != null && data.contains("gain")) ? Math.max(1, data.getInt("gain")) : 1;
+                int resistance = (data != null && data.contains("resistance")) ? Math.max(1, data.getInt("resistance")) : 1;
+                crop.setState(new CropState(species, growth, gain, resistance));
                 crop.setCrossStick(false);
                 if (!player.isCreative()) held.decrement(1);
                 syncStage(world, pos);
@@ -162,6 +165,11 @@ public final class CropBlock1201 extends BlockWithEntity {
         if (stack.isOf(Items.POTATO)) return "potato";
         if (stack.isOf(Items.BROWN_MUSHROOM)) return "brown_mushroom";
         if (stack.isOf(Items.RED_MUSHROOM)) return "red_mushroom";
+        if (stack.isOf(Items.DANDELION)) return "dandelion";
+        if (stack.isOf(Items.POPPY)) return "rose";
+        if (stack.isOf(Items.ORANGE_TULIP)) return "tulip";
+        if (stack.isOf(Items.PINK_TULIP)) return "carnation";
+        if (stack.isOf(Items.VINE)) return "vine";
         Identifier id = Registries.ITEM.getId(stack.getItem());
         if (!id.getNamespace().equals("ic2port")) return null;
         String path = id.getPath();
@@ -174,6 +182,7 @@ public final class CropBlock1201 extends BlockWithEntity {
         else if (path.equals("terra_wart")) species = "terra_wart";
         else if (path.equals("milk_wart")) species = "milk_wart";
         else if (path.equals("bobs_yer_uncle_ranks_berry")) species = "bobs_yer_uncle_ranks_berry";
+        else if (path.equals("oil_berry")) species = "oil_berry";
         if ("redwheat".equals(species)) species = "red_wheat";
         return CropRegistry.find(species) == null ? null : species;
     }

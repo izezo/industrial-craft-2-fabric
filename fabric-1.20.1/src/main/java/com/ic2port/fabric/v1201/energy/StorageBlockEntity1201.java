@@ -196,7 +196,8 @@ public final class StorageBlockEntity1201 extends BlockEntity
         if (storage.storageId.startsWith("chargepad_")) {
             List<PlayerEntity> players = world.getEntitiesByClass(PlayerEntity.class, new Box(pos.up()),
                     p -> p.isAlive() && !p.isSpectator());
-            boolean dischargeMode = world.isReceivingRedstonePower(pos);
+            boolean dischargeMode = storage.redstoneMode == RedstoneMode.NOTHING
+                    && world.isReceivingRedstonePower(pos);
             chargepadLit = !players.isEmpty() && (dischargeMode || storage.node.buffer().stored() > 0);
             for (PlayerEntity player : players) {
                 boolean transferred = dischargeMode
@@ -311,10 +312,6 @@ public final class StorageBlockEntity1201 extends BlockEntity
     @Override public void setStack(int slot, ItemStack stack) {
         if (slot < 0 || slot >= SIZE) return;
         inventory[slot] = stack;
-        if (!stack.isEmpty()) {
-            int max = Math.min(stack.getMaxCount(), slot == DISCHARGE_SLOT ? 64 : 1);
-            if (stack.getCount() > max) stack.setCount(max);
-        }
         markDirty();
     }
     @Override public boolean isValid(int slot, ItemStack stack) {

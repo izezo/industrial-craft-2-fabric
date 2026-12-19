@@ -57,7 +57,7 @@ public final class UpgradeCatalog {
     private static final Map<String, UpgradeSpec> UPGRADES = new LinkedHashMap<String, UpgradeSpec>();
 
     static {
-        add(new UpgradeSpec("overclocker_upgrade", Type.OVERCLOCKER, 1.5, 1.6, 0));
+        add(new UpgradeSpec("overclocker_upgrade", Type.OVERCLOCKER, 0.7, 1.6, 0));
         add(new UpgradeSpec("transformer_upgrade", Type.TRANSFORMER, 1.0, 1.0, 0));
         add(new UpgradeSpec("energy_storage_upgrade", Type.ENERGY_STORAGE, 1.0, 1.0, 10_000));
         add(new UpgradeSpec("redstone_inverter", Type.REDSTONE_INVERTER, 1.0, 1.0, 0));

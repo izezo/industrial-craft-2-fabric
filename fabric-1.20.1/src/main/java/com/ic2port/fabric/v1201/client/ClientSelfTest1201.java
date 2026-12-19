@@ -401,7 +401,7 @@ public final class ClientSelfTest1201 {
         list.add(genCase("wind_generator", pInv, 60, 100, 1800, 0, 0, 25, 0, 0, ItemStack.EMPTY, 140, 50));
         list.add(genCase("water_generator", pInv, 75, 100, 1600, 0, 0, 25, 0, 0, item("water_cell", 4), 140, 50));
         list.add(genCase("wind_kinetic_generator", pInv, 90, 100, 2000, 0, 180, 25, 0, 0, item("rotor_carbon", 1), 140, 50));
-        list.add(genCase("water_kinetic_generator", pInv, 85, 100, 1400, 0, 120, 25, 0, 0, item("rotor_wood", 1), 140, 50));
+        list.add(genCase("water_kinetic_generator", pInv, 85, 100, 1400, 0, 120, 25, 0, 0, item("rotor_iron", 1), 140, 50));
         list.add(genCase("kinetic_generator", pInv, 90, 100, 2600, 0, 240, 25, 0, 0, ItemStack.EMPTY, 140, 50));
         list.add(genCase("stirling_generator", pInv, 110, 200, 2400, 180, 0, 25, 0, 0, ItemStack.EMPTY, 140, 50));
         list.add(genCase("semifluid_generator", pInv, 120, 200, 3000, 0, 0, 25, 4500, 0, item("biofuel_cell", 4), 20, 36));
@@ -441,10 +441,11 @@ public final class ClientSelfTest1201 {
         var repInv = new SimpleInventory(3);
         repInv.setStack(0, item("crystal_memory", 1));
         repInv.setStack(1, item("iridium_ore", 4));
-        var repProps = new ArrayPropertyDelegate(9);
+        var repProps = new ArrayPropertyDelegate(11);
         EnergyProperties1201.write32(repProps, 0, 1, 120_000L);
         repProps.set(2, 11400); repProps.set(3, 20000); repProps.set(4, 2);
         EnergyProperties1201.write32(repProps, 7, 8, 200_000L);
+        repProps.set(10, Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
         list.add(new ScreenCase("replicator", new MatterScreen1201(
                 new MatterScreenHandler1201(8, pInv, repInv, repProps), pInv, Text.translatable("block.ic2port.replicator")),
                 176, 166, 102, 35));
@@ -452,10 +453,11 @@ public final class ClientSelfTest1201 {
         var scanInv = new SimpleInventory(3);
         scanInv.setStack(0, item("iridium_ore", 1));
         scanInv.setStack(1, item("crystal_memory", 1));
-        var scanProps = new ArrayPropertyDelegate(9);
+        var scanProps = new ArrayPropertyDelegate(11);
         EnergyProperties1201.write32(scanProps, 0, 1, 240_000L);
         scanProps.set(2, 180); scanProps.set(3, 300); scanProps.set(4, 1);
         EnergyProperties1201.write32(scanProps, 7, 8, 512_000L);
+        scanProps.set(10, Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
         list.add(new ScreenCase("scanner", new MatterScreen1201(
                 new MatterScreenHandler1201(22, pInv, scanInv, scanProps), pInv, Text.translatable("block.ic2port.scanner")),
                 176, 166, 102, 35));
@@ -525,8 +527,9 @@ public final class ClientSelfTest1201 {
         // Pattern Storage
         var psInv = new SimpleInventory(2);
         psInv.setStack(0, item("crystal_memory", 1));
-        var psProps = new ArrayPropertyDelegate(4);
+        var psProps = new ArrayPropertyDelegate(5);
         psProps.set(0, 5); psProps.set(1, 2); psProps.set(2, 1200); psProps.set(3, 48);
+        psProps.set(4, Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
         list.add(new ScreenCase("pattern_storage", new PatternStorageScreen1201(
                 new PatternStorageScreenHandler1201(12, pInv, psInv, psProps, null), pInv, Text.translatable("block.ic2port.pattern_storage")),
                 176, 166, 10, 10));
@@ -564,7 +567,13 @@ public final class ClientSelfTest1201 {
 
         // Cropnalyzer
         var caInv = new SimpleInventory(2);
-        caInv.setStack(0, item("ferru_seed_bag", 1));
+        ItemStack unscannedSeed = item("crop_seed_bag", 1);
+        unscannedSeed.getOrCreateNbt().putString("crop", "ferru");
+        unscannedSeed.getOrCreateNbt().putInt("scan", 0);
+        unscannedSeed.getOrCreateNbt().putInt("growth", 12);
+        unscannedSeed.getOrCreateNbt().putInt("gain", 15);
+        unscannedSeed.getOrCreateNbt().putInt("resistance", 8);
+        caInv.setStack(0, unscannedSeed);
         caInv.setStack(1, chargedItem("re_battery", 8000L));
         var caProps = new ArrayPropertyDelegate(6);
         caProps.set(0, 4); caProps.set(1, 12); caProps.set(2, 15); caProps.set(3, 8);
@@ -691,11 +700,16 @@ public final class ClientSelfTest1201 {
     private static ScreenCase procCase(String id, PlayerInventory pInv, int idxOffset,
             int energy, int prog, int dur, int heat, int mode, int fIn, int fOut,
             ItemStack in, ItemStack out, int hx, int hy) {
+        boolean nonEu = "blast_furnace".equals(id) || "fermenter".equals(id) || "coke_kiln".equals(id)
+                || "crucible".equals(id) || "burning_box".equals(id)
+                || "liquid_heat_exchanger".equals(id) || "solar_distiller".equals(id);
         var inv = new SimpleInventory(OreProcessorScreenHandler1201.MACHINE_SLOTS);
         inv.setStack(0, in);
         inv.setStack(1, out);
-        inv.setStack(2, item("overclocker_upgrade", 2));
-        inv.setStack(9, chargedItem("re_battery", 5000L));
+        if (!nonEu) {
+            inv.setStack(2, item("overclocker_upgrade", 2));
+            inv.setStack(9, chargedItem("re_battery", 5000L));
+        }
         inv.setStack(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, new ItemStack(Items.COAL, 4));
         inv.setStack(ProcessingMachineBlockEntity1201.TOOL_SLOT, new ItemStack(Items.BLAZE_POWDER, 2));
         inv.setStack(ProcessingMachineBlockEntity1201.AUX_OUTPUT_SLOT, item("slag", 3));
@@ -710,6 +724,7 @@ public final class ClientSelfTest1201 {
         int auxFlags = ("induction_furnace".equals(id) || "blast_furnace".equals(id) || "solid_canner".equals(id) || "canner".equals(id)) ? 1 : 0;
         if ("induction_furnace".equals(id) || "blast_furnace".equals(id)) auxFlags |= 2;
         if ("blast_furnace".equals(id)) auxFlags |= 4;
+        if (nonEu) auxFlags |= 24;
         props.set(11, auxFlags);
         props.set(12, "induction_furnace".equals(id) ? 10000
                 : ("fermenter".equals(id) || "coke_kiln".equals(id) || "crucible".equals(id)) ? 4000
@@ -742,14 +757,16 @@ public final class ClientSelfTest1201 {
         var inv = new SimpleInventory(3);
         inv.setStack(0, fuel);
         inv.setStack(1, item("fluid_cell", 4));
-        inv.setStack(2, chargedItem("re_battery", 2500L));
-        var props = new ArrayPropertyDelegate(14);
+        inv.setStack(2, "steam_generator".equals(id) ? ItemStack.EMPTY : chargedItem("re_battery", 2500L));
+        var props = new ArrayPropertyDelegate(16);
         props.set(0, burn); props.set(1, totalBurn);
         EnergyProperties1201.write32(props, 2, 8, energy);
         props.set(3, heat);
         props.set(4, kinetic); props.set(5, temp); props.set(6, fIn); props.set(7, fOut);
         EnergyProperties1201.write32(props, 9, 10, Math.max(4000L, energy));
-        props.set(11, 220); props.set(12, 10); props.set(13, "steam_generator".equals(id) ? 4 : 0);
+        props.set(11, "steam_generator".equals(id) ? 220 : 0); props.set(12, 10); props.set(13, "steam_generator".equals(id) ? 4 : 0);
+        props.set(14, "wind_kinetic_generator".equals(id) ? 60 : ("water_kinetic_generator".equals(id) ? 45 : 0));
+        props.set(15, "wind_kinetic_generator".equals(id) ? 18 : 0);
         return new ScreenCase(id, new GeneratorStatusScreen1201(
                 new GeneratorScreenHandler1201(300, pInv, inv, props, ScreenHandlerContext.EMPTY), pInv,
                 Text.translatable("block.ic2port." + id)), 176, 166, hx, hy);
@@ -1758,7 +1775,7 @@ public final class ClientSelfTest1201 {
 
         String[] labels = {
                 "personal_chest (CLOSED)", "personal_chest (OPEN)",
-                "wind_kinetic + rotor_carbon", "water_kinetic + rotor_wood",
+                "wind_kinetic + rotor_carbon", "water_kinetic + rotor_iron",
                 "insulated_tin_cable (N+E+U)", "chargepad_batbox",
                 "scaffold_wood", "bronze_tank (+fluid BER)"
         };
@@ -1820,7 +1837,7 @@ public final class ClientSelfTest1201 {
             } else if (i == 3) {
                 Block wkBlk = Registries.BLOCK.get(new Identifier("ic2port", "water_kinetic_generator"));
                 var wkBe = new GeneratorBlockEntity1201(BlockPos.ORIGIN, wkBlk.getDefaultState());
-                wkBe.insertFuel(item("rotor_wood", 1));
+                wkBe.insertFuel(item("rotor_iron", 1));
                 brm.renderBlockAsEntity(wkBe.getCachedState(), ctx.getMatrices(), consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
                 var wkR = berd.get(wkBe);
                 if (wkR != null) wkR.render(wkBe, 0.5f, ctx.getMatrices(), consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);

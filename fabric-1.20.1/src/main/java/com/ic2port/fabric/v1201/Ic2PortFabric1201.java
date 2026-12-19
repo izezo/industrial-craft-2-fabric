@@ -15,6 +15,7 @@ import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import com.ic2port.fabric.v1201.energy.CableBlock1201;
 import com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201;
 import com.ic2port.fabric.v1201.fluid.ModFluids1201;
+import com.ic2port.fabric.v1201.item.ChainsawItem1201;
 import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
 import com.ic2port.fabric.v1201.item.FluidCellItem1201;
 import com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201;
@@ -23,6 +24,7 @@ import com.ic2port.fabric.v1201.network.PlayerKeyState1201;
 import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
 import com.ic2port.fabric.v1201.special.CableAppearance1201;
 import com.ic2port.fabric.v1201.special.ExplosiveBlock1201;
+import com.ic2port.fabric.v1201.special.ExplosiveEntity1201;
 import com.ic2port.fabric.v1201.special.NukeBlock1201;
 import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.world.Ic2LootTables1201;
@@ -46,6 +48,7 @@ import net.minecraft.item.Items;
 import net.minecraft.recipe.RecipeManager;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.math.BlockPointer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -108,6 +111,22 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                     cable.update();
                 }
                 return false;
+            }
+            if (!world.isClient && player != null && !player.isCreative()) {
+                ItemStack mainHand = player.getMainHandStack();
+                if (mainHand.getItem() instanceof ChainsawItem1201 chainsaw
+                        && ChainsawItem1201.isShearMode(mainHand)
+                        && ChainsawItem1201.isShearableBlock(state)) {
+                    long stored = ChainsawItem1201.charge(mainHand);
+                    if (stored >= chainsaw.energyPerBlock()) {
+                        world.removeBlock(pos, false);
+                        Block.dropStack(world, pos, new ItemStack(state.getBlock()));
+                        ChainsawItem1201.setCharge(mainHand, stored - chainsaw.energyPerBlock());
+                        world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
+                                SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
+                        return false;
+                    }
+                }
             }
             return true;
         });
@@ -236,10 +255,11 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             protected ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
                 Direction dir = pointer.getBlockState().get(DispenserBlock.FACING);
                 Position loc = DispenserBlock.getOutputLocation(pointer);
-                ExplosiveBlock1201.spawn(pointer.getWorld(),
+                ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(pointer.getWorld(),
                         new Vec3d(loc.getX(), loc.getY(), loc.getZ()),
                         new Vec3d(dir.getOffsetX(), dir.getOffsetY() + 0.1, dir.getOffsetZ()).multiply(0.9),
                         2, 40, sticky, false, false);
+                ent.setBlockKind(ExplosiveEntity1201.KIND_DYNAMITE);
                 stack.decrement(1);
                 return stack;
             }

@@ -35,7 +35,8 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
         addSlot(new FuelSlot(machineInventory, 0, 80, 44));
         addSlot(new Slot(machineInventory, 1, 112, 44) { @Override public boolean canInsert(ItemStack stack) { return false; } });
         addSlot(new Slot(machineInventory, 2, 80, 18) {
-            @Override public boolean canInsert(ItemStack stack) { return machineInventory.isValid(2, stack); }
+            @Override public boolean isEnabled() { return pressureSetting() <= 0; }
+            @Override public boolean canInsert(ItemStack stack) { return isEnabled() && machineInventory.isValid(2, stack); }
             @Override public int getMaxItemCount(ItemStack stack) {
                 if (ChargeableItem1201.capacityOf(stack) > 0) return 1;
                 String p = Registries.ITEM.getId(stack.getItem()).getPath();

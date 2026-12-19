@@ -182,7 +182,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 BlockState targetState = world.getBlockState(target);
                 if (isMineableOre(targetState)
                         && (highTierDrill || !targetState.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
-                    if (!energyNode.tryConsume(60)) return false;
+                    if (!consumeOreEnergy(drill, drillCost(drill))) return false;
                     mineBlock(world, target, targetState, false);
                     cooldown = interval;
                     return true;
@@ -219,7 +219,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
 
     private boolean tickAdvancedMiner(ServerWorld world) {
         if (world.isReceivingRedstonePower(pos) || !hasOutputSpace()) return false;
-        if (energyNode.stored() < 64) return false;
+        if (energyNode.stored() < 512) return false;
         if (cooldown > 0) { cooldown--; return true; }
         if (currentY <= world.getBottomY()) return false;
         if (!slots[SCANNER_SLOT].isEmpty()) {
@@ -237,12 +237,12 @@ public final class MinerBlockEntity1201 extends BlockEntity
             BlockState targetState = world.getBlockState(target);
             if (!isAdvancedMineable(world, target, targetState)) continue;
             if (!matchesFilter(targetState)) continue;
-            if (!energyNode.tryConsume(64)) return false;
+            if (!energyNode.tryConsume(512)) return false;
             mineBlock(world, target, targetState, silkTouch);
             cooldown = 5;
             return true;
         }
-        return energyNode.stored() >= 64;
+        return energyNode.stored() >= 512;
     }
 
     private boolean isAdvancedMineable(ServerWorld world, BlockPos target, BlockState state) {
@@ -328,11 +328,27 @@ public final class MinerBlockEntity1201 extends BlockEntity
     }
 
     private static int scannerRadius(ItemStack scanner) {
-        if (scanner.isEmpty()) return 2;
+        if (scanner.isEmpty()) return 1;
         String path = Registries.ITEM.getId(scanner.getItem()).getPath();
-        if (path.equals("ov_scanner") || path.equals("advanced_scanner")) return 6;
-        if (path.equals("od_scanner")) return 4;
-        return 2;
+        if (path.equals("ov_scanner") || path.equals("advanced_scanner")) return 4;
+        if (path.equals("od_scanner")) return 2;
+        return 1;
+    }
+
+    private static long drillCost(ItemStack drill) {
+        if (drill.isEmpty()) return 60L;
+        String path = Registries.ITEM.getId(drill.getItem()).getPath();
+        if (path.contains("iridium")) return 200L;
+        if (path.contains("diamond")) return 100L;
+        return 60L;
+    }
+
+    private boolean consumeOreEnergy(ItemStack drill, long cost) {
+        if (energyNode.tryConsume(cost)) return true;
+        if (!drill.isEmpty() && ChargeableItem1201.charge(drill) >= cost) {
+            return ChargeableItem1201.extract(drill, cost) == cost;
+        }
+        return false;
     }
 
     public void insertOutput(ItemStack stack) {

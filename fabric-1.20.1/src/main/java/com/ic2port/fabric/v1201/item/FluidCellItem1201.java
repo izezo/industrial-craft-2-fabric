@@ -170,13 +170,21 @@ public final class FluidCellItem1201 extends Item {
         }
     }
 
+    private static boolean isFuelJetpackTarget(ItemStack stack, Item jetpackItem) {
+        if (stack.isEmpty()) return false;
+        boolean matches = stack.isOf(jetpackItem)
+                || (ElectricArmorItem1201.isJetpackAttached(stack)
+                && !ElectricArmorItem1201.isAttachedElectricJetpack(stack));
+        return matches && ElectricArmorItem1201.getFuel(stack) < 30_000;
+    }
+
     private static ItemStack resolveFuelJetpackTarget(PlayerEntity user, Hand hand) {
         Item jetpackItem = ModItems1201.byId("jetpack");
         if (jetpackItem == null) return ItemStack.EMPTY;
         ItemStack chest = user.getEquippedStack(EquipmentSlot.CHEST);
-        if (chest.isOf(jetpackItem) && ElectricArmorItem1201.getFuel(chest) < 30_000) return chest;
+        if (isFuelJetpackTarget(chest, jetpackItem)) return chest;
         ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
-        if (other.isOf(jetpackItem) && ElectricArmorItem1201.getFuel(other) < 30_000) return other;
+        if (isFuelJetpackTarget(other, jetpackItem)) return other;
         return ItemStack.EMPTY;
     }
 
@@ -255,6 +263,12 @@ public final class FluidCellItem1201 extends Item {
         ItemStack stack = context.getStack();
         Hand hand = context.getHand();
         FluidVariant heldFluid = fluid(stack);
+        if (player != null && player.isSneaking() && !heldFluid.isBlank()
+                && "ic2port:biogas".equals(Registries.FLUID.getId(heldFluid.getFluid()).toString())
+                && !resolveFuelJetpackTarget(player, hand).isEmpty()) {
+            TypedActionResult<ItemStack> refuelRes = use(world, player, hand);
+            if (refuelRes.getResult().isAccepted()) return refuelRes.getResult();
+        }
         boolean fillable = isFillableEmptyCell(stack);
         if (world.isClient) {
             if (FluidStorage.SIDED.find(world, pos, context.getSide()) != null) {
@@ -308,6 +322,12 @@ public final class FluidCellItem1201 extends Item {
         BlockPos placePos = state.isReplaceable() ? pos : pos.offset(context.getSide());
         if (!heldFluid.isBlank() && world.getBlockState(placePos).isReplaceable()
                 && (player == null || (player.canModifyBlocks() && world.canPlayerModifyAt(player, placePos)))) {
+            String fPath = Registries.FLUID.getId(heldFluid.getFluid()).getPath();
+            if ("air".equals(fPath) || "steam".equals(fPath) || "superheated_steam".equals(fPath)
+                    || "biogas".equals(fPath) || "hydrogen".equals(fPath)
+                    || "oxygen".equals(fPath) || "weed_ex".equals(fPath)) {
+                return ActionResult.PASS;
+            }
             if (heldFluid.isOf(Fluids.WATER) && world.getDimension().ultrawarm()) {
                 world.playSound(null, placePos, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 0.5f, 1.5f);
                 emptyOneCell(stack, player, hand);

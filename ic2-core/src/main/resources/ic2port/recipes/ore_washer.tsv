@@ -1,8 +1,8 @@
-ic2port:crushed_silver	1	ic2port:purified_silver*1,ic2port:small_silver_dust*2,ic2port:stone_dust*1	800	200	0	0	1000
-ic2port:crushed_iron	1	ic2port:purified_iron*1,ic2port:small_iron_dust*2,ic2port:stone_dust*1	800	200	0	0	1000
-ic2port:crushed_tin	1	ic2port:purified_tin*1,ic2port:small_tin_dust*2,ic2port:stone_dust*1	800	200	0	0	1000
-ic2port:crushed_uranium	1	ic2port:purified_uranium*1,ic2port:small_lead_dust*2,ic2port:stone_dust*1	800	200	0	0	1000
-ic2port:crushed_copper	1	ic2port:purified_copper*1,ic2port:small_copper_dust*2,ic2port:stone_dust*1	800	200	0	0	1000
-ic2port:crushed_lead	1	ic2port:purified_lead*1,ic2port:small_sulfur_dust*3,ic2port:stone_dust*1	800	200	0	0	1000
-ic2port:crushed_gold	1	ic2port:purified_gold*1,ic2port:small_gold_dust*2,ic2port:stone_dust*1	800	200	0	0	1000
-minecraft:gravel	1	ic2port:stone_dust*1	800	200	0	0	1000
+ic2port:crushed_silver	1	ic2port:purified_silver*1,ic2port:small_silver_dust*2,ic2port:stone_dust*1	8000	500	0	0	1000
+ic2port:crushed_iron	1	ic2port:purified_iron*1,ic2port:small_iron_dust*2,ic2port:stone_dust*1	8000	500	0	0	1000
+ic2port:crushed_tin	1	ic2port:purified_tin*1,ic2port:small_tin_dust*2,ic2port:stone_dust*1	8000	500	0	0	1000
+ic2port:crushed_uranium	1	ic2port:purified_uranium*1,ic2port:small_lead_dust*2,ic2port:stone_dust*1	8000	500	0	0	1000
+ic2port:crushed_copper	1	ic2port:purified_copper*1,ic2port:small_copper_dust*2,ic2port:stone_dust*1	8000	500	0	0	1000
+ic2port:crushed_lead	1	ic2port:purified_lead*1,ic2port:small_sulfur_dust*3,ic2port:stone_dust*1	8000	500	0	0	1000
+ic2port:crushed_gold	1	ic2port:purified_gold*1,ic2port:small_gold_dust*2,ic2port:stone_dust*1	8000	500	0	0	1000
+minecraft:gravel	1	ic2port:stone_dust*1	8000	500	0	0	1000

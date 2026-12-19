@@ -9,7 +9,7 @@ import java.util.List;
 /** Reactor as an energy producer: buffers EU and exposes the reactor state. */
 public final class ReactorNode implements EnergyNode {
     private final ReactorState state;
-    private final VoltageTier tier;
+    private VoltageTier tier;
     private final long bufferCapacity;
     private long stored;
     private java.util.function.LongSupplier tickSource;
@@ -44,6 +44,27 @@ public final class ReactorNode implements EnergyNode {
 
     public void restore(long amount) {
         stored = Math.max(0, Math.min(bufferCapacity, amount));
+    }
+
+    public void setPacketTier(VoltageTier tier) {
+        if (tier != null) this.tier = tier;
+    }
+
+    public static VoltageTier tierForOutput(long euPerTick) {
+        if (euPerTick <= 32L) return VoltageTier.LV;
+        if (euPerTick <= 128L) return VoltageTier.MV;
+        if (euPerTick <= 512L) return VoltageTier.HV;
+        if (euPerTick <= 2048L) return VoltageTier.EV;
+        return VoltageTier.IV;
+    }
+
+    /** Deposits a single-tick EU increment without advancing the 20-tick thermal pulse. */
+    public long depositPerTickEu(long rawEuPerTick, double euMultiplier) {
+        long produced = euMultiplier == 1.0 ? rawEuPerTick
+                : Math.max(0L, Math.round(rawEuPerTick * Math.max(0.0, euMultiplier)));
+        long accepted = Math.min(produced, bufferCapacity - stored);
+        stored += accepted;
+        return accepted;
     }
 
     @Override public VoltageTier tier() { return tier; }

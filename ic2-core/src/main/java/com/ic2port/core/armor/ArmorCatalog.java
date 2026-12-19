@@ -104,23 +104,23 @@ public final class ArmorCatalog {
         add(new ArmorSpec("rubber_boots", ArmorType.BOOTS, 0, 0, 0, 0, VoltageTier.LV,
                 Effect.FALL_DAMAGE_NEGATION));
 
-        // Nano Suit (1,000,000 EU HV, 90% absorption)
-        add(new ArmorSpec("nano_helmet", ArmorType.HELMET, 6, 2, 1_000_000, 1_000, VoltageTier.HV,
+        // Nano Suit (1,000,000 EU HV, 90% absorption; actual protection applied dynamically when charged)
+        add(new ArmorSpec("nano_helmet", ArmorType.HELMET, 3, 2, 1_000_000, 1_000, VoltageTier.HV,
                 Effect.NIGHT_VISION));
-        add(new ArmorSpec("nano_chestplate", ArmorType.CHESTPLATE, 12, 2, 1_000_000, 1_000, VoltageTier.HV));
-        add(new ArmorSpec("nano_leggings", ArmorType.LEGGINGS, 10, 2, 1_000_000, 1_000, VoltageTier.HV));
-        add(new ArmorSpec("nano_boots", ArmorType.BOOTS, 6, 2, 1_000_000, 1_000, VoltageTier.HV,
+        add(new ArmorSpec("nano_chestplate", ArmorType.CHESTPLATE, 8, 2, 1_000_000, 1_000, VoltageTier.HV));
+        add(new ArmorSpec("nano_leggings", ArmorType.LEGGINGS, 5, 2, 1_000_000, 1_000, VoltageTier.HV));
+        add(new ArmorSpec("nano_boots", ArmorType.BOOTS, 2, 2, 1_000_000, 1_000, VoltageTier.HV,
                 Effect.FALL_DAMAGE_NEGATION));
 
-        // Quantum Suit (10,000,000 EU EV, 100% absorption)
-        add(new ArmorSpec("quantum_helmet", ArmorType.HELMET, 8, 4, 10_000_000, 5_000, VoltageTier.EV,
+        // Quantum Suit (10,000,000 EU EV, 100% absorption; actual protection applied dynamically when charged)
+        add(new ArmorSpec("quantum_helmet", ArmorType.HELMET, 3, 3, 10_000_000, 5_000, VoltageTier.EV,
                 Effect.NIGHT_VISION, Effect.WATER_BREATHING, Effect.FOOD_REGEN,
                 Effect.POISON_IMMUNITY, Effect.RADIATION_IMMUNITY));
-        add(new ArmorSpec("quantum_chestplate", ArmorType.CHESTPLATE, 0, 0, 10_000_000, 1_000, VoltageTier.EV,
+        add(new ArmorSpec("quantum_chestplate", ArmorType.CHESTPLATE, 8, 3, 10_000_000, 1_000, VoltageTier.EV,
                 Effect.FLIGHT, Effect.FIRE_IMMUNITY));
-        add(new ArmorSpec("quantum_leggings", ArmorType.LEGGINGS, 0, 0, 10_000_000, 1_000, VoltageTier.EV,
+        add(new ArmorSpec("quantum_leggings", ArmorType.LEGGINGS, 6, 3, 10_000_000, 1_000, VoltageTier.EV,
                 Effect.SPEED));
-        add(new ArmorSpec("quantum_boots", ArmorType.BOOTS, 0, 0, 10_000_000, 1_000, VoltageTier.EV,
+        add(new ArmorSpec("quantum_boots", ArmorType.BOOTS, 3, 3, 10_000_000, 1_000, VoltageTier.EV,
                 Effect.JUMP_BOOST, Effect.FALL_DAMAGE_NEGATION));
 
         // Packs and specialized wearable gear

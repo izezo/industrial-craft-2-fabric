@@ -12,6 +12,7 @@ import com.ic2port.fabric.v1201.CreativeTabFilter1201;
 import com.ic2port.fabric.v1201.Ic2PortFabric1201;
 import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201;
+import com.ic2port.fabric.v1201.screen.GuiWidgets1201;
 import com.ic2port.fabric.v1201.screen.LatheScreen1201;
 import com.ic2port.fabric.v1201.screen.MatterScreen1201;
 import com.ic2port.fabric.v1201.screen.OreProcessorScreen1201;
@@ -32,7 +33,6 @@ import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.util.EntryIngredients;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
-import net.minecraft.client.gui.screen.ingame.FurnaceScreen;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
@@ -42,6 +42,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
@@ -463,28 +464,42 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
             }
             List<CategoryIdentifier<?>> cats = machineMap.get(screen.machineKey());
             if (cats == null || cats.isEmpty()) return ClickArea.Result.fail();
-            return ClickArea.Result.success().categories(cats);
+            var h = screen.getScreenHandler();
+            int pct = h.duration() <= 0 ? 0 : Math.min(100, h.progress() * 100 / Math.max(1, h.duration()));
+            return ClickArea.Result.success().categories(cats).tooltip(() -> new Text[]{
+                    Text.translatable("tooltip.ic2port.progress", pct),
+                    Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY)
+            });
         });
 
         registry.registerClickArea(MatterScreen1201.class, context -> {
             MatterScreen1201 screen = context.getScreen();
+            if (screen.isScanner()) return ClickArea.Result.fail();
             int guiX = (screen.width - 176) / 2;
             int guiY = (screen.height - 166) / 2;
             Point mouse = context.getMousePosition();
+            Fluid uuFluid = findFluid("ic2port:uu_matter");
+            if (uuFluid == Fluids.EMPTY) uuFluid = Fluids.WATER;
+            int mb = screen.getScreenHandler().matter();
             if (screen.isReplicator()) {
                 if (mouse.x >= guiX + 98 && mouse.x < guiX + 110 && mouse.y >= guiY + 20 && mouse.y < guiY + 70) {
-                    return ClickArea.Result.success().category(cat("replicator"));
+                    Text line = GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 16000);
+                    return ClickArea.Result.success().category(cat("replicator")).tooltip(() -> new Text[]{
+                            line, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY)
+                    });
                 }
-            } else if (!screen.isScanner()) {
+            } else {
                 if (mouse.x >= guiX + 100 && mouse.x < guiX + 112 && mouse.y >= guiY + 26 && mouse.y < guiY + 73) {
-                    return ClickArea.Result.success().category(cat("mass_fabricator"));
+                    Text line = GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 8000);
+                    return ClickArea.Result.success().category(cat("mass_fabricator")).tooltip(() -> new Text[]{
+                            line, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY)
+                    });
                 }
             }
             return ClickArea.Result.fail();
         });
 
         registry.registerContainerClickArea(new Rectangle(44, 15, 88, 24), LatheScreen1201.class, cat("lathe"));
-        registry.registerContainerClickArea(new Rectangle(78, 32, 28, 23), FurnaceScreen.class, VANILLA_SMELTING);
     }
 
     private static EntryIngredient inputIngredient(String canonicalId, int count) {

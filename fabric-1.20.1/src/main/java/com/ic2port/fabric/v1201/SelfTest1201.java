@@ -58,10 +58,12 @@ import com.ic2port.fabric.v1201.fluid.Ic2FluidType1201;
 import com.ic2port.fabric.v1201.fluid.ModFluids1201;
 import com.ic2port.fabric.v1201.fluid.TankBlock1201;
 import com.ic2port.fabric.v1201.fluid.TankBlockEntity1201;
+import com.ic2port.fabric.v1201.item.CFSprayerItem1201;
 import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import com.ic2port.fabric.v1201.item.ContainmentBoxItem1201;
 import com.ic2port.fabric.v1201.item.DiagnosticMeterItem1201;
 import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1201.item.ElectricHoeItem1201;
 import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
 import com.ic2port.fabric.v1201.item.ElectricWrenchItem1201;
 import com.ic2port.fabric.v1201.item.FluidCellItem1201;
@@ -225,7 +227,7 @@ import java.util.UUID;
  */
 public final class SelfTest1201 {
     private static final Logger LOGGER = LoggerFactory.getLogger(Ic2PortFabric1201.MOD_ID);
-    private static final int TICKS = 250;
+    private static final int TICKS = 700;
 
     private SelfTest1201() { }
 
@@ -473,7 +475,7 @@ public final class SelfTest1201 {
             check(crafted.getCount() <= crafted.getMaxCount(), "reference result exceeds item stack limit: " + recipe.getId());
             checked++;
         }
-        check(checked == 430, "all reference crafting recipes loaded");
+        check(checked == 429, "all reference crafting recipes loaded (broken reference_shapeless_178 removed)");
         inventory.clear();
         inventory.setStack(0, new ItemStack(ModItems1201.byId("purified_tin")));
         for (int i = 1; i <= 3; i++) inventory.setStack(i, new ItemStack(ModItems1201.byId("crushed_copper")));
@@ -744,9 +746,8 @@ public final class SelfTest1201 {
             fabricator.energyNode().accept(512);
             MassFabricatorBlockEntity1201.tick(world, fabricatorPos, world.getBlockState(fabricatorPos), fabricator);
         }
-        ItemStack uuCell = fabricator.removeStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT, 1);
-        check(uuCell.isOf(ModItems1201.byId("uu_matter_cell")),
-                "mass fabricator with scrap amplifier produces 1 bucket fluid uu_matter and fills uu_matter_cell");
+        check(fabricator.uuTank().getAmount() >= (FluidConstants.BUCKET / 1000L),
+                "mass fabricator with scrap amplifier produces fluid uu_matter at 1,000,000 EU/mB");
 
         BlockPos replicatePos = pos.east(2);
         placeClean(world, replicatePos, Registries.BLOCK.get(new Identifier("ic2port:replicator")).getDefaultState());
@@ -756,18 +757,23 @@ public final class SelfTest1201 {
         ReplicatorBlockEntity1201 replicator =
                 (ReplicatorBlockEntity1201) world.getBlockEntity(replicatePos);
         replicator.setMode(ReplicatorBlockEntity1201.MODE_REPEAT);
-        replicator.setStack(ReplicatorBlockEntity1201.MATTER_SLOT, uuCell);
+        replicator.setStack(ReplicatorBlockEntity1201.MATTER_SLOT,
+                new ItemStack(ModItems1201.byId("uu_matter_cell")));
         for (int tick = 0; tick < 300; tick++) {
             replicator.energyNode().accept(64);
             ReplicatorBlockEntity1201.tick(world, replicatePos, world.getBlockState(replicatePos), replicator);
         }
-        check(replicator.getStack(1).isOf(Items.DIAMOND) && replicator.getStack(1).getCount() == 2,
-                "replicator reads adjacent pattern storage, drains uu_matter_cell fluid, and replicates two diamonds");
-        check(replicator.uuTank().getAmount() == 0
+        int diamondsMade = replicator.getStack(1).getCount();
+        long mbDroplets = FluidConstants.BUCKET / 1000L;
+        check(replicator.getStack(1).isOf(Items.DIAMOND) && diamondsMade >= 2,
+                "replicator reads adjacent pattern storage, drains uu_matter_cell fluid, and replicates diamonds");
+        check(replicator.uuTank().getAmount() == FluidConstants.BUCKET - (diamondsMade * 5L * mbDroplets)
                         && replicator.getStack(ReplicatorBlockEntity1201.MATTER_SLOT).isOf(ModItems1201.byId("empty_cell")),
-                "fluid UU-Matter consumed and empty_cell returned");
-        check(ReplicationRecipes.getCost("ic2port:tin_ore") == 136,
-                "ReplicationRecipes loaded uu_values.tsv entries");
+                "fluid UU-Matter consumed accurately and empty_cell returned");
+        check(ReplicationRecipes.getCost("ic2port:tin_ore") == 2
+                        && ReplicationRecipes.getCost("ic2port:iridium_ore") == 120
+                        && ReplicationRecipes.getCost("ic2port:uranium_ore") == 0,
+                "ReplicationRecipes loaded authentic mB uu_values.tsv entries and uranium blacklist");
         LOGGER.info("ic2port selftest: fluid UU fabrication -> scan -> pattern storage -> replication PASS");
     }
 
@@ -936,7 +942,7 @@ public final class SelfTest1201 {
                     FluidConstants.BUCKET, transaction);
             transaction.commit();
         }
-        for (int tick = 0; tick < 120; tick++) {
+        for (int tick = 0; tick < 250; tick++) {
             GeneratorBlockEntity1201.tick(world, heatSrcPos, world.getBlockState(heatSrcPos), fermenterHeatGen);
             ProcessingMachineBlockEntity1201.tick(world, pos, world.getBlockState(pos), fermenter);
         }
@@ -991,8 +997,8 @@ public final class SelfTest1201 {
         }
         check(condenser.fluidOutputTank().getResource().equals(distilledWater)
                         && condenser.fluidOutputTank().getAmount()
-                        == FluidConstants.BUCKET,
-                "condenser converts steam into distilled water");
+                        == FluidConstants.BUCKET / 100L,
+                "condenser converts 1000mB steam into 10mB distilled water");
 
         BlockPos foamPos = pos.east();
         Block foam = Registries.BLOCK.get(
@@ -1084,21 +1090,21 @@ public final class SelfTest1201 {
         // Clean redstone blocks
         world.setBlockState(detPos.up(), Blocks.AIR.getDefaultState());
 
-        // Charge-preserving crafting check (deterministically verify both batbox.json and reference_shaped_53)
+        // Charge-preserving crafting check (deterministically verify authentic reference_shaped_53 BatBox and reference_shaped_70 CESU)
         var recipes = world.getRecipeManager();
         var handler = new ScreenHandler(null, 0) {
             @Override public boolean canUse(PlayerEntity player) { return true; }
             @Override public ItemStack quickMove(PlayerEntity player, int index) { return ItemStack.EMPTY; }
         };
-        for (String recipePath : new String[]{"ic2port:batbox", "ic2port:reference_shaped_53"}) {
+        for (String recipePath : new String[]{"ic2port:reference_shaped_53", "ic2port:reference_shaped_70"}) {
             var opt = recipes.get(new Identifier(recipePath));
             check(opt.isPresent() && opt.get() instanceof ChargeTransferRecipe1201,
-                    "batbox charge-transfer recipe registered: " + recipePath);
-            ChargeTransferRecipe1201 batboxRecipe = (ChargeTransferRecipe1201) opt.get();
+                    "storage charge-transfer recipe registered: " + recipePath);
+            ChargeTransferRecipe1201 storageRecipe = (ChargeTransferRecipe1201) opt.get();
             var inv = new CraftingInventory(handler, 3, 3);
             int chargedCount = 0;
-            for (int i = 0; i < batboxRecipe.getIngredients().size() && i < 9; i++) {
-                var stacks = batboxRecipe.getIngredients().get(i).getMatchingStacks();
+            for (int i = 0; i < storageRecipe.getIngredients().size() && i < 9; i++) {
+                var stacks = storageRecipe.getIngredients().get(i).getMatchingStacks();
                 if (stacks.length > 0) {
                     ItemStack st = stacks[0].copy();
                     if (ChargeableItem1201.capacityOf(st) > 0) {
@@ -1108,10 +1114,10 @@ public final class SelfTest1201 {
                     inv.setStack(i, st);
                 }
             }
-            check(chargedCount >= 2 && batboxRecipe.matches(inv, world), "batbox recipe matches: " + recipePath);
-            ItemStack crafted = batboxRecipe.craft(inv, world.getRegistryManager());
+            check(chargedCount >= 2 && storageRecipe.matches(inv, world), "storage recipe matches: " + recipePath);
+            ItemStack crafted = storageRecipe.craft(inv, world.getRegistryManager());
             check(crafted.getNbt() != null && crafted.getNbt().getLong("stored") == 2500L * chargedCount,
-                    "charge-transfer recipe preserves battery EU onto crafted BatBox: " + recipePath);
+                    "charge-transfer recipe preserves battery EU onto crafted storage: " + recipePath);
         }
         LOGGER.info("ic2port selftest: storage tiers, directional cascade, detector/splitter cables & charge transfer PASS");
     }
@@ -1220,7 +1226,7 @@ public final class SelfTest1201 {
         var mf = (ProcessingMachineBlockEntity1201) world.getBlockEntity(pos);
         mf.setMetalFormerMode(0); // rolling
         mf.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.COPPER_INGOT));
-        for (int t = 0; t < 120; t++) {
+        for (int t = 0; t < 220; t++) {
             mf.energyNode().accept(10);
             ProcessingMachineBlockEntity1201.tick(world, pos, world.getBlockState(pos), mf);
         }
@@ -1228,7 +1234,7 @@ public final class SelfTest1201 {
 
         mf.setMetalFormerMode(1); // extruding
         mf.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.COPPER_INGOT));
-        for (int t = 0; t < 120; t++) {
+        for (int t = 0; t < 220; t++) {
             mf.energyNode().accept(10);
             ProcessingMachineBlockEntity1201.tick(world, pos, world.getBlockState(pos), mf);
         }
@@ -1238,7 +1244,7 @@ public final class SelfTest1201 {
 
         mf.setMetalFormerMode(2); // cutting
         mf.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(ModItems1201.byId("plate_copper")));
-        for (int t = 0; t < 120; t++) {
+        for (int t = 0; t < 220; t++) {
             mf.energyNode().accept(10);
             ProcessingMachineBlockEntity1201.tick(world, pos, world.getBlockState(pos), mf);
         }
@@ -1253,7 +1259,7 @@ public final class SelfTest1201 {
         var ind = (ProcessingMachineBlockEntity1201) world.getBlockEntity(indPos);
         ind.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.RAW_IRON));
         ind.setStack(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, new ItemStack(Items.SAND));
-        for (int t = 0; t < 60; t++) {
+        for (int t = 0; t < 110; t++) {
             ind.energyNode().accept(64);
             ProcessingMachineBlockEntity1201.tick(world, indPos, world.getBlockState(indPos), ind);
         }
@@ -1269,14 +1275,14 @@ public final class SelfTest1201 {
         bc.setStack(ProcessingMachineBlockEntity1201.TOOL_SLOT, new ItemStack(ModItems1201.byId("cutting_blade_iron")));
         bc.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.OBSIDIAN));
         for (int t = 0; t < 20; t++) {
-            bc.energyNode().accept(10);
+            bc.energyNode().accept(128);
             ProcessingMachineBlockEntity1201.tick(world, bcPos, world.getBlockState(bcPos), bc);
         }
         check(bc.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT).isEmpty() && !bc.machine().active(),
                 "iron cutting blade cannot cut obsidian");
         bc.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.OAK_LOG));
-        for (int t = 0; t < 120; t++) {
-            bc.energyNode().accept(10);
+        for (int t = 0; t < 470; t++) {
+            bc.energyNode().accept(128);
             ProcessingMachineBlockEntity1201.tick(world, bcPos, world.getBlockState(bcPos), bc);
         }
         check(bc.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT).isOf(Items.OAK_PLANKS)
@@ -1314,8 +1320,8 @@ public final class SelfTest1201 {
                     FluidConstants.BUCKET, tx);
             tx.commit();
         }
-        for (int t = 0; t < 220; t++) {
-            ow.energyNode().accept(10);
+        for (int t = 0; t < 520; t++) {
+            ow.energyNode().accept(32);
             MultiOutputMachineBlockEntity1201.tick(world, owPos, world.getBlockState(owPos), ow);
         }
         check(ow.getStack(MultiOutputMachineBlockEntity1201.PRIMARY_OUTPUT).isOf(ModItems1201.byId("purified_iron"))
@@ -1334,14 +1340,14 @@ public final class SelfTest1201 {
         var tc = (MultiOutputMachineBlockEntity1201) world.getBlockEntity(tcPos);
         tc.setStack(MultiOutputMachineBlockEntity1201.INPUT_SLOT, new ItemStack(ModItems1201.byId("purified_iron")));
         for (int t = 0; t < 10; t++) {
-            tc.energyNode().accept(10);
+            tc.energyNode().accept(128);
             MultiOutputMachineBlockEntity1201.tick(world, tcPos, world.getBlockState(tcPos), tc);
         }
         check(!tc.machine().active(), "thermal centrifuge stalls below minHeat");
-        tcHeat.insertFuel(new ItemStack(Items.COAL, 1));
-        for (int t = 0; t < 400; t++) {
+        tcHeat.insertFuel(new ItemStack(Items.COAL_BLOCK, 1));
+        for (int t = 0; t < 620; t++) {
             GeneratorBlockEntity1201.tick(world, tcHeatPos, world.getBlockState(tcHeatPos), tcHeat);
-            tc.energyNode().accept(10);
+            tc.energyNode().accept(128);
             MultiOutputMachineBlockEntity1201.tick(world, tcPos, world.getBlockState(tcPos), tc);
         }
         check(tc.getStack(MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_1).isOf(ModItems1201.byId("iron_dust")),
@@ -1357,10 +1363,10 @@ public final class SelfTest1201 {
                 new Identifier("ic2port:blast_furnace")).getDefaultState());
         var bfHeat = (GeneratorBlockEntity1201) world.getBlockEntity(bfHeatPos);
         var bf = (ProcessingMachineBlockEntity1201) world.getBlockEntity(bfPos);
-        bfHeat.insertFuel(new ItemStack(Items.COAL, 1));
+        bfHeat.insertFuel(new ItemStack(Items.COAL_BLOCK, 2));
         bf.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.IRON_INGOT));
         bf.setStack(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, new ItemStack(ModItems1201.byId("air_cell")));
-        for (int t = 0; t < 360; t++) {
+        for (int t = 0; t < 6050; t++) {
             GeneratorBlockEntity1201.tick(world, bfHeatPos, world.getBlockState(bfHeatPos), bfHeat);
             ProcessingMachineBlockEntity1201.tick(world, bfPos, world.getBlockState(bfPos), bf);
         }
@@ -1842,13 +1848,13 @@ public final class SelfTest1201 {
         kilnHeatGen.insertFuel(new ItemStack(Items.COAL, 2));
         var kilnBe = (ProcessingMachineBlockEntity1201) world.getBlockEntity(kilnCtrl);
         kilnBe.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.COAL, 1));
-        for (int t = 0; t < 80; t++) {
+        for (int t = 0; t < 120; t++) {
             GeneratorBlockEntity1201.tick(world, kilnHeatPos, world.getBlockState(kilnHeatPos), kilnHeatGen);
             ProcessingMachineBlockEntity1201.tick(world, kilnCtrl, world.getBlockState(kilnCtrl), kilnBe);
         }
         check(kilnBe.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT).isOf(ModItems1201.byId("coke"))
                         && kilnBe.fluidOutputTank().getAmount() == FluidConstants.BUCKET / 2,
-                "3x3x3 coke kiln completes at 2x speed and outputs 500mB creosote");
+                "3x3x3 coke kiln completes in 100 ticks and outputs 500mB creosote");
 
         // 6. IC2 Boats (rubber, carbon fireproof, electric)
         for (String kind : new String[]{"rubber", "carbon", "electric"}) {
@@ -2767,11 +2773,172 @@ public final class SelfTest1201 {
                 "coke registered in FuelRegistry");
         var rm = world.getServer().getRecipeManager();
         for (String rid : new String[]{"mox_fuel_rod", "personal_safe_card", "trade_o_mat_card",
-                "thermometer", "hydration_cell", "steel_dust", "industrial_diamond", "plate_silver", "plate_uranium",
+                "thermometer", "hydration_cell", "industrial_diamond", "plate_silver", "plate_uranium",
                 "iodine_tablet", "smelt_dark_coffee"}) {
             check(rm.get(new Identifier("ic2port", rid)).isPresent(),
                     "recipe present in RecipeManager: ic2port:" + rid);
         }
+        check(!rm.get(new Identifier("ic2port:steel_dust")).isPresent()
+                        && !rm.get(new Identifier("ic2port:steel_dust_smelting")).isPresent()
+                        && !rm.get(new Identifier("ic2port:energy_crystal")).isPresent()
+                        && !rm.get(new Identifier("ic2port:batbox")).isPresent()
+                        && !rm.get(new Identifier("ic2port:mfsu")).isPresent()
+                        && !rm.get(new Identifier("ic2port:reference_shapeless_178")).isPresent(),
+                "legacy bypass and broken shortcut recipes removed");
+
+        // Verify CF sprayer starts empty and clamps internal foam NBT 0..256
+        ItemStack freshSprayer = new ItemStack(ModItems1201.byId("foam_sprayer"));
+        check(CFSprayerItem1201.getFoam(freshSprayer) == 0, "fresh foam_sprayer starts empty");
+        CFSprayerItem1201.addFoam(freshSprayer, 64);
+        check(CFSprayerItem1201.getFoam(freshSprayer) == 64, "foam_sprayer refills by +64");
+        CFSprayerItem1201.addFoam(freshSprayer, 500);
+        check(CFSprayerItem1201.getFoam(freshSprayer) == CFSprayerItem1201.MAX_FOAM, "foam_sprayer clamps to MAX_FOAM");
+        CFSprayerItem1201.addFoam(freshSprayer, -500);
+        check(CFSprayerItem1201.getFoam(freshSprayer) == 0, "foam_sprayer clamps to 0");
+
+        // Verify filled_tin_can restores 2 hunger per can
+        tester.getHungerManager().setFoodLevel(18);
+        ItemStack tinCanFood = new ItemStack(ModItems1201.byId("filled_tin_can"), 2);
+        tester.setStackInHand(Hand.MAIN_HAND, tinCanFood);
+        tinCanFood.getItem().use(world, tester, Hand.MAIN_HAND);
+        check(tester.getHungerManager().getFoodLevel() == 20 && tinCanFood.getCount() == 1,
+                "filled_tin_can restores 2 hunger points per can");
+
+        // Verify iron_fence is climbable
+        check(Registries.BLOCK.get(new Identifier("ic2port:iron_fence")).getDefaultState().isIn(BlockTags.CLIMBABLE),
+                "iron_fence is in BlockTags.CLIMBABLE");
+
+        // Verify FuelCanItem1201 refuses attached electric jetpack
+        ItemStack elecJetChest = new ItemStack(ModItems1201.byId("composite_vest"));
+        ElectricArmorItem1201.setJetpackAttached(elecJetChest, true);
+        elecJetChest.getOrCreateNbt().putBoolean("jetpackElectric", true);
+        ItemStack fuelCan = new ItemStack(ModItems1201.byId("fuel_can_full"), 1);
+        tester.equipStack(EquipmentSlot.CHEST, elecJetChest);
+        tester.setStackInHand(Hand.MAIN_HAND, fuelCan);
+        var fcRes = fuelCan.getItem().use(world, tester, Hand.MAIN_HAND);
+        check(fcRes.getResult() == ActionResult.PASS && fuelCan.getCount() == 1
+                        && ElectricArmorItem1201.getFuel(elecJetChest) == 0,
+                "FuelCanItem1201 rejects chestplate with attached electric jetpack");
+        tester.equipStack(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        tester.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+
+        // Deep audit regression assertions (items, blocks, block entities)
+        // 1) uu_assembly_bench accepts memory crystal in AUX_INPUT_SLOT
+        BlockPos uuCheckPos = base.add(0, 6, 4);
+        placeClean(world, uuCheckPos, Registries.BLOCK.get(new Identifier("ic2port:uu_assembly_bench")).getDefaultState());
+        if (world.getBlockEntity(uuCheckPos) instanceof ProcessingMachineBlockEntity1201 uuBe) {
+            check(uuBe.isValid(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
+                            new ItemStack(ModItems1201.MEMORY_CRYSTAL)),
+                    "uu_assembly_bench accepts MEMORY_CRYSTAL in AUX_INPUT_SLOT");
+        }
+        placeClean(world, uuCheckPos, Blocks.AIR.getDefaultState());
+
+        // 2) scaffold_iron reinforces with ic2port:iron_fence BlockItem
+        BlockPos scaffCheckPos = base.add(1, 6, 4);
+        placeClean(world, scaffCheckPos.down(), Blocks.STONE.getDefaultState());
+        placeClean(world, scaffCheckPos, Registries.BLOCK.get(new Identifier("ic2port:scaffold_iron")).getDefaultState());
+        ItemStack fenceStack = new ItemStack(Registries.ITEM.get(new Identifier("ic2port:iron_fence")), 1);
+        tester.setStackInHand(Hand.MAIN_HAND, fenceStack);
+        var scHit = new BlockHitResult(Vec3d.ofCenter(scaffCheckPos), Direction.NORTH, scaffCheckPos, false);
+        world.getBlockState(scaffCheckPos).onUse(world, tester, Hand.MAIN_HAND, scHit);
+        check(world.getBlockState(scaffCheckPos).isOf(Registries.BLOCK.get(new Identifier("ic2port:scaffold_reinforced_iron"))),
+                "scaffold_iron reinforces with ic2port:iron_fence");
+        placeClean(world, scaffCheckPos, Blocks.AIR.getDefaultState());
+        placeClean(world, scaffCheckPos.down(), Blocks.AIR.getDefaultState());
+        tester.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+
+        // 3) idle reloaded reactor defaults to LV packet tier (not IV)
+        BlockPos rReloadPos = base.add(2, 6, 4);
+        placeClean(world, rReloadPos, Registries.BLOCK.get(new Identifier("ic2port:nuclear_reactor")).getDefaultState());
+        if (world.getBlockEntity(rReloadPos) instanceof ReactorBlockEntity1201 rBe) {
+            NbtCompound rNbt = rBe.createNbt();
+            rNbt.putLong("lastCycleEu", 0L);
+            rBe.readNbt(rNbt);
+            check(rBe.node().tier() == VoltageTier.LV,
+                    "idle reloaded reactor resets packet tier to LV (not IV)");
+        }
+        placeClean(world, rReloadPos, Blocks.AIR.getDefaultState());
+
+        // 4) Condensator injector accepts Redstone dust (RSH) and Lapis Lazuli (LZH)
+        BlockPos rciRPos = base.add(3, 6, 4);
+        placeClean(world, rciRPos, Registries.BLOCK.get(new Identifier("ic2port:rci_rsh")).getDefaultState());
+        if (world.getBlockEntity(rciRPos) instanceof CondensatorInjectorBlockEntity1201 rciR) {
+            check(rciR.isValid(0, new ItemStack(Items.REDSTONE)), "rci_rsh accepts redstone dust");
+        }
+        BlockPos rciLPos = base.add(4, 6, 4);
+        placeClean(world, rciLPos, Registries.BLOCK.get(new Identifier("ic2port:rci_lzh")).getDefaultState());
+        if (world.getBlockEntity(rciLPos) instanceof CondensatorInjectorBlockEntity1201 rciL) {
+            check(rciL.isValid(0, new ItemStack(Items.LAPIS_LAZULI)), "rci_lzh accepts lapis lazuli");
+        }
+        placeClean(world, rciRPos, Blocks.AIR.getDefaultState());
+        placeClean(world, rciLPos, Blocks.AIR.getDefaultState());
+
+        // 5) Mass Fabricator readNbt retains full costPerMb scale (no 1000x progress snap)
+        BlockPos mfCheckPos = base.add(5, 6, 4);
+        placeClean(world, mfCheckPos, Registries.BLOCK.get(new Identifier("ic2port:mass_fabricator")).getDefaultState());
+        if (world.getBlockEntity(mfCheckPos) instanceof MassFabricatorBlockEntity1201 mfBe) {
+            NbtCompound mfNbt = mfBe.createNbt();
+            mfNbt.putLong("invested", 500_000L);
+            mfBe.readNbt(mfNbt);
+            check(mfBe.progress() < mfBe.currentDuration(),
+                    "MassFabricator readNbt keeps progress below 100% at 500k/1M EU");
+        }
+        placeClean(world, mfCheckPos, Blocks.AIR.getDefaultState());
+
+        // 6) OD Scanner is VoltageTier.LV
+        check(ChargeableItem1201.tierOf(new ItemStack(ModItems1201.byId("od_scanner"))) == VoltageTier.LV,
+                "od_scanner charges at LV tier");
+
+        // 7) JetpackAttachRecipe1201 rejects packs & hazmat; attached fuel jetpack on nano needs fuel
+        var jetHandler = new ScreenHandler(null, 0) {
+            @Override public boolean canUse(PlayerEntity p) { return true; }
+            @Override public ItemStack quickMove(PlayerEntity p, int i) { return ItemStack.EMPTY; }
+        };
+        var jetRecipe = new JetpackAttachRecipe1201(new Identifier("ic2port:jetpack_test"), CraftingRecipeCategory.EQUIPMENT);
+        for (String blockedChest : new String[]{"batpack", "lappack", "cf_pack", "hazmat_chestplate"}) {
+            var jInv = new CraftingInventory(jetHandler, 3, 3);
+            jInv.setStack(0, new ItemStack(ModItems1201.byId(blockedChest)));
+            jInv.setStack(1, new ItemStack(ModItems1201.byId("jetpack")));
+            jInv.setStack(2, new ItemStack(ModItems1201.byId("jetpack_attachment_plate")));
+            check(!jetRecipe.matches(jInv, world), "JetpackAttachRecipe rejects " + blockedChest);
+        }
+        ItemStack nanoFuelJet = new ItemStack(ModItems1201.byId("nano_chestplate"));
+        ElectricArmorItem1201.setCharge(nanoFuelJet, 500_000L);
+        ElectricArmorItem1201.setJetpackAttached(nanoFuelJet, true);
+        nanoFuelJet.getOrCreateNbt().putBoolean("jetpackElectric", false);
+        check(!ElectricArmorItem1201.canUseJetpack(nanoFuelJet),
+                "fuel jetpack attached to nano_chestplate requires fuel, not EU");
+
+        // 8) Wrench refuses CfWallBlockEntity1201 and CableAppearance1201 dismantle
+        BlockPos cabCheck = base.add(6, 6, 4);
+        placeClean(world, cabCheck, Registries.BLOCK.get(new Identifier("ic2port:insulated_tin_cable")).getDefaultState());
+        boolean prevSneak = tester.isSneaking();
+        tester.setSneaking(true);
+        WrenchItem1201.wrench(world, cabCheck, tester, new ItemStack(ModItems1201.byId("wrench")));
+        tester.setSneaking(prevSneak);
+        check(world.getBlockState(cabCheck).getBlock() instanceof CableBlock1201,
+                "wrench refuses to dismantle CableAppearance1201");
+        placeClean(world, cabCheck, Blocks.AIR.getDefaultState());
+
+        // 9) Barrel piped water resets brew age and preserves spigot treetap damage
+        BlockPos barrelCheck = base.add(7, 6, 4);
+        placeClean(world, barrelCheck, Registries.BLOCK.get(new Identifier("ic2port:barrel")).getDefaultState());
+        if (world.getBlockEntity(barrelCheck) instanceof BarrelBlockEntity1201 br) {
+            br.addWater(1000);
+            br.addWheat();
+            br.addHops();
+            br.forceAgeTicks(BarrelBlockEntity1201.MATURE_TICKS);
+            try (var tx = Transaction.openOuter()) {
+                br.waterFluidStorage().insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET, tx);
+                tx.commit();
+            }
+            check(br.ageTicks() == 0 && br.servings() == 0, "barrel piped water resets aging and servings");
+            br.setSpigotInstalled(true, 10);
+            NbtCompound brNbt = br.createNbt();
+            br.readNbt(brNbt);
+            check(br.spigotDamage() == 10, "barrel persists spigot treetap damage");
+        }
+        placeClean(world, barrelCheck, Blocks.AIR.getDefaultState());
 
         // 9. Gameplay-usable items parity assertions (armor, quantum helmet, tools, fluid API, food, reactor, batch crafter)
         check(Ic2ArmorMaterials.NANO.getProtection(ArmorItem.Type.CHESTPLATE) == 0
@@ -2811,6 +2978,8 @@ public final class SelfTest1201 {
         check(ToolCatalog.find("diamond_drill").energyPerUse() == 80L
                         && ToolCatalog.find("iridium_drill").energyPerUse() == 800L
                         && ToolCatalog.find("chainsaw").energyPerUse() == 100L
+                        && ToolCatalog.find("diamond_chainsaw").energyPerUse() >= 100L
+                        && ToolCatalog.find("iridium_chainsaw").energyPerUse() >= 100L
                         && MiningLaserItem1201.LaserMode.SCATTER.energyCost == 10_000L,
                 "drill/chainsaw EU per use and scatter laser cost match IC2");
 
@@ -2866,7 +3035,7 @@ public final class SelfTest1201 {
         var advEjBe = (ProcessingMachineBlockEntity1201) world.getBlockEntity(advEjPos);
         advEjBe.setStack(ProcessingMachineBlockEntity1201.UPGRADE_SLOT_START, new ItemStack(ModItems1201.byId("advanced_ejector_upgrade")));
         advEjBe.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.RAW_IRON, 1));
-        for (int t = 0; t < 220; t++) {
+        for (int t = 0; t < 320; t++) {
             advEjBe.energyNode().accept(32);
             ProcessingMachineBlockEntity1201.tick(world, advEjPos, world.getBlockState(advEjPos), advEjBe);
         }
@@ -3238,10 +3407,15 @@ public final class SelfTest1201 {
         // 3. Reactor 20x EU/cycle, Reactor Chamber exact column drop, Condensator Injector reagent buffer
         BlockPos rxPos = base.add(8, 0, 0);
         placeClean(world, rxPos, ModBlocks1201.REACTOR.getDefaultState());
+        placeClean(world, rxPos.down(), Blocks.REDSTONE_BLOCK.getDefaultState());
         var rxBe = (ReactorBlockEntity1201) world.getBlockEntity(rxPos);
         rxBe.layout().set(0, "uranium_fuel_rod");
-        rxBe.stepReactorCycle(world, rxPos);
-        check(rxBe.node().stored() == 100L, "R3: Reactor outputs 100 EU per 20-tick cycle for 1 uranium rod");
+        for (int t = 0; t < 39; t++) {
+            ReactorBlockEntity1201.tick(world, rxPos, world.getBlockState(rxPos), rxBe);
+        }
+        placeClean(world, rxPos.down(), Blocks.AIR.getDefaultState());
+        check(rxBe.node().stored() == 100L && rxBe.node().packetLimit() == 32L,
+                "R3: Reactor outputs 100 EU per 20-tick cycle (5 EU/t LV) smoothly");
         placeClean(world, rxPos.south(), Registries.BLOCK.get(
                 new Identifier("ic2port:reactor_chamber")).getDefaultState());
         placeClean(world, rxPos.north(), Registries.BLOCK.get(
@@ -3289,7 +3463,7 @@ public final class SelfTest1201 {
         GeneratorBlockEntity1201.tick(world, repHeatPos, world.getBlockState(repHeatPos), repHeat);
         GeneratorBlockEntity1201.tick(world, repPos, world.getBlockState(repPos), sRep);
         check(!sRep.fluidOutputTank().isResourceBlank() && sRep.fluidOutputTank().getAmount() > 0,
-                "R3: Steam Repressurizer converts steam -> superheated_steam using 1 hU / 10 mB");
+                "R3: Steam Repressurizer converts steam -> superheated_steam using 1 hU / 1 mB");
 
         // 5. Burning Box returns bucket & Turning Table allows hopper output extraction
         BlockPos bbPos = base.add(16, 0, 0);
@@ -3320,7 +3494,7 @@ public final class SelfTest1201 {
         repBe.setStack(ReplicatorBlockEntity1201.PATTERN_SLOT, pat);
         repBe.addUuMatter(2000);
         for (int t = 0; t < 20; t++) {
-            repBe.energyNode().accept(64);
+            repBe.energyNode().accept(128);
             ReplicatorBlockEntity1201.tick(world, repUUPos, world.getBlockState(repUUPos), repBe);
         }
         NbtCompound repSaved = repBe.createNbt();
@@ -3356,6 +3530,7 @@ public final class SelfTest1201 {
         checkPhase2to4Regressions(world, base.add(45, 0, 0), owner);
         checkAdvancements(world.getServer(), world, base.add(65, 0, 0));
         checkV011Regressions(world, base.add(75, 0, 0), owner);
+        checkV020ParityRegressions(world, base.add(95, 0, 0));
         LOGGER.info("ic2port selftest: Round 3 survival regressions PASS");
     }
 
@@ -4006,7 +4181,7 @@ public final class SelfTest1201 {
             verifyInWorldAfterBreak(world, dropPos, tester, st, ironPick, "ic2port:" + oreId);
         }
 
-        for (String oreId : new String[]{"iridium_ore", "deepslate_iridium_ore"}) {
+        for (String oreId : new String[]{"iridium_ore", "deepslate_iridium_ore", "reinforced_door"}) {
             Block blk = Registries.BLOCK.get(new Identifier("ic2port", oreId));
             BlockState st = blk.getDefaultState();
             check(st.isIn(BlockTags.NEEDS_DIAMOND_TOOL), oreId + " in NEEDS_DIAMOND_TOOL");
@@ -4024,7 +4199,7 @@ public final class SelfTest1201 {
         }
 
         // Verify tier-0 IC2 structural & machine blocks work with wooden_pickaxe and drop casings/self
-        for (String ic2Tier0 : new String[]{"basalt", "iron_furnace", "reinforced_door", "macerator", "generator", "batbox", "copper_cable"}) {
+        for (String ic2Tier0 : new String[]{"basalt", "iron_furnace", "macerator", "generator", "batbox", "copper_cable"}) {
             BlockState st = Registries.BLOCK.get(new Identifier("ic2port", ic2Tier0)).getDefaultState();
             verifyInWorldAfterBreak(world, dropPos, tester, st, woodPick, "ic2port:" + ic2Tier0);
         }
@@ -4440,5 +4615,80 @@ public final class SelfTest1201 {
                 "1.20.1: recipe unlock advancement ic2port:recipes/reinforced_stone loaded");
 
         LOGGER.info("ic2port selftest: v0.2.0 regression checks PASS");
+    }
+
+    private static void checkV020ParityRegressions(ServerWorld world, BlockPos base) {
+        // 1. UU Assembly Bench rejects blank memory crystal and crafts only from scanned pattern
+        BlockPos uuPos = base;
+        placeClean(world, uuPos, Registries.BLOCK.get(new Identifier("ic2port:uu_assembly_bench")).getDefaultState());
+        var uuBe = (ProcessingMachineBlockEntity1201) world.getBlockEntity(uuPos);
+        uuBe.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT,
+                new ItemStack(ModItems1201.byId("crystal_memory")));
+        try (var tx = Transaction.openOuter()) {
+            uuBe.fluidTank().insert(FluidVariant.of(Registries.FLUID.get(new Identifier("ic2port:uu_matter"))),
+                    FluidConstants.BUCKET, tx);
+            tx.commit();
+        }
+        uuBe.energyNode().accept(100_000L);
+        for (int t = 0; t < 110; t++) {
+            ProcessingMachineBlockEntity1201.tick(world, uuPos, world.getBlockState(uuPos), uuBe);
+        }
+        check(uuBe.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT).isEmpty(),
+                "v0.2.0: UU Assembly Bench refuses unscanned crystal_memory");
+
+        // 2. RCI accepts single redstone dust for partial repair
+        BlockPos rxPos = base.add(4, 0, 0);
+        BlockPos rciPos = rxPos.east();
+        placeClean(world, rxPos, ModBlocks1201.REACTOR.getDefaultState());
+        placeClean(world, rciPos, Registries.BLOCK.get(new Identifier("ic2port:rci_rsh")).getDefaultState()
+                .with(CondensatorInjectorBlock1201.FACING, Direction.EAST));
+        var rx = (ReactorBlockEntity1201) world.getBlockEntity(rxPos);
+        var rci = (CondensatorInjectorBlockEntity1201) world.getBlockEntity(rciPos);
+        rx.layout().set(0, "rsh_condensator");
+        rx.layout().getState(0).addDamage(18_000);
+        rci.setStack(0, new ItemStack(Items.REDSTONE, 1));
+        for (int p = 0; p < 16; p++) rci.energyNode().accept(128);
+        check(rci.tryRepairAdjacentReactor(world, rciPos) && rx.layout().getState(0).damage() == 8_000,
+                "v0.2.0: RCI repairs 10,000 wear using 1 redstone dust");
+
+        // 3. Electric Hoe mining speed & Barrel distilled water + spigot drop
+        ItemStack hoe = new ItemStack(ModItems1201.byId("electric_hoe"));
+        ChargeableItem1201.insert(hoe, 10_000L);
+        check(hoe.getMiningSpeedMultiplier(Blocks.STONE.getDefaultState()) == 1.0f
+                        && hoe.getMiningSpeedMultiplier(Blocks.HAY_BLOCK.getDefaultState()) == 16.0f,
+                "v0.2.0: Electric Hoe mines stone at 1.0f and hoe_mineable at 16.0f");
+
+        BlockPos barPos = base.add(8, 0, 0);
+        placeClean(world, barPos, Registries.BLOCK.get(new Identifier("ic2port:barrel")).getDefaultState());
+        var barBe = (BarrelBlockEntity1201) world.getBlockEntity(barPos);
+        try (var tx = Transaction.openOuter()) {
+            barBe.waterTank().insert(FluidVariant.of(Registries.FLUID.get(new Identifier("ic2port:distilled_water"))),
+                    FluidConstants.BUCKET, tx);
+            tx.commit();
+        }
+        barBe.addWheat();
+        barBe.addHops();
+        barBe.forceAgeTicks(BarrelBlockEntity1201.MATURE_TICKS);
+        ItemStack mug = barBe.tapMug();
+        check(!mug.isEmpty() && barBe.waterMb() == 750,
+                "v0.2.0: Barrel drains distilled water on tapMug()");
+
+        // 4. Explosive 3D raycast occlusion by reinforced_stone wall
+        BlockPos expPos = base.add(14, 0, 0);
+        BlockPos wallPos = expPos.east(1);
+        BlockPos behindPos = expPos.east(2);
+        placeClean(world, expPos, Blocks.AIR.getDefaultState());
+        placeClean(world, wallPos, Registries.BLOCK.get(new Identifier("ic2port:reinforced_stone")).getDefaultState());
+        placeClean(world, behindPos, Blocks.COBBLESTONE.getDefaultState());
+        ExplosiveEntity1201.createDropRateExplosion(world, null,
+                expPos.getX() + 0.5, expPos.getY() + 0.5, expPos.getZ() + 0.5,
+                5.5f, 0.9f, 0.3f);
+        check(world.getBlockState(wallPos).isOf(Registries.BLOCK.get(new Identifier("ic2port:reinforced_stone")))
+                        && world.getBlockState(behindPos).isOf(Blocks.COBBLESTONE),
+                "v0.2.0: 3D explosion raycast shields cobblestone behind reinforced_stone");
+        world.setBlockState(wallPos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+        world.setBlockState(behindPos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+
+        LOGGER.info("ic2port selftest: v0.2.0 parity regressions PASS");
     }
 }

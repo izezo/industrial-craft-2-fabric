@@ -61,12 +61,14 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
             addSlot(new OutputSlot(inventory, 1 + i, ox, oy));
         }
         for (int i = 0; i < 4; i++) {
-            addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, 152, 8 + i * 18));
+            addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, 152, 8 + i * 18,
+                    () -> outputCount != 1 || (auxSlotFlags() & 16) == 0));
         }
         int dischargeIdx = outputCount == 1
                 ? ProcessingMachineBlockEntity1201.DISCHARGE_SLOT
                 : MultiOutputMachineBlockEntity1201.DISCHARGE_SLOT;
-        addSlot(new DischargeSlot(inventory, dischargeIdx, 56, 53));
+        addSlot(new DischargeSlot(inventory, dischargeIdx, 56, 53,
+                () -> outputCount != 1 || (auxSlotFlags() & 8) == 0));
         if (outputCount == 1) {
             addSlot(new ConditionalInputSlot(inventory,
                     ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
@@ -203,9 +205,14 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     }
 
     private static final class DischargeSlot extends Slot {
-        DischargeSlot(Inventory inventory, int index, int x, int y) { super(inventory, index, x, y); }
+        private final BooleanSupplier enabled;
+        DischargeSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
+            super(inventory, index, x, y);
+            this.enabled = enabled;
+        }
+        @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) {
-            return ChargeableItem1201.isDischargeable(stack);
+            return isEnabled() && ChargeableItem1201.isDischargeable(stack);
         }
     }
 
@@ -220,9 +227,14 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     }
 
     private static final class UpgradeSlot extends Slot {
-        UpgradeSlot(Inventory inventory, int index, int x, int y) { super(inventory, index, x, y); }
+        private final BooleanSupplier enabled;
+        UpgradeSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
+            super(inventory, index, x, y);
+            this.enabled = enabled;
+        }
+        @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) {
-            return isUpgradeItem(stack) && inventory.isValid(getIndex(), stack);
+            return isEnabled() && isUpgradeItem(stack) && inventory.isValid(getIndex(), stack);
         }
         @Override public int getMaxItemCount() { return 16; }
     }

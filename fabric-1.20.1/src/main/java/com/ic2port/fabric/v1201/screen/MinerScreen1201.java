@@ -41,9 +41,17 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
 
     private void updateModeButtons() {
         boolean adv = handler.isAdvanced();
-        if (silkBtn != null) silkBtn.visible = adv;
+        if (silkBtn != null) {
+            silkBtn.visible = adv;
+            silkBtn.setMessage(Text.translatable(handler.silkTouch()
+                    ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm"));
+        }
         if (resetBtn != null) resetBtn.visible = adv;
-        if (filterBtn != null) filterBtn.visible = adv;
+        if (filterBtn != null) {
+            filterBtn.visible = adv;
+            filterBtn.setMessage(Text.translatable(handler.blacklist()
+                    ? "screen.ic2port.blacklist_short" : "screen.ic2port.whitelist_short"));
+        }
     }
 
     @Override
@@ -61,11 +69,12 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         if (handler.isAdvanced()) {
             String filterKey = handler.blacklist() ? "screen.ic2port.blacklist_short" : "screen.ic2port.whitelist_short";
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.miner_y_mode",
-                    handler.currentY(),
-                    Text.translatable(handler.silkTouch() ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm")),
-                    8, 42, 38, 0x404040);
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(filterKey), 8, 52, 38, 0x404040);
+            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.literal("Y:" + handler.currentY()),
+                    8, 41, 38, 0x404040);
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable(handler.silkTouch() ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm"),
+                    8, 51, 38, 0x404040);
+            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(filterKey), 8, 61, 38, 0x404040);
         } else {
             OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.miner_y_mode",
                     handler.currentY(), Text.translatable("screen.ic2port.miner_norm")),

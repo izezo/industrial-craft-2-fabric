@@ -10,6 +10,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
@@ -27,6 +28,12 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
 
     @Override protected int extraMetric() { return lastScannedId.isEmpty() ? 0 : 1; }
     @Override protected int machineKind() { return 1; }
+    @Override protected int selectedItemRawId() {
+        if (lastScannedId.isEmpty()) return 0;
+        Identifier id = Identifier.tryParse(lastScannedId);
+        if (id == null || !Registries.ITEM.containsId(id)) return 0;
+        return Registries.ITEM.getRawId(Registries.ITEM.get(id));
+    }
 
     @Override public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
         if (actionId == ACTION_SCANNER_SAVE && !lastScannedId.isEmpty()) {

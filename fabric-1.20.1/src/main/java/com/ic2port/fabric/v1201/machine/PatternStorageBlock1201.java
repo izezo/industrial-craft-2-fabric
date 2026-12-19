@@ -10,6 +10,7 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.DirectionProperty;
@@ -17,6 +18,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -100,11 +102,17 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
                     case 1 -> ps.selectedIndex();
                     case 2 -> sel.isEmpty() ? 0 : ReplicationRecipes.getCost(sel);
                     case 3 -> sel.isEmpty() ? 0 : (int) (ReplicationRecipes.getEnergyCost(sel) / 1000L);
+                    case 4 -> {
+                        if (sel.isEmpty()) yield 0;
+                        var id = Identifier.tryParse(sel);
+                        if (id == null || !Registries.ITEM.containsId(id)) yield 0;
+                        yield Registries.ITEM.getRawId(Registries.ITEM.get(id));
+                    }
                     default -> 0;
                 };
             }
             @Override public void set(int i, int v) { }
-            @Override public int size() { return 4; }
+            @Override public int size() { return 5; }
         };
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                 (syncId, inv, p) -> new PatternStorageScreenHandler1201(syncId, inv, ps, props, ps),

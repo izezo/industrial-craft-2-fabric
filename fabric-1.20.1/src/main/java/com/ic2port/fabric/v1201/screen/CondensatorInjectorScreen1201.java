@@ -25,7 +25,7 @@ public final class CondensatorInjectorScreen1201 extends HandledScreen<Condensat
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
         OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         Text hint = Text.translatable(handler.isLzh() ? "screen.ic2port.rci_lzh_hint" : "screen.ic2port.rci_rsh_hint");
-        var wrapped = textRenderer.wrapLines(hint, 64);
+        var wrapped = textRenderer.wrapLines(hint, 52);
         int lines = Math.min(3, wrapped.size());
         for (int i = 0; i < lines; i++) {
             context.drawText(textRenderer, wrapped.get(i), 6, 20 + i * 9, 0x404040, false);

@@ -25,6 +25,7 @@ import com.ic2port.fabric.v1201.screen.StorageScreenHandler1201;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -524,7 +525,7 @@ public final class ModBlocks1201 {
         FluidStorage.SIDED.registerForBlockEntity(
                 (entity, side) -> entity.waterStorage(), MULTI_OUTPUT_PROCESSING_ENTITY);
         FluidStorage.SIDED.registerForBlockEntity(
-                (entity, side) -> entity.tank(), PUMP_ENTITY);
+                (entity, side) -> FilteringStorage.extractOnlyOf(entity.tank()), PUMP_ENTITY);
         FluidStorage.SIDED.registerForBlockEntity(
                 (entity, side) -> entity.fluidStorage(side), LOGISTICS_ENTITY);
         FluidStorage.SIDED.registerForBlockEntity(
@@ -582,11 +583,11 @@ public final class ModBlocks1201 {
             if (def.id().equals("iron_furnace")) {
                 block = new IronFurnaceBlock1201(AbstractBlock.Settings.copy(Blocks.FURNACE));
             } else if (def.id().equals("reinforced_glass")) {
-                block = new GlassBlock(AbstractBlock.Settings.copy(Blocks.GLASS).strength(3.0f, 600.0f).requiresTool());
+                block = new GlassBlock(AbstractBlock.Settings.copy(Blocks.GLASS).strength(3.0f, 1200.0f).requiresTool());
             } else if (def.id().equals("reinforced_glass_pane")) {
-                block = new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).strength(3.0f, 600.0f).requiresTool());
+                block = new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).strength(3.0f, 1200.0f).requiresTool());
             } else if (def.id().equals("reinforced_door")) {
-                block = new DoorBlock(AbstractBlock.Settings.copy(Blocks.IRON_DOOR).strength(3.0f, 1200.0f), BlockSetType.IRON);
+                block = new DoorBlock(AbstractBlock.Settings.copy(Blocks.IRON_DOOR).strength(50.0f, 1200.0f), BlockSetType.IRON);
             } else if (def.id().equals("luminator")) {
                 block = LuminatorBlock1201.create(false, AbstractBlock.Settings.create().strength(.5f).sounds(BlockSoundGroup.GLASS));
                 LUMINATOR_BLOCKS.add(block);

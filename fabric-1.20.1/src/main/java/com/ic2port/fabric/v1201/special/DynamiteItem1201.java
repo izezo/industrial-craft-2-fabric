@@ -18,8 +18,9 @@ public final class DynamiteItem1201 extends Item {
         if (!player.canModifyBlocks()) return TypedActionResult.fail(stack);
         if (!world.isClient) {
             Item item = stack.getItem();
-            ExplosiveBlock1201.spawn(world, player.getEyePos().add(player.getRotationVec(1).multiply(.5)),
+            ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(world, player.getEyePos().add(player.getRotationVec(1).multiply(.5)),
                     player.getRotationVec(1).multiply(.9), 2, 40, sticky, false, underwater);
+            ent.setBlockKind(underwater ? ExplosiveEntity1201.KIND_FLUID_DYNAMITE : ExplosiveEntity1201.KIND_DYNAMITE);
             if (!player.isCreative()) stack.decrement(1);
             player.getItemCooldownManager().set(item, 10);
         }
@@ -48,7 +49,8 @@ public final class DynamiteItem1201 extends Item {
         }
         if (!world.isClient) {
             Vec3d point = context.getHitPos().add(Vec3d.of(context.getSide().getVector()).multiply(.1));
-            ExplosiveBlock1201.spawn(world, point, Vec3d.ZERO, 2, 40, true, true, false);
+            ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(world, point, Vec3d.ZERO, 2, 40, true, true, false);
+            ent.setBlockKind(ExplosiveEntity1201.KIND_DYNAMITE);
             if (player == null || !player.isCreative()) context.getStack().decrement(1);
         }
         return ActionResult.success(world.isClient);

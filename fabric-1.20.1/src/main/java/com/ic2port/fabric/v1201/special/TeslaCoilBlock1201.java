@@ -106,8 +106,8 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
                             && !(e instanceof ArmorStandEntity)
                             && !(e instanceof PlayerEntity p && p.isCreative())
                             && !RadiationStatusEffect1201.hasHazmatProtection(e));
-            float damage = Math.max(1.0f, (float) stored / 400.0f);
             long zapCost = Math.min(stored, 5_000L);
+            float damage = Math.max(1.0f, (float) zapCost / 400.0f);
             if (!targets.isEmpty() && coil.energy.buffer().extract(zapCost) > 0) {
                 world.playSound(null, pos, ModSounds1201.ELECTROSHOCK,
                         SoundCategory.BLOCKS, 0.65f, 1.1f);

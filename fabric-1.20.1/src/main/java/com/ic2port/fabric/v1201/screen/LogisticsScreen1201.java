@@ -166,7 +166,9 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.literal(handler.euPerTradeK() + "k EU"), 128, 78, 40, 0x404040);
         } else if ("fluid_regulator".equals(key)) {
-            Text status = Text.translatable("screen.ic2port.logistics_rate_info", handler.energy(), handler.regulatorRateMb());
+            Text unit = Text.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
+            Text status = Text.translatable("screen.ic2port.logistics_rate_info_unit",
+                    handler.energy(), handler.regulatorRateMb(), unit);
             OriginalGui1201.drawFittedTitle(context, textRenderer, status, 8, 78, 134, 0x404040);
         } else if (isFluidMachine(key)) {
             Text status = Text.translatable("screen.ic2port.logistics_info",

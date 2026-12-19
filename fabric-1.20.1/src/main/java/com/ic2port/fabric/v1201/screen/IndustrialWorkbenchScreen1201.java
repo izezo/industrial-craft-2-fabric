@@ -39,7 +39,7 @@ public final class IndustrialWorkbenchScreen1201 extends HandledScreen<Industria
         int y = (height - backgroundHeight) / 2;
         OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
         OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        GuiWidgets1201.drawProgressArrow(context, x + 98, y + 35, 0.0, "industrial_workbench");
+        GuiWidgets1201.drawProgressArrow(context, x + 84, y + 35, 0.0, "industrial_workbench");
     }
 
     @Override

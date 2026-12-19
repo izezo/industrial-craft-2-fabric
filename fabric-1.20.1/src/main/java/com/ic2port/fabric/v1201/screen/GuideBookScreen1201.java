@@ -427,7 +427,7 @@ public final class GuideBookScreen1201 extends Screen {
             }
             context.drawItem(iconStack(iconId), rowX + 3, rowY + 2);
             OriginalGui1201.drawFittedTitle(context, textRenderer, rowLabel,
-                    rowX + 21, rowY + 6, 90, sel ? 0xFFFFFFFF : 0xFFD0D6DE);
+                    rowX + 21, rowY + 6, 88, sel ? 0xFFFFFFFF : 0xFFD0D6DE);
         }
 
         if (maxScroll > 0) {

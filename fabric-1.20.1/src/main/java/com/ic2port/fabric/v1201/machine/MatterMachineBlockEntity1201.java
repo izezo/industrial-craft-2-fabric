@@ -44,11 +44,12 @@ public abstract class MatterMachineBlockEntity1201 extends BlockEntity
                 case 7 -> EnergyProperties1201.low16(energy.buffer().capacity());
                 case 8 -> EnergyProperties1201.high16(energy.buffer().capacity());
                 case 9 -> EnergyProperties1201.high16(extraMetric());
+                case 10 -> selectedItemRawId();
                 default -> 0;
             };
         }
         @Override public void set(int index, int value) { }
-        @Override public int size() { return 10; }
+        @Override public int size() { return 11; }
     };
 
     protected MatterMachineBlockEntity1201(BlockEntityType<?> type, BlockPos pos,
@@ -64,6 +65,7 @@ public abstract class MatterMachineBlockEntity1201 extends BlockEntity
     protected int matterStored() { return 0; }
     protected int extraMetric() { return 0; }
     protected int machineKind() { return 0; }
+    protected int selectedItemRawId() { return 0; }
 
     public static void tick(World world, BlockPos pos, BlockState state, MatterMachineBlockEntity1201 machine) {
         if (world.isClient) return;

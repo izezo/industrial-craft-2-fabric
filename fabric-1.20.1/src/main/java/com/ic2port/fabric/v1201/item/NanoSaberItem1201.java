@@ -166,18 +166,25 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
         if (attacker.getWorld().isClient || !isActive(stack)) return true;
 
         long stored = charge(stack);
-        if (stored >= ENERGY_PER_HIT) {
-            setCharge(stack, stored - ENERGY_PER_HIT);
-            // Drain charged Nano (48k EU) and Quantum (300k EU) armor pieces on active saber hit
-            for (EquipmentSlot eq : new EquipmentSlot[]{
-                    EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-                    EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-                ItemStack armor = target.getEquippedStack(eq);
-                if (armor.getItem() instanceof ElectricArmorItem1201 ea) {
-                    String aid = ea.spec().id();
-                    long strip = aid.startsWith("quantum_") ? 300_000L
-                            : (aid.startsWith("nano_") ? 48_000L : 0L);
-                    if (strip > 0L) ChargeableItem1201.extract(armor, strip);
+        boolean creativeAttacker = attacker instanceof PlayerEntity p && p.getAbilities().creativeMode;
+        if (creativeAttacker || stored >= ENERGY_PER_HIT) {
+            if (!creativeAttacker) {
+                setCharge(stack, stored - ENERGY_PER_HIT);
+            }
+            boolean creativeTarget = target instanceof PlayerEntity tp && tp.getAbilities().creativeMode;
+            boolean strongHit = !(attacker instanceof PlayerEntity ap) || ap.getAttackCooldownProgress(0.5f) >= 0.8f;
+            if (!creativeTarget && strongHit) {
+                // Drain charged Nano (48k EU) and Quantum (300k EU) armor pieces on active full-strength saber hit
+                for (EquipmentSlot eq : new EquipmentSlot[]{
+                        EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                        EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                    ItemStack armor = target.getEquippedStack(eq);
+                    if (armor.getItem() instanceof ElectricArmorItem1201 ea) {
+                        String aid = ea.spec().id();
+                        long strip = aid.startsWith("quantum_") ? 300_000L
+                                : (aid.startsWith("nano_") ? 48_000L : 0L);
+                        if (strip > 0L) ChargeableItem1201.extract(armor, strip);
+                    }
                 }
             }
             attacker.getWorld().playSound(null, attacker.getBlockPos(),

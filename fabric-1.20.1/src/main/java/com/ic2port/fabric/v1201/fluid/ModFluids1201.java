@@ -53,8 +53,14 @@ public final class ModFluids1201 {
             ALL_FLUIDS.put(path, still);
             ALL_FLUIDS.put(path + "_flowing", flowing);
 
+            int lum = switch (path) {
+                case "pahoehoe_lava" -> 12;
+                case "hot_coolant" -> 8;
+                case "uu_matter" -> 7;
+                default -> 0;
+            };
             FluidBlock block = new Ic2FluidBlock1201(path, still,
-                    AbstractBlock.Settings.copy(Blocks.WATER).noCollision().dropsNothing());
+                    AbstractBlock.Settings.copy(Blocks.WATER).noCollision().dropsNothing().luminance(s -> lum));
             String blockPath = path.equals("construction_foam") ? "construction_foam_fluid" : path;
             Registry.register(Registries.BLOCK, id(blockPath), block);
             FLUID_BLOCKS.put(path, block);

@@ -116,10 +116,12 @@ public final class ChainsawItem1201 extends SwordItem
         return super.getAttributeModifiers(stack, slot);
     }
 
+    public long energyPerBlock() { return energyPerBlock; }
+
     @Override
     public ActionResult useOnEntity(ItemStack stack, PlayerEntity user,
             LivingEntity entity, Hand hand) {
-        if (charge(stack) < energyPerBlock) return ActionResult.PASS;
+        if (!isShearMode(stack) || charge(stack) < energyPerBlock) return ActionResult.PASS;
         if (entity instanceof Shearable shearable && shearable.isShearable()) {
             if (!user.getWorld().isClient) {
                 shearable.sheared(SoundCategory.PLAYERS);
@@ -145,7 +147,7 @@ public final class ChainsawItem1201 extends SwordItem
         return charge(stack) >= energyPerBlock && isSuitableFor(state);
     }
 
-    private static boolean isShearableBlock(BlockState state) {
+    public static boolean isShearableBlock(BlockState state) {
         return state.isIn(BlockTags.LEAVES) || state.isOf(Blocks.COBWEB)
                 || state.isOf(Blocks.VINE)
                 || state.isOf(Blocks.GRASS) || state.isOf(Blocks.TALL_GRASS)
@@ -161,12 +163,7 @@ public final class ChainsawItem1201 extends SwordItem
         long stored = charge(stack);
         if (isShearableBlock(state) && stored >= energyPerBlock) {
             if (!creative) {
-                if (isShearMode(stack)) {
-                    Block.dropStack(world, pos, new ItemStack(state.getBlock()));
-                }
                 setCharge(stack, stored - energyPerBlock);
-            } else if (isShearMode(stack)) {
-                Block.dropStack(world, pos, new ItemStack(state.getBlock()));
             }
             world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
                     SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);

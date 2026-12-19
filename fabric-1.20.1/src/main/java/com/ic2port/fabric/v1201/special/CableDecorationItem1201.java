@@ -60,7 +60,14 @@ public final class CableDecorationItem1201 extends Item {
         if (obscurator) {
             tooltip.add(Text.translatable("tooltip.ic2port.charge",
                     ChargeableItem1201.charge(stack), OBSCURATOR_CAPACITY));
-            tooltip.add(Text.translatable("tooltip.ic2port.tier", "LV"));
+            tooltip.add(Text.translatable("tooltip.ic2port.tier", "MV"));
+            if (stack.getNbt() != null && stack.getNbt().contains("cover")) {
+                BlockState sampled = NbtHelper.toBlockState(
+                        Registries.BLOCK.getReadOnlyWrapper(), stack.getNbt().getCompound("cover"));
+                if (!sampled.isAir()) {
+                    tooltip.add(Text.translatable("tooltip.ic2port.obscurator_sampled", sampled.getBlock().getName()));
+                }
+            }
         }
     }
 
@@ -93,7 +100,7 @@ public final class CableDecorationItem1201 extends Item {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
                 if (!player.isCreative() && ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
-                    player.sendMessage(Text.translatable("message.ic2port.scanner_needs_eu", OBSCURATOR_COST), true);
+                    player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                     return ActionResult.FAIL;
                 }
                 if (!player.isCreative()) ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);
@@ -113,7 +120,7 @@ public final class CableDecorationItem1201 extends Item {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
                 if (!player.isCreative() && ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
-                    player.sendMessage(Text.translatable("message.ic2port.scanner_needs_eu", OBSCURATOR_COST), true);
+                    player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                     return ActionResult.FAIL;
                 }
                 if (!player.isCreative()) ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);
@@ -141,7 +148,7 @@ public final class CableDecorationItem1201 extends Item {
         }
         if (canSample) {
             if (!player.isCreative() && ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
-                player.sendMessage(Text.translatable("message.ic2port.scanner_needs_eu", OBSCURATOR_COST), true);
+                player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                 return ActionResult.FAIL;
             }
             if (!player.isCreative()) ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);

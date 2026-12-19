@@ -19,7 +19,6 @@ import net.minecraft.text.Text;
 public final class GuiWidgets1201 {
     private static final Identifier COMMON = OriginalGui1201.texture("common.png");
     private static final Identifier PUMP_ARROW = OriginalGui1201.texture("overlay/pump_arrow.png");
-    private static final Identifier CANNER_ARROW = OriginalGui1201.texture("overlay/canner_arrow.png");
 
     private GuiWidgets1201() { }
 
@@ -40,9 +39,9 @@ public final class GuiWidgets1201 {
     public static void drawEnergyBolt(DrawContext context, int x, int y, double ratio) {
         double clamped = Math.max(0.0, Math.min(1.0, ratio));
         context.drawTexture(COMMON, x, y, 0, 96.0f, 64.0f, 16, 16, 256, 256);
-        int filled = (int) Math.round(clamped * 14.0);
+        int filled = (int) Math.round(clamped * 13.0);
         if (filled > 0) {
-            int offset = 15 - filled;
+            int offset = 14 - filled;
             context.drawTexture(COMMON, x, y + offset, 0, 112.0f, 64.0f + offset, 16, filled, 256, 256);
         }
     }
@@ -51,20 +50,38 @@ public final class GuiWidgets1201 {
     public static void drawHeatFlame(DrawContext context, int x, int y, double ratio) {
         double clamped = Math.max(0.0, Math.min(1.0, ratio));
         context.drawTexture(COMMON, x, y, 0, 96.0f, 80.0f, 16, 16, 256, 256);
-        int filled = (int) Math.round(clamped * 14.0);
+        int filled = (int) Math.round(clamped * 13.0);
         if (filled > 0) {
-            int offset = 15 - filled;
-            context.drawTexture(COMMON, x, y + offset, 0, 112.0f, 80.0f + offset, 16, filled, 256, 256);
+            int srcRow = 13 - filled;
+            context.drawTexture(COMMON, x + 1, y + 1 + srcRow, 0, 112.0f, 80.0f + srcRow, 13, filled, 256, 256);
         }
     }
 
     /** Draws machine-appropriate progress icon/arrow left-to-right. */
     public static void drawProgressArrow(DrawContext context, int x, int y, double ratio, String machineKey) {
         double clamped = Math.max(0.0, Math.min(1.0, ratio));
-        if ("macerator".equals(machineKey) || "crusher".equals(machineKey) || "recycler".equals(machineKey)) {
-            context.drawTexture(COMMON, x, y, 0, 134.0f, 80.0f, 20, 16, 256, 256);
-            int w = (int) Math.round(clamped * 20.0);
-            if (w > 0) context.drawTexture(COMMON, x, y, 0, 134.0f, 64.0f, w, 16, 256, 256);
+        if ("macerator".equals(machineKey) || "crusher".equals(machineKey)) {
+            context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 32.0f, 21, 16, 256, 256);
+            int w = (int) Math.round(clamped * 21.0);
+            if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 48.0f, w, 16, 256, 256);
+            return;
+        }
+        if ("extractor".equals(machineKey)) {
+            context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 96.0f, 22, 16, 256, 256);
+            int w = (int) Math.round(clamped * 22.0);
+            if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 112.0f, w, 16, 256, 256);
+            return;
+        }
+        if ("recycler".equals(machineKey)) {
+            context.drawTexture(COMMON, x + 1, y, 0, 133.0f, 64.0f, 18, 16, 256, 256);
+            int w = (int) Math.round(clamped * 18.0);
+            if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 133.0f, 80.0f, w, 16, 256, 256);
+            return;
+        }
+        if ("compressor".equals(machineKey)) {
+            context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 64.0f, 22, 16, 256, 256);
+            int w = (int) Math.round(clamped * 22.0);
+            if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 80.0f, w, 16, 256, 256);
             return;
         }
         if ("pump".equals(machineKey)) {
@@ -72,15 +89,9 @@ public final class GuiWidgets1201 {
             if (w > 0) context.drawTexture(PUMP_ARROW, x, y, 0, 0.0f, 0.0f, w, 13, 36, 13);
             return;
         }
-        if ("canner".equals(machineKey) || "solid_canner".equals(machineKey) || "fluid_bottler".equals(machineKey)) {
-            context.drawTexture(CANNER_ARROW, x, y, 0, 0.0f, 0.0f, 16, 16, 16, 32);
-            int h = (int) Math.round(clamped * 16.0);
-            if (h > 0) context.drawTexture(CANNER_ARROW, x, y, 0, 0.0f, 16.0f, 16, h, 16, 32);
-            return;
-        }
-        context.drawTexture(COMMON, x, y, 0, 164.0f, 0.0f, 24, 16, 256, 256);
+        context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 0.0f, 22, 16, 256, 256);
         int w = (int) Math.round(clamped * 22.0);
-        if (w > 0) context.drawTexture(COMMON, x, y, 0, 164.0f, 16.0f, w, 16, 256, 256);
+        if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 16.0f, w, 16, 256, 256);
     }
 
     /** Renders a framed GUI fluid bar filled with the live stitched Sprite for {@code fluid}. */

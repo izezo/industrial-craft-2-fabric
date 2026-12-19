@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:block/cross",
+  "parent": "ic2port:block/tinted_cross",
   "textures": {
     "cross": "ic2port:block/crop_stage_0"
   }

@@ -211,7 +211,8 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
                     if (s.isDamageable()) {
                         s.setDamage(s.getDamage() + 1);
                         if (s.getDamage() >= s.getMaxDamage()) {
-                            slots[i] = ItemStack.EMPTY;
+                            Item emptyCell = ModItems1201.byId("empty_cell");
+                            slots[i] = emptyCell != null ? new ItemStack(emptyCell) : ItemStack.EMPTY;
                         }
                     } else {
                         s.split(1);
@@ -367,7 +368,6 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     @Override public ItemStack removeStack(int slot) { ItemStack out = slots[slot]; slots[slot] = ItemStack.EMPTY; markDirty(); return out; }
     @Override public void setStack(int slot, ItemStack stack) {
         if (slot < 0 || slot >= INVENTORY_SIZE) return;
-        if (!stack.isEmpty() && isCropMatron() && !acceptsSupply(stack)) return;
         slots[slot] = stack;
         markDirty();
     }
