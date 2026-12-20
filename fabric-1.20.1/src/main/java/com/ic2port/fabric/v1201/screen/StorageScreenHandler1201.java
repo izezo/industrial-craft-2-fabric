@@ -149,7 +149,13 @@ public final class StorageScreenHandler1201 extends ScreenHandler implements Ic2
             boolean moved = slots.get(2).canInsert(stack) && insertItem(stack, 2, containerSlots, false);
             if (!moved && (!slots.get(0).canInsert(stack) || !insertItem(stack, 0, 1, false))) return ItemStack.EMPTY;
         } else if (ChargeableItem1201.capacityOf(stack) > 0) {
-            if (!slots.get(0).canInsert(stack) || !insertItem(stack, 0, 1, false)) return ItemStack.EMPTY;
+            boolean full = ChargeableItem1201.charge(stack) >= ChargeableItem1201.capacityOf(stack);
+            int first = full ? 1 : 0;
+            int second = full ? 0 : 1;
+            boolean moved = slots.get(first).canInsert(stack) && insertItem(stack, first, first + 1, false);
+            if (!moved && (!slots.get(second).canInsert(stack) || !insertItem(stack, second, second + 1, false))) {
+                return ItemStack.EMPTY;
+            }
         } else {
             return ItemStack.EMPTY;
         }

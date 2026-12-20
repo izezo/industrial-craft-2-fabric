@@ -47,10 +47,12 @@ public final class Ic2Packets1201 {
         });
 
         ServerPlayNetworking.registerGlobalReceiver(C2S_MACHINE_ACTION, (server, player, handler, buf, responseSender) -> {
+            if (buf.readableBytes() < 16) return;
             BlockPos pos = buf.readBlockPos();
             int actionId = buf.readInt();
             int arg = buf.readInt();
             server.execute(() -> {
+                if (player.isDisconnected()) return;
                 if (pos.equals(BlockPos.ORIGIN) && !player.isSpectator()
                         && player.currentScreenHandler instanceof ScreenActionTarget target) {
                     target.handleScreenAction(player, actionId, arg);
@@ -59,21 +61,28 @@ public final class Ic2Packets1201 {
         });
 
         ServerPlayNetworking.registerGlobalReceiver(C2S_KEY_STATE, (server, player, handler, buf, responseSender) -> {
+            if (buf.readableBytes() < 4) return;
             int mask = buf.readInt() & (PlayerKeyState1201.MODE | PlayerKeyState1201.BOOST
                     | PlayerKeyState1201.ALT | PlayerKeyState1201.JUMP);
-            server.execute(() -> PlayerKeyState1201.set(player.getUuid(), mask));
+            server.execute(() -> {
+                if (player.isDisconnected()) return;
+                PlayerKeyState1201.set(player.getUuid(), mask);
+            });
         });
 
         ServerPlayNetworking.registerGlobalReceiver(C2S_ITEM_MODE, (server, player, handler, buf, responseSender) -> {
+            if (buf.readableBytes() < 1) return;
             boolean offhand = buf.readBoolean();
             server.execute(() -> {
-                if (player.isSpectator()) return;
+                if (player.isDisconnected() || player.isSpectator()) return;
                 boolean altDown = PlayerKeyState1201.isAltDown(player);
                 boolean boostDown = PlayerKeyState1201.isBoostDown(player);
                 boolean sneaking = player.isSneaking();
-                // Alt+M targets armor directly (Boost targets boots first; Sneak targets head; default chest)
+                // Alt+M targets armor directly (Boost+Sneak targets legs; Boost targets boots first; Sneak targets head; default chest)
                 if (altDown) {
-                    EquipmentSlot[] order = boostDown
+                    EquipmentSlot[] order = (boostDown && sneaking)
+                            ? new EquipmentSlot[]{EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
+                            : boostDown
                             ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
                             : sneaking
                             ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.CHEST}
@@ -108,7 +117,9 @@ public final class Ic2Packets1201 {
                     switchable.toggleItemMode(player, other);
                     return;
                 }
-                EquipmentSlot[] fallback = boostDown
+                EquipmentSlot[] fallback = (boostDown && sneaking)
+                        ? new EquipmentSlot[]{EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
+                        : boostDown
                         ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
                         : sneaking
                         ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.CHEST}

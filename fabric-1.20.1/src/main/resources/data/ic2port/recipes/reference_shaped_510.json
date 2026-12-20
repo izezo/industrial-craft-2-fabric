@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "ic2port:charge_transfer_shaped",
   "pattern": [
     "PDP",
     "GCG",
@@ -19,7 +19,7 @@
       "tag": "ic2port:circuits/advanced"
     },
     "P": {
-      "item": "ic2port:casing_gold"
+      "tag": "c:casings/gold"
     },
     "D": {
       "item": "ic2port:energy_crystal"

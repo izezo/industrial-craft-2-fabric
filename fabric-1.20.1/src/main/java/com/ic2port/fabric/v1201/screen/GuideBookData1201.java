@@ -323,9 +323,9 @@ public final class GuideBookData1201 {
                     new PageSpec("guide.ic2port.ch10.p2.title", "guide.ic2port.ch10.p2.body",
                             VisualSpec.flow(
                                     new FlowStep("bio_chaff", "guide.ic2port.badge.macerate"),
-                                    new FlowStep("fermenter", "guide.ic2port.badge.water"),
-                                    new FlowStep("universal_fluid_cell", "guide.ic2port.badge.ferment"),
-                                    new FlowStep("bio_chaff", "guide.ic2port.badge.burn")
+                                    new FlowStep("canner", "guide.ic2port.badge.water"),
+                                    new FlowStep("fermenter", "guide.ic2port.badge.ferment"),
+                                    new FlowStep("semifluid_generator", "guide.ic2port.badge.eu")
                             ))
             )),
 

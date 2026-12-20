@@ -7,6 +7,7 @@ import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import com.ic2port.fabric.v1201.network.PlayerKeyState1201;
+import net.minecraft.entity.DamageUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -48,13 +49,56 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets1201.ModeSwitchableItem {
     private static final ThreadLocal<LivingEntity> REDUCING_TARGET = new ThreadLocal<>();
+    private static final ThreadLocal<Integer> ABSORBED_SLOT_MASK = new ThreadLocal<>();
     public static boolean isReducingElectricHit(LivingEntity target) {
         return target != null && REDUCING_TARGET.get() == target;
+    }
+    /** Applies vanilla armor/toughness mitigation only from slots not already absorbed by Nano/Quantum EU. */
+    public static float applyNonElectricArmor(LivingEntity target, DamageSource source, float residual) {
+        if (source.isIn(DamageTypeTags.BYPASSES_ARMOR)) return residual;
+        Integer maskObj = ABSORBED_SLOT_MASK.get();
+        int absorbedMask = maskObj == null ? 0 : maskObj;
+        float armor = 0.0f;
+        float toughness = 0.0f;
+        int[] nonAbsorbedIndices = new int[4];
+        int nonAbsorbedCount = 0;
+        EquipmentSlot[] armorSlots = new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
+        for (int idx = 0; idx < armorSlots.length; idx++) {
+            EquipmentSlot slot = armorSlots[idx];
+            if ((absorbedMask & (1 << slot.ordinal())) != 0) continue;
+            ItemStack equipped = target.getEquippedStack(slot);
+            if (equipped.isEmpty()) continue;
+            if (equipped.getItem() instanceof ElectricArmorItem1201 ea
+                    && (ea.spec.id().startsWith("nano_") || ea.spec.id().startsWith("quantum_"))) {
+                continue;
+            }
+            nonAbsorbedIndices[nonAbsorbedCount++] = idx;
+            var mods = equipped.getAttributeModifiers(slot);
+            for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR)) {
+                if (mod.getOperation() == EntityAttributeModifier.Operation.ADDITION) {
+                    armor += (float) mod.getValue();
+                }
+            }
+            for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR_TOUGHNESS)) {
+                if (mod.getOperation() == EntityAttributeModifier.Operation.ADDITION) {
+                    toughness += (float) mod.getValue();
+                }
+            }
+        }
+        if (nonAbsorbedCount > 0 && target instanceof PlayerEntity player) {
+            int[] indices = new int[nonAbsorbedCount];
+            System.arraycopy(nonAbsorbedIndices, 0, indices, 0, nonAbsorbedCount);
+            player.getInventory().damageArmor(source, residual, indices);
+        }
+        if (armor <= 0.0f && toughness <= 0.0f) return residual;
+        return DamageUtil.getDamageLeft(residual, armor, toughness);
     }
     private static final Map<UUID, Long> LAST_FIRE_DRAIN_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, StaticPos> LAST_STATIC_POS = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> LAST_PRE_ABSORB_DAMAGE = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> LAST_PLAYER_Y = new ConcurrentHashMap<>();
+    private static final Map<UUID, Vec3d> LAST_SWIM_POS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Boolean> LAST_ON_GROUND = new ConcurrentHashMap<>();
 
     private record StaticPos(RegistryKey<World> dim, double x, double z) { }
 
@@ -64,6 +108,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             LAST_STATIC_POS.remove(playerId);
             LAST_PRE_ABSORB_DAMAGE.remove(playerId);
             LAST_PLAYER_Y.remove(playerId);
+            LAST_SWIM_POS.remove(playerId);
+            LAST_ON_GROUND.remove(playerId);
         }
     }
 
@@ -72,6 +118,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         LAST_STATIC_POS.clear();
         LAST_PRE_ABSORB_DAMAGE.clear();
         LAST_PLAYER_Y.clear();
+        LAST_SWIM_POS.clear();
+        LAST_ON_GROUND.clear();
     }
     private static final Map<EquipmentSlot, UUID> HUD_MODIFIER_UUIDS = Map.of(
             EquipmentSlot.HEAD, UUID.fromString("2AD3F246-FEE1-4E67-B886-69FD380BB150"),
@@ -344,6 +392,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
 
         double absorption = 0.0;
+        int absorbedMask = 0;
+        int electricMask = 0;
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             ItemStack stack = player.getEquippedStack(slot);
             if (!(stack.getItem() instanceof ElectricArmorItem1201 armor) || !armor.spec.isElectric()) continue;
@@ -352,6 +402,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             boolean isNano = id.startsWith("nano_");
             boolean isQuantum = id.startsWith("quantum_");
             if (!isNano && !isQuantum) continue;
+            if (charge(stack) > 0L) {
+                electricMask |= (1 << slot.ordinal());
+            }
             if (bypassesArmor && !isQuantum) continue;
             double slotWeight = switch (slot) {
                 case HEAD, FEET -> 0.15;
@@ -364,9 +417,16 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             long cost = Math.max(100L, (long) Math.ceil(pieceAbsorbed * (isNano ? 1600.0 : 1000.0)));
             if (charge(stack) >= cost && consume(stack, cost)) {
                 absorption += pieceRatio;
+                absorbedMask |= (1 << slot.ordinal());
             }
         }
         if (absorption > 0.0) {
+            if (source.getAttacker() instanceof LivingEntity attacker) {
+                ItemStack weapon = attacker.getMainHandStack();
+                if (weapon.getItem() instanceof NanoSaberItem1201 saber && NanoSaberItem1201.isActive(weapon)) {
+                    saber.postHit(weapon, player, attacker);
+                }
+            }
             if (!bypassCooldown) {
                 LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), Math.max(prevPreAbsorb, amount));
             }
@@ -374,7 +434,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             if (residual >= 0.05f) {
                 int savedRegen = player.timeUntilRegen;
                 if (inIFrame) player.timeUntilRegen = 0;
-                applyReducedDamage(player, source, residual);
+                applyReducedDamage(player, source, residual, absorbedMask | electricMask);
                 if (inIFrame) player.timeUntilRegen = savedRegen;
             } else if (!inIFrame) {
                 player.timeUntilRegen = 20;
@@ -382,11 +442,21 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             }
             return false;
         }
+        if (electricMask != 0 && !bypassesArmor) {
+            if (!bypassCooldown) {
+                LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), Math.max(prevPreAbsorb, amount));
+            }
+            int savedRegen = player.timeUntilRegen;
+            if (inIFrame) player.timeUntilRegen = 0;
+            applyReducedDamage(player, source, effectiveAmount, electricMask);
+            if (inIFrame) player.timeUntilRegen = savedRegen;
+            return false;
+        }
         if (inIFrame && prevPreAbsorb > 0.0f) {
             LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), amount);
             int savedRegen = player.timeUntilRegen;
             player.timeUntilRegen = 0;
-            applyReducedDamage(player, source, effectiveAmount);
+            applyReducedDamage(player, source, effectiveAmount, 0);
             player.timeUntilRegen = savedRegen;
             return false;
         }
@@ -394,13 +464,21 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     }
 
     private static void applyReducedDamage(PlayerEntity player, DamageSource source, float residual) {
+        applyReducedDamage(player, source, residual, 0);
+    }
+
+    private static void applyReducedDamage(PlayerEntity player, DamageSource source, float residual, int absorbedMask) {
         LivingEntity prev = REDUCING_TARGET.get();
+        Integer prevMask = ABSORBED_SLOT_MASK.get();
         REDUCING_TARGET.set(player);
+        ABSORBED_SLOT_MASK.set(absorbedMask);
         try {
             player.damage(source, residual);
         } finally {
             if (prev == null) REDUCING_TARGET.remove();
             else REDUCING_TARGET.set(prev);
+            if (prevMask == null) ABSORBED_SLOT_MASK.remove();
+            else ABSORBED_SLOT_MASK.set(prevMask);
         }
     }
 
@@ -433,7 +511,10 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         boolean hover = isHoverMode(stack);
         long stored = charge(stack);
         boolean electricUse = hasElectricPool && stored >= 7L;
-        if (hover && player.isOnGround() && !jumping) {
+        boolean inFluidOrClimb = player.isTouchingWater() || player.isInLava() || player.isClimbing();
+        Boolean prevOnGroundObj = LAST_ON_GROUND.put(player.getUuid(), player.isOnGround());
+        boolean wasOnGround = prevOnGroundObj == null || prevOnGroundObj;
+        if (hover && !wasOnGround && player.isOnGround() && !jumping) {
             setHoverMode(stack, false);
             hover = false;
         }
@@ -457,7 +538,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             activeFlight = true;
             if (electricUse) consume(stack, 7L);
             else addFuel(stack, -1);
-        } else if (hover && !player.isOnGround()) {
+        } else if (hover && !player.isOnGround() && !inFluidOrClimb) {
             player.fallDistance = 0;
             activeFlight = true;
             if (electricUse) consume(stack, 7L);
@@ -479,7 +560,10 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         boolean fuelCapable = spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
                 || (isJetpackAttached(stack) && !isAttachedElectricJetpack(stack));
         if (electricCapable || fuelCapable) {
-            tickJetpackServer(world, player, stack, spec.id(), electricCapable);
+            String jetpackId = isJetpackAttached(stack)
+                    ? (isAttachedElectricJetpack(stack) ? "jetpack_electric" : "jetpack")
+                    : spec.id();
+            tickJetpackServer(world, player, stack, jetpackId, electricCapable);
         }
 
         // Solar Helmet: recharges chestplate when in clear daylight under open sky
@@ -543,15 +627,21 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
 
         // Per-tick Quantum Leggings sprint & swim boost
-        if (spec.hasEffect(ArmorCatalog.Effect.SPEED) && isModeActive(stack) && stored >= 50L) {
-            if (player.isOnGround() && !player.isTouchingWater()
-                    && (player.isSprinting() || (!Ic2Config1201.get().quantumSpeedOnSprint() && boostKey))) {
-                boolean superSprint = boostKey && stored >= 100L;
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 6, superSprint ? 4 : 3, false, false, false));
-                consume(stack, superSprint ? 100L : 50L);
-            } else if (player.isTouchingWater() && (player.isSwimming() || jumping || Math.abs(player.forwardSpeed) > 0.01f)) {
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.DOLPHINS_GRACE, 10, 0, false, false, false));
-                consume(stack, 50L);
+        if (spec.hasEffect(ArmorCatalog.Effect.SPEED)) {
+            Vec3d prevSwimPos = LAST_SWIM_POS.put(player.getUuid(), player.getPos());
+            double movedHoriz = prevSwimPos == null ? 0.0
+                    : Math.hypot(player.getX() - prevSwimPos.x, player.getZ() - prevSwimPos.z);
+            if (isModeActive(stack) && stored >= 50L) {
+                if (player.isOnGround() && !player.isTouchingWater()
+                        && (player.isSprinting() || (!Ic2Config1201.get().quantumSpeedOnSprint() && boostKey))) {
+                    boolean superSprint = boostKey && stored >= 100L;
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 6, superSprint ? 4 : 3, false, false, false));
+                    consume(stack, superSprint ? 100L : 50L);
+                } else if (player.isTouchingWater() && (player.isSwimming() || jumping
+                        || Math.abs(player.forwardSpeed) > 0.01f || movedHoriz > 0.015)) {
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.DOLPHINS_GRACE, 10, 0, false, false, false));
+                    consume(stack, 50L);
+                }
             }
         }
 
@@ -563,6 +653,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 if (boostKey && player.isOnGround()) {
                     player.addStatusEffect(new StatusEffectInstance(StatusEffects.JUMP_BOOST, 6, 4, false, false, false));
                     stack.getOrCreateNbt().putBoolean("jumpCharged", true);
+                } else if (player.isOnGround() && !boostKey && stack.getNbt() != null && stack.getNbt().getBoolean("jumpCharged")) {
+                    stack.getOrCreateNbt().putBoolean("jumpCharged", false);
                 } else if (!player.isOnGround() && stack.getNbt() != null && stack.getNbt().getBoolean("jumpCharged")
                         && (jumping || rising)) {
                     consume(stack, 200L);
@@ -639,17 +731,26 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
 
         // Night vision (1 EU/t while active; refresh at 300 ticks to avoid vanilla flicker; blind Nano & Goggles on bright light > 8; Quantum Helmet compensates)
-        if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION) && stored > 0 && isModeActive(stack)) {
-            boolean blinds = !"quantum_helmet".equals(spec.id()) && shouldBlindNightVision(world, player.getBlockPos().up());
-            if (blinds) {
-                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
-                if (player.age % 10 == 0) {
-                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0, false, false));
+        if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)) {
+            if (stored > 0 && isModeActive(stack)) {
+                boolean blinds = !"quantum_helmet".equals(spec.id()) && shouldBlindNightVision(world, player.getBlockPos().up());
+                if (blinds) {
+                    player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                    stack.getOrCreateNbt().putBoolean("nvApplied", false);
+                    if (player.age % 10 == 0) {
+                        player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0, false, false));
+                    }
+                } else {
+                    if (player.age % 10 == 0 || !player.hasStatusEffect(StatusEffects.NIGHT_VISION)) {
+                        player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 300, 0, false, false));
+                    }
+                    stack.getOrCreateNbt().putBoolean("nvApplied", true);
                 }
-            } else if (player.age % 10 == 0) {
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 300, 0, false, false));
+                consume(stack, 1L);
+            } else if (stack.getNbt() != null && stack.getNbt().getBoolean("nvApplied")) {
+                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                stack.getNbt().putBoolean("nvApplied", false);
             }
-            consume(stack, 1L);
         }
 
         // Extinguish fire (charged electric armor with FIRE_IMMUNITY or full Hazmat Suit, 0 EU)

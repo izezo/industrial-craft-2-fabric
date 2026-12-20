@@ -7,7 +7,7 @@
   ],
   "key": {
     "C": {
-      "item": "ic2port:casing_steel"
+      "tag": "c:casings/steel"
     }
   },
   "result": {

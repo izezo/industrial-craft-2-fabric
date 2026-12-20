@@ -156,7 +156,30 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             return;
         }
         WorldEnergyNetworks1201.get(world).networkFor(pos);
-        if (stepped) {
+        if (entity.state.heat() != prevHeat) {
+            world.updateComparators(pos, blockState.getBlock());
+            for (Direction dir : Direction.values()) {
+                BlockPos cp = pos.offset(dir);
+                if (world.isChunkLoaded(cp) && world.getBlockState(cp).getBlock() instanceof ReactorChamberBlock1201 ch) {
+                    world.updateComparators(cp, ch);
+                }
+            }
+            if (entity.fluidReactor) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dy = -2; dy <= 2; dy++) {
+                        for (int dz = -2; dz <= 2; dz++) {
+                            if (Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) != 2) continue;
+                            BlockPos pp = pos.add(dx, dy, dz);
+                            if (world.isChunkLoaded(pp) && world.getBlockState(pp).getBlock() instanceof ReactorPortBlock1201 port) {
+                                world.updateComparators(pp, port);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (stepped || entity.state.heat() != prevHeat || entity.chambers != prevChambers
+                || entity.fluidReactor != prevFluid) {
             world.updateListeners(pos, world.getBlockState(pos), world.getBlockState(pos), Block.NOTIFY_LISTENERS);
         }
         if (stepped || entity.tickCounter != prevTickCounter || entity.chambers != prevChambers
@@ -309,6 +332,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             if (bs.contains(ReactorBlock1201.LIT) && bs.get(ReactorBlock1201.LIT)) {
                 world.setBlockState(pos, bs.with(ReactorBlock1201.LIT, false), Block.NOTIFY_LISTENERS);
             }
+            world.updateListeners(pos, world.getBlockState(pos), world.getBlockState(pos), Block.NOTIFY_LISTENERS);
             markDirty();
         }
     }
@@ -601,7 +625,9 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             markDirty();
             return;
         }
-        String id = Registries.ITEM.getId(stack.getItem()).getPath();
+        var itemId = Registries.ITEM.getId(stack.getItem());
+        if (!"ic2port".equals(itemId.getNamespace())) return;
+        String id = itemId.getPath();
         if (ReactorComponents.find(id) == null) return;
         layout.set(slot, id);
         ComponentState cs = layout.getState(slot);

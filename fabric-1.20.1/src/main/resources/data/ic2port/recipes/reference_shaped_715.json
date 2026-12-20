@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:iridium_plate"
+      "tag": "c:plates/iridium"
     },
     "S": {
       "tag": "c:plates/steel"

@@ -7,7 +7,7 @@
   ],
   "key": {
     "C": {
-      "item": "ic2port:casing_tin"
+      "tag": "c:casings/tin"
     },
     "G": {
       "item": "minecraft:glass_pane"

@@ -2,6 +2,7 @@ package com.ic2port.fabric.v1201.entity;
 
 import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.item.ChargeableItem1201;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
@@ -18,7 +19,7 @@ import com.ic2port.fabric.v1201.item.TreetapItem1201;
 import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 import net.minecraft.util.math.Vec3d;
 
-/** IC2 Boat entity supporting rubber (fragile), carbon (fireproof/fast), and electric (EU-powered) variants. */
+/** IC2 Boat entity supporting rubber (fragile), carbon (durable/fast), and electric (lava-proof/EU-powered) variants. */
 public final class Ic2BoatEntity1201 extends BoatEntity {
     public static final String KIND_RUBBER = "rubber";
     public static final String KIND_CARBON = "carbon";
@@ -59,10 +60,13 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
         }
     }
 
+    public boolean canFloatOnLava() {
+        return KIND_ELECTRIC.equals(boatKind());
+    }
+
     @Override
     public boolean isFireImmune() {
-        String k = boatKind();
-        return KIND_ELECTRIC.equals(k) || KIND_CARBON.equals(k) || super.isFireImmune();
+        return canFloatOnLava() || super.isFireImmune();
     }
 
     @Override
@@ -73,6 +77,9 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
 
     @Override
     protected void fall(double heightDifference, boolean onGround, net.minecraft.block.BlockState state, net.minecraft.util.math.BlockPos landedPosition) {
+        if (!onGround && heightDifference < 0.0) {
+            fallDistance = (float) (fallDistance - heightDifference);
+        }
         if (onGround && fallDistance > 3.0f && !getWorld().isClient && !isRemoved()) {
             String kind = boatKind();
             if (KIND_RUBBER.equals(kind)) {
@@ -101,13 +108,15 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
             discard();
             return;
         }
-        if ((KIND_ELECTRIC.equals(kind) || KIND_CARBON.equals(kind)) && isInLava()) {
-            var v = getVelocity();
-            setVelocity(v.x, Math.min(0.08, v.y + 0.06), v.z);
+        if (KIND_ELECTRIC.equals(kind)) {
+            if (isOnFire()) extinguish();
+            if (isInLava()) fallDistance = 0.0f;
+            for (Entity passenger : getPassengerList()) {
+                if (passenger.isOnFire()) passenger.extinguish();
+            }
         }
         if (hasPassengers() && getControllingPassenger() instanceof PlayerEntity rider) {
             if (KIND_CARBON.equals(kind)) {
-                if (rider.isOnFire()) rider.extinguish();
                 if (isTouchingWater()) {
                     var v = getVelocity().multiply(1.03, 1.0, 1.03);
                     double maxSq = 0.35 * 0.35;
@@ -119,16 +128,15 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                     setVelocity(v);
                 }
             } else if (KIND_ELECTRIC.equals(kind)) {
-                if (rider.isOnFire()) rider.extinguish();
-                boolean moving = (!world.isClient && hasPrevServerPos && stepSpeed > 0.002)
-                        || getVelocity().horizontalLengthSquared() > 0.00001
-                        || Math.abs(rider.forwardSpeed) > 0.01f
+                boolean onLiquid = isTouchingWater() || isInLava();
+                boolean riderInput = Math.abs(rider.forwardSpeed) > 0.01f
                         || Math.abs(rider.sidewaysSpeed) > 0.01f;
+                boolean moving = riderInput && (onLiquid || getVelocity().horizontalLengthSquared() > 0.00001);
                 boolean powered;
                 if (world.isClient) {
                     powered = dataTracker.get(POWERED);
                 } else {
-                    if (moving) {
+                    if (onLiquid && riderInput) {
                         if (drainPlayerEu(rider, 4)) {
                             poweredGraceTicks = 4;
                             powered = true;
@@ -136,7 +144,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                             poweredGraceTicks = 0;
                             powered = false;
                         }
-                    } else if (poweredGraceTicks > 0) {
+                    } else if (onLiquid && poweredGraceTicks > 0) {
                         poweredGraceTicks--;
                         powered = poweredGraceTicks > 0;
                     } else {
@@ -144,19 +152,29 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                     }
                     dataTracker.set(POWERED, powered);
                 }
-                if (powered) {
-                    var v = getVelocity().multiply(1.06, 1.0, 1.06);
-                    double maxSq = 0.68 * 0.68;
-                    double hSq = v.x * v.x + v.z * v.z;
-                    if (hSq > maxSq) {
-                        double scale = Math.sqrt(maxSq / hSq);
-                        v = new Vec3d(v.x * scale, v.y, v.z * scale);
+                if (onLiquid) {
+                    if (powered) {
+                        var v = getVelocity().multiply(1.06, 1.0, 1.06);
+                        double maxSq = 0.68 * 0.68;
+                        double hSq = v.x * v.x + v.z * v.z;
+                        if (hSq > maxSq) {
+                            double scale = Math.sqrt(maxSq / hSq);
+                            v = new Vec3d(v.x * scale, v.y, v.z * scale);
+                        }
+                        setVelocity(v);
+                    } else if (moving) {
+                        // Unpowered electric boat accelerates at 0.25x normal speed
+                        var v = getVelocity();
+                        setVelocity(v.x * 0.25, v.y, v.z * 0.25);
                     }
-                    setVelocity(v);
-                } else if (moving) {
-                    // Unpowered electric boat accelerates at 0.25x normal speed
+                } else {
                     var v = getVelocity();
-                    setVelocity(v.x * 0.25, v.y, v.z * 0.25);
+                    double maxLandSq = 0.45 * 0.45;
+                    double hSq = v.x * v.x + v.z * v.z;
+                    if (hSq > maxLandSq) {
+                        double scale = Math.sqrt(maxLandSq / hSq);
+                        setVelocity(v.x * scale, v.y, v.z * scale);
+                    }
                 }
             }
         } else if (!world.isClient) {

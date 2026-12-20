@@ -103,6 +103,17 @@ public final class WorldEnergyNetworks1201 {
         mgr.activeDetectors.removeIf(p -> (p.getX() >> 4) == chunkPos.x && (p.getZ() >> 4) == chunkPos.z);
     }
 
+    public static void invalidateChunkAndNeighbors(World world, ChunkPos chunkPos) {
+        if (world == null || chunkPos == null) return;
+        int cx = chunkPos.x;
+        int cz = chunkPos.z;
+        invalidateChunk(world, chunkPos);
+        invalidateChunk(world, new ChunkPos(cx - 1, cz));
+        invalidateChunk(world, new ChunkPos(cx + 1, cz));
+        invalidateChunk(world, new ChunkPos(cx, cz - 1));
+        invalidateChunk(world, new ChunkPos(cx, cz + 1));
+    }
+
     public static WorldEnergyNetworks1201 get(World world) {
         if (!(world instanceof ServerWorld)) {
             throw new IllegalArgumentException("energy networks are server-authoritative");
@@ -116,10 +127,20 @@ public final class WorldEnergyNetworks1201 {
         return manager;
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong INVALIDATION_EPOCH =
+            new java.util.concurrent.atomic.AtomicLong(0L);
+    private long seenInvalidationEpoch = 0L;
+
     public static void invalidateAll() {
-        for (WorldEnergyNetworks1201 mgr : INSTANCES.values()) {
-            mgr.byPosition.clear();
-            mgr.builtByNetwork.clear();
+        INVALIDATION_EPOCH.incrementAndGet();
+    }
+
+    private void syncInvalidationEpoch() {
+        long epoch = INVALIDATION_EPOCH.get();
+        if (epoch != seenInvalidationEpoch) {
+            seenInvalidationEpoch = epoch;
+            byPosition.clear();
+            builtByNetwork.clear();
         }
     }
 
@@ -173,6 +194,7 @@ public final class WorldEnergyNetworks1201 {
     public void tickAll() {
         ServerWorld world = world();
         if (world == null) return;
+        syncInvalidationEpoch();
         boolean explosions = Ic2Config1201.get().enableOvervoltageExplosions();
         boolean electrocution = Ic2Config1201.get().enableCableElectrocution();
         Set<BlockPos> newlyEnergizedCables = new HashSet<BlockPos>();
@@ -204,6 +226,10 @@ public final class WorldEnergyNetworks1201 {
                 if (path != null && edge.amount() > 0L) {
                     newlyDetectedCables.addAll(path);
                     long srcLimit = built.sourcePacketLimitById.getOrDefault(edge.sourceId(), edge.amount());
+                    if (srcPos != null && world.isChunkLoaded(srcPos)
+                            && world.getBlockEntity(srcPos) instanceof EnergyNodeProvider1201 srcProv) {
+                        srcLimit = srcProv.energyNode().packetLimit();
+                    }
                     long effVoltage = Math.max(edge.amount(), srcLimit);
                     VoltageTier tier = tierForPacket(effVoltage);
                     for (BlockPos cablePos : path) {

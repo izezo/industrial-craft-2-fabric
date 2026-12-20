@@ -13,7 +13,7 @@
       "item": "ic2port:machine"
     },
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     }
   },
   "result": {

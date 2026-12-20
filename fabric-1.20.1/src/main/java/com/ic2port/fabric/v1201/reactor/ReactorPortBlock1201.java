@@ -36,7 +36,7 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
         ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
-        if (reactor == null) return 0;
+        if (reactor == null || !reactor.isFluidReactor()) return 0;
         long heat = reactor.state().heat();
         long maxHeat = Math.max(1L, reactor.state().maxHeat());
         return heat > 0L ? (int) Math.min(15L, 1L + (heat * 14L) / maxHeat) : 0;
@@ -44,17 +44,21 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
 
     public static ReactorBlockEntity1201 findCoreReactor(World world, BlockPos portPos) {
         if (world == null) return null;
+        ReactorBlockEntity1201 fallback = null;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     if (Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) != 2) continue;
                     BlockPos p = portPos.add(dx, dy, dz);
                     if (!world.isChunkLoaded(p)) continue;
-                    if (world.getBlockEntity(p) instanceof ReactorBlockEntity1201 reactor) return reactor;
+                    if (world.getBlockEntity(p) instanceof ReactorBlockEntity1201 reactor) {
+                        if (reactor.isFluidReactor()) return reactor;
+                        if (fallback == null) fallback = reactor;
+                    }
                 }
             }
         }
-        return null;
+        return fallback;
     }
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
@@ -63,15 +67,23 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.PASS;
         }
         ItemStack held = player.getStackInHand(hand);
+        if (player.isSneaking() && !held.isEmpty() && !(held.getItem() instanceof WrenchItem1201)) {
+            return ActionResult.PASS;
+        }
         if (world.isClient) {
             if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) return ActionResult.SUCCESS;
-            return findCoreReactor(world, pos) != null ? ActionResult.SUCCESS : ActionResult.PASS;
+            ReactorBlockEntity1201 clientReactor = findCoreReactor(world, pos);
+            return (clientReactor != null && clientReactor.isFluidReactor()) ? ActionResult.SUCCESS : ActionResult.PASS;
         }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
-        if (reactor == null) return ActionResult.PASS;
+        if (reactor == null || !reactor.isFluidReactor()) return ActionResult.PASS;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (held.getItem() instanceof com.ic2port.fabric.v1201.item.FluidCellItem1201) {
+            return ActionResult.PASS;
+        }
         if ("reactor_access_hatch".equals(portId)) {
             player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                     (syncId, inventory, ignored) -> new ReactorScreenHandler1201(

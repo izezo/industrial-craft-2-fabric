@@ -1,5 +1,5 @@
 ic2port:lead_ingot	1	ic2port:lead_dust	1	600	300	0	0	0
-ic2port:copper_ingot	1	ic2port:copper_dust	1	600	300	0	0	0
+minecraft:copper_ingot	1	ic2port:copper_dust	1	600	300	0	0	0
 ic2port:tin_ore	1	ic2port:crushed_tin	2	600	300	0	0	0
 ic2port:deepslate_tin_ore	1	ic2port:crushed_tin	2	600	300	0	0	0
 ic2port:steel_ingot	1	ic2port:iron_dust	1	600	300	0	0	0

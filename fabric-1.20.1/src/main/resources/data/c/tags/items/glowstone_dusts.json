@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "ic2port:glowstone_dust"
+    "ic2port:glowstone_dust",
+    "minecraft:glowstone_dust"
   ]
 }

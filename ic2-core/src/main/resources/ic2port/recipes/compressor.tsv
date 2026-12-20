@@ -20,7 +20,7 @@ minecraft:redstone	9	minecraft:redstone_block	1	600	300	0	0	0
 ic2port:small_lead_dust	9	ic2port:lead_dust	1	600	300	0	0	0
 minecraft:gold_ingot	9	minecraft:gold_block	1	600	300	0	0	0
 ic2port:plate_gold	9	ic2port:dense_plate_gold	1	600	300	0	0	0
-ic2port:copper_ingot	9	minecraft:copper_block	1	600	300	0	0	0
+minecraft:copper_ingot	9	minecraft:copper_block	1	600	300	0	0	0
 ic2port:alloy_ingot	1	ic2port:advanced_alloy	1	600	300	0	0	0
 ic2port:mixed_metal_ingot	1	ic2port:advanced_alloy	1	600	300	0	0	0
 ic2port:plate_silver	9	ic2port:dense_plate_silver	1	600	300	0	0	0

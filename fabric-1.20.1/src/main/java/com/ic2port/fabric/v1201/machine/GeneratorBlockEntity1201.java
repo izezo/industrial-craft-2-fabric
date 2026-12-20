@@ -804,6 +804,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickSteamKineticGenerator() {
+        kineticOutputRate = 0;
         RotorSpec turbine = findRotor(RotorSpec.Kind.STEAM);
         long steamPerTick = 100L * DROPLETS_PER_MB;
         if (turbine == null || kineticNode.buffer() >= kineticNode.capacity()
@@ -824,6 +825,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             if (extracted == steamPerTick && exhaustInserted == exhaustDrops) {
                 tx.commit();
                 int ku = superheated ? 200 : 100;
+                kineticOutputRate = ku;
                 kineticNode.addKinetic(ku);
                 if (world != null && world.getTime() % 20L == 0L) {
                     damageRotorSlot(superheated ? 1 : 2);
@@ -835,6 +837,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickElectricKineticGenerator() {
+        kineticOutputRate = 0;
         if (kineticNode.buffer() >= kineticNode.capacity()) return false;
         int motors = Math.min(10, countItem("electric_motor"));
         if (motors <= 0) return false;
@@ -844,7 +847,9 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (euCost < 25L) return false;
         long spent = consumerNode.buffer().extract(euCost);
         if (spent > 0) {
-            kineticNode.addKinetic((int) (spent * 4L));
+            int ku = (int) (spent * 4L);
+            kineticOutputRate = ku;
+            kineticNode.addKinetic(ku);
             return true;
         }
         return false;
@@ -1003,7 +1008,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         long pulled = ChargeableItem1201.discharge(st, VoltageTier.HV.packetLimit(), room, consumerNode.buffer().capacity());
         if (pulled > 0) {
             if (st.isEmpty()) slots[EXTRA_SLOT_START] = ItemStack.EMPTY;
-            consumerNode.accept(pulled);
+            consumerNode.buffer().insert(pulled);
         }
     }
 
@@ -1335,7 +1340,16 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (rawTicks <= 0) return;
         int duration = Math.max(1, rawTicks / 4);
         Item remainder = fuel.getItem().getRecipeRemainder();
-        if (remainder != null && remainder != Items.AIR && !storeContainer(remainder)) return;
+        if (remainder != null && remainder != Items.AIR) {
+            if ((slotMask() & 2) == 0) {
+                if (fuel.getCount() != 1) return;
+                burnTicks = duration;
+                totalBurnTicks = duration;
+                slots[FUEL_SLOT] = new ItemStack(remainder);
+                return;
+            }
+            if (!storeContainer(remainder)) return;
+        }
         burnTicks = duration;
         totalBurnTicks = duration;
         fuel.decrement(1);
@@ -1730,9 +1744,14 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         }
         if (slot == EXTRA_SLOT_START) {
             if ((mask & 4) == 0) return false;
-            if (isEuConsumer()) return ChargeableItem1201.isDischargeable(stack);
+            if (isEuConsumer()) return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.capacityOf(stack) <= 0L
+                    || ChargeableItem1201.tierOf(stack).level() <= consumerNode.tier().level());
             return ChargeableItem1201.capacityOf(stack) > 0
                     && ChargeableItem1201.tierOf(stack).level() <= node.tier().level();
+        }
+        if (slot == CONTAINER_SLOT) {
+            return (mask & 2) != 0;
         }
         return false;
     }

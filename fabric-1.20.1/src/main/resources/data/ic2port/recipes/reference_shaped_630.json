@@ -13,7 +13,7 @@
       "item": "ic2port:thick_neutron_reflector"
     },
     "I": {
-      "item": "ic2port:iridium_plate"
+      "tag": "c:plates/iridium"
     }
   },
   "result": {

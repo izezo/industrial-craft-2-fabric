@@ -2472,7 +2472,7 @@ public final class SelfTest1201 {
         check(sbReloaded.getStack(100).isOf(ModItems1201.byId("iridium_plate")) && sbReloaded.getStack(100).getCount() == 5,
                 "iridium_storage_box NBT preserves page-2 slot 100");
 
-        // 5. Real LootManager evaluation across all 13 target chest loot tables
+        // 5. Real LootManager evaluation across all 26 target chest loot tables (13 classic + 13 modern 1.20.1)
         String[] lootTargets = {
                 "minecraft:chests/abandoned_mineshaft", "minecraft:chests/desert_pyramid",
                 "minecraft:chests/end_city_treasure", "minecraft:chests/igloo_chest",
@@ -2480,25 +2480,46 @@ public final class SelfTest1201 {
                 "minecraft:chests/simple_dungeon", "minecraft:chests/spawn_bonus_chest",
                 "minecraft:chests/stronghold_corridor", "minecraft:chests/stronghold_crossing",
                 "minecraft:chests/stronghold_library", "minecraft:chests/village/village_toolsmith",
-                "minecraft:chests/village/village_weaponsmith"
+                "minecraft:chests/village/village_weaponsmith",
+                "minecraft:chests/bastion_treasure", "minecraft:chests/ancient_city",
+                "minecraft:chests/woodland_mansion", "minecraft:chests/buried_treasure",
+                "minecraft:chests/bastion_bridge", "minecraft:chests/bastion_hoglin_stable",
+                "minecraft:chests/bastion_other", "minecraft:chests/shipwreck_treasure",
+                "minecraft:chests/underwater_ruin_big", "minecraft:chests/pillager_outpost",
+                "minecraft:chests/ruined_portal", "minecraft:chests/shipwreck_supply",
+                "minecraft:chests/village/village_armorer"
         };
         var lootParams = new LootContextParameterSet.Builder(world)
                 .add(LootContextParameters.ORIGIN, Vec3d.ofCenter(base))
                 .build(LootContextTypes.CHEST);
         boolean sawIc2Loot = false;
+        boolean sawIridiumShard = false;
+        boolean sawIridiumOre = false;
         for (String target : lootTargets) {
             Identifier lid = new Identifier(target);
             check(Ic2LootTables1201.hasPoolFor(lid), "loot target present: " + target);
             var table = world.getServer().getLootManager().getLootTable(lid);
-            for (int roll = 0; roll < 12; roll++) {
+            check(table != net.minecraft.loot.LootTable.EMPTY, "vanilla loot table exists: " + target);
+            for (int roll = 0; roll < 24; roll++) {
                 for (ItemStack drop : table.generateLoot(lootParams)) {
-                    if (Registries.ITEM.getId(drop.getItem()).getNamespace().equals("ic2port")) {
+                    Identifier dropId = Registries.ITEM.getId(drop.getItem());
+                    if (dropId.getNamespace().equals("ic2port")) {
                         sawIc2Loot = true;
+                        if (dropId.getPath().equals("iridium_shard")) sawIridiumShard = true;
+                        if (dropId.getPath().equals("iridium_ore")) sawIridiumOre = true;
                     }
                 }
             }
         }
-        check(sawIc2Loot, "real LootManager generated ic2port items from modified vanilla chest loot tables");
+        check(sawIc2Loot && sawIridiumShard && sawIridiumOre,
+                "real LootManager generated ic2port loot (shard=" + sawIridiumShard + ", ore=" + sawIridiumOre + ")");
+        for (Identifier lootItemId : Ic2LootTables1201.referencedItemIds()) {
+            check(Registries.ITEM.containsId(lootItemId), "loot item registered: " + lootItemId);
+            if ("ic2port".equals(lootItemId.getNamespace())) {
+                check(!CreativeTabFilter1201.isHiddenItem(lootItemId.getPath()),
+                        "loot item visible (not hidden): " + lootItemId);
+            }
+        }
 
         // 6. All 32 seed bags & detector/splitter cables
         check(Registries.BLOCK.get(

@@ -173,10 +173,11 @@ public final class CropBlockEntity1201 extends BlockEntity {
                     return;
                 } else if (neighbor.hasCrop() && !neighbor.state().isWeed()
                         && random.nextInt(40) > neighbor.state().resistance()) {
-                    CropState infected = neighbor.state();
-                    neighbor.setState(new CropState(infected.cropId(), infected.growthStage(),
-                            infected.growth(), infected.gain(), infected.resistance(),
-                            infected.nutrients(), Math.min(100, infected.weedLevel() + 35)));
+                    neighbor.state().addWeedLevel(35);
+                    neighbor.markDirty();
+                    BlockState nState = world.getBlockState(adj);
+                    world.updateListeners(adj, nState, nState, Block.NOTIFY_ALL);
+                    world.updateNeighborsAlways(adj, nState.getBlock());
                     return;
                 }
             }

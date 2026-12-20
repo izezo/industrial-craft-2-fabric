@@ -84,7 +84,9 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         if (world.isClient) return ActionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 machine)) return ActionResult.PASS;
         machine.claim(player);
-        if (machine.isSafe() && !machine.canAccessSafe(player)) { player.sendMessage(Text.translatable("message.ic2port.locked"), true); return ActionResult.CONSUME; }
+        boolean adminWrench = player.isCreative() && player.hasPermissionLevel(2)
+                && player.isSneaking() && held.getItem() instanceof WrenchItem1201;
+        if (machine.isSafe() && !machine.canAccessSafe(player) && !adminWrench) { player.sendMessage(Text.translatable("message.ic2port.locked"), true); return ActionResult.CONSUME; }
         if (held.getItem() instanceof WrenchItem1201) {
             if (machine.isSafe() || machine.isTrade() || machine.isWirelessTrade()) {
                 boolean isElectric = held.getItem() instanceof ElectricWrenchItem1201;

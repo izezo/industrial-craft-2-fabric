@@ -7,7 +7,7 @@
   ],
   "key": {
     "A": {
-      "item": "ic2port:advanced_circuit"
+      "tag": "ic2port:circuits/advanced"
     },
     "E": {
       "item": "ic2port:ejector_upgrade"

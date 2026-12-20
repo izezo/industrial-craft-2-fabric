@@ -97,6 +97,7 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
             return WrenchItem1201.wrench(world, pos, player, held);
         }
         if (player.isSneaking()) return ActionResult.PASS;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         ReactorBlockEntity1201 reactor = findAdjacentReactor(world, pos);
         if (reactor == null) return ActionResult.PASS;
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(

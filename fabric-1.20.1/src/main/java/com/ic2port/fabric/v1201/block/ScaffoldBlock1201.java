@@ -158,7 +158,7 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
             if (world.isChunkLoaded(d)) {
                 BlockState dState = world.getBlockState(d);
                 if (dState.getBlock() instanceof ScaffoldBlock1201) {
-                    int nextRem = maxSupportRadius(dState.getBlock());
+                    int nextRem = Math.min(node.rem, maxSupportRadius(dState.getBlock()));
                     long dk = d.asLong();
                     if (nextRem >= 0 && bestRem.getOrDefault(dk, -1) < nextRem) {
                         bestRem.put(dk, nextRem);
@@ -167,11 +167,13 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
                 } else if (dState.isSideSolidFullSquare(world, d, Direction.UP)) {
                     return true;
                 }
+            } else {
+                return true;
             }
             if (node.rem <= 0) continue;
             for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
                 BlockPos next = cur.offset(dir);
-                if (!world.isChunkLoaded(next)) continue;
+                if (!world.isChunkLoaded(next)) return true;
                 BlockState nState = world.getBlockState(next);
                 if (nState.getBlock() instanceof ScaffoldBlock1201) {
                     int nextRem = Math.min(node.rem - 1, maxSupportRadius(nState.getBlock()));

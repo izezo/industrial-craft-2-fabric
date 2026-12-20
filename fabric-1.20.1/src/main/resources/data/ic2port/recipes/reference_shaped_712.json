@@ -10,7 +10,7 @@
       "tag": "c:plates/iron"
     },
     "C": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     }
   },
   "result": {

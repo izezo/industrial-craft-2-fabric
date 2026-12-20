@@ -96,9 +96,11 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 data.putBoolean("ic2_xf_up", xf.node().stepUp());
                 data.putInt("ic2_xf_mode", xf.mode().ordinal());
             } else if (be instanceof ProcessingMachineBlockEntity1201 proc) {
-                data.putLong("ic2_eu", proc.machine().storedEnergy());
-                data.putLong("ic2_maxEu", proc.machine().energyCapacity());
-                data.putString("ic2_tier", proc.machine().effectiveTier().name());
+                if (!proc.isNonEuMachine()) {
+                    data.putLong("ic2_eu", proc.machine().storedEnergy());
+                    data.putLong("ic2_maxEu", proc.machine().energyCapacity());
+                    data.putString("ic2_tier", proc.machine().effectiveTier().name());
+                }
                 if (proc.heat() > 0) data.putInt("ic2_heat", proc.heat());
                 if (proc.duration() > 0 && proc.progress() > 0) {
                     data.putInt("ic2_prog", Math.min(100, proc.progress() * 100 / proc.duration()));
@@ -129,6 +131,13 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 }
                 if (gen.heatNode().buffer() > 0) data.putInt("ic2_hu", gen.heatNode().buffer());
                 if (gen.kineticNode().buffer() > 0) data.putInt("ic2_ku", gen.kineticNode().buffer());
+                if (gen.usesFluids()) {
+                    if (gen.fluidTank().getAmount() > 0) {
+                        putFluid(data, gen.fluidTank());
+                    } else if (gen.fluidOutputTank().getAmount() > 0) {
+                        putFluid(data, gen.fluidOutputTank());
+                    }
+                }
             } else if (be instanceof MatterMachineBlockEntity1201 matter) {
                 data.putLong("ic2_eu", matter.storedEnergy());
                 data.putLong("ic2_maxEu", matter.energyCapacity());
@@ -192,9 +201,9 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             } else if (be instanceof TurningTableBlockEntity1201 lathe) {
                 if (lathe.kineticBuffer() > 0) data.putInt("ic2_ku", lathe.kineticBuffer());
             } else if (be instanceof CondensatorInjectorBlockEntity1201 rci) {
-                if (rci.energyNode() instanceof MinerBlockEntity1201.BufferedEnergyNode buf) {
-                    data.putLong("ic2_eu", buf.stored());
-                    data.putLong("ic2_maxEu", buf.capacity());
+                if (rci.energyNode() instanceof com.ic2port.core.energy.BufferedEnergyNode buf) {
+                    data.putLong("ic2_eu", buf.buffer().stored());
+                    data.putLong("ic2_maxEu", buf.buffer().capacity());
                     data.putString("ic2_tier", buf.tier().name());
                 }
                 data.putInt("ic2_rci_repaired", rci.repairedTotal());
@@ -223,19 +232,36 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 data.putInt("ic2_crop_g", cs.growth());
                 data.putInt("ic2_crop_ga", cs.gain());
                 data.putInt("ic2_crop_r", cs.resistance());
+            } else if (be instanceof com.ic2port.fabric.v1201.special.CableAppearance1201) {
+                var cableSpec = com.ic2port.fabric.v1201.ModBlocks1201.cableSpec(be.getCachedState());
+                if (cableSpec != null) {
+                    data.putString("ic2_tier", cableSpec.tier().name());
+                }
             } else if (be instanceof EnergyNodeProvider1201 provider) {
+                if (provider.energyNode() instanceof com.ic2port.core.energy.BufferedEnergyNode buf) {
+                    data.putLong("ic2_eu", buf.buffer().stored());
+                    data.putLong("ic2_maxEu", buf.buffer().capacity());
+                }
                 data.putString("ic2_tier", provider.energyNode().tier().name());
             }
         }
 
         private static void writeReactorData(NbtCompound data, ReactorBlockEntity1201 reactor) {
+            boolean active = ReactorBlockEntity1201.isReactorPowered(reactor.getWorld(), reactor.getPos(), reactor.isFluidReactor())
+                    && !reactor.state().melted();
+            long out = 0L;
+            if (active) {
+                out = reactor.state().fluidMode()
+                        ? reactor.state().lastFluidHeat()
+                        : Math.round(reactor.state().euPerTick()
+                                * com.ic2port.fabric.v1201.config.Ic2Config1201.get().nuclearFactor()
+                                * com.ic2port.fabric.v1201.config.Ic2Config1201.get().globalEuGenerationFactor());
+            }
             data.putLong("ic2_rHeat", reactor.state().heat());
             data.putLong("ic2_rMaxHeat", reactor.state().maxHeat());
-            data.putLong("ic2_rOut", reactor.state().fluidMode()
-                    ? reactor.state().heatPerTick() * 2L : reactor.state().euPerTick());
+            data.putLong("ic2_rOut", out);
             data.putBoolean("ic2_rFluid", reactor.state().fluidMode());
-            data.putBoolean("ic2_rActive",
-                    ReactorBlockEntity1201.isReactorPowered(reactor.getWorld(), reactor.getPos(), reactor.isFluidReactor()));
+            data.putBoolean("ic2_rActive", active);
             data.putInt("ic2_rChambers", reactor.chambers());
             if (reactor.state().fluidMode()) {
                 data.putLong("ic2_rCool", reactor.coolantTank().getAmount() * 1000L / FluidConstants.BUCKET);

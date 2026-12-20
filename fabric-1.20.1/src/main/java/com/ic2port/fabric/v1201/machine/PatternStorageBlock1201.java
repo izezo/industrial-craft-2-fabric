@@ -54,6 +54,14 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
         return new PatternStorageBlockEntity1201(pos, state);
     }
 
+    @Override public void onPlaced(World world, BlockPos pos, BlockState state,
+            net.minecraft.entity.LivingEntity placer, ItemStack itemStack) {
+        super.onPlaced(world, pos, state, placer, itemStack);
+        if (!world.isClient && world.getBlockEntity(pos) instanceof PatternStorageBlockEntity1201 ps) {
+            ps.updateLitState();
+        }
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !moved

@@ -103,16 +103,6 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             }
         }
 
-        // Electrolyzer doesn't bake its dynamic input/output slots onto the PNG
-        if ("electrolyzer".equals(key)) {
-            OriginalGui1201.drawSlotFrame(context, x + l.input().x() - 1, y + l.input().y() - 1);
-            OriginalGui1201.drawSlotFrame(context, x + l.outputs()[0].x() - 1, y + l.outputs()[0].y() - 1);
-        } else if ("blast_furnace".equals(key) || "solar_distiller".equals(key)) {
-            // Frame extra upgrade slots cleanly so they match MachineGuiLayout1201
-            OriginalGui1201.drawSlotFrame(context, x + 133, y + 7);
-            OriginalGui1201.drawSlotFrame(context, x + 133, y + 25);
-        }
-
         int duration = Math.max(1, handler.duration());
         double progressRatio = Math.min(1.0, (double) Math.max(0, handler.progress()) / (double) duration);
         double energyRatio = Math.min(1.0, Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
@@ -186,11 +176,11 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             if ("ore_washer".equals(key) || "uu_assembly_bench".equals(key) || "canner".equals(key)) {
                 GuiWidgets1201.drawFluidTank(context, x + l.inTank().x(), y + l.inTank().y(), inFluid, r);
             } else {
-                GuiWidgets1201.drawFluidSpriteFill(context, x + l.inTank().x(), y + l.inTank().y(),
-                        l.inTank().w(), l.inTank().h(), inFluid, r);
                 if ("fluid_bottler".equals(key)) {
                     context.drawTexture(l.texture(), x + 76, y + 34, 0, 177.0f, 15.0f, 19, 54, 256, 256);
                 }
+                GuiWidgets1201.drawFluidSpriteFill(context, x + l.inTank().x(), y + l.inTank().y(),
+                        l.inTank().w(), l.inTank().h(), inFluid, r);
             }
         }
         if (l.outTank() != null && !"electrolyzer".equals(key)) {
@@ -199,11 +189,11 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             if ("coke_kiln".equals(key) || "crucible".equals(key) || "canner".equals(key)) {
                 GuiWidgets1201.drawFluidTank(context, x + l.outTank().x(), y + l.outTank().y(), outFluid, r);
             } else {
-                GuiWidgets1201.drawFluidSpriteFill(context, x + l.outTank().x(), y + l.outTank().y(),
-                        l.outTank().w(), l.outTank().h(), outFluid, r);
                 if ("fermenter".equals(key)) {
                     context.drawTexture(l.texture(), x + 126, y + 23, 0, 177.0f, 16.0f, 19, 54, 256, 256);
                 }
+                GuiWidgets1201.drawFluidSpriteFill(context, x + l.outTank().x(), y + l.outTank().y(),
+                        l.outTank().w(), l.outTank().h(), outFluid, r);
             }
         }
         if ("electrolyzer".equals(key)) {
@@ -213,6 +203,14 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
             double or = Math.min(1.0, (double) Math.max(0, handler.outputFluidMb()) / (double) l.fluidCapMb());
             GuiWidgets1201.drawFluidTank(context, x + 130, y + 18, outFluid, or);
+            // Oxygen byproduct tank centered cleanly between the input/output tanks above player invY=84
+            Fluid byFluid = handler.byproductFluidRawId() > 0
+                    ? net.minecraft.registry.Registries.FLUID.get(handler.byproductFluidRawId())
+                    : net.minecraft.registry.Registries.FLUID.get(new net.minecraft.util.Identifier("ic2port:oxygen"));
+            double br = Math.min(1.0, (double) Math.max(0, handler.byproductFluidMb()) / (double) l.fluidCapMb());
+            context.fill(x + 76, y + 36, x + 96, y + 74, 0xFF373737);
+            context.fill(x + 77, y + 37, x + 95, y + 73, 0xFF8B8B8B);
+            GuiWidgets1201.drawFluidSpriteFill(context, x + 78, y + 38, 16, 34, byFluid, br);
         }
     }
 
@@ -305,14 +303,38 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         super.render(context, mouseX, mouseY, delta);
         String key = machineKey();
         MachineGuiLayout1201.Layout l = handler.layout();
+        int heatW = switch (key) {
+            case "fermenter" -> 40;
+            case "liquid_heat_exchanger" -> 136;
+            case "induction_furnace" -> 30;
+            case "coke_kiln", "burning_box", "crucible" -> 16;
+            default -> 22;
+        };
+        int heatH = switch (key) {
+            case "blast_furnace", "thermal_centrifuge" -> 6;
+            case "fermenter" -> 5;
+            case "coke_kiln", "burning_box", "crucible" -> 16;
+            default -> 10;
+        };
+        boolean sharedFlame = "coke_kiln".equals(key) || "burning_box".equals(key) || "crucible".equals(key);
         if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + l.bolt().x(), y + l.bolt().y(), 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
+            int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
+            context.drawTooltip(textRenderer, java.util.List.of(
+                    Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
+                    Text.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+        } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
         } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
                 && GuiWidgets1201.inRect(mouseX, mouseY, x + l.progress().x(), y + l.progress().y(), l.progress().w(), l.progress().h())) {
             int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), 22, 10)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
+        } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 76, y + 36, 20, 38)) {
+            Fluid byFluid = handler.byproductFluidRawId() > 0
+                    ? net.minecraft.registry.Registries.FLUID.get(handler.byproductFluidRawId())
+                    : net.minecraft.registry.Registries.FLUID.get(new net.minecraft.util.Identifier("ic2port:oxygen"));
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(byFluid, handler.byproductFluidMb(), l.fluidCapMb()), mouseX, mouseY);
         } else if (l.inTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.inTank().x(), y + l.inTank().y(), l.inTank().w(), l.inTank().h())) {
             Fluid inFluid = resolveInputFluid(key, handler.inputFluidRawId());
             context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(inFluid, handler.inputFluidMb(), l.fluidCapMb()), mouseX, mouseY);

@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:forge_hammer"
+      "tag": "ic2port:tools/forgehammer"
     },
     {
       "tag": "c:ingots/silver"

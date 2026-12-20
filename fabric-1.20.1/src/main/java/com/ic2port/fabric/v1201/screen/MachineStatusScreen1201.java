@@ -21,7 +21,7 @@ public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHa
     public MachineStatusScreen1201(StorageScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
         backgroundWidth = 176;
-        backgroundHeight = OriginalGui1201.machineHeight(title);
+        backgroundHeight = 196;
     }
 
     @Override protected void init() {
@@ -39,11 +39,9 @@ public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHa
         long capacity = Math.max(1L, handler.capacity());
         Identifier texture = OriginalGui1201.machineTexture(title);
         if (texture == null) {
-            OriginalGui1201.drawDefault(c, x, y, backgroundWidth, backgroundHeight);
-            OriginalGui1201.drawSlotFrames(c, x, y, handler);
-        } else {
-            c.drawTexture(texture, x, y, 0, 0.0f, 0.0f, backgroundWidth, backgroundHeight, 256, 256);
+            texture = OriginalGui1201.texture("guielectricblock.png");
         }
+        c.drawTexture(texture, x, y, 0, 0.0f, 0.0f, backgroundWidth, backgroundHeight, 256, 256);
         int amount = (int) Math.min(24L, handler.stored() * 24 / capacity);
         if (amount > 0) c.fill(x + 79, y + 38, x + 79 + amount, y + 47, 0xff35c5a4);
     }

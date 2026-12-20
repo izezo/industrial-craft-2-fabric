@@ -758,9 +758,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickBlastFurnace(World world, BlockPos pos) {
-        int pulled = heat < 5000
-                ? HeatSourceProvider1201.pullAdjacentHeat(world, pos, Math.min(50, 5000 - heat))
-                : 0;
+        int wanted = heat < 5000 ? Math.min(50, 5000 - heat) : 1;
+        int pulled = HeatSourceProvider1201.pullAdjacentHeat(world, pos, wanted);
         if (pulled > 0) heat = Math.min(5000, heat + pulled);
         else if (heat > 0) heat = Math.max(0, heat - 1);
         var airResource = fluidTank.getResource();
@@ -965,6 +964,27 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     input = input.copyWithCount(input.getCount() - 1);
                     auxInput = auxInput.copyWithCount(auxInput.getCount() - 1);
                     output = insertStackInto(output, rodOut, 1);
+                    fluidProgress = 0;
+                }
+                return true;
+            }
+            if (!input.isEmpty() && input.isOf(ModItems1201.byId("fuel_can_empty")) && !auxInput.isEmpty()) {
+                String auxP = Registries.ITEM.getId(auxInput.getItem()).getPath();
+                boolean validFuelFill = auxInput.isOf(Items.COAL)
+                        || auxInput.isOf(Items.CHARCOAL)
+                        || auxInput.isOf(ModItems1201.byId("biofuel_cell"))
+                        || "coal_fuel".equals(auxP)
+                        || "coal_fuel_cell".equals(auxP)
+                        || "coalfuel_cell".equals(auxP);
+                if (!validFuelFill || !canAcceptInto(output, "ic2port:fuel_can_full", 1)) {
+                    fluidProgress = 0;
+                    return false;
+                }
+                if (!machine.consumeEnergy(cannerEu)) return false;
+                if (++fluidProgress >= eff50) {
+                    input = input.copyWithCount(input.getCount() - 1);
+                    auxInput = auxInput.copyWithCount(auxInput.getCount() - 1);
+                    output = insertStackInto(output, "ic2port:fuel_can_full", 1);
                     fluidProgress = 0;
                 }
                 return true;
@@ -1385,16 +1405,16 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     private boolean canAcceptInto(ItemStack slotStack, String itemId, int count) {
         Identifier id = Identifier.tryParse(itemId);
         Item item = id == null ? null : Registries.ITEM.get(id);
-        return item != null && item != Items.AIR
-                && (slotStack.isEmpty() || (slotStack.isOf(item)
-                && slotStack.getCount() + count <= slotStack.getMaxCount()));
+        if (item == null || item == Items.AIR) return false;
+        return slotStack.isEmpty() || (ItemStack.canCombine(slotStack, new ItemStack(item))
+                && slotStack.getCount() + count <= slotStack.getMaxCount());
     }
 
     private ItemStack insertStackInto(ItemStack slotStack, String itemId, int count) {
         Item item = Registries.ITEM.get(Identifier.tryParse(itemId));
         if (item == null || item == Items.AIR) return slotStack;
         if (slotStack.isEmpty()) return new ItemStack(item, count);
-        if (slotStack.isOf(item)) slotStack.increment(count);
+        if (ItemStack.canCombine(slotStack, new ItemStack(item))) slotStack.increment(count);
         return slotStack;
     }
 
@@ -1485,7 +1505,9 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             if (rainingHere || world.isThundering()) return false;
         }
         FluidVariant inputFluid = fluid(recipe.inputFluid);
-        if ("electrolyzer".equals(machineId) && TagRecipeResolver1201.isWater(fluidTank.getResource())) {
+        if ("electrolyzer".equals(machineId)
+                && (TagRecipeResolver1201.isWater(fluidTank.getResource())
+                || TagRecipeResolver1201.isFluid(fluidTank.getResource(), TagRecipeResolver1201.FLUID_DISTILLED_WATER))) {
             inputFluid = fluidTank.getResource();
         } else if ("solar_distiller".equals(machineId) && TagRecipeResolver1201.isWater(fluidTank.getResource())) {
             inputFluid = fluidTank.getResource();
@@ -1813,7 +1835,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             Storage<FluidVariant> source =
                     FluidStorage.SIDED.find(
                             world, adjPos, direction.getOpposite());
-            if (source != null && transferFluid(source, fluidTank,
+            if (source != null && transferFluid(source, filteredInputTank(),
                     FluidConstants.BUCKET * 4)) break;
         }
     }
@@ -1909,7 +1931,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         if (inputItem == null || inputItem == Items.AIR) return;
         if (input.isEmpty()) {
             input = new ItemStack(inputItem, count);
-        } else if (input.isOf(inputItem) && input.getCount() + count <= input.getMaxCount()) {
+        } else if (ItemStack.canCombine(input, new ItemStack(inputItem)) && input.getCount() + count <= input.getMaxCount()) {
             input.increment(count);
         } else {
             // The input slot cannot hold the refund; drop it instead of losing it.
@@ -1932,7 +1954,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         if (recipe == null) return false;
         Item item = Registries.ITEM.get(Identifier.tryParse(recipe.output()));
         return item != null && item != Items.AIR
-                && (output.isEmpty() || (output.isOf(item)
+                && (output.isEmpty() || (ItemStack.canCombine(output, new ItemStack(item))
                 && output.getCount() + recipe.outputCount() <= output.getMaxCount()));
     }
 
@@ -2089,19 +2111,26 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             String activeId = machine.activeInput();
             int count = machine.activeInputCount();
             boolean isUniversal = isCanner(machineId) && cannerFluidId.startsWith("universal|");
+            boolean isFluidCell = isCanner(machineId) && cannerFluidId.startsWith("fluidcell|");
             if (isUniversal) {
                 activeId = "ic2port:universal_fluid_cell";
+            } else if (isFluidCell) {
+                activeId = "ic2port:fluid_cell";
             }
             Identifier id = activeId == null ? null : Identifier.tryParse(activeId);
             Item item = id == null ? null : Registries.ITEM.get(id);
             if (item != null && item != Items.AIR && count > 0) {
                 ItemStack dropped = new ItemStack(item, count);
                 if (isCanner(machineId) && !cannerFluidId.isEmpty() && "ic2port:empty_cell".equals(machine.activeInput())) {
-                    String rawFluid = isUniversal ? cannerFluidId.substring("universal|".length()) : cannerFluidId;
+                    String rawFluid = isUniversal ? cannerFluidId.substring("universal|".length())
+                            : (isFluidCell ? cannerFluidId.substring("fluidcell|".length()) : cannerFluidId);
                     FluidVariant pending = fluid(rawFluid);
                     if (!pending.isBlank()) {
                         if (isUniversal) {
                             dropped = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
+                            FluidCellItem1201.setFluid(dropped, pending);
+                        } else if (isFluidCell) {
+                            dropped = new ItemStack(ModItems1201.byId("fluid_cell"));
                             FluidCellItem1201.setFluid(dropped, pending);
                         } else {
                             dropped = FluidCellItem1201.filledCell(pending);
@@ -2210,14 +2239,27 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     @Override public void setStack(int slot, ItemStack stack) {
         if (slot < 0 || slot >= SIZE) return;
         if (slot == INPUT_SLOT) {
-            if ("recycler".equals(machineId)
-                    && (input.isEmpty() != stack.isEmpty() || !input.isOf(stack.getItem()))) {
+            boolean itemChanged = input.isEmpty() != stack.isEmpty() || !ItemStack.canCombine(input, stack);
+            if ("recycler".equals(machineId) && itemChanged) {
                 recyclerProgress = 0;
+            }
+            if (itemChanged && ("coke_kiln".equals(machineId) || "crucible".equals(machineId)
+                    || "blast_furnace".equals(machineId) || "canner".equals(machineId)
+                    || "solid_canner".equals(machineId) || "fluid_bottler".equals(machineId)
+                    || "uu_assembly_bench".equals(machineId))) {
+                fluidProgress = 0;
             }
             input = stack;
         }
         else if (slot == OUTPUT_SLOT) output = stack;
-        else if (slot == AUX_INPUT_SLOT) auxInput = stack;
+        else if (slot == AUX_INPUT_SLOT) {
+            boolean auxChanged = auxInput.isEmpty() != stack.isEmpty() || !ItemStack.canCombine(auxInput, stack);
+            if (auxChanged && ("canner".equals(machineId) || "solid_canner".equals(machineId)
+                    || "uu_assembly_bench".equals(machineId))) {
+                fluidProgress = 0;
+            }
+            auxInput = stack;
+        }
         else if (slot == AUX_OUTPUT_SLOT) auxOutput = stack;
         else if (slot == TOOL_SLOT) toolSlot = stack;
         else if (slot == DISCHARGE_SLOT) dischargeSlot = stack;
@@ -2249,6 +2291,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             }
             if ("solid_canner".equals(machineId)) {
                 return stack.isOf(ModItems1201.byId("tin_can"))
+                        || stack.isOf(ModItems1201.byId("fuel_can_empty"))
                         || stack.isOf(ModItems1201.byId("fuel_rod"))
                         || stack.isOf(ModItems1201.byId("empty_fuel_rod"))
                         || TagRecipeResolver1201.resolveMachineInputId(stack, machine.recipes()) != null;
@@ -2275,6 +2318,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             if (isCanner(machineId)) {
                 return stack.isOf(ModItems1201.byId("empty_cell"))
                         || stack.isOf(ModItems1201.byId("tin_can"))
+                        || stack.isOf(ModItems1201.byId("fuel_can_empty"))
                         || stack.isOf(ModItems1201.byId("fuel_rod"))
                         || stack.isOf(ModItems1201.byId("empty_fuel_rod"))
                         || stack.isOf(ModItems1201.byId("cf_pack"))
@@ -2309,6 +2353,12 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             if ("canner".equals(machineId) || "solid_canner".equals(machineId)) {
                 String path = Registries.ITEM.getId(stack.getItem()).getPath();
                 return (stack.isFood() && !stack.isOf(ModItems1201.byId("filled_tin_can")))
+                        || stack.isOf(Items.COAL)
+                        || stack.isOf(Items.CHARCOAL)
+                        || stack.isOf(ModItems1201.byId("biofuel_cell"))
+                        || "coal_fuel".equals(path)
+                        || "coal_fuel_cell".equals(path)
+                        || "coalfuel_cell".equals(path)
                         || "enriched_uranium_nuclear_fuel".equals(path)
                         || "uranium_fuel_ingot".equals(path)
                         || "mox_nuclear_fuel".equals(path)

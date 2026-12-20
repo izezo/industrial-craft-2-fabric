@@ -116,7 +116,7 @@ public final class MachineGuiLayout1201 {
                     new Pos(35, 33), new Pos[]{new Pos(134, 56)},
                     new Pos[]{new Pos(152, 8), new Pos(152, 26), new Pos(134, 8), new Pos(134, 26)},
                     new Pos(152, 44), new Pos(9, 63), new Pos(27, 63), new Pos(152, 56),
-                    null, new Rect(67, 68, 22, 6), new Pos(67, 68), false,
+                    null, new Rect(71, 30, 27, 27), new Pos(67, 68), false,
                     new Rect(11, 11, 12, 47), null, 4000
             )),
 
@@ -135,7 +135,7 @@ public final class MachineGuiLayout1201 {
                     new Pos(80, 44), new Pos[]{new Pos(119, 17)}, LOW_UPGRADES,
                     new Pos(8, 80), new Pos(41, 17), new Pos(41, 17), new Pos(119, 17),
                     new Pos(8, 61), new Rect(74, 22, 22, 15), null, false,
-                    new Rect(12, 17, 20, 47), new Rect(136, 17, 20, 47), 4000
+                    new Rect(39, 42, 20, 55), new Rect(117, 42, 20, 55), 4000
             )),
 
             Map.entry("solid_canner", new Layout(

@@ -7,7 +7,7 @@
   ],
   "key": {
     "H": {
-      "item": "ic2port:forge_hammer"
+      "tag": "ic2port:tools/forgehammer"
     },
     "W": {
       "item": "ic2port:wrench"

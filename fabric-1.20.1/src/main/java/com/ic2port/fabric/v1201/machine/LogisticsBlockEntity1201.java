@@ -85,6 +85,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     private int regulatorRateMb = 1000;
     private long euPerTrade = 10_000L;
     private int cooldown;
+    private boolean lastTickActive;
     private long creditedEu;
     private int chunkRadius;
     private boolean chunksForced;
@@ -96,6 +97,20 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
 
     public static void clearAllStaticState() {
         FORCED_CHUNK_REFS.clear();
+    }
+
+    public static void clearWorld(ServerWorld world) {
+        if (world != null) {
+            FORCED_CHUNK_REFS.remove(world);
+        }
+    }
+
+    @Override
+    public void markRemoved() {
+        if ("chunk_loader".equals(machineId)) {
+            releaseForcedChunks();
+        }
+        super.markRemoved();
     }
 
     public LogisticsBlockEntity1201(BlockPos pos, BlockState state) {
@@ -214,7 +229,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         } else if (actionId == ACTION_CYCLE_DEF_FACE && "sorting_machine".equals(machineId)) {
             defaultDirection = (arg >= 0 && arg < 6) ? arg : (defaultDirection + 1) % 6;
             markDirty();
-        } else if (actionId == ACTION_SET_EU_TRADE && "energy_o_mat".equals(machineId) && ownedBy(player)) {
+        } else if (actionId == ACTION_SET_EU_TRADE && "energy_o_mat".equals(machineId)
+                && (ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
             setEuPerTrade(arg * 1000L);
         } else if ("industrial_workbench".equals(machineId)) {
             if (actionId == ACTION_WB_CRAFT) craftWorkbenchToPlayer(player, false);
@@ -425,7 +441,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickSortingMachine(World world) {
-        if (cooldown > 0) { cooldown--; return false; }
+        if (cooldown > 0) { cooldown--; return lastTickActive; }
         cooldown = 5;
         boolean moved = false;
         for (int i = 0; i < 9; i++) {
@@ -450,6 +466,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                 moved = true;
             }
         }
+        lastTickActive = moved;
         return moved;
     }
 
@@ -500,16 +517,21 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
 
     private boolean tickFluidRegulator(World world, BlockState state) {
         if (fluidRegulatorPerSecond) {
-            if (++cooldown < 20) return false;
+            if (++cooldown < 20) return lastTickActive;
             cooldown = 0;
         }
-        if (tank.isResourceBlank() || tank.getAmount() <= 0 || energyNode.stored() < 5) return false;
+        if (tank.isResourceBlank() || tank.getAmount() <= 0 || energyNode.stored() < 5) {
+            lastTickActive = false;
+            return false;
+        }
         long droplets = regulatorRateMb * FluidConstants.BUCKET / 1000L;
         long moved = pushFluidTo(world, facing(state), tank.getResource(), Math.min(tank.getAmount(), droplets));
         if (moved > 0) {
             energyNode.tryConsume(5);
+            lastTickActive = true;
             return true;
         }
+        lastTickActive = false;
         return false;
     }
 

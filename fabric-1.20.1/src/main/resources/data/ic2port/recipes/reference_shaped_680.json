@@ -7,7 +7,7 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     },
     "T": {
       "item": "ic2port:iron_tank"

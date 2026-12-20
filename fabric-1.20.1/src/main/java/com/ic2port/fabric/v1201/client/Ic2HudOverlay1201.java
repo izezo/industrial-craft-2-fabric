@@ -35,6 +35,20 @@ public final class Ic2HudOverlay1201 {
             if (cap > 0) {
                 long stored = ChargeableItem1201.charge(stack);
                 pct = (int) Math.min(100L, stored * 100L / cap);
+                int color = pct > 25 ? 0xFF55FF55 : pct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
+                context.drawTextWithShadow(client.textRenderer,
+                        Text.literal(stack.getName().getString() + ": " + pct + "%"), 6, y, color);
+                y += 10;
+                if (slot == EquipmentSlot.CHEST
+                        && ElectricArmorItem1201.isJetpackAttached(stack)
+                        && !ElectricArmorItem1201.isAttachedElectricJetpack(stack)) {
+                    int fuelPct = Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000);
+                    int fuelColor = fuelPct > 25 ? 0xFF55FF55 : fuelPct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
+                    context.drawTextWithShadow(client.textRenderer,
+                            Text.translatable("item.ic2port.jetpack").append(": " + fuelPct + "%"), 6, y, fuelColor);
+                    y += 10;
+                }
+                continue;
             } else {
                 String path = Registries.ITEM.getId(stack.getItem()).getPath();
                 if ("jetpack".equals(path) || ElectricArmorItem1201.isJetpackAttached(stack)) {

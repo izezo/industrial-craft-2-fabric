@@ -13,6 +13,7 @@ import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
 import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.MinerBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
 import com.ic2port.fabric.v1201.screen.*;
 import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.special.SpecialScreen1201;
@@ -2164,13 +2165,20 @@ public final class ClientSelfTest1201 {
         rotorRenderer.render(genBe, 0.5f, matrices, consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
 
         // PersonalSafeRenderer1201 (closed & open)
-        Block safeBlock = Registries.BLOCK.get(new Identifier("ic2port", "personal_safe"));
+        Block safeBlock = Registries.BLOCK.get(new Identifier("ic2port", "personal_chest"));
+        check(safeBlock != net.minecraft.block.Blocks.AIR, "personal_chest block registered");
         var safeBe = new SpecialMachineBlockEntity1201(BlockPos.ORIGIN, safeBlock.getDefaultState());
         var safeRenderer = berd.get(safeBe);
         check(safeRenderer instanceof PersonalSafeRenderer1201, "PersonalSafeRenderer1201 registered");
         safeRenderer.render(safeBe, 0.5f, matrices, consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
         safeBe.onOpen(null);
         safeRenderer.render(safeBe, 0.5f, matrices, consumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
+
+        // Radiation status effect sprite must be loaded (not missing sprite)
+        var radSprite = MinecraftClient.getInstance().getStatusEffectSpriteManager()
+                .getSprite(RadiationStatusEffect1201.RADIATION);
+        check(radSprite != null && !MissingSprite.getMissingSpriteId().equals(radSprite.getContents().getId()),
+                "radiation status effect sprite loaded (not MissingSprite)");
 
         // TankFluidRenderer1201
         Block tankBlock = Registries.BLOCK.get(new Identifier("ic2port", "bronze_tank"));

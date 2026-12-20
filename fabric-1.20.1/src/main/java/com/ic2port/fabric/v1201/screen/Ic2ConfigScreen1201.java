@@ -238,7 +238,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
     }
 
     private int maxScroll() {
-        int contentHeight = rows.size() * ROW_STEP;
+        int contentHeight = rows.size() * ROW_STEP + 6;
         int viewHeight = Math.max(1, listBottom - listTop);
         return Math.max(0, contentHeight - viewHeight);
     }
@@ -311,6 +311,9 @@ public final class Ic2ConfigScreen1201 extends Screen {
 
         int scroll = (int) Math.round(scrollOffset);
         int labelMaxW = panelWidth - Math.min(130, panelWidth / 3) - 24;
+        boolean inList = mouseY >= listTop && mouseY < listBottom;
+        int rowMouseX = inList ? mouseX : -1;
+        int rowMouseY = inList ? mouseY : -1;
         context.enableScissor(panelLeft + 1, listTop + 1, panelLeft + panelWidth - 1, listBottom - 1);
         for (OptionRow row : rows) {
             int y = listTop + 4 + row.baseY() - scroll;
@@ -318,7 +321,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
             context.fill(panelLeft + 4, y, panelLeft + panelWidth - 10, y + ROW_H, 0x33222222);
             OriginalGui1201.drawFittedTitle(context, textRenderer, row.label(),
                     panelLeft + 10, y + 8, labelMaxW, 0xEAEAEA);
-            row.control().render(context, mouseX, mouseY, delta);
+            row.control().render(context, rowMouseX, rowMouseY, delta);
         }
         context.disableScissor();
 

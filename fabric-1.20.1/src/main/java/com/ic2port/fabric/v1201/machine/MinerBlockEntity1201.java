@@ -150,7 +150,10 @@ public final class MinerBlockEntity1201 extends BlockEntity
             Block pipeBlock = Registries.BLOCK.get(new Identifier("ic2port:mining_pipe"));
             if (currentY < pos.getY() - 1) {
                 if (world.getBlockState(checkPipe).isOf(pipeBlock)) {
-                    Block fillerBlock = (!slots[FILLER_SLOT].isEmpty() && slots[FILLER_SLOT].getItem() instanceof BlockItem bi)
+                    Block fillerBlock = (!slots[FILLER_SLOT].isEmpty() && slots[FILLER_SLOT].getItem() instanceof BlockItem bi
+                            && !(bi.getBlock() instanceof net.minecraft.block.BlockEntityProvider)
+                            && !slots[FILLER_SLOT].hasNbt()
+                            && bi.getBlock().getHardness() >= 0.0f)
                             ? bi.getBlock() : null;
                     BlockState replaceState = Blocks.AIR.getDefaultState();
                     if (fillerBlock != null) {
@@ -208,9 +211,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
                     && !slots[PIPE_SLOT].isEmpty()
                     && slots[PIPE_SLOT].isOf(pipeBlock.asItem())
                     && (highTierDrill || !below.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
-                if (below.isLiquid() && !hasAdjacentPump(world, pos)) return false;
+                if (!below.getFluidState().isEmpty() && !hasAdjacentPump(world, pos)) return false;
                 if (!energyNode.tryConsume(20)) return false;
-                if (!below.isAir() && !below.isLiquid()) {
+                if (!below.isAir() && below.getFluidState().isEmpty()) {
                     mineBlock(world, pipeTarget, below, false);
                 }
                 world.setBlockState(pipeTarget, pipeBlock.getDefaultState(), Block.NOTIFY_ALL);
@@ -253,6 +256,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
             if (!isAdvancedMineable(world, target, targetState)) continue;
             if (!matchesFilter(targetState)) continue;
             if (!energyNode.tryConsume(512)) return false;
+            if (effRadius > 16 && !slots[SCANNER_SLOT].isEmpty()) {
+                ChargeableItem1201.extract(slots[SCANNER_SLOT], 64L);
+            }
             mineBlock(world, target, targetState, silkTouch);
             cooldown = 5;
             return true;
@@ -277,7 +283,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
 
     private boolean hasOutputSpace() {
         for (int i = OUTPUT_START; i < OUTPUT_START + OUTPUT_COUNT; i++) {
-            if (slots[i].isEmpty() || slots[i].getCount() < slots[i].getMaxCount()) return true;
+            if (slots[i].isEmpty()) return true;
         }
         return false;
     }
@@ -327,7 +333,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
         if (!hasFilter) {
             return blacklistFilter && isMineableOre(state);
         }
-        return blacklistFilter;
+        return blacklistFilter && isMineableOre(state);
     }
 
     public static boolean isMineableOre(BlockState state) {
@@ -576,7 +582,10 @@ public final class MinerBlockEntity1201 extends BlockEntity
             return buffer.extract(amount) >= amount;
         }
         public void restore(long amount) { buffer.setStored(Math.max(0, Math.min(buffer.capacity(), amount))); }
-        @Override public VoltageTier tier() { return tier; }
+        @Override public VoltageTier tier() {
+            VoltageTier[] tiers = VoltageTier.values();
+            return tiers[Math.min(tiers.length - 1, tier.ordinal() + tierBonus)];
+        }
         @Override public long packetLimit() {
             VoltageTier[] tiers = VoltageTier.values();
             return tiers[Math.min(tiers.length - 1, tier.ordinal() + tierBonus)].packetLimit();

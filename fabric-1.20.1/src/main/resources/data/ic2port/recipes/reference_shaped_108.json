@@ -16,7 +16,7 @@
       "item": "ic2port:electric_motor"
     },
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     }
   },
   "result": {

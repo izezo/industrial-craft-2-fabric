@@ -10,7 +10,7 @@ ic2port:plate_iron	1	ic2port:casing_iron	2	2000	200	0	0	0
 ic2port:steel_ingot	1	ic2port:plate_steel	1	2000	200	0	0	0
 ic2port:refined_iron_ingot	1	ic2port:plate_steel	1	2000	200	0	0	0
 ic2port:plate_copper	1	ic2port:casing_copper	2	2000	200	0	0	0
-ic2port:copper_ingot	1	ic2port:plate_copper	1	2000	200	0	0	0
+minecraft:copper_ingot	1	ic2port:plate_copper	1	2000	200	0	0	0
 ic2port:lead_ingot	1	ic2port:plate_lead	1	2000	200	0	0	0
 ic2port:plate_tin	1	ic2port:casing_tin	2	2000	200	0	0	0
 ic2port:silver_ingot	1	ic2port:plate_silver	1	2000	200	0	0	0

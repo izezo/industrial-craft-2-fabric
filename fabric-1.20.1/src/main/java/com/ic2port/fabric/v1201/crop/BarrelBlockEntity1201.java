@@ -66,7 +66,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
             @Override protected boolean canInsert(FluidVariant resource) {
                 return TagRecipeResolver1201.isWater(resource)
                         && sugarCaneCount == 0
-                        && !("rum".equals(brewType) && servings > 0);
+                        && !tapped;
             }
             @Override protected boolean canExtract(FluidVariant resource) {
                 return false;
@@ -80,6 +80,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
                             ageTicks = 0;
                             servings = 0;
                             batchWaterMb = 0;
+                            tapped = false;
                             updateBrewState();
                             markDirty();
                         }
@@ -101,16 +102,17 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     }
 
     public boolean addWater(int mb) {
-        if (sugarCaneCount > 0 || ("rum".equals(brewType) && servings > 0)) return false;
+        if (sugarCaneCount > 0 || tapped) return false;
         if (waterMb() + mb > MAX_WATER_MB) return false;
         long droplets = mb * FluidConstants.BUCKET / 1000L;
         try (Transaction tx = Transaction.openOuter()) {
             long inserted = waterTank.insert(FluidVariant.of(Fluids.WATER), droplets, tx);
-            if (inserted > 0) {
+            if (inserted == droplets) {
                 tx.commit();
                 ageTicks = 0;
                 servings = 0;
                 batchWaterMb = 0;
+                tapped = false;
                 updateBrewState();
                 markDirty();
                 return true;
@@ -120,33 +122,36 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     }
 
     public boolean addWheat() {
-        if (wheatCount >= 64) return false;
+        if (wheatCount >= 64 || sugarCaneCount > 0 || tapped) return false;
         wheatCount++;
         ageTicks = 0;
         servings = 0;
         batchWaterMb = 0;
+        tapped = false;
         updateBrewState();
         markDirty();
         return true;
     }
 
     public boolean addHops() {
-        if (hopsCount >= 64) return false;
+        if (hopsCount >= 64 || sugarCaneCount > 0 || tapped) return false;
         hopsCount++;
         ageTicks = 0;
         servings = 0;
         batchWaterMb = 0;
+        tapped = false;
         updateBrewState();
         markDirty();
         return true;
     }
 
     public boolean addSugarCane() {
-        if (sugarCaneCount >= 64) return false;
+        if (sugarCaneCount >= 64 || waterMb() > 0 || wheatCount > 0 || hopsCount > 0 || tapped || servings > 0) return false;
         sugarCaneCount++;
         ageTicks = 0;
         servings = 0;
         batchWaterMb = 0;
+        tapped = false;
         updateBrewState();
         markDirty();
         return true;

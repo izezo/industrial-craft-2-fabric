@@ -13,7 +13,7 @@
       "item": "ic2port:heat_conductor"
     },
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     }
   },
   "result": {

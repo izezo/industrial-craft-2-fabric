@@ -96,7 +96,17 @@ public final class CropBlock1201 extends BlockWithEntity {
         if (held.isOf(ModItems1201.byId("hydration_cell")) && crop.hasCrop()) {
             if (!world.isClient) {
                 crop.hydrate(6000);
-                if (!player.isCreative()) held.damage(1, player, p -> p.sendToolBreakStatus(hand));
+                if (!player.isCreative()) {
+                    if (held.getDamage() + 1 >= held.getMaxDamage()) {
+                        held.decrement(1);
+                        Item emptyCell = ModItems1201.byId("empty_cell");
+                        if (emptyCell != null) {
+                            player.getInventory().offerOrDrop(new ItemStack(emptyCell));
+                        }
+                    } else {
+                        held.damage(1, player, p -> p.sendToolBreakStatus(hand));
+                    }
+                }
             }
             return ActionResult.success(world.isClient);
         }
@@ -132,7 +142,13 @@ public final class CropBlock1201 extends BlockWithEntity {
                 int gain = (data != null && data.contains("gain")) ? Math.max(1, data.getInt("gain")) : 1;
                 int resistance = (data != null && data.contains("resistance")) ? Math.max(1, data.getInt("resistance")) : 1;
                 crop.setState(new CropState(species, growth, gain, resistance));
-                crop.setCrossStick(false);
+                if (crop.hasCrossStick()) {
+                    Item sticks = ModItems1201.byId("crop_sticks");
+                    if (sticks != null && !player.isCreative()) {
+                        player.getInventory().offerOrDrop(new ItemStack(sticks));
+                    }
+                    crop.setCrossStick(false);
+                }
                 if (!player.isCreative()) held.decrement(1);
                 syncStage(world, pos);
             }
@@ -187,20 +203,26 @@ public final class CropBlock1201 extends BlockWithEntity {
         return CropRegistry.find(species) == null ? null : species;
     }
     @Override public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
-        if (!world.isClient && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop && crop.hasCrop()) {
-            if ("cactus".equals(crop.state().cropId()) && crop.state().growthStage() >= 2
+        if (!world.isClient && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop
+                && (crop.hasCrop() || crop.hasCrossStick())) {
+            if (crop.hasCrop() && "cactus".equals(crop.state().cropId()) && !crop.state().isWeed()
+                    && crop.state().growthStage() >= 2
                     && entity instanceof LivingEntity) {
                 entity.damage(world.getDamageSources().cactus(), 1.0f);
             }
-            if ("venomilia".equals(crop.state().cropId()) && crop.state().isMature()
+            if (crop.hasCrop() && "venomilia".equals(crop.state().cropId()) && crop.state().isMature()
                     && entity instanceof LivingEntity living
                     && !RadiationStatusEffect1201.hasHazmatProtection(living)) {
                 living.addStatusEffect(new StatusEffectInstance(
                         StatusEffects.POISON, 100, 0));
             }
+            int res = crop.hasCrop() ? crop.state().resistance() : 0;
             if (entity instanceof LivingEntity living && !living.isSpectator() && living.isSprinting()
                     && (!(living instanceof PlayerEntity pl) || (pl.canModifyBlocks() && world.canPlayerModifyAt(pl, pos)))
-                    && world.random.nextInt(31) + 1 > crop.state().resistance()) {
+                    && world.random.nextInt(31) + 1 > res) {
+                if (crop.hasCrop()) {
+                    crop.setState(null);
+                }
                 world.breakBlock(pos, true);
             }
         }

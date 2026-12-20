@@ -10,7 +10,7 @@
       "item": "minecraft:crafting_table"
     },
     "C": {
-      "item": "ic2port:advanced_circuit"
+      "tag": "ic2port:circuits/advanced"
     },
     "M": {
       "item": "ic2port:advanced_machine"

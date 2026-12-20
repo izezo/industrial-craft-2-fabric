@@ -87,6 +87,8 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         String path = itemPath(stack);
         return switch (path) {
             case "rtg_pellet", "radioisotope_heat_generator_pellet" -> new int[]{40, 0};
+            case "uranium_238", "small_uranium_238", "tiny_uranium_238", "tiny_pile_of_uranium_238",
+                    "small_uranium_238_dust" -> new int[]{200, 0};
             case "uranium_fuel_rod", "dual_uranium_fuel_rod", "quad_uranium_fuel_rod",
                     "mox_fuel_rod", "dual_mox_fuel_rod", "quad_mox_fuel_rod",
                     "dual_uranium", "quad_uranium", "dual_mox", "quad_mox" -> new int[]{200, 1};
@@ -100,7 +102,7 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
                     "enriched_uranium_nuclear_fuel" -> new int[]{1200, 1};
             case "uranium_235", "small_uranium_235", "tiny_uranium_235", "small_uranium_235_dust",
                     "plutonium", "small_plutonium", "tiny_plutonium", "small_plutonium_dust",
-                    "uranium_block" -> new int[]{3000, 1};
+                    "uranium_drop", "plutonium_drop", "uranium_block" -> new int[]{3000, 1};
             case "mox", "mox_pellet", "mox_fuel", "mox_fuel_ingot", "mox_nuclear_fuel" -> new int[]{6000, 1};
             default -> {
                 if (path.startsWith("depleted_")) yield new int[]{200, 1};
@@ -137,6 +139,9 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
             for (int i = 0; i < player.getInventory().size(); i++) {
                 best = strongerProfile(best, profileOrToolbox(player.getInventory().getStack(i)));
             }
+            if (player.currentScreenHandler != null) {
+                best = strongerProfile(best, profileOrToolbox(player.currentScreenHandler.getCursorStack()));
+            }
             return best;
         }
         best = strongerProfile(best, profileOrToolbox(entity.getMainHandStack()));
@@ -165,6 +170,21 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
                 }
             }
             return best;
+        }
+        String p = itemPath(stack);
+        if (("personal_safe".equals(p) || "personal_chest".equals(p))
+                && stack.getNbt() != null && stack.getNbt().contains("BlockEntityTag")) {
+            var beTag = stack.getNbt().getCompound("BlockEntityTag");
+            if (beTag.contains("Items")) {
+                NbtList list = beTag.getList("Items", 10);
+                int[] best = null;
+                for (int i = 0; i < list.size(); i++) {
+                    if (!list.getCompound(i).isEmpty()) {
+                        best = strongerProfile(best, profileOrToolbox(ItemStack.fromNbt(list.getCompound(i))));
+                    }
+                }
+                return best;
+            }
         }
         return null;
     }

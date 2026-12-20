@@ -181,9 +181,9 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
                 GuiWidgets1201.drawEnergyBar(c, x + 110, y + 30, eRatio);
             }
             case "semifluid_generator" -> {
+                c.drawTexture(FLUID_GEN_TEX, x + 70, y + 20, 0, 176.0f, 17.0f, 20, 55, 256, 256);
                 GuiWidgets1201.drawFluidSpriteFill(c, x + 74, y + 24, 12, 47, resolveInputFluid(key),
                         Math.min(1.0, handler.fluidInMb() / 8000.0));
-                c.drawTexture(FLUID_GEN_TEX, x + 70, y + 20, 0, 176.0f, 17.0f, 20, 55, 256, 256);
                 GuiWidgets1201.drawEnergyBar(c, x + 112, y + 29, eRatio);
             }
             case "solar_generator" -> c.drawTexture(SOLAR_SUN, x + 81, y + 45, 0, handler.isLit() ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
@@ -197,9 +197,9 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
                 if (fh > 0) c.drawTexture(SOLID_HEAT_TEX, x + 81, y + 29 + (14 - fh), 0, 176.0f, 14.0f - fh, 14, fh, 256, 256);
             }
             case "fluid_heat_generator" -> {
+                c.drawTexture(FLUID_HEAT_TEX, x + 70, y + 20, 0, 176.0f, 17.0f, 20, 55, 256, 256);
                 GuiWidgets1201.drawFluidSpriteFill(c, x + 74, y + 24, 12, 47, resolveInputFluid(key),
                         Math.min(1.0, handler.fluidInMb() / 8000.0));
-                c.drawTexture(FLUID_HEAT_TEX, x + 70, y + 20, 0, 176.0f, 17.0f, 20, 55, 256, 256);
             }
             case "electric_heat_generator", "electric_kinetic_generator" -> GuiWidgets1201.drawEnergyBolt(c, x + 8, y + 43, eRatio);
             case "stirling_generator" -> {
@@ -230,10 +230,10 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
                 c.fill(x + 21, y + 48, x + 55, y + 61, 0xFFC6C6C6);
                 c.fill(x + 90, y + 158, x + 134, y + 171, 0xFFC6C6C6);
                 c.fill(x + 90, y + 185, x + 134, y + 198, 0xFFC6C6C6);
-                int th = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerTemp() / 500.0)) * 70.0);
-                if (th > 0) c.drawTexture(STEAM_GEN_TEX, x + 13, y + 70 + (70 - th), 0, 176.0f, 70.0f - th, 7, th, 256, 256);
+                int th = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerTemp() / 500.0)) * 76.0);
+                if (th > 0) c.drawTexture(STEAM_GEN_TEX, x + 13, y + 70, 0, 177.0f, 1.0f, 7, th, 256, 256);
                 int ch = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerCalcificationPct() / 100.0)) * 58.0);
-                if (ch > 0) c.drawTexture(STEAM_GEN_TEX, x + 155, y + 61 + (58 - ch), 0, 186.0f, 58.0f - ch, 7, ch, 256, 256);
+                if (ch > 0) c.drawTexture(STEAM_GEN_TEX, x + 155, y + 61 + (58 - ch), 0, 187.0f, 1.0f + (58 - ch), 7, ch, 256, 256);
                 GuiWidgets1201.drawFluidSpriteFill(c, x + 10, y + 155, 75, 47, resolveInputFluid(key),
                         Math.min(1.0, handler.fluidInMb() / 8000.0));
             }
@@ -381,12 +381,11 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
             context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), fluidCapMb), mouseX, mouseY);
         } else if ("stirling_kinetic_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 145, y + 48, 12, 42)) {
             context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveOutputFluid(key), handler.fluidOutMb(), fluidCapMb), mouseX, mouseY);
-        } else if ("stirling_generator".equals(key) || "kinetic_generator".equals(key)) {
-            if (GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 33, 58, 14)) {
-                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-            } else {
-                drawMouseoverTooltip(context, mouseX, mouseY);
-            }
+        } else if ("steam_engine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 16, y + 16, 20, 55)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), 8000), mouseX, mouseY);
+        } else if (("stirling_generator".equals(key) || "kinetic_generator".equals(key))
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 33, 58, 14)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if ("rt_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 115, y + 39, 24, 9)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if ("creative_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 110, y + 39, 24, 9)) {

@@ -10,7 +10,7 @@
       "item": "ic2port:universal_fluid_cell"
     },
     "P": {
-      "item": "ic2port:iridium_plate"
+      "tag": "c:plates/iridium"
     }
   },
   "result": {

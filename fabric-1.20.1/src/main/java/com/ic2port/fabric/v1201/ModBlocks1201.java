@@ -573,7 +573,7 @@ public final class ModBlocks1201 {
                         ? Storage.empty() : InventoryStorage.of(entity, side),
                 LOGISTICS_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity(
-                (entity, side) -> (entity.isSafe() || entity.isWirelessTrade())
+                (entity, side) -> (side == null || entity.isSafe() || entity.isWirelessTrade() || "teleporter".equals(entity.kind()))
                         ? Storage.empty() : InventoryStorage.of(entity, side),
                 SPECIAL_ENTITY);
     }

@@ -20,9 +20,11 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
-/** Injects all 12 authentic IC2 Experimental chest loot pools into Minecraft 1.20.1 structure chests. */
+/** Injects all 26 IC2 chest loot pools (13 classic IC2 Experimental + 13 modern MC 1.20.1 structures). */
 public final class Ic2LootTables1201 {
     private static final Logger LOGGER = LoggerFactory.getLogger("ic2port");
     private static final Map<Identifier, JsonArray> POOLS_BY_TABLE = new LinkedHashMap<>();
@@ -95,5 +97,20 @@ public final class Ic2LootTables1201 {
 
     public static boolean hasPoolFor(Identifier id) {
         return id != null && POOLS_BY_TABLE.containsKey(id);
+    }
+
+    public static Set<Identifier> referencedItemIds() {
+        Set<Identifier> items = new LinkedHashSet<>();
+        for (JsonArray pools : POOLS_BY_TABLE.values()) {
+            for (JsonElement el : pools) {
+                for (JsonElement eEl : el.getAsJsonObject().getAsJsonArray("entries")) {
+                    JsonObject entry = eEl.getAsJsonObject();
+                    if (!"item".equals(entry.get("type").getAsString())) continue;
+                    Identifier id = Identifier.tryParse(entry.get("item").getAsString());
+                    if (id != null) items.add(id);
+                }
+            }
+        }
+        return items;
     }
 }

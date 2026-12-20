@@ -10,7 +10,7 @@
       "tag": "c:chests/wooden"
     },
     "I": {
-      "item": "ic2port:casing_lead"
+      "tag": "c:casings/lead"
     }
   },
   "result": {

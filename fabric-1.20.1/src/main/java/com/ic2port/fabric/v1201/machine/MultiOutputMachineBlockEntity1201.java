@@ -150,7 +150,9 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         WorldEnergyNetworks1201.get(world).networkFor(pos);
         entity.applyUpgrades();
         boolean dirty = false;
-        if (!entity.dischargeSlot.isEmpty()) {
+        if (!entity.dischargeSlot.isEmpty()
+                && (ChargeableItem1201.capacityOf(entity.dischargeSlot) <= 0L
+                || ChargeableItem1201.tierOf(entity.dischargeSlot).level() <= entity.machine.effectiveTier().level())) {
             long room = Math.max(0L, entity.machine.energyCapacity() - entity.machine.storedEnergy());
             if (room > 0L) {
                 long pull = ChargeableItem1201.discharge(
@@ -517,7 +519,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (inputItem == null || inputItem == Items.AIR) return;
         if (input.isEmpty()) {
             input = new ItemStack(inputItem, count);
-        } else if (input.isOf(inputItem) && input.getCount() + count <= input.getMaxCount()) {
+        } else if (ItemStack.canCombine(input, new ItemStack(inputItem)) && input.getCount() + count <= input.getMaxCount()) {
             input.increment(count);
         } else if (world != null) {
             ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
@@ -538,7 +540,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             if (item == null || item == Items.AIR) return false;
 
             ItemStack targetSlot = getOutputSlot(i);
-            if (!targetSlot.isEmpty() && (!targetSlot.isOf(item)
+            if (!targetSlot.isEmpty() && (!ItemStack.canCombine(targetSlot, new ItemStack(item))
                     || targetSlot.getCount() + output.count() > targetSlot.getMaxCount())) {
                 return false;
             }
@@ -643,7 +645,9 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             return TagRecipeResolver1201.resolveMultiOutputInputId(stack, recipes) != null;
         }
         if (slot == DISCHARGE_SLOT) {
-            return ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.capacityOf(stack) <= 0L
+                    || ChargeableItem1201.tierOf(stack).level() <= machine.effectiveTier().level());
         }
         if (slot >= UPGRADE_SLOT_START && slot < UPGRADE_SLOT_START + UPGRADE_SLOTS) {
             return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;

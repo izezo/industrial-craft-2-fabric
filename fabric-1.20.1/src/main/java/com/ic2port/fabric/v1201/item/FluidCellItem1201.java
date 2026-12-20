@@ -294,7 +294,8 @@ public final class FluidCellItem1201 extends Item {
         BlockPos pos = hit.getBlockPos();
         if (!user.canModifyBlocks() || !world.canPlayerModifyAt(user, pos)) return TypedActionResult.fail(stack);
         var fluidState = world.getFluidState(pos);
-        if (!fluidState.isStill() || fluidState.isEmpty()) return TypedActionResult.pass(stack);
+        if (!fluidState.isStill() || fluidState.isEmpty()
+                || !(world.getBlockState(pos).getBlock() instanceof FluidDrainable)) return TypedActionResult.pass(stack);
         if (!world.isClient) {
             FluidVariant picked = FluidVariant.of(fluidState.getFluid());
             if (!playerIsCreative(user)) drainSourceBlock(world, pos);
@@ -363,6 +364,7 @@ public final class FluidCellItem1201 extends Item {
 
         BlockState state = world.getBlockState(pos);
         if (fillable && state.getFluidState().isStill() && !state.getFluidState().isEmpty()
+                && state.getBlock() instanceof FluidDrainable
                 && (player == null || player.canModifyBlocks())) {
             FluidVariant picked = FluidVariant.of(state.getFluidState().getFluid());
             if (!playerIsCreative(player)) drainSourceBlock(world, pos);
@@ -453,7 +455,7 @@ public final class FluidCellItem1201 extends Item {
                 int curMb = amountMb(stack);
                 long inserted = storage.insert(current, curMb * DROPLETS_PER_MB, transaction);
                 int insertedMb = (int) (inserted / DROPLETS_PER_MB);
-                if (insertedMb > 0) {
+                if (insertedMb > 0 && inserted == insertedMb * DROPLETS_PER_MB) {
                     transaction.commit();
                     if (!playerIsCreative(player)) {
                         int remaining = curMb - insertedMb;
@@ -480,7 +482,7 @@ public final class FluidCellItem1201 extends Item {
     private static void emptyOneCell(ItemStack stack, PlayerEntity player, Hand hand) {
         if (playerIsCreative(player)) return;
         Item empty = ModItems1201.byId("empty_cell");
-        boolean isUniversal = stack.isOf(ModItems1201.byId("universal_fluid_cell"));
+        boolean isUniversal = isUniversalCell(stack);
         if (stack.getCount() == 1) {
             if (isUniversal || empty == null) {
                 clearFluid(stack);

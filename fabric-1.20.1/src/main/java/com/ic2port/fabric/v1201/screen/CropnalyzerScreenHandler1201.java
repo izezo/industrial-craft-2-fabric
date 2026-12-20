@@ -104,13 +104,15 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         int level = Math.max(0, Math.min(4, nbt.getInt("scan")));
         if (level >= 4) return false;
         long cost = 100L * (1L << level);
-        if (ChargeableItem1201.charge(battery) >= cost) {
-            ChargeableItem1201.extract(battery, cost);
-        } else if (!hostStack.isEmpty() && ChargeableItem1201.charge(hostStack) >= cost) {
-            ChargeableItem1201.extract(hostStack, cost);
-        } else {
+        long batAvail = ChargeableItem1201.charge(battery);
+        long hostAvail = hostStack.isEmpty() ? 0L : ChargeableItem1201.charge(hostStack);
+        if (batAvail + hostAvail < cost) {
             return false;
         }
+        long fromBat = Math.min(batAvail, cost);
+        if (fromBat > 0L) ChargeableItem1201.extract(battery, fromBat);
+        long rem = cost - fromBat;
+        if (rem > 0L && !hostStack.isEmpty()) ChargeableItem1201.extract(hostStack, rem);
         nbt.putInt("scan", level + 1);
         analyzerInv.markDirty();
         syncStats();
@@ -185,7 +187,9 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         if (index < 2) {
             if (!insertItem(stack, 2, slots.size(), true)) return ItemStack.EMPTY;
         } else if (stack.isOf(ModItems1201.byId("crop_seed_bag"))) {
-            if (!insertItem(stack, 0, 1, false)) return ItemStack.EMPTY;
+            Slot seedSlot = slots.get(SEED_SLOT);
+            if (seedSlot.hasStack()) return ItemStack.EMPTY;
+            seedSlot.setStack(stack.split(1));
         } else if (!(stack.getItem() instanceof CropnalyzerItem1201)
                 && ChargeableItem1201.capacityOf(stack) > 0) {
             if (!insertItem(stack, 1, 2, false)) return ItemStack.EMPTY;
@@ -203,7 +207,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         super.onClosed(player);
         if (!hostStack.isEmpty()) {
             CropnalyzerItem1201.writeInventory(hostStack, analyzerInv);
-        } else {
+        } else if (!player.getWorld().isClient) {
             dropInventory(player, analyzerInv);
         }
     }

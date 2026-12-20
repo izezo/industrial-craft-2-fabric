@@ -398,7 +398,7 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                     }
                 }
                 String mId = ModBlocks1201.machineId(defState);
-                if (mId != null) {
+                if (mId != null && !isNonEuMachineTooltipId(mId)) {
                     var ms = MachineCatalog.find(mId);
                     if (ms != null) {
                         lines.add(Text.translatable("tooltip.ic2port.machine_tier",
@@ -409,7 +409,12 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                 String gId = ModBlocks1201.generatorId(defState);
                 if (gId != null) {
                     var gs = GeneratorCatalog.find(gId);
-                    if (gs != null) {
+                    if (gs != null && ("electric_heat_generator".equals(gId) || "electric_kinetic_generator".equals(gId))) {
+                        lines.add(Text.translatable("tooltip.ic2port.machine_tier",
+                                        com.ic2port.core.energy.VoltageTier.HV.label(),
+                                        com.ic2port.core.energy.VoltageTier.HV.packetLimit(), 10_000L)
+                                .formatted(Formatting.GRAY));
+                    } else if (gs != null && !isNonEuGeneratorTooltipId(gId)) {
                         lines.add(Text.translatable("tooltip.ic2port.generator_stats",
                                         gs.tier().label(), gs.euPerTick(), gs.buffer())
                                 .formatted(Formatting.GRAY));
@@ -535,5 +540,18 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                         .formatted(Formatting.RED));
             }
         });
+    }
+
+    private static boolean isNonEuMachineTooltipId(String id) {
+        return "blast_furnace".equals(id) || "fermenter".equals(id) || "coke_kiln".equals(id)
+                || "crucible".equals(id) || "burning_box".equals(id)
+                || "liquid_heat_exchanger".equals(id) || "solar_distiller".equals(id)
+                || "steam_repressurizer".equals(id);
+    }
+
+    private static boolean isNonEuGeneratorTooltipId(String id) {
+        return id.endsWith("_heat_generator") || id.endsWith("_kinetic_generator")
+                || "steam_generator".equals(id) || "steam_repressurizer".equals(id)
+                || "steam_engine".equals(id);
     }
 }

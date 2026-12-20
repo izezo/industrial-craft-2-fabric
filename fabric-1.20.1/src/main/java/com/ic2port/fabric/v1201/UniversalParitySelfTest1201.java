@@ -941,10 +941,19 @@ public final class UniversalParitySelfTest1201 {
                 failures.add("layer4: boat_" + kind + " sank/flooded (y=" + boat.getY()
                         + " poolTopY=" + poolTopY + " submerged=" + boat.isSubmergedInWater() + ")");
             }
-            if (Ic2BoatEntity1201.KIND_CARBON.equals(kind) || Ic2BoatEntity1201.KIND_ELECTRIC.equals(kind)) {
-                if (!boat.isFireImmune()) {
-                    failures.add("layer4: boat_" + kind + " must be fire immune");
-                }
+            boolean expectedFireproof = Ic2BoatEntity1201.KIND_ELECTRIC.equals(kind);
+            if (boat.isFireImmune() != expectedFireproof) {
+                failures.add("layer4: boat_" + kind + " isFireImmune expected " + expectedFireproof
+                        + " got " + boat.isFireImmune());
+            }
+            Item boatItem = ModItems1201.byId(kind + "_boat");
+            if (boatItem != null && boatItem.isFireproof() != expectedFireproof) {
+                failures.add("layer4: item " + kind + "_boat isFireproof expected " + expectedFireproof
+                        + " got " + boatItem.isFireproof());
+            }
+            if (boat.canFloatOnLava() != expectedFireproof) {
+                failures.add("layer4: boat_" + kind + " canFloatOnLava expected " + expectedFireproof
+                        + " got " + boat.canFloatOnLava());
             }
             // Electric boat strict 0-EU enforcement in Creative (no free boost)
             if (Ic2BoatEntity1201.KIND_ELECTRIC.equals(kind)) {
@@ -1025,21 +1034,71 @@ public final class UniversalParitySelfTest1201 {
             placeClean(world, dropPad.up(), prevPadUp);
             placeClean(world, dropPad, prevPad);
         }
-        // Carbon boat lava tick survival
-        BlockPos lavaPos = base.add(16, 0, 0);
-        placeClean(world, lavaPos.down(), Blocks.STONE.getDefaultState());
-        placeClean(world, lavaPos, Blocks.LAVA.getDefaultState());
-        Ic2BoatEntity1201 carbonLava = new Ic2BoatEntity1201(ModBlocks1201.IC2_BOAT_ENTITY, world);
-        carbonLava.setBoatKind(Ic2BoatEntity1201.KIND_CARBON);
-        carbonLava.refreshPositionAndAngles(lavaPos.getX() + 0.5, lavaPos.getY() + 0.5, lavaPos.getZ() + 0.5, 0, 0);
-        world.spawnEntity(carbonLava);
-        for (int t = 0; t < 20; t++) carbonLava.tick();
-        if (carbonLava.isRemoved() || !carbonLava.isAlive()) {
-            failures.add("layer4: carbon boat died in lava");
+        // Lava pool check: electric boat floats on lava and shields riders; carbon boat is not fireproof/lava-buoyant
+        BlockPos lavaOrigin = base.add(10, 0, 0);
+        for (int dx = 0; dx < 5; dx++) {
+            for (int dz = 0; dz < 5; dz++) {
+                placeClean(world, lavaOrigin.add(dx, -1, dz), Blocks.STONE.getDefaultState());
+                for (int dy = 0; dy < 2; dy++) {
+                    placeClean(world, lavaOrigin.add(dx, dy, dz), Blocks.LAVA.getDefaultState());
+                }
+                for (int dy = 2; dy < 4; dy++) {
+                    placeClean(world, lavaOrigin.add(dx, dy, dz), Blocks.AIR.getDefaultState());
+                }
+            }
         }
-        carbonLava.discard();
+        double lavaTopY = lavaOrigin.getY() + 2.0;
+        double lavaSurfaceY = lavaOrigin.getY() + 1.0 + (8.0 / 9.0);
+        Ic2BoatEntity1201 electricLava = new Ic2BoatEntity1201(ModBlocks1201.IC2_BOAT_ENTITY, world);
+        electricLava.setBoatKind(Ic2BoatEntity1201.KIND_ELECTRIC);
+        electricLava.refreshPositionAndAngles(lavaOrigin.getX() + 2.5, lavaTopY - 0.1, lavaOrigin.getZ() + 2.5, 0, 0);
+        world.spawnEntity(electricLava);
+        for (int t = 0; t < 40; t++) electricLava.tick();
+        if (electricLava.isRemoved() || !electricLava.isAlive()
+                || electricLava.isSubmergedInWater()
+                || electricLava.getY() + 0.1875 <= lavaSurfaceY
+                || electricLava.getY() >= lavaSurfaceY) {
+            failures.add("layer4: electric boat lava waterline wrong (y=" + electricLava.getY()
+                    + " floor=" + (electricLava.getY() + 0.1875)
+                    + " lavaSurfaceY=" + lavaSurfaceY
+                    + " submerged=" + electricLava.isSubmergedInWater()
+                    + " alive=" + electricLava.isAlive() + ")");
+        }
+        for (boolean isCreativeRider : new boolean[]{false, true}) {
+            PlayerEntity lavaRider = mockPlayer(world, lavaOrigin.add(2, 2, 2),
+                    isCreativeRider ? "boat_lava_creative" : "boat_lava_survival", isCreativeRider);
+            lavaRider.setPosition(electricLava.getX(), electricLava.getY(), electricLava.getZ());
+            lavaRider.startRiding(electricLava, true);
+            for (int t = 0; t < 20; t++) {
+                electricLava.tick();
+                lavaRider.baseTick();
+            }
+            if (lavaRider.isInLava() || lavaRider.isOnFire() || lavaRider.getFireTicks() > 0) {
+                failures.add("layer4: electric boat rider caught fire in lava (creative=" + isCreativeRider
+                        + " inLava=" + lavaRider.isInLava()
+                        + " onFire=" + lavaRider.isOnFire()
+                        + " fireTicks=" + lavaRider.getFireTicks() + ")");
+            }
+            if (!isCreativeRider && lavaRider.getHealth() < lavaRider.getMaxHealth()) {
+                failures.add("layer4: survival electric boat rider took lava damage (hp="
+                        + lavaRider.getHealth() + "/" + lavaRider.getMaxHealth() + ")");
+            }
+            if (lavaRider.damage(world.getDamageSources().lava(), 4.0f)) {
+                failures.add("layer4: floating electric boat did not shield rider from lava damage (creative="
+                        + isCreativeRider + ")");
+            }
+            lavaRider.stopRiding();
+        }
+        electricLava.discard();
 
-        LOGGER.info("ic2port parity Layer 4: boat buoyancy, 0-EU strict creative/batpack drain, fall drops & lava immunity PASS");
+        Ic2BoatEntity1201 carbonBoatCheck = new Ic2BoatEntity1201(ModBlocks1201.IC2_BOAT_ENTITY, world);
+        carbonBoatCheck.setBoatKind(Ic2BoatEntity1201.KIND_CARBON);
+        if (carbonBoatCheck.isFireImmune() || carbonBoatCheck.canFloatOnLava()) {
+            failures.add("layer4: carbon boat must not be fireproof or float on lava");
+        }
+        carbonBoatCheck.discard();
+
+        LOGGER.info("ic2port parity Layer 4: boat buoyancy (water + electric lava), fireproof parity, 0-EU strict drain & fall drops PASS");
     }
 
     private static void verifyAuditRegressions(ServerWorld world, BlockPos base, List<String> failures) {
@@ -1195,20 +1254,288 @@ public final class UniversalParitySelfTest1201 {
             Ic2Config1201.setForTests(Ic2Config1201.get().toBuilder().enableNuke(prevNuke).build());
         }
 
-        // 10. Nano saber rejects toggle ON below 400 EU
+        // 10. Nano saber rejects toggle ON below 410 EU (ENERGY_PER_HIT + TOGGLE_COST)
         Item saber = ModItems1201.byId("nano_saber");
         if (saber instanceof NanoSaberItem1201 ns) {
             ItemStack lowSaber = new ItemStack(ns);
-            NanoSaberItem1201.setCharge(lowSaber, 50L);
+            NanoSaberItem1201.setCharge(lowSaber, 405L);
             PlayerEntity p = mockPlayer(world, base.add(16, 2, 0), "audit_ns", false);
             p.setStackInHand(Hand.MAIN_HAND, lowSaber);
             ns.use(world, p, Hand.MAIN_HAND);
             if (NanoSaberItem1201.isActive(lowSaber)) {
-                failures.add("audit: nano saber turned ON with only 50 EU");
+                failures.add("audit: nano saber turned ON with only 405 EU");
             }
         }
 
-        LOGGER.info("ic2port audit regressions: ALL 10 checks PASS");
+        // Pass 3 regressions:
+        // P3-1. IndustrialWorkbenchScreenHandler1201 rejects canInsertIntoSlot on result slot (no PICKUP_ALL dupe)
+        {
+            PlayerEntity wp = mockPlayer(world, base.add(0, 4, 0), "p3_wb", false);
+            var wbh = new com.ic2port.fabric.v1201.screen.IndustrialWorkbenchScreenHandler1201(99, wp.getInventory());
+            if (wbh.canInsertIntoSlot(new ItemStack(Items.OAK_PLANKS), wbh.getSlot(29))) {
+                failures.add("p3: IndustrialWorkbenchScreenHandler1201 allowed canInsertIntoSlot on result slot");
+            }
+        }
+        // P3-2. OreProcessorScreenHandler1201 client SimpleInventory keeps Input/Output enabled on 5 non-EU machines
+        {
+            PlayerEntity op = mockPlayer(world, base.add(0, 4, 0), "p3_op", false);
+            for (String mid : new String[]{"blast_furnace", "coke_kiln", "crucible", "burning_box", "fermenter"}) {
+                var oph = new com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201(
+                        100, op.getInventory(),
+                        new net.minecraft.inventory.SimpleInventory(com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201.MACHINE_SLOTS),
+                        new net.minecraft.screen.ArrayPropertyDelegate(17), mid);
+                if (!oph.getSlot(0).isEnabled() || !oph.getSlot(1).isEnabled()) {
+                    failures.add("p3: OreProcessorScreenHandler1201 disabled I/O on client for " + mid);
+                }
+            }
+        }
+        // P3-3. Trade-O-Mat blocks external payment extraction (slots 14..26) while keeping stock insertion (2..13)
+        Block tradeBlock = blockOf("trade_o_mat");
+        if (tradeBlock != null) {
+            BlockPos tmPos = base.add(2, 4, 0);
+            placeClean(world, tmPos, tradeBlock.getDefaultState());
+            if (world.getBlockEntity(tmPos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 tm) {
+                tm.setStack(0, new ItemStack(Items.EMERALD));
+                tm.setStack(1, new ItemStack(Items.DIAMOND));
+                tm.setStack(14, new ItemStack(Items.EMERALD, 5));
+                if (tm.canExtract(14, tm.getStack(14), Direction.DOWN)) {
+                    failures.add("p3: trade_o_mat allowed hopper extraction from payment slot 14");
+                }
+                if (tm.getAvailableSlots(null).length != 0) {
+                    failures.add("p3: trade_o_mat exposed slots when side == null");
+                }
+                if (!tm.canInsert(2, new ItemStack(Items.DIAMOND), Direction.UP)) {
+                    failures.add("p3: trade_o_mat blocked stock insertion on slot 2");
+                }
+            }
+        }
+        // P3-4. ChargeableItem1201.discharge() accepts single_use_battery in 800-EU empty buffer
+        Item sub = ModItems1201.byId("single_use_battery");
+        if (sub != null) {
+            ItemStack subStack = new ItemStack(sub, 1);
+            long pulled = ChargeableItem1201.discharge(subStack, 32L, 800L, 800L);
+            if (pulled != 800L || !subStack.isEmpty()) {
+                failures.add("p3: single_use_battery discharge in 800-EU empty buffer failed (pulled=" + pulled + ")");
+            }
+        }
+        // P3-5. Ic2FluidType1201 still fluid has no LEVEL property
+        for (var fluid : Registries.FLUID) {
+            if (fluid instanceof com.ic2port.fabric.v1201.fluid.Ic2FluidType1201 ft && ft.isStillFluid()) {
+                if (ft.getStateManager().getProperties().contains(net.minecraft.fluid.FlowableFluid.LEVEL)) {
+                    failures.add("p3: still IC2 fluid still has LEVEL property: " + Registries.FLUID.getId(fluid));
+                    break;
+                }
+            }
+        }
+        // P3-6. Boss immunity block tags contain personal_safe, trade_o_mat, energy_o_mat, reinforced_stone
+        for (String tagPath : new String[]{"wither_immune", "dragon_immune"}) {
+            var tag = net.minecraft.registry.tag.TagKey.of(net.minecraft.registry.RegistryKeys.BLOCK, new Identifier("minecraft", tagPath));
+            for (String bId : new String[]{"personal_safe", "trade_o_mat", "energy_o_mat", "reinforced_stone"}) {
+                Block b = blockOf(bId);
+                if (b != null && !b.getDefaultState().isIn(tag)) {
+                    failures.add("p3: block " + bId + " missing from minecraft:" + tagPath);
+                }
+            }
+        }
+        // P3-7. Canner / Solid Canner accepts fuel_can_empty + coal
+        Block scBlock = blockOf("solid_canner");
+        Item fcEmpty = ModItems1201.byId("fuel_can_empty");
+        if (scBlock != null && fcEmpty != null) {
+            BlockPos scPos = base.add(4, 4, 0);
+            placeClean(world, scPos, scBlock.getDefaultState());
+            if (world.getBlockEntity(scPos) instanceof com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201 sc) {
+                if (!sc.isValid(0, new ItemStack(fcEmpty))) {
+                    failures.add("p3: solid_canner rejected fuel_can_empty in input slot");
+                }
+                if (!sc.isValid(com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, new ItemStack(Items.COAL))) {
+                    failures.add("p3: solid_canner rejected coal in aux input slot");
+                }
+            }
+        }
+
+        // 11. Rubber tree feature grows on a planted rubber_sapling
+        Block saplingBlock = blockOf("rubber_sapling");
+        if (saplingBlock != null) {
+            BlockPos sapPos = base.add(20, 2, 0);
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    placeClean(world, sapPos.add(dx, -1, dz), Blocks.DIRT.getDefaultState());
+                    for (int dy = 0; dy <= 14; dy++) {
+                        placeClean(world, sapPos.add(dx, dy, dz), Blocks.AIR.getDefaultState());
+                    }
+                }
+            }
+            placeClean(world, sapPos, saplingBlock.getDefaultState());
+            var feat = new com.ic2port.fabric.v1201.world.RubberTreeFeature1201();
+            var ctx = new net.minecraft.world.gen.feature.util.FeatureContext<>(
+                    java.util.Optional.empty(), world, world.getChunkManager().getChunkGenerator(),
+                    world.random, sapPos, net.minecraft.world.gen.feature.DefaultFeatureConfig.INSTANCE);
+            boolean grew = feat.generate(ctx);
+            String placedPath = Registries.BLOCK.getId(world.getBlockState(sapPos).getBlock()).getPath();
+            if (!grew || !placedPath.startsWith("rubber_log")) {
+                failures.add("audit: rubber_sapling failed to grow into rubber tree (grew=" + grew + ", block=" + placedPath + ")");
+            }
+        }
+
+        // 12. Fluid pipe with pump cover skips passive pull from uncovered fuller tank
+        Block pipeBlock = blockOf("fluid_pipe");
+        Block tankBlock = blockOf("bronze_tank");
+        if (pipeBlock != null && tankBlock != null) {
+            BlockPos pipePos = base.add(26, 2, 0);
+            BlockPos tankPos = pipePos.east();
+            placeClean(world, pipePos, pipeBlock.getDefaultState());
+            placeClean(world, tankPos, tankBlock.getDefaultState());
+            if (world.getBlockEntity(pipePos) instanceof com.ic2port.fabric.v1201.fluid.FluidPipeBlockEntity1201 pipe
+                    && world.getBlockEntity(tankPos) instanceof com.ic2port.fabric.v1201.fluid.TankBlockEntity1201 tank) {
+                pipe.installPumpCover(Direction.WEST, "cover_pump_lv");
+                try (var tx = Transaction.openOuter()) {
+                    tank.tank.insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET * 4, tx);
+                    tx.commit();
+                }
+                com.ic2port.fabric.v1201.fluid.FluidPipeBlockEntity1201.tick(world, pipePos, world.getBlockState(pipePos), pipe);
+                if (pipe.buffer.getAmount() > 0L) {
+                    failures.add("audit: fluid_pipe with WEST pump cover passively pulled " + pipe.buffer.getAmount() + " from EAST tank");
+                }
+            }
+        }
+
+        // 13. Pump with 4 Overclockers has sufficient capacity & Transformer Upgrade raises tier
+        Block pumpBlock = blockOf("pump");
+        if (pumpBlock != null) {
+            BlockPos pPos = base.add(30, 2, 0);
+            placeClean(world, pPos, pumpBlock.getDefaultState());
+            if (world.getBlockEntity(pPos) instanceof com.ic2port.fabric.v1201.machine.PumpBlockEntity1201 pump) {
+                pump.setStack(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.UPGRADE_START,
+                        itemStackOf("overclocker_upgrade").copyWithCount(4));
+                pump.setStack(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.UPGRADE_START + 1,
+                        itemStackOf("transformer_upgrade").copyWithCount(1));
+                placeClean(world, pPos.down(), Blocks.WATER.getDefaultState());
+                com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.tick(world, pPos, world.getBlockState(pPos), pump);
+                var en = (com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.BufferedEnergyNode) pump.energyNode();
+                if (en.capacity() < com.ic2port.core.recipe.ProcessingMachineNode.scaledCost(200L, 4)) {
+                    failures.add("audit: pump with 4 Overclockers stalled: cap=" + en.capacity());
+                }
+                if (en.tier().level() < VoltageTier.MV.level()) {
+                    failures.add("audit: pump transformer upgrade did not raise tier: " + en.tier());
+                }
+            }
+        }
+
+        // 14. MassFab ejects previously trapped full 1000 mB universal cell once OUTPUT_SLOT is empty
+        Block mfBlock = blockOf("mass_fabricator");
+        if (mfBlock != null && uniCell != null) {
+            BlockPos mfPos = base.add(34, 2, 0);
+            placeClean(world, mfPos, mfBlock.getDefaultState());
+            if (world.getBlockEntity(mfPos) instanceof com.ic2port.fabric.v1201.machine.MassFabricatorBlockEntity1201 mf) {
+                var uuFluid = Registries.FLUID.get(new Identifier("ic2port:uu_matter"));
+                try (var tx = Transaction.openOuter()) {
+                    mf.uuTank().insert(FluidVariant.of(uuFluid), FluidConstants.BUCKET, tx);
+                    tx.commit();
+                }
+                ItemStack fullUni = new ItemStack(uniCell);
+                FluidCellItem1201.setFluid(fullUni, FluidVariant.of(uuFluid), 1000);
+                mf.setStack(com.ic2port.fabric.v1201.machine.MassFabricatorBlockEntity1201.CELL_INPUT_SLOT, fullUni);
+                com.ic2port.fabric.v1201.machine.MassFabricatorBlockEntity1201.tick(world, mfPos, world.getBlockState(mfPos), mf);
+                if (mf.getStack(com.ic2port.fabric.v1201.machine.MassFabricatorBlockEntity1201.OUTPUT_SLOT).isEmpty()) {
+                    failures.add("audit: mass_fabricator kept full 1000mB universal_fluid_cell trapped in input slot");
+                }
+            }
+        }
+
+        // 15. Barrel rejects mixing beer & rum ingredients and rejects water on tapped beer
+        BlockPos brMixPos = base.add(38, 2, 0);
+        if (brBlock != null) {
+            placeClean(world, brMixPos, brBlock.getDefaultState());
+            if (world.getBlockEntity(brMixPos) instanceof com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201 br) {
+                br.addWater(1000);
+                br.addWheat();
+                br.addHops();
+                if (br.addSugarCane()) {
+                    failures.add("audit: barrel allowed adding sugar cane to beer");
+                }
+                br.setSpigotInstalled(true, 0);
+                br.forceAgeTicks(com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201.MATURE_TICKS);
+                br.tapMug();
+                if (br.addWater(500)) {
+                    failures.add("audit: barrel allowed adding water to tapped beer");
+                }
+            }
+        }
+
+        // 16. Reactor canPlaceAt rejects sharing one chamber between two reactors
+        Block reactorBlock = blockOf("nuclear_reactor");
+        Block chamberBlock = blockOf("reactor_chamber");
+        if (reactorBlock != null && chamberBlock != null) {
+            BlockPos r1 = base.add(42, 2, 0);
+            BlockPos ch = r1.east();
+            BlockPos r2 = ch.east();
+            placeClean(world, r1, reactorBlock.getDefaultState());
+            placeClean(world, ch, chamberBlock.getDefaultState());
+            placeClean(world, r2, Blocks.AIR.getDefaultState());
+            if (reactorBlock.getDefaultState().canPlaceAt(world, r2)) {
+                failures.add("audit: nuclear_reactor canPlaceAt allowed sharing chamber with adjacent reactor");
+            }
+        }
+
+        // 17. ReactorPort passes sneak-click with block item
+        Block portBlock = blockOf("reactor_fluid_port");
+        if (portBlock != null) {
+            BlockPos ptPos = base.add(46, 2, 0);
+            placeClean(world, ptPos, portBlock.getDefaultState());
+            PlayerEntity p = mockPlayer(world, ptPos.up(), "audit_port", false);
+            p.setSneaking(true);
+            p.setStackInHand(Hand.MAIN_HAND, new ItemStack(Items.HOPPER));
+            var res = portBlock.onUse(world.getBlockState(ptPos), world, ptPos, p, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(ptPos), Direction.UP, ptPos, false));
+            if (res != net.minecraft.util.ActionResult.PASS) {
+                failures.add("audit: reactor_fluid_port blocked sneak-placing hopper: " + res);
+            }
+        }
+
+        // 18. Cable foam paint does not alter electrical color channel
+        Block cabBlock = blockOf("insulated_copper_cable");
+        Item painterItem = ModItems1201.byId("painter_red");
+        if (cabBlock != null && painterItem != null) {
+            BlockPos cabPos = base.add(50, 2, 0);
+            placeClean(world, cabPos, cabBlock.getDefaultState());
+            if (world.getBlockEntity(cabPos) instanceof com.ic2port.fabric.v1201.special.CableAppearance1201 ca) {
+                ca.foamed = true;
+                ca.color = 0xffffff;
+                ca.foamColor = 0xffffff;
+                PlayerEntity p = mockPlayer(world, cabPos.up(), "audit_paint", false);
+                p.setStackInHand(Hand.MAIN_HAND, new ItemStack(painterItem));
+                painterItem.useOnBlock(new ItemUsageContext(p, Hand.MAIN_HAND,
+                        new BlockHitResult(Vec3d.ofCenter(cabPos), Direction.UP, cabPos, false)));
+                if (ca.color != 0xffffff || ca.foamColor == 0xffffff) {
+                    failures.add("audit: painting foamed cable mutated electrical color (color="
+                            + Integer.toHexString(ca.color) + ", foamColor=" + Integer.toHexString(ca.foamColor) + ")");
+                }
+            }
+        }
+
+        // 19. Chunk reload invalidation helper is safe & reconnects networks without throwing
+        com.ic2port.fabric.v1201.energy.WorldEnergyNetworks1201.invalidateChunkAndNeighbors(
+                world, new net.minecraft.util.math.ChunkPos(base));
+
+        // 20. Mixed electric + vanilla armor preserves vanilla mitigation on non-electric slots
+        Item nanoChest = ModItems1201.byId("nano_chestplate");
+        if (nanoChest != null) {
+            PlayerEntity armorPlayer = mockPlayer(world, base.add(54, 2, 0), "audit_armor", false);
+            armorPlayer.equipStack(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            armorPlayer.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            armorPlayer.equipStack(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            ItemStack chest = new ItemStack(nanoChest);
+            com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(chest, 100_000L);
+            armorPlayer.equipStack(EquipmentSlot.CHEST, chest);
+            float unmitigated = 10.0f;
+            float mitigated = com.ic2port.fabric.v1201.item.ElectricArmorItem1201.applyNonElectricArmor(
+                    armorPlayer, world.getDamageSources().playerAttack(armorPlayer), unmitigated);
+            if (mitigated >= unmitigated) {
+                failures.add("audit: mixed armor stripped vanilla mitigation from non-electric slots: " + mitigated);
+            }
+        }
+
+        LOGGER.info("ic2port audit regressions: ALL 20 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {

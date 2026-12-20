@@ -13,7 +13,7 @@
       "item": "ic2port:coil"
     },
     "T": {
-      "item": "ic2port:casing_tin"
+      "tag": "c:casings/tin"
     }
   },
   "result": {

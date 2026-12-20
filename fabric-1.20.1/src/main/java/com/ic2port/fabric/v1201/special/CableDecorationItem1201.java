@@ -116,8 +116,14 @@ public final class CableDecorationItem1201 extends Item {
         }
         if (isCable && world.getBlockEntity(pos) instanceof CableAppearance1201 cable) {
             if (!obscurator) {
-                if (!canPaintCable || cable.color == color) return ActionResult.PASS;
-                cable.color = color;
+                if (!canPaintCable) return ActionResult.PASS;
+                if (cable.foamed) {
+                    if (cable.foamColor == color) return ActionResult.PASS;
+                    cable.foamColor = color;
+                } else {
+                    if (cable.color == color) return ActionResult.PASS;
+                    cable.color = color;
+                }
                 consumePainterUse(context, player);
             } else if (player.isSneaking()) {
                 if (cable.cover == null) return ActionResult.PASS;
@@ -133,7 +139,7 @@ public final class CableDecorationItem1201 extends Item {
                 cable.cover = sampled;
             } else return ActionResult.FAIL;
             cable.update();
-            if (!obscurator) {
+            if (!obscurator && !cable.foamed) {
                 CableBlock1201.refreshConnections(world, pos);
                 EnergyNetworkHooks1201.invalidate(world, pos);
             }

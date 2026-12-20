@@ -150,13 +150,17 @@ public final class ElectricToolItem1201 extends Item
         if (spec.id().contains("drill")) {
             PlayerEntity player = context.getPlayer();
             World world = context.getWorld();
-            if (player != null && !player.isSneaking()) {
+            if (player != null && !player.isSneaking() && charge(context.getStack()) > 0L) {
                 ItemStack torch = ItemStack.EMPTY;
                 for (int i = 0; i < player.getInventory().size(); i++) {
                     ItemStack s = player.getInventory().getStack(i);
                     if (s.isOf(Items.TORCH)) { torch = s; break; }
                 }
                 if (!torch.isEmpty()) {
+                    BlockPos placePos = context.getBlockPos().offset(context.getSide());
+                    if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, placePos)) {
+                        return ActionResult.PASS;
+                    }
                     var hit = new BlockHitResult(
                             context.getHitPos(), context.getSide(), context.getBlockPos(), context.hitsInsideBlock());
                     var placeCtx = new ItemPlacementContext(world, player, context.getHand(), torch, hit);

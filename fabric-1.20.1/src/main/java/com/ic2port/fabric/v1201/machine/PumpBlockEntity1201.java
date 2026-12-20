@@ -151,6 +151,22 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                 if (found != null) return found;
             }
         }
+        // Adjacent Miner support: follow the mining pipe column directly below a neighboring Miner
+        for (Direction dir : Direction.Type.HORIZONTAL) {
+            BlockPos adj = pos.offset(dir);
+            if (!world.isChunkLoaded(adj) || !(world.getBlockEntity(adj) instanceof MinerBlockEntity1201)) continue;
+            BlockPos adjBelow = adj.down();
+            if (world.isChunkLoaded(adjBelow) && world.getBlockState(adjBelow).isOf(pipeBlock)) {
+                BlockPos cursor = adjBelow;
+                while (cursor.getY() > world.getBottomY() && world.isChunkLoaded(cursor) && world.getBlockState(cursor).isOf(pipeBlock)) {
+                    cursor = cursor.down();
+                }
+                for (int dy = 0; dy <= 3 && cursor.getY() - dy >= world.getBottomY(); dy++) {
+                    BlockPos found = scanAround(world, cursor.down(dy));
+                    if (found != null) return found;
+                }
+            }
+        }
         for (int dy = 0; dy <= 3 && below.getY() - dy >= world.getBottomY(); dy++) {
             BlockPos found = scanAround(world, below.down(dy));
             if (found != null) return found;
@@ -209,8 +225,57 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
 
     private void fillCellIfReady() {
         ItemStack in = slots[CELL_INPUT_SLOT];
-        if (in.isEmpty() || tank.isResourceBlank() || tank.getAmount() < FluidConstants.BUCKET) return;
+        if (in.isEmpty() || tank.isResourceBlank() || tank.getAmount() <= 0) return;
         FluidVariant variant = tank.getResource();
+        ItemStack out = slots[CELL_OUTPUT_SLOT];
+        if (FluidCellItem1201.isUniversalCell(in)) {
+            FluidVariant cellFluid = FluidCellItem1201.fluid(in);
+            if (!cellFluid.isBlank() && !variant.equals(cellFluid)) return;
+            long dropletPerMb = FluidConstants.BUCKET / 1000L;
+            long availMb = tank.getAmount() / dropletPerMb;
+            if (availMb <= 0) return;
+            int curMb = cellFluid.isBlank() ? 0 : FluidCellItem1201.amountMb(in);
+            int roomMb = 1000 - curMb;
+            if (roomMb <= 0) {
+                if (out.isEmpty() || (ItemStack.canCombine(out, in) && out.getCount() < out.getMaxCount())) {
+                    ItemStack moved = in.copyWithCount(1);
+                    in.decrement(1);
+                    if (in.isEmpty()) slots[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                    if (out.isEmpty()) slots[CELL_OUTPUT_SLOT] = moved;
+                    else out.increment(1);
+                    markDirty();
+                }
+                return;
+            }
+            int takeMb = (int) Math.min(roomMb, availMb);
+            long takeDroplets = takeMb * dropletPerMb;
+            ItemStack filled = new ItemStack(in.getItem());
+            FluidCellItem1201.setFluid(filled, variant, curMb + takeMb);
+            boolean outCanAccept = (curMb + takeMb >= 1000) && (out.isEmpty()
+                    || (ItemStack.canCombine(out, filled) && out.getCount() < out.getMaxCount()));
+            if (outCanAccept) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (tank.extract(variant, takeDroplets, tx) == takeDroplets) {
+                        tx.commit();
+                        in.decrement(1);
+                        if (in.isEmpty()) slots[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                        if (out.isEmpty()) slots[CELL_OUTPUT_SLOT] = filled;
+                        else out.increment(1);
+                        markDirty();
+                    }
+                }
+            } else if (in.getCount() == 1) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (tank.extract(variant, takeDroplets, tx) == takeDroplets) {
+                        tx.commit();
+                        FluidCellItem1201.setFluid(in, variant, curMb + takeMb);
+                        markDirty();
+                    }
+                }
+            }
+            return;
+        }
+        if (tank.getAmount() < FluidConstants.BUCKET) return;
         ItemStack filled;
         if (in.isOf(Items.BUCKET)) {
             Item bucketItem = Registries.FLUID.getId(variant.getFluid()).toString().equals("ic2port:milk")
@@ -220,17 +285,9 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             filled = new ItemStack(bucketItem);
         } else {
             boolean isEmptyCell = in.isOf(ModItems1201.byId("empty_cell"));
-            boolean isBlankUniversal = !isEmptyCell && in.isOf(ModItems1201.byId("universal_fluid_cell"))
-                    && FluidCellItem1201.fluid(in).isBlank();
-            if (!isEmptyCell && !isBlankUniversal) return;
-            if (isBlankUniversal) {
-                filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
-                FluidCellItem1201.setFluid(filled, variant);
-            } else {
-                filled = FluidCellItem1201.filledCell(variant);
-            }
+            if (!isEmptyCell) return;
+            filled = FluidCellItem1201.filledCell(variant);
         }
-        ItemStack out = slots[CELL_OUTPUT_SLOT];
         if (!out.isEmpty() && (!ItemStack.canCombine(out, filled) || out.getCount() >= out.getMaxCount())) return;
         try (Transaction tx = Transaction.openOuter()) {
             if (tank.extract(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
@@ -271,7 +328,8 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         }
         this.overclockLevel = Math.min(4, oc);
         this.energyNode.setTierBonus(Math.min(4, transformers));
-        this.energyNode.setCapacityBonus(10_000L * storage);
+        long minCap = Math.max(800L, ProcessingMachineNode.scaledCost(200L, this.overclockLevel));
+        this.energyNode.setCapacityBonus((minCap - 800L) + 10_000L * storage);
         this.fluidEjectorRange = advEject > 0 ? 2 : (eject > 0 ? 1 : 0);
         this.fluidEjectDir = fEjectDir;
         this.redstoneInverter = inverter;
@@ -344,6 +402,11 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
+        if (slot == DISCHARGE_SLOT) {
+            return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.capacityOf(stack) <= 0L
+                    || ChargeableItem1201.tierOf(stack).level() <= energyNode.tier().level());
+        }
         return isSlotValid(slot, stack);
     }
 
@@ -355,7 +418,9 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                     || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank());
         }
         if (slot == DISCHARGE_SLOT) {
-            return ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.capacityOf(stack) <= 0L
+                    || ChargeableItem1201.tierOf(stack).level() <= VoltageTier.LV.level());
         }
         if (slot >= UPGRADE_START && slot < DISCHARGE_SLOT) {
             return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;

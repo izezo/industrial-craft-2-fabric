@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "ic2port:charge_transfer_shaped",
   "pattern": [
     "PGP",
     "CBC",
@@ -19,7 +19,7 @@
       "tag": "ic2port:circuits/basic"
     },
     "P": {
-      "item": "ic2port:casing_gold"
+      "tag": "c:casings/gold"
     }
   },
   "result": {

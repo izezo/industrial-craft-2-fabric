@@ -6,13 +6,13 @@
   ],
   "key": {
     "H": {
-      "item": "ic2port:forge_hammer"
+      "tag": "ic2port:tools/forgehammer"
     },
     "M": {
       "item": "ic2port:machine"
     },
     "C": {
-      "item": "ic2port:cutter"
+      "tag": "ic2port:tools/cutter"
     },
     "T": {
       "item": "minecraft:crafting_table"

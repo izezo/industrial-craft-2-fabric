@@ -66,7 +66,7 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
             boolean wasActive = isActive(stack);
             long stored = charge(stack);
 
-            if (!wasActive && stored < ENERGY_PER_HIT) {
+            if (!wasActive && stored < ENERGY_PER_HIT + TOGGLE_COST) {
                 user.sendMessage(Text.translatable("message.ic2port.saber_low_charge"), true);
                 return TypedActionResult.fail(stack);
             }
@@ -93,7 +93,7 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     @Override
     public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
         boolean next = !isActive(stack);
-        if (next && charge(stack) < ENERGY_PER_HIT) {
+        if (next && charge(stack) < ENERGY_PER_HIT + TOGGLE_COST) {
             player.sendMessage(Text.translatable("message.ic2port.saber_low_charge"), true);
             return;
         }

@@ -17,8 +17,8 @@ public final class CableCoverRenderer1201 implements BlockEntityRenderer<CableAp
             context.getRenderManager().renderBlockAsEntity(entity.cover, matrices, consumers, light, overlay);
         } else if (entity.foamed) {
             Identifier wallId = new Identifier("ic2port:construction_foam_wall");
-            if (entity.color != 0xffffff) {
-                DyeColor best = nearestDye(entity.color);
+            if (entity.foamColor != 0xffffff) {
+                DyeColor best = nearestDye(entity.foamColor);
                 if (best != null) {
                     wallId = new Identifier("ic2port:construction_foam_wall_" + best.getName());
                 }

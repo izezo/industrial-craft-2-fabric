@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:electronic_circuit"
+      "tag": "ic2port:circuits/basic"
     },
     {
       "item": "minecraft:paper"

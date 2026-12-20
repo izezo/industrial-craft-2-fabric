@@ -79,28 +79,32 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         this.inventory = inventory;
         this.properties = properties;
         inventory.onOpen(playerInventory.player);
-        boolean hideLegacyIo = "blast_furnace".equals(this.machineId) || "fermenter".equals(this.machineId)
+        boolean hideNonEu = "blast_furnace".equals(this.machineId) || "fermenter".equals(this.machineId)
                 || "coke_kiln".equals(this.machineId) || "crucible".equals(this.machineId)
                 || "burning_box".equals(this.machineId) || "liquid_heat_exchanger".equals(this.machineId)
                 || "solar_distiller".equals(this.machineId) || "steam_repressurizer".equals(this.machineId);
+        boolean hideFluidOnlyIo = "liquid_heat_exchanger".equals(this.machineId)
+                || "condenser".equals(this.machineId)
+                || "electrolyzer".equals(this.machineId)
+                || "solar_distiller".equals(this.machineId);
         boolean isSimple = inventory instanceof SimpleInventory;
         addSlot(new InputSlot(inventory, 0, layout.input().x(), layout.input().y(),
-                () -> outputCount != 1 || ((auxSlotFlags() & 32) == 0 && !(isSimple && hideLegacyIo))));
+                () -> outputCount != 1 || ((auxSlotFlags() & 32) == 0 && !(isSimple && hideFluidOnlyIo))));
         for (int i = 0; i < outputCount; i++) {
             MachineGuiLayout1201.Pos op = i < layout.outputs().length ? layout.outputs()[i] : new MachineGuiLayout1201.Pos(116, 17 + i * 18);
             addSlot(new OutputSlot(inventory, 1 + i, op.x(), op.y(),
-                    () -> outputCount != 1 || ((auxSlotFlags() & 32) == 0 && !(isSimple && hideLegacyIo))));
+                    () -> outputCount != 1 || ((auxSlotFlags() & 32) == 0 && !(isSimple && hideFluidOnlyIo))));
         }
         for (int i = 0; i < 4; i++) {
             MachineGuiLayout1201.Pos up = layout.upgrades()[i];
             addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, up.x(), up.y(),
-                    () -> outputCount != 1 || ((auxSlotFlags() & 16) == 0 && !(isSimple && hideLegacyIo))));
+                    () -> outputCount != 1 || ((auxSlotFlags() & 16) == 0 && !(isSimple && hideNonEu))));
         }
         int dischargeIdx = outputCount == 1
                 ? ProcessingMachineBlockEntity1201.DISCHARGE_SLOT
                 : MultiOutputMachineBlockEntity1201.DISCHARGE_SLOT;
         addSlot(new DischargeSlot(inventory, dischargeIdx, layout.discharge().x(), layout.discharge().y(),
-                () -> outputCount != 1 || ((auxSlotFlags() & 8) == 0 && !(isSimple && hideLegacyIo))));
+                () -> outputCount != 1 || ((auxSlotFlags() & 8) == 0 && !(isSimple && hideNonEu))));
         if (outputCount == 1) {
             addSlot(new ConditionalInputSlot(inventory,
                     ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
@@ -174,7 +178,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
                 && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
             // Shifted rechargeable item into machine discharge slot
         } else if (ChargeableItem1201.consumableEnergyOf(stack) > 0
-                && !inventory.isValid(0, stack)
+                && (inventory instanceof SimpleInventory ? stack.getItem() instanceof ChargeableItem1201.SingleUseBatteryItem1201 : !inventory.isValid(0, stack))
                 && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
             // Shifted redstone/consumable battery into machine discharge slot
         } else if (isUpgradeItem(stack)
@@ -246,7 +250,8 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         }
         @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) {
-            return isEnabled() && ChargeableItem1201.isDischargeable(stack);
+            return isEnabled() && ChargeableItem1201.isDischargeable(stack)
+                    && (inventory instanceof SimpleInventory || inventory.isValid(getIndex(), stack));
         }
     }
 

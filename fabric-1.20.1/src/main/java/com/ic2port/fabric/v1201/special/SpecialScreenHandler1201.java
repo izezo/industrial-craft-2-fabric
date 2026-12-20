@@ -5,6 +5,7 @@ import net.minecraft.entity.player.*;
 import net.minecraft.inventory.*;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.registry.Registries;
 import net.minecraft.screen.*;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
@@ -77,7 +78,20 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
             }
             addSlot(new Slot(inventory, i, sx, sy) {
                 @Override public boolean isEnabled() { return isCustomer() ? slot < 2 : (isTrade() || isSafe() || slot == 0); }
-                @Override public boolean canInsert(ItemStack stack) { return !isCustomer() && isEnabled() && inventory.isValid(slot, stack); }
+                @Override public boolean canInsert(ItemStack stack) {
+                    if (isCustomer() || !isEnabled()) return false;
+                    if (inventory instanceof SimpleInventory) {
+                        if (initialMode == 0) {
+                            var id = Registries.ITEM.getId(stack.getItem());
+                            return slot == 0 && id.getNamespace().equals("ic2port")
+                                    && id.getPath().matches("tfbp_(cultivation|irrigation|chilling|desertification|flatification|mushroom|freezing|heating)");
+                        }
+                        if (initialMode == 1) {
+                            return slot >= 0 && slot < 14;
+                        }
+                    }
+                    return inventory.isValid(slot, stack);
+                }
                 @Override public boolean canTakeItems(PlayerEntity player) { return !isCustomer(); }
             });
         }

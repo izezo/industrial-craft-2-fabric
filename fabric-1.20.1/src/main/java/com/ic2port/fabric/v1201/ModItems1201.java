@@ -137,7 +137,7 @@ public final class ModItems1201 {
         register("cropnalyzer", new CropnalyzerItem1201(new Item.Settings().maxCount(1)));
         register("containment_box", new ContainmentBoxItem1201(new Item.Settings().maxCount(1)));
         register("rubber_boat", new Ic2BoatItem1201("rubber", new Item.Settings().maxCount(1)));
-        register("carbon_boat", new Ic2BoatItem1201("carbon", new Item.Settings().maxCount(1).fireproof()));
+        register("carbon_boat", new Ic2BoatItem1201("carbon", new Item.Settings().maxCount(1)));
         register("electric_boat", new Ic2BoatItem1201("electric", new Item.Settings().maxCount(1).fireproof()));
         register("wind_meter", new DiagnosticMeterItem1201(
                 DiagnosticMeterItem1201.Kind.WIND_METER, new Item.Settings()));
@@ -330,7 +330,7 @@ public final class ModItems1201 {
                     break;
                 case "electric_hoe":
                     register(spec.id(), new ElectricHoeItem1201(
-                            ToolMaterials.IRON, 0, -3.0f, new Item.Settings()));
+                            ToolMaterials.IRON, -2, -1.0f, new Item.Settings()));
                     break;
                 default:
                     if (spec.id().contains("chainsaw")) {

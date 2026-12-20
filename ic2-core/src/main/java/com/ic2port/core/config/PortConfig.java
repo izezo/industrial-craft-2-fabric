@@ -231,21 +231,21 @@ public final class PortConfig {
             else if ("generateRubberTrees".equals(key)) b.generateRubberTrees(parseBool(val, b.generateRubberTrees));
             else if ("rubberTreeChanceFactor".equals(key)) b.rubberTreeChanceFactor(parseDouble(val, b.rubberTreeChanceFactor));
         } else if ("network".equals(section)) {
-            if ("networkNodeLimit".equals(key)) b.networkNodeLimit(parseInt(val, b.networkNodeLimit));
-            else if ("cableLossPerBlock".equals(key)) b.cableLossPerBlock(parseLong(val, b.cableLossPerBlock));
+            if ("networkNodeLimit".equals(key)) b.networkNodeLimit(Math.max(1, Math.min(1_000_000, parseInt(val, b.networkNodeLimit))));
+            else if ("cableLossPerBlock".equals(key)) b.cableLossPerBlock(Math.max(0L, parseLong(val, b.cableLossPerBlock)));
             else if ("enableCableLoss".equals(key)) b.enableCableLoss(parseBool(val, b.enableCableLoss));
             else if ("cableLossFactor".equals(key)) b.cableLossFactor(parseDouble(val, b.cableLossFactor));
         } else if ("protection".equals(section)) {
-            if ("reactorExplosionPowerLimit".equals(key)) b.explosionPowerLimit(parseFloat(val, b.explosionPowerLimit));
-            else if ("nukeExplosionPowerLimit".equals(key)) b.nukeExplosionPowerLimit(parseFloat(val, b.nukeExplosionPowerLimit));
+            if ("reactorExplosionPowerLimit".equals(key)) b.explosionPowerLimit(Math.max(0.0f, parseFloat(val, b.explosionPowerLimit)));
+            else if ("nukeExplosionPowerLimit".equals(key)) b.nukeExplosionPowerLimit(Math.max(0.0f, parseFloat(val, b.nukeExplosionPowerLimit)));
             else if ("enableNuke".equals(key)) b.enableNuke(parseBool(val, b.enableNuke));
             else if ("enableRadiation".equals(key)) b.enableRadiation(parseBool(val, b.enableRadiation));
             else if ("enableReactorMeltdown".equals(key)) b.enableReactorMeltdown(parseBool(val, b.enableReactorMeltdown));
             else if ("enableSteamBoilerExplosions".equals(key)) b.enableSteamBoilerExplosions(parseBool(val, b.enableSteamBoilerExplosions));
         } else if ("balance".equals(section)) {
-            if ("uuEnergyCost".equals(key)) b.uuEnergyCost(parseLong(val, b.uuEnergyCost));
-            else if ("uuEnergyFactor".equals(key)) b.uuEnergyCost(Math.max(1L, Math.round(1_000_000.0 * parseDouble(val, 1.0))));
-            else if ("recyclerChanceDenominator".equals(key)) b.recyclerChanceDenominator(parseInt(val, b.recyclerChanceDenominator));
+            if ("uuEnergyCost".equals(key)) b.uuEnergyCost(Math.max(1L, parseLong(val, b.uuEnergyCost)));
+            else if ("uuEnergyFactor".equals(key)) b.uuEnergyCost(Math.max(1L, Math.round(1_000_000.0 * Math.max(0.001, parseDouble(val, 1.0)))));
+            else if ("recyclerChanceDenominator".equals(key)) b.recyclerChanceDenominator(Math.max(1, parseInt(val, b.recyclerChanceDenominator)));
             else if ("recyclerBlacklist".equals(key)) b.recyclerBlacklist(parseCsv(val));
             else if ("energyRetainedInStorageBlockDrops".equals(key)) b.energyRetainedInStorageBlockDrops(parseDouble(val, b.energyRetainedInStorageBlockDrops));
             else if ("euPerChunk".equals(key)) b.chunkLoaderEuPerChunk(parseDouble(val, b.chunkLoaderEuPerChunk));

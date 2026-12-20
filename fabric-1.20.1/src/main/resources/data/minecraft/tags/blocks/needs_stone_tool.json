@@ -13,10 +13,8 @@
     "ic2port:refined_iron_block",
     "ic2port:reinforced_glass",
     "ic2port:reinforced_glass_pane",
-    "ic2port:silver_block",
     "ic2port:steel_block",
     "ic2port:tin_block",
-    "ic2port:tin_ore",
-    "ic2port:uranium_block"
+    "ic2port:tin_ore"
   ]
 }

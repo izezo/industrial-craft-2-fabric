@@ -365,9 +365,9 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     }
     @Override public int size() { return INVENTORY_SIZE; }
     @Override public boolean isEmpty() { for (ItemStack s : slots) if (!s.isEmpty()) return false; return true; }
-    @Override public ItemStack getStack(int slot) { return slots[slot]; }
-    @Override public ItemStack removeStack(int slot, int amount) { ItemStack out = slots[slot].split(amount); if (!out.isEmpty()) markDirty(); return out; }
-    @Override public ItemStack removeStack(int slot) { ItemStack out = slots[slot]; slots[slot] = ItemStack.EMPTY; markDirty(); return out; }
+    @Override public ItemStack getStack(int slot) { return (slot < 0 || slot >= INVENTORY_SIZE) ? ItemStack.EMPTY : slots[slot]; }
+    @Override public ItemStack removeStack(int slot, int amount) { if (slot < 0 || slot >= INVENTORY_SIZE) return ItemStack.EMPTY; ItemStack out = slots[slot].split(amount); if (!out.isEmpty()) markDirty(); return out; }
+    @Override public ItemStack removeStack(int slot) { if (slot < 0 || slot >= INVENTORY_SIZE) return ItemStack.EMPTY; ItemStack out = slots[slot]; slots[slot] = ItemStack.EMPTY; markDirty(); return out; }
     @Override public void setStack(int slot, ItemStack stack) {
         if (slot < 0 || slot >= INVENTORY_SIZE) return;
         slots[slot] = stack;

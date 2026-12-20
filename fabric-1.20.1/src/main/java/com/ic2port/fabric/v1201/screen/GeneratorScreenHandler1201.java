@@ -88,7 +88,9 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
             @Override public boolean canInsert(ItemStack stack) {
                 if (!isEnabled()) return false;
                 if (machineInventory instanceof SimpleInventory) {
-                    return ChargeableItem1201.capacityOf(stack) > 0;
+                    return ("electric_heat_generator".equals(generatorId) || "electric_kinetic_generator".equals(generatorId))
+                            ? ChargeableItem1201.isDischargeable(stack)
+                            : ChargeableItem1201.capacityOf(stack) > 0;
                 }
                 return machineInventory.isValid(2, stack);
             }
@@ -293,7 +295,18 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
                     case "wind_kinetic_generator" -> path.startsWith("rotor_") || path.endsWith("_rotor");
                     case "water_kinetic_generator" -> path.startsWith("rotor_") || path.endsWith("_rotor");
                     case "steam_kinetic_generator" -> "steam_turbine".equals(path);
-                    default -> true;
+                    case "geothermal_generator", "semifluid_generator", "fluid_heat_generator", "water_generator" ->
+                            stack.getItem() instanceof net.minecraft.item.BucketItem
+                                    || stack.getItem() instanceof com.ic2port.fabric.v1201.item.FluidCellItem1201;
+                    default -> net.fabricmc.fabric.api.registry.FuelRegistry.INSTANCE.get(stack.getItem()) != null
+                            || stack.isOf(net.minecraft.item.Items.COAL)
+                            || stack.isOf(net.minecraft.item.Items.CHARCOAL)
+                            || stack.isOf(net.minecraft.item.Items.COAL_BLOCK)
+                            || "fuel_can_full".equals(path)
+                            || "scrap".equals(path)
+                            || "scrap_box".equals(path)
+                            || "biofuel_cell".equals(path)
+                            || "coal_fuel".equals(path);
                 };
             }
             return inventory.isValid(getIndex(), stack);

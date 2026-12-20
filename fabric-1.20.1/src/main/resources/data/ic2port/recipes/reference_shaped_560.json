@@ -7,10 +7,10 @@
   ],
   "key": {
     "C": {
-      "item": "ic2port:casing_tin"
+      "tag": "c:casings/tin"
     },
     "A": {
-      "item": "ic2port:casing_bronze"
+      "tag": "c:casings/bronze"
     },
     "B": {
       "item": "ic2port:small_power_unit"

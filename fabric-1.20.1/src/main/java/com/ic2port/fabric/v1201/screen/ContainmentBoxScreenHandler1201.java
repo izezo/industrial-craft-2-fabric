@@ -15,15 +15,21 @@ import net.minecraft.screen.slot.SlotActionType;
 /** Screen handler for the 12-slot portable Containment Box. */
 public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
     private final Inventory inventory;
+    private final ItemStack hostStack;
 
     public ContainmentBoxScreenHandler1201(int syncId, PlayerInventory playerInv) {
-        this(syncId, playerInv, new SimpleInventory(ContainmentBoxItem1201.SLOTS));
+        this(syncId, playerInv, new SimpleInventory(ContainmentBoxItem1201.SLOTS), ItemStack.EMPTY);
     }
 
     public ContainmentBoxScreenHandler1201(int syncId, PlayerInventory playerInv, Inventory inventory) {
+        this(syncId, playerInv, inventory, ItemStack.EMPTY);
+    }
+
+    public ContainmentBoxScreenHandler1201(int syncId, PlayerInventory playerInv, Inventory inventory, ItemStack hostStack) {
         super(ModBlocks1201.CONTAINMENT_BOX_SCREEN, syncId);
         checkSize(inventory, ContainmentBoxItem1201.SLOTS);
         this.inventory = inventory;
+        this.hostStack = hostStack == null ? ItemStack.EMPTY : hostStack;
         inventory.onOpen(playerInv.player);
 
         for (int row = 0; row < 3; row++) {
@@ -41,9 +47,7 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18) {
                     @Override public boolean canTakeItems(PlayerEntity player) {
-                        ItemStack s = getStack();
-                        return !(s.getItem() instanceof ContainmentBoxItem1201
-                                && (s == player.getMainHandStack() || s == player.getOffHandStack()));
+                        return !isHeldHost(player, getStack());
                     }
                 });
             }
@@ -51,34 +55,32 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(playerInv, col, 8 + col * 18, 142) {
                 @Override public boolean canTakeItems(PlayerEntity player) {
-                    ItemStack s = getStack();
-                    return !(s.getItem() instanceof ContainmentBoxItem1201
-                            && (s == player.getMainHandStack() || s == player.getOffHandStack()));
+                    return !isHeldHost(player, getStack());
                 }
             });
         }
     }
 
+    private boolean isHeldHost(PlayerEntity player, ItemStack stack) {
+        if (stack.isEmpty() || player == null) return false;
+        if (!hostStack.isEmpty()) return stack == hostStack;
+        return stack.getItem() instanceof ContainmentBoxItem1201
+                && (stack == player.getMainHandStack() || stack == player.getOffHandStack());
+    }
+
     @Override
     public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
         if (actionType == SlotActionType.SWAP) {
-            if (button == 40 && player.getOffHandStack().getItem() instanceof ContainmentBoxItem1201) {
+            if (button == 40 && isHeldHost(player, player.getOffHandStack())) {
                 return;
             }
-            if (button >= 0 && button < 9) {
-                ItemStack hotbar = player.getInventory().getStack(button);
-                if (hotbar.getItem() instanceof ContainmentBoxItem1201
-                        && (hotbar == player.getMainHandStack() || hotbar == player.getOffHandStack())) {
-                    return;
-                }
+            if (button >= 0 && button < 9 && isHeldHost(player, player.getInventory().getStack(button))) {
+                return;
             }
         }
-        if (slotIndex >= 0 && slotIndex < slots.size()) {
-            ItemStack s = slots.get(slotIndex).getStack();
-            if (s.getItem() instanceof ContainmentBoxItem1201
-                    && (s == player.getMainHandStack() || s == player.getOffHandStack())) {
-                return;
-            }
+        if (slotIndex >= 0 && slotIndex < slots.size()
+                && isHeldHost(player, slots.get(slotIndex).getStack())) {
+            return;
         }
         super.onSlotClick(slotIndex, button, actionType, player);
     }
@@ -89,8 +91,7 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
         Slot slot = slots.get(index);
         if (!slot.hasStack()) return ItemStack.EMPTY;
         ItemStack stack = slot.getStack();
-        if (index >= ContainmentBoxItem1201.SLOTS && stack.getItem() instanceof ContainmentBoxItem1201
-                && player != null && (stack == player.getMainHandStack() || stack == player.getOffHandStack())) {
+        if (index >= ContainmentBoxItem1201.SLOTS && isHeldHost(player, stack)) {
             return ItemStack.EMPTY;
         }
         ItemStack copy = stack.copy();
@@ -106,9 +107,12 @@ public final class ContainmentBoxScreenHandler1201 extends ScreenHandler {
     }
 
     @Override public boolean canUse(PlayerEntity player) {
-        return player != null && player.isAlive() && inventory.canPlayerUse(player)
-                && (player.getMainHandStack().getItem() instanceof ContainmentBoxItem1201
-                || player.getOffHandStack().getItem() instanceof ContainmentBoxItem1201);
+        if (player == null || !player.isAlive() || !inventory.canPlayerUse(player)) return false;
+        if (!hostStack.isEmpty()) {
+            return player.getMainHandStack() == hostStack || player.getOffHandStack() == hostStack;
+        }
+        return player.getMainHandStack().getItem() instanceof ContainmentBoxItem1201
+                || player.getOffHandStack().getItem() instanceof ContainmentBoxItem1201;
     }
     @Override public void onClosed(PlayerEntity player) { super.onClosed(player); inventory.onClose(player); }
 }

@@ -62,10 +62,10 @@ public final class TankFluidRenderer1201 implements BlockEntityRenderer<TankBloc
         float maxV = sprite.getMaxV();
         float sideMaxV = minV + (maxV - minV) * ratio;
 
-        float min = 0.125f;
-        float max = 0.875f;
-        float y0 = 0.0625f;
-        float y1 = y0 + ratio * 0.875f;
+        float min = 0.126f;
+        float max = 0.874f;
+        float y0 = 0.0635f;
+        float y1 = y0 + ratio * 0.873f;
 
         int renderLight = fluid.getDefaultState().getBlockState().getLuminance() > 0
                 ? LightmapTextureManager.MAX_LIGHT_COORDINATE

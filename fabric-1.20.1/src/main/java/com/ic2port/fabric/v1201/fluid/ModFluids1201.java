@@ -44,8 +44,8 @@ public final class ModFluids1201 {
             String path = def.id();
             int color = color(path);
             int viscosity = viscosity(path);
-            Ic2FluidType1201 still = new Ic2FluidType1201(color, viscosity, true);
-            Ic2FluidType1201 flowing = new Ic2FluidType1201(color, viscosity, false);
+            Ic2FluidType1201 still = Ic2FluidType1201.createStill(color, viscosity);
+            Ic2FluidType1201 flowing = Ic2FluidType1201.createFlowing(color, viscosity);
             still.setPair(still, flowing);
             flowing.setPair(still, flowing);
             Registry.register(Registries.FLUID, fluidId, still);

@@ -127,7 +127,9 @@ public final class StorageBlock1201 extends BlockWithEntity {
             ItemScatterer.spawn(world, pos, storage);
             world.updateComparators(pos, this);
         }
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!state.isOf(newState.getBlock()) || state.get(FACING) != newState.get(FACING)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
         super.onStateReplaced(state, world, pos, newState, moved);
     }
 

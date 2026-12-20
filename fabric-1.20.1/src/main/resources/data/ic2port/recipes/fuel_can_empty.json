@@ -6,7 +6,9 @@
     "TTT"
   ],
   "key": {
-    "T": { "item": "ic2port:casing_tin" }
+    "T": {
+      "tag": "c:casings/tin"
+    }
   },
   "result": {
     "item": "ic2port:fuel_can_empty",

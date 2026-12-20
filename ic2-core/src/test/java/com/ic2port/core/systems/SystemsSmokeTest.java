@@ -320,6 +320,84 @@ public final class SystemsSmokeTest {
                         && Float.isFinite(nanCfg.explosionPowerLimit()),
                 "PortConfig rejects NaN/Infinity values");
 
+        // Second-pass audit regression checks:
+        // 1) EnergyNetwork bidirectional connectDirected + remove does not leave dangling reverse edges
+        com.ic2port.core.energy.EnergyNetwork dirNet = new com.ic2port.core.energy.EnergyNetwork();
+        dirNet.register("a", new com.ic2port.core.energy.BufferedEnergyNode(VoltageTier.LV, 1000L),
+                com.ic2port.core.energy.EnergyNetwork.Role.BUFFER);
+        dirNet.register("b", new com.ic2port.core.energy.BufferedEnergyNode(VoltageTier.LV, 1000L),
+                com.ic2port.core.energy.EnergyNetwork.Role.BUFFER);
+        dirNet.connectDirected("b", "a");
+        dirNet.connectDirected("a", "b");
+        dirNet.remove("a");
+        dirNet.tick();
+
+        // 2) HeatDistribution: exchanger does not drain condensator and transfers without 1-heat ping-pong
+        com.ic2port.core.reactor.ReactorLayout exCondLayout = new com.ic2port.core.reactor.ReactorLayout();
+        exCondLayout.set(0, "rsh_condensator");
+        exCondLayout.set(1, "heat_exchanger");
+        exCondLayout.getState(0).addHeat(500);
+        com.ic2port.core.reactor.HeatDistribution.distribute(exCondLayout,
+                new ReactorState(new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 1000, 3)));
+        check(exCondLayout.getState(0).storedHeat() == 500L && exCondLayout.getState(1).storedHeat() == 0L,
+                "heat_exchanger does not drain RSH condensator");
+
+        com.ic2port.core.reactor.ReactorLayout exVentLayout = new com.ic2port.core.reactor.ReactorLayout();
+        exVentLayout.set(0, "component_heat_exchanger");
+        exVentLayout.set(1, "heat_vent");
+        exVentLayout.getState(0).addHeat(1000);
+        com.ic2port.core.reactor.HeatDistribution.distribute(exVentLayout,
+                new ReactorState(new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 1000, 3)));
+        check(exVentLayout.getState(0).storedHeat() == 964L,
+                "component_heat_exchanger pushes full sideRate (36) heat to vent");
+
+        // 3) CropState.applyWeedEx does not resurrect a full weed (weedLevel == 100)
+        com.ic2port.core.crop.CropState deadWeed = new com.ic2port.core.crop.CropState("wheat", 0, 1, 1, 1, 50, 100);
+        deadWeed.applyWeedEx(6000);
+        check(deadWeed.isWeed() && deadWeed.weedLevel() == 100,
+                "applyWeedEx does not resurrect full weed");
+
+        // 4) Pass 3 regressions: inactive hot reactor cools, restore clamps after plating change, hydrate on weed, PortConfig clamping, EnergyGridSolver directed path
+        com.ic2port.core.reactor.ReactorLayout coolLayout = new com.ic2port.core.reactor.ReactorLayout();
+        coolLayout.set(0, "heat_vent");
+        ReactorState hotIdle = new ReactorState(new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 10_000, 3), coolLayout);
+        hotIdle.restore(1000L, 0, false);
+        coolLayout.getState(0).addHeat(100L);
+        check(!hotIdle.active(), "reactor without fuel rods is inactive");
+        check(hotIdle.tick(true) == 0L && coolLayout.getState(0).storedHeat() < 100L,
+                "inactive hot reactor continues cooling down");
+        hotIdle.restore(15_000L, 0, false);
+        check(hotIdle.heat() == hotIdle.maxHeat(), "restore clamps heat after plating removal instead of throwing");
+
+        com.ic2port.core.crop.CropState weedHydrate = new com.ic2port.core.crop.CropState("wheat", 0, 1, 1, 1, 50, 100);
+        weedHydrate.hydrate();
+        check(weedHydrate.isWeed() && weedHydrate.weedLevel() == 100, "hydrate does not resurrect full weed");
+
+        PortConfig clampedCfg = PortConfig.parseIni(Arrays.asList(
+                "[network]", "networkNodeLimit = -5", "cableLossPerBlock = -10",
+                "[balance]", "uuEnergyCost = 0", "recyclerChanceDenominator = -1",
+                "[protection]", "reactorExplosionPowerLimit = -2.0"));
+        check(clampedCfg.networkNodeLimit() >= 1 && clampedCfg.cableLossPerBlock() == 0
+                        && clampedCfg.uuEnergyCost() >= 1 && clampedCfg.recyclerChanceDenominator() >= 1
+                        && clampedCfg.explosionPowerLimit() >= 0.0f,
+                "PortConfig.parseIni clamps out-of-range numeric values cleanly");
+
+        java.util.List<com.ic2port.core.energy.EnergyGridSolver.Edge> eAB = Arrays.asList(
+                new com.ic2port.core.energy.EnergyGridSolver.Edge("mid", 100L, true));
+        java.util.List<com.ic2port.core.energy.EnergyGridSolver.Edge> eBC = Arrays.asList(
+                new com.ic2port.core.energy.EnergyGridSolver.Edge("dst1", 100L, true),
+                new com.ic2port.core.energy.EnergyGridSolver.Edge("dst2", 100L, true));
+        java.util.Map<String, java.util.List<com.ic2port.core.energy.EnergyGridSolver.Edge>> dirAdj2 =
+                new java.util.HashMap<String, java.util.List<com.ic2port.core.energy.EnergyGridSolver.Edge>>();
+        dirAdj2.put("src", eAB);
+        dirAdj2.put("mid", eBC);
+        dirAdj2.put("dst1", java.util.Collections.<com.ic2port.core.energy.EnergyGridSolver.Edge>emptyList());
+        dirAdj2.put("dst2", java.util.Collections.<com.ic2port.core.energy.EnergyGridSolver.Edge>emptyList());
+        java.util.Map<String, Double> dirShares = new com.ic2port.core.energy.EnergyGridSolver().sinkWeights(
+                1L, "src", Arrays.asList("src", "mid", "dst1", "dst2"), dirAdj2, Arrays.asList("dst1", "dst2"));
+        check(dirShares.get("dst1") > 0.4 && dirShares.get("dst2") > 0.4,
+                "EnergyGridSolver directed path computes balanced positive shares");
+
         System.out.println("SystemsSmokeTest: OK");
     }
 

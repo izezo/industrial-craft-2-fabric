@@ -111,13 +111,16 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         if (stack.isEmpty()) return false;
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
         return "lathing_tool".equals(path) || "lathe_tool".equals(path)
-                || "forge_hammer".equals(path) || "cutter".equals(path)
-                || "electric_cutter".equals(path);
+                || "forge_hammer".equals(path) || "cutter".equals(path);
     }
 
     public boolean carveSegment(int segment) {
         if (segment < 0 || segment >= 5) return false;
         ItemStack blank = inventory[BLANK_SLOT];
+        String blankPath = Registries.ITEM.getId(blank.getItem()).getPath();
+        if (targetRecipe == 1 && "iron_turning_blank".equals(blankPath)) {
+            return false;
+        }
         if (!isBlankItem(blank) || !isLatheTool(inventory[TOOL_SLOT])) {
             return false;
         }

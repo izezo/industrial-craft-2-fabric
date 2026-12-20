@@ -75,6 +75,7 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
         }
         if (player.isSneaking()) return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
             player.openHandledScreen(factory);
         }

@@ -113,14 +113,16 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
         ReactorComponents.Component compDef = ReactorComponents.find(targetComp);
         int maxDmg = compDef != null && compDef.maxDamage() > 0 ? compDef.maxDamage() : (lzh ? 100_000 : 20_000);
         ReactorLayout layout = reactor.layout();
+        boolean repairedAny = false;
         for (int slot = 0; slot < ReactorLayout.SLOTS; slot++) {
             if (!layout.isSlotActive(slot) || !targetComp.equals(layout.get(slot))) continue;
             ComponentState cs = layout.getState(slot);
             if (cs == null) continue;
             long wear = (long) cs.damage() + cs.storedHeat();
             if (wear * 100L <= (long) maxDmg * 85L) continue;
+            if (energy.buffer().stored() < EU_PER_REPAIR) break;
             int repairBudget = consumeReagent(lzh, maxDmg);
-            if (repairBudget <= 0) return false;
+            if (repairBudget <= 0) break;
             energy.buffer().extract(EU_PER_REPAIR);
             long curHeat = cs.storedHeat();
             long healHeat = Math.min(curHeat, repairBudget);
@@ -129,11 +131,13 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
             int healed = (int) Math.min(Integer.MAX_VALUE - repairedTotal, healHeat + healDmg);
             repairedTotal += healed;
             cs.restore(curDmg - healDmg, curHeat - healHeat);
+            repairedAny = true;
+        }
+        if (repairedAny) {
             reactor.markDirty();
             markDirty();
-            return true;
         }
-        return false;
+        return repairedAny;
     }
 
     private int consumeReagent(boolean lzh, int maxDmg) {

@@ -117,7 +117,11 @@ public final class SteamBoilerState {
 
         if (heatInputHu > 0) {
             double targetMax = Math.min(MAX_TEMP - 10.0, boilingPoint() + 10.0);
-            temperature = Math.min(targetMax, temperature + heatInputHu * 0.05);
+            if (temperature > targetMax) {
+                temperature = Math.max(targetMax, temperature - 0.5);
+            } else {
+                temperature = Math.min(targetMax, temperature + heatInputHu * 0.05);
+            }
         } else {
             temperature = Math.max(20.0, temperature - 0.1);
         }
@@ -127,7 +131,7 @@ public final class SteamBoilerState {
             return new StepResult(0, 0, false, false);
         }
 
-        heatBuffer += heatInputHu;
+        heatBuffer = Math.min(2000.0, heatBuffer + heatInputHu);
         double huPerMb = 100.0 + (Math.min(220, pressureSetting) / 220.0) * 100.0;
         long maxByWater = Math.min(waterAvailableMb, inputRateMb);
         long maxByHeat = (long) (heatBuffer / huPerMb);

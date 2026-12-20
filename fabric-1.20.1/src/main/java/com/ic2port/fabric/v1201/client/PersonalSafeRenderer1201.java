@@ -68,7 +68,7 @@ public final class PersonalSafeRenderer1201 implements BlockEntityRenderer<Speci
 
         // Interior face (+Z) and 4 thin edges use plain riveted steel (no duplicate lockplate/wrong-side handle)
         VertexConsumer backVc = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(BACK_TEXTURE));
-        float x0 = 0.0f, y0 = -0.4375f, z0 = 0.0f, x1 = 0.75f, y1 = 0.4375f, z1 = 0.0625f;
+        float x0 = 0.001f, y0 = -0.4365f, z0 = 0.0f, x1 = 0.749f, y1 = 0.4365f, z1 = 0.0625f;
         quad(backVc, mat, norm, x1, y0, z1, x1, y1, z1, x0, y1, z1, x0, y0, z1, 0, 0, 1, 0.125f, 0.0625f, 0.875f, 0.9375f, renderLight, OverlayTexture.DEFAULT_UV);
         quad(backVc, mat, norm, x0, y0, z1, x0, y1, z1, x0, y1, z0, x0, y0, z0, -1, 0, 0, 0.0625f, 0.0625f, 0.125f, 0.9375f, renderLight, OverlayTexture.DEFAULT_UV);
         quad(backVc, mat, norm, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0, 0.875f, 0.0625f, 0.9375f, 0.9375f, renderLight, OverlayTexture.DEFAULT_UV);

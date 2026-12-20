@@ -130,10 +130,12 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 implement
         }
         ItemStack held = player.getStackInHand(hand);
         if (held.isEmpty()) return ActionResult.PASS;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        Direction targetSide = resolveArmDirection(state, pos, hit);
         String path = Registries.ITEM.getId(held.getItem()).getPath();
         if ("crowbar".equals(path)) {
             if (world.isClient) return ActionResult.SUCCESS;
-            String removed = pipe.removeCoverOrUpgrade(hit.getSide());
+            String removed = pipe.removeCoverOrUpgrade(targetSide);
             if (removed == null) return ActionResult.PASS;
             var remItem = Registries.ITEM.get(new Identifier("ic2port", removed));
             if (remItem != Items.AIR) {
@@ -157,9 +159,9 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 implement
         }
         if (path.startsWith("cover_pump_") && FluidPipeBlockEntity1201.rateForPumpCover(path.substring("cover_pump_".length())) > 0) {
             String tier = path.substring("cover_pump_".length());
-            if (tier.equals(pipe.pumpCover(hit.getSide()))) return ActionResult.PASS;
+            if (tier.equals(pipe.pumpCover(targetSide))) return ActionResult.PASS;
             if (world.isClient) return ActionResult.SUCCESS;
-            String prev = pipe.installPumpCover(hit.getSide(), path);
+            String prev = pipe.installPumpCover(targetSide, path);
             if (!player.isCreative()) held.decrement(1);
             if (prev != null) {
                 var prevItem = Registries.ITEM.get(new Identifier("ic2port", prev));
@@ -170,6 +172,19 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 implement
             return ActionResult.CONSUME;
         }
         return ActionResult.PASS;
+    }
+
+    private static Direction resolveArmDirection(BlockState state, BlockPos pos, BlockHitResult hit) {
+        double lx = hit.getPos().x - pos.getX();
+        double ly = hit.getPos().y - pos.getY();
+        double lz = hit.getPos().z - pos.getZ();
+        if (lx < 0.25 && state.get(CONNECTIONS[Direction.WEST.ordinal()])) return Direction.WEST;
+        if (lx > 0.75 && state.get(CONNECTIONS[Direction.EAST.ordinal()])) return Direction.EAST;
+        if (ly < 0.25 && state.get(CONNECTIONS[Direction.DOWN.ordinal()])) return Direction.DOWN;
+        if (ly > 0.75 && state.get(CONNECTIONS[Direction.UP.ordinal()])) return Direction.UP;
+        if (lz < 0.25 && state.get(CONNECTIONS[Direction.NORTH.ordinal()])) return Direction.NORTH;
+        if (lz > 0.75 && state.get(CONNECTIONS[Direction.SOUTH.ordinal()])) return Direction.SOUTH;
+        return hit.getSide();
     }
 
     @Override

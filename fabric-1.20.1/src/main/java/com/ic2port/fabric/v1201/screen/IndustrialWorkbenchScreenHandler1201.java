@@ -117,6 +117,11 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
         updateResultPreview();
     }
 
+    @Override
+    public boolean canInsertIntoSlot(ItemStack stack, Slot slot) {
+        return slot.inventory != this.resultInv && super.canInsertIntoSlot(stack, slot);
+    }
+
     public void updateResultPreview() {
         if (world == null) return;
         CraftingInventory grid = new CraftingInventory(new ScreenHandler(null, 0) {

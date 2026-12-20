@@ -5,7 +5,7 @@
   ],
   "key": {
     "W": {
-      "item": "minecraft:white_carpet"
+      "tag": "minecraft:wool_carpets"
     },
     "R": {
       "item": "ic2port:sheet_resin"

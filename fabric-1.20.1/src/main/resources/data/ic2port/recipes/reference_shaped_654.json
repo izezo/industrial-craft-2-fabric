@@ -12,14 +12,9 @@
     "W": {
       "item": "ic2port:insulated_copper_cable"
     },
-    "B": [
-      {
-        "item": "ic2port:battery"
-      },
-      {
-        "item": "ic2port:battery"
-      }
-    ],
+    "B": {
+      "item": "ic2port:battery"
+    },
     "E": {
       "tag": "ic2port:circuits/basic"
     }

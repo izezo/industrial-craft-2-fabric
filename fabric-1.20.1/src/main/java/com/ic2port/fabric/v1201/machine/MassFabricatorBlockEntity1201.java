@@ -143,7 +143,17 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             if (!cellFluid.isBlank() && !res.equals(cellFluid)) return;
             int curMb = cellFluid.isBlank() ? 0 : FluidCellItem1201.amountMb(cellIn);
             int roomMb = 1000 - curMb;
-            if (roomMb <= 0) return;
+            if (roomMb <= 0) {
+                if (out.isEmpty() || (ItemStack.canCombine(out, cellIn) && out.getCount() < out.getMaxCount())) {
+                    ItemStack moved = cellIn.copyWithCount(1);
+                    cellIn.decrement(1);
+                    if (cellIn.isEmpty()) inventory[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                    if (out.isEmpty()) inventory[OUTPUT_SLOT] = moved;
+                    else out.increment(1);
+                    markDirty();
+                }
+                return;
+            }
             int takeMb = (int) Math.min(roomMb, availMb);
             long takeDroplets = takeMb * DROPLETS_PER_MB;
             ItemStack filled = new ItemStack(cellIn.getItem());

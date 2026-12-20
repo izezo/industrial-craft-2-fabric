@@ -41,7 +41,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
 
     public LuminatorBlock1201(boolean flat, Settings settings) {
         super(settings.luminance(state -> state.get(LIT) ? 15 : 0));
-        BlockState def = getStateManager().getDefaultState().with(LIT, true).with(POWERED, false).with(WATERLOGGED, false);
+        BlockState def = getStateManager().getDefaultState().with(LIT, false).with(POWERED, false).with(WATERLOGGED, false);
         if (isFlat()) def = def.with(FACING, Direction.UP);
         setDefaultState(def);
     }
@@ -153,7 +153,11 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
             EnergyNetworkHooks1201.invalidate(world, pos);
             boolean nowPowered = world.isReceivingRedstonePower(pos);
             if (nowPowered != state.get(POWERED)) {
-                world.setBlockState(pos, state.with(POWERED, nowPowered).with(LIT, false), Block.NOTIFY_LISTENERS);
+                BlockState next = state.with(POWERED, nowPowered);
+                if (nowPowered) {
+                    next = next.with(LIT, false);
+                }
+                world.setBlockState(pos, next, Block.NOTIFY_LISTENERS);
             }
         }
         super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);

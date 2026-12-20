@@ -212,7 +212,6 @@ public final class EnergyGridSolver {
             if (orig == null) continue;
             for (int e = 0; e < orig.size(); e++) {
                 Edge edge = orig.get(e);
-                if (edge.directed()) continue;
                 Integer vObj = indexOf.get(edge.to);
                 if (vObj == null) continue;
                 int v = vObj.intValue();

@@ -13,7 +13,7 @@
       "item": "ic2port:nano_chestplate"
     },
     "I": {
-      "item": "ic2port:iridium_plate"
+      "tag": "c:plates/iridium"
     },
     "L": {
       "item": "ic2port:lapotron_crystal"

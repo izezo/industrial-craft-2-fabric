@@ -35,6 +35,7 @@
     "#c:magnesium_dusts",
     "#c:coke_dusts",
     "#c:refined_iron_dusts",
-    "#c:hydrated_coal_dusts"
+    "#c:hydrated_coal_dusts",
+    "#c:redstone_dusts"
   ]
 }

@@ -9,7 +9,7 @@
       "tag": "c:chests/wooden"
     },
     "I": {
-      "item": "ic2port:casing_bronze"
+      "tag": "c:casings/bronze"
     }
   },
   "result": {

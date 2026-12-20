@@ -5,7 +5,9 @@
     "ic2port:deepslate_uranium_ore",
     "ic2port:raw_silver_block",
     "ic2port:raw_uranium_block",
+    "ic2port:silver_block",
     "ic2port:silver_ore",
+    "ic2port:uranium_block",
     "ic2port:uranium_ore"
   ]
 }

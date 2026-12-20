@@ -47,13 +47,16 @@ public final class DynamiteItem1201 extends Item {
         if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, placePos))) {
             return ActionResult.FAIL;
         }
+        if (player != null && player.getItemCooldownManager().isCoolingDown(this)) {
+            return ActionResult.PASS;
+        }
         if (!world.isClient) {
             Vec3d point = context.getHitPos().add(Vec3d.of(context.getSide().getVector()).multiply(.1));
             ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(world, point, Vec3d.ZERO, 2, 80, true, true, false);
             ent.setBlockKind(ExplosiveEntity1201.KIND_DYNAMITE);
             if (player != null) {
                 if (!player.isCreative()) context.getStack().decrement(1);
-                player.getItemCooldownManager().set(context.getStack().getItem(), 10);
+                player.getItemCooldownManager().set(this, 10);
             } else {
                 context.getStack().decrement(1);
             }

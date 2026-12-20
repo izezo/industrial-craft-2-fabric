@@ -34,6 +34,10 @@ public final class Ic2BoatItem1201 extends Item {
         if (hit.getType() != HitResult.Type.BLOCK) {
             return TypedActionResult.pass(stack);
         }
+        if (hit instanceof net.minecraft.util.hit.BlockHitResult bhr
+                && (!user.canModifyBlocks() || !world.canPlayerModifyAt(user, bhr.getBlockPos()))) {
+            return TypedActionResult.pass(stack);
+        }
         Vec3d pos = hit.getPos();
         if (!world.isClient) {
             Ic2BoatEntity1201 boat = new Ic2BoatEntity1201(ModBlocks1201.IC2_BOAT_ENTITY, world);

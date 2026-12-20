@@ -142,6 +142,9 @@ public final class ExplosiveEntity1201 extends TntEntity {
         if (getFuse() <= 1) {
             discard();
             if (!getWorld().isClient) {
+                if (isNuke() && !Ic2Config1201.get().enableNuke()) {
+                    return;
+                }
                 World world = getWorld();
                 if (isNuke() || power >= 16.0f) {
                     world.playSound(null, getX(), getY(), getZ(),
@@ -248,10 +251,27 @@ public final class ExplosiveEntity1201 extends TntEntity {
                 x - dmgRadius, y - dmgRadius, z - dmgRadius,
                 x + dmgRadius, y + dmgRadius, z + dmgRadius);
         var dmgSrc = world.getDamageSources().explosion(source, source instanceof LivingEntity l ? l : null);
+        Vec3d origin = new Vec3d(x, y, z);
         for (Entity entity : world.getOtherEntities(source, box)) {
             if (entity.isImmuneToExplosion()) continue;
             double dist = Math.sqrt(entity.squaredDistanceTo(x, y, z)) / dmgRadius;
             if (dist <= 1.0) {
+                // Simple wall-occlusion check matching vanilla explosion resistance shielding
+                Vec3d targetPt = new Vec3d(entity.getX(), entity.getBodyY(0.5), entity.getZ());
+                BlockPos hitPos = null;
+                var occ = world.raycast(new net.minecraft.world.RaycastContext(
+                        origin, targetPt,
+                        net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                        net.minecraft.world.RaycastContext.FluidHandling.NONE,
+                        entity));
+                if (occ.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+                    hitPos = occ.getBlockPos();
+                    var occState = world.getBlockState(hitPos);
+                    if (occState.getHardness(world, hitPos) < 0.0f
+                            || occState.getBlock().getBlastResistance() >= Math.max(25.0f, power * 4.5f)) {
+                        continue;
+                    }
+                }
                 double impact = (1.0 - dist);
                 float dmg = (float) ((impact * impact + impact) * 7.0 * power * entityDamageScale + 1.0 * entityDamageScale);
                 entity.damage(dmgSrc, dmg);
@@ -315,6 +335,14 @@ public final class ExplosiveEntity1201 extends TntEntity {
                 exp.onDestroyedByExplosion(world, p, null);
                 continue;
             }
+            if (st.isOf(Blocks.TNT)) {
+                world.setBlockState(p, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                var primed = new net.minecraft.entity.TntEntity(world, p.getX() + 0.5, p.getY(), p.getZ() + 0.5,
+                        source instanceof LivingEntity l ? l : null);
+                primed.setFuse((short) (world.random.nextInt(20) + 10));
+                world.spawnEntity(primed);
+                continue;
+            }
             boolean shouldDrop = world.random.nextFloat() < dropChance;
             if (world instanceof ServerWorld sw && shouldDrop) {
                 var drops = Block.getDroppedStacks(st, sw, p, be, source, ItemStack.EMPTY);
@@ -330,12 +358,13 @@ public final class ExplosiveEntity1201 extends TntEntity {
 
     @Override protected void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
+        blockKind = nbt.contains("blockKind") ? nbt.getByte("blockKind") : KIND_ITNT;
+        float cap = blockKind == KIND_NUKE ? Ic2Config1201.get().nukeExplosionPowerLimit() : 64.0f;
         power = nbt.contains("power")
-                ? Math.max(0.0f, Math.min(Ic2Config1201.get().nukeExplosionPowerLimit(), nbt.getFloat("power"))) : 4.0f;
+                ? Math.max(0.0f, Math.min(cap, nbt.getFloat("power"))) : 4.0f;
         sticky = nbt.getBoolean("sticky");
         stuck = nbt.contains("stuck") ? nbt.getBoolean("stuck") : sticky;
         underwater = nbt.getBoolean("underwater");
-        blockKind = nbt.contains("blockKind") ? nbt.getByte("blockKind") : KIND_ITNT;
         radiationRange = Math.max(0, nbt.getInt("radiationRange"));
         placerUuid = nbt.containsUuid("placer") ? nbt.getUuid("placer") : null;
         this.dataTracker.set(TRACKED_STICKY, sticky);

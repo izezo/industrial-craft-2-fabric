@@ -36,7 +36,7 @@ public final class ContainmentBoxItem1201 extends Item {
             SimpleInventory inv = readInventory(stack);
             inv.addListener(sender -> writeInventory(stack, inv));
             user.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                    (syncId, playerInv, player) -> new ContainmentBoxScreenHandler1201(syncId, playerInv, inv),
+                    (syncId, playerInv, player) -> new ContainmentBoxScreenHandler1201(syncId, playerInv, inv, stack),
                     stack.getName()));
         }
         return TypedActionResult.success(stack, world.isClient);

@@ -39,6 +39,15 @@ public final class ReactorState {
 
     private boolean hasFuelRod() { return layout != null && layout.fuelRodCount() > 0; }
 
+    private boolean hasHeatedComponent() {
+        if (layout == null) return false;
+        for (int i = 0; i < ReactorLayout.SLOTS; i++) {
+            ComponentState cs = layout.getState(i);
+            if (cs != null && !cs.broken() && cs.storedHeat() > 0) return true;
+        }
+        return false;
+    }
+
     public long maxHeat() {
         return spec.maxHeat() + (layout == null ? 0 : layout.maxHeatBonus());
     }
@@ -64,7 +73,18 @@ public final class ReactorState {
     /** Advances one server tick and returns EU generated during that tick (0 in fluid mode). */
     public long tick(boolean coolingAvailable) {
         lastFluidHeat = 0;
-        if (!active()) return 0;
+        if (!active()) {
+            if (!melted && layout != null && (heat > 0 || hasHeatedComponent())) {
+                long emitted = HeatDistribution.distributeTwoPhase(layout, this, coolingAvailable);
+                if (fluidMode && coolingAvailable) {
+                    lastFluidHeat = emitted * 2L;
+                }
+                layout.tickComponents();
+            } else if (!melted && layout == null && heat > 0 && coolingAvailable) {
+                cool(coolingPerTick());
+            }
+            return 0;
+        }
 
         if (layout != null) {
             HeatDistribution.distributeFuelHeat(layout, this, fluidMode);
@@ -116,15 +136,12 @@ public final class ReactorState {
     }
 
     public void restore(long restoredHeat, int restoredFuel, boolean restoredMelted) {
-        if (restoredHeat < 0 || restoredHeat > maxHeat() || restoredFuel < 0
-                || restoredFuel > spec.fuelTicks()) {
+        if (restoredHeat < 0 || restoredFuel < 0) {
             throw new IllegalArgumentException("reactor state outside bounds");
         }
-        if (restoredMelted && restoredHeat < maxHeat()) {
-            throw new IllegalArgumentException("melted reactor must be at maximum heat");
-        }
-        heat = restoredHeat;
-        fuelRemaining = restoredFuel;
+        long max = maxHeat();
+        heat = Math.min(restoredHeat, max);
+        fuelRemaining = Math.min(restoredFuel, spec.fuelTicks());
         melted = restoredMelted;
     }
 }

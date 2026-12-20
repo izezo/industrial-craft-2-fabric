@@ -58,20 +58,39 @@ public final class HeatDistribution {
                 }
 
                 long remaining = rodHeat;
-                int count = acceptors.size();
-                long baseShare = rodHeat / count;
-                long rem = rodHeat % count;
-                for (int i = 0; i < count; i++) {
-                    ComponentState target = acceptors.get(i);
-                    long share = baseShare + (i < rem ? 1L : 0L);
-                    long cap = target.maxStoredHeat();
-                    long room = cap > 0 ? Math.max(0L, cap - (target.storedHeat() + target.damage())) : 0L;
-                    long absorbed = Math.min(share, room);
-                    if (absorbed > 0) {
-                        target.addHeat(absorbed);
-                        remaining -= absorbed;
-                        clearIfMelted(layout, acceptorSlots.get(i), acceptorComps.get(i), target);
+                boolean[] saturated = new boolean[acceptors.size()];
+                while (remaining > 0) {
+                    int activeCount = 0;
+                    for (int i = 0; i < acceptors.size(); i++) {
+                        if (!saturated[i]) activeCount++;
                     }
+                    if (activeCount == 0) break;
+                    long baseShare = remaining / activeCount;
+                    long rem = remaining % activeCount;
+                    long absorbedThisPass = 0L;
+                    int seen = 0;
+                    for (int i = 0; i < acceptors.size(); i++) {
+                        if (saturated[i]) continue;
+                        ComponentState target = acceptors.get(i);
+                        long share = baseShare + (seen < rem ? 1L : 0L);
+                        seen++;
+                        if (share <= 0L) continue;
+                        long cap = target.maxStoredHeat();
+                        long room = cap > 0 ? Math.max(0L, cap - (target.storedHeat() + target.damage())) : 0L;
+                        long absorbed = Math.min(share, room);
+                        if (absorbed > 0) {
+                            target.addHeat(absorbed);
+                            absorbedThisPass += absorbed;
+                            remaining -= absorbed;
+                            if (absorbed >= room || target.broken()) {
+                                saturated[i] = true;
+                                clearIfMelted(layout, acceptorSlots.get(i), acceptorComps.get(i), target);
+                            }
+                        } else {
+                            saturated[i] = true;
+                        }
+                    }
+                    if (absorbedThisPass <= 0L) break;
                 }
                 if (remaining > 0) {
                     state.addHeat(remaining);
@@ -119,8 +138,7 @@ public final class HeatDistribution {
                     if (adjComp == null || adjState == null || adjState.maxStoredHeat() <= 0
                             || (adjComp.kind() != ReactorComponents.Kind.VENT
                                     && adjComp.kind() != ReactorComponents.Kind.EXCHANGER
-                                    && adjComp.kind() != ReactorComponents.Kind.COOLANT
-                                    && adjComp.kind() != ReactorComponents.Kind.CONDENSATOR)) continue;
+                                    && adjComp.kind() != ReactorComponents.Kind.COOLANT)) continue;
                     if (adjState.broken()) {
                         clearIfMelted(layout, adjSlot, adjComp, adjState);
                         continue;
@@ -133,8 +151,11 @@ public final class HeatDistribution {
                             / (double) (selfCap + adjCap);
                     if (Math.abs(selfPct - adjPct) < 1e-6) continue;
 
-                    long delta = Math.max(1L, Math.round(Math.abs(targetPct - selfPct) * Math.min(selfCap, adjCap)));
+                    long baseCap = adjComp.kind() == ReactorComponents.Kind.EXCHANGER
+                            ? Math.min(selfCap, adjCap) : selfCap;
+                    long delta = Math.round(Math.abs(targetPct - selfPct) * baseCap);
                     delta = Math.min(sideRate, delta);
+                    if (delta <= 0L) continue;
                     if (adjPct > selfPct) {
                         long selfRoom = Math.max(0L, selfCap - exchangerState.storedHeat() - exchangerState.damage());
                         delta = Math.min(delta, Math.min(adjState.storedHeat(), selfRoom));
@@ -161,19 +182,23 @@ public final class HeatDistribution {
                             / (double) (selfCap + maxHullHeat);
                     if (Math.abs(selfPct - hullPct) >= 1e-6) {
                         if (selfPct > hullPct && exchangerState.storedHeat() > 0) {
-                            long delta = Math.max(1L, Math.round((selfPct - targetPct) * Math.min(selfCap, maxHullHeat)));
+                            long delta = Math.round((selfPct - targetPct) * selfCap);
                             delta = Math.min(hullRate, Math.min(delta, exchangerState.storedHeat()));
                             if (delta > 0) {
-                                exchangerState.addHeat(-delta);
-                                state.addHeat(delta);
+                                long applied = state.addHeat(delta);
+                                if (applied > 0) {
+                                    exchangerState.addHeat(-applied);
+                                }
                             }
                         } else if (hullPct > selfPct && state.heat() > 0) {
                             long selfRoom = Math.max(0L, selfCap - exchangerState.storedHeat() - exchangerState.damage());
-                            long delta = Math.max(1L, Math.round((targetPct - selfPct) * Math.min(selfCap, maxHullHeat)));
+                            long delta = Math.round((targetPct - selfPct) * selfCap);
                             delta = Math.min(hullRate, Math.min(delta, Math.min(state.heat(), selfRoom)));
                             if (delta > 0) {
-                                state.cool(delta);
-                                exchangerState.addHeat(delta);
+                                long cooled = state.cool(delta);
+                                if (cooled > 0) {
+                                    exchangerState.addHeat(cooled);
+                                }
                             }
                         }
                     }

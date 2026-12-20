@@ -106,6 +106,10 @@ public class WrenchItem1201 extends Item {
             return ActionResult.CONSUME;
         }
         boolean isIc2Block = "ic2port".equals(Registries.BLOCK.getId(state.getBlock()).getNamespace());
+        String blockPath = Registries.BLOCK.getId(state.getBlock()).getPath();
+        if ("reinforced_door".equals(blockPath) || "rubber_log".equals(blockPath)) {
+            return ActionResult.PASS;
+        }
         boolean hasKnownType = isIc2Block
                 || ModBlocks1201.machineId(state) != null
                 || ModBlocks1201.generatorId(state) != null
@@ -219,6 +223,10 @@ public class WrenchItem1201 extends Item {
                 && ModBlocks1201.storageId(state) == null
                 && ModBlocks1201.transformerId(state) == null) {
             return ActionResult.PASS;
+        }
+        if (!net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                .beforeBlockBreak(world, player, pos, state, entity)) {
+            return ActionResult.CONSUME;
         }
         ItemStack drop = new ItemStack(block);
         if (entity instanceof ProcessingMachineBlockEntity1201 proc) {

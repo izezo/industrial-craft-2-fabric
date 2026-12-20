@@ -173,7 +173,8 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         }
 
         // Pass 1: pull from the fullest non-pipe neighbor that wasn't recently pushed to
-        if (pipe.buffer.getAmount() < pipe.buffer.getCapacity()) {
+        // Skip passive auto-pull when any pump cover is installed on the pipe (covers explicitly control extraction).
+        if (!pipe.hasAnyPumpCover() && pipe.buffer.getAmount() < pipe.buffer.getCapacity()) {
             Direction bestDir = null;
             Storage<FluidVariant> bestStorage = null;
             long bestAmount = 0L;
@@ -246,10 +247,17 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                 Storage<FluidVariant> adjStorage = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
                 if (adjStorage == null) continue;
                 long moved = StorageUtil.move(pipe.buffer, adjStorage, fv -> true, pushStep, null);
-                if (moved > 0) pipe.pushCooldown[dir.ordinal()] = 5;
+                if (moved > 0) pipe.pushCooldown[dir.ordinal()] = 10;
             }
         }
         pipe.recentPipeInputMask = 0;
+    }
+
+    public boolean hasAnyPumpCover() {
+        for (String cover : pumpCovers) {
+            if (cover != null) return true;
+        }
+        return false;
     }
 
     private static boolean hasOtherFluidNeighbor(World world, BlockPos pipePos, Direction excludeDir) {

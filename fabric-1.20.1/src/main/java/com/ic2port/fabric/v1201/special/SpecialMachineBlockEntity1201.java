@@ -143,12 +143,15 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
 
     public boolean teleport(Entity entity) {
         if (!(world instanceof ServerWorld server) || target == null || cooldown > 0 || entity.hasPortalCooldown()
+                || !entity.isAlive()
+                || entity instanceof net.minecraft.entity.boss.dragon.EnderDragonEntity
+                || (entity instanceof net.minecraft.entity.decoration.ArmorStandEntity stand && stand.isMarker())
                 || entity.hasVehicle() || entity.hasPassengers()
                 || !world.getWorldBorder().contains(target)) return false;
         int weight = teleportWeight(entity);
         long cost = teleportCost(Math.sqrt(pos.getSquaredDistance(target)), weight);
         if (energy.buffer().stored() < cost) return false;
-        server.getChunk(target);
+        if (!world.isChunkLoaded(target)) server.getChunk(target);
         if (!(world.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201 destination)
                 || !destination.kind().equals("teleporter")
                 || !pos.equals(destination.target())) {
@@ -159,7 +162,9 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         Box box = entity.getBoundingBox().offset(landing.subtract(entity.getPos()));
         if (box.maxY > world.getTopY() || !world.isSpaceEmpty(entity, box)
                 || !world.getBlockState(target.up()).getFluidState().isEmpty()
-                || !world.getBlockState(target.up(2)).getFluidState().isEmpty()) return false;
+                || !world.getBlockState(target.up(2)).getFluidState().isEmpty()) {
+            return false;
+        }
         if (!entity.teleport(server, landing.x, landing.y, landing.z, Set.of(), entity.getYaw(), entity.getPitch())) return false;
         energy.buffer().extract(cost);
         entity.setPortalCooldown(40);
@@ -276,6 +281,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             }
         }
         if (next == null || next.equals(server.getBlockState(p))) return false;
+        if (server.getServer().isSpawnProtected(server, p, null)) return false;
         if (!server.setBlockState(p, next, Block.NOTIFY_ALL)) return false;
         energy.buffer().extract(500); markDirty();
         if ("tfbp_cultivation".equals(program) && server.getRegistryKey().equals(World.END)) {
@@ -314,12 +320,14 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return !kind().equals("teleporter");
     }
     @Override public int[] getAvailableSlots(Direction side) {
-        if (isTrade()) return IntStream.range(2, 27).toArray();
+        if (isTrade()) {
+            return side == null ? new int[0] : IntStream.range(2, 14).toArray();
+        }
         return new int[0];
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) { return side != null && isTrade() && slot >= 2 && slot < 14 && ItemStack.canCombine(stack, items.get(1)); }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
-        return side != null && isTrade() && slot >= 14 && slot < 27;
+        return false;
     }
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt); Inventories.writeNbt(nbt, items); nbt.putLong("energy", energy.buffer().stored());

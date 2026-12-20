@@ -30,15 +30,12 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
         super.init();
         redstoneBtn = addDrawableChild(ButtonWidget.builder(Text.literal("RS"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, 0))
-                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.transformer_redstone")))
                 .dimensions(x + 8, y + 66, 52, 16).build());
         stepDownBtn = addDrawableChild(ButtonWidget.builder(Text.literal("\u2193"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, 1))
-                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.transformer_step_down")))
                 .dimensions(x + 62, y + 66, 52, 16).build());
         stepUpBtn = addDrawableChild(ButtonWidget.builder(Text.literal("\u2191"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, 2))
-                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.transformer_step_up")))
                 .dimensions(x + 116, y + 66, 52, 16).build());
         syncButtonState();
     }

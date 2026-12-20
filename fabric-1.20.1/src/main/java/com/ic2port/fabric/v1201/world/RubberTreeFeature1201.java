@@ -39,12 +39,14 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
         BlockPos origin = context.getOrigin();
         Random random = context.getRandom();
         PortConfig cfg = Ic2Config1201.get();
-        if (!cfg.enableWorldGeneration() || !cfg.generateRubberTrees()) {
-            return false;
-        }
-        double chanceFactor = cfg.rubberTreeChanceFactor();
-        if (chanceFactor < 1.0 && random.nextDouble() > chanceFactor) {
-            return false;
+        if (!(world instanceof net.minecraft.server.world.ServerWorld)) {
+            if (!cfg.enableWorldGeneration() || !cfg.generateRubberTrees()) {
+                return false;
+            }
+            double chanceFactor = cfg.rubberTreeChanceFactor();
+            if (chanceFactor < 1.0 && random.nextDouble() > chanceFactor) {
+                return false;
+            }
         }
 
         BlockPos below = origin.down();
@@ -70,7 +72,8 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
                 for (int dz = -radius; dz <= radius; dz++) {
                     BlockPos check = origin.add(dx, y, dz);
                     BlockState existing = world.getBlockState(check);
-                    if (!canReplace(existing)) {
+                    if (!(y == 0 && dx == 0 && dz == 0 && existing.isIn(BlockTags.SAPLINGS))
+                            && !canReplace(existing)) {
                         return false;
                     }
                 }

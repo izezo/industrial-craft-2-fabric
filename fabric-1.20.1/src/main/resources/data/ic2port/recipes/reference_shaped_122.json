@@ -13,7 +13,7 @@
       "item": "ic2port:copper_boiler"
     },
     "C": {
-      "item": "ic2port:casing_steel"
+      "tag": "c:casings/steel"
     },
     "E": {
       "item": "ic2port:universal_fluid_cell"

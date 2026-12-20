@@ -10,7 +10,7 @@
       "item": "minecraft:glass"
     },
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     },
     "T": {
       "item": "ic2port:tin_cable"

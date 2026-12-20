@@ -67,7 +67,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
             return u.kind == Kind.EU_READER || u.kind == Kind.DYNAMITE_REMOTE;
         }
         return stack.getItem() instanceof DiagnosticMeterItem1201 d
-                && d.kind() == DiagnosticMeterItem1201.Kind.THERMOMETER;
+                && (d.kind() == DiagnosticMeterItem1201.Kind.THERMOMETER
+                || d.kind() == DiagnosticMeterItem1201.Kind.WIND_METER);
     }
 
     @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
@@ -217,6 +218,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                     long stored = -1L, cap = -1L;
                     if (node instanceof BufferedEnergyNode buffered) {
                         stored = buffered.buffer().stored(); cap = buffered.buffer().capacity();
+                    } else if (node instanceof MinerBlockEntity1201.BufferedEnergyNode mb) {
+                        stored = mb.stored(); cap = mb.capacity();
                     } else if (node instanceof StorageNode sn) {
                         stored = sn.buffer().stored(); cap = sn.buffer().capacity();
                     } else if (node instanceof TransformerNode tn) {

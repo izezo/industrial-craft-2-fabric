@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "#c:dense_copper_plates",
+    "#c:dense_tin_plates",
+    "#c:dense_lead_plates",
+    "#c:dense_iron_plates",
+    "#c:dense_gold_plates",
+    "#c:dense_bronze_plates",
+    "#c:dense_steel_plates",
+    "#c:dense_obsidian_plates",
+    "#c:dense_lapis_plates"
+  ]
+}

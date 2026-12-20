@@ -95,8 +95,8 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
         return true;
     }
 
-    private void updateLitState() {
-        if (world != null && !world.isClient) {
+    public void updateLitState() {
+        if (world != null && !world.isClient && world.isChunkLoaded(pos)) {
             BlockState state = world.getBlockState(pos);
             boolean lit = !patterns.isEmpty();
             if (state.contains(PatternStorageBlock1201.LIT) && state.get(PatternStorageBlock1201.LIT) != lit) {

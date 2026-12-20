@@ -7,16 +7,11 @@
   ],
   "key": {
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     },
-    "B": [
-      {
-        "item": "ic2port:battery"
-      },
-      {
-        "item": "ic2port:battery"
-      }
-    ],
+    "B": {
+      "item": "ic2port:battery"
+    },
     "G": {
       "item": "ic2port:heat_conductor"
     },

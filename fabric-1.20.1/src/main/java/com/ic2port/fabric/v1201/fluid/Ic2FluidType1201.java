@@ -18,21 +18,27 @@ import net.minecraft.block.Blocks;
 import net.minecraft.world.World;
 
 /** Paired still/flowing fluid implementation with a registered source block. */
-public final class Ic2FluidType1201 extends FlowableFluid {
+public abstract class Ic2FluidType1201 extends FlowableFluid {
     private final int color;
     private final int viscosity;
-    private final boolean still;
     private FlowableFluid stillFluid;
     private FlowableFluid flowingFluid;
 
-    public Ic2FluidType1201(int color, int viscosity, boolean still) {
+    protected Ic2FluidType1201(int color, int viscosity) {
         this.color = color;
         this.viscosity = viscosity;
-        this.still = still;
+    }
+
+    public static Ic2FluidType1201 createStill(int color, int viscosity) {
+        return new Still(color, viscosity);
+    }
+
+    public static Ic2FluidType1201 createFlowing(int color, int viscosity) {
+        return new Flowing(color, viscosity);
     }
 
     public int getColor() { return color; }
-    public boolean isStillFluid() { return still; }
+    public boolean isStillFluid() { return isStill(getDefaultState()); }
     public void setPair(FlowableFluid stillFluid, FlowableFluid flowingFluid) {
         this.stillFluid = stillFluid;
         this.flowingFluid = flowingFluid;
@@ -65,11 +71,21 @@ public final class Ic2FluidType1201 extends FlowableFluid {
         return block.getDefaultState().with(FluidBlock.LEVEL, FlowableFluid.getBlockStateLevel(state));
     }
 
-    @Override public boolean isStill(FluidState state) { return still; }
-    @Override public int getLevel(FluidState state) { return still ? 8 : state.get(LEVEL); }
-    @Override protected void appendProperties(StateManager.Builder<Fluid, FluidState> builder) {
-        super.appendProperties(builder);
-        if (!still) builder.add(LEVEL);
-    }
     @Override public boolean matchesType(Fluid fluid) { return fluid == stillFluid || fluid == flowingFluid; }
+
+    public static final class Still extends Ic2FluidType1201 {
+        public Still(int color, int viscosity) { super(color, viscosity); }
+        @Override public boolean isStill(FluidState state) { return true; }
+        @Override public int getLevel(FluidState state) { return 8; }
+    }
+
+    public static final class Flowing extends Ic2FluidType1201 {
+        public Flowing(int color, int viscosity) { super(color, viscosity); }
+        @Override protected void appendProperties(StateManager.Builder<Fluid, FluidState> builder) {
+            super.appendProperties(builder);
+            builder.add(LEVEL);
+        }
+        @Override public boolean isStill(FluidState state) { return false; }
+        @Override public int getLevel(FluidState state) { return state.get(LEVEL); }
+    }
 }

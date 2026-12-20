@@ -23,6 +23,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
+import net.minecraft.util.ItemScatterer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
@@ -145,7 +146,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
             }
         } else if (matterStack.getItem() instanceof FluidCellItem1201) {
             FluidVariant cellFluid = FluidCellItem1201.fluid(matterStack);
-            if (cellFluid.isBlank() || !cellFluid.isOf(uuFluid) || matterStack.getCount() > 1) return;
+            if (cellFluid.isBlank() || !cellFluid.isOf(uuFluid)) return;
             if (FluidCellItem1201.isUniversalCell(matterStack)) {
                 int cellMb = FluidCellItem1201.amountMb(matterStack);
                 long freeMb = (uuTank.getCapacity() - uuTank.getAmount()) / DROPLETS_PER_MB;
@@ -155,7 +156,14 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                 try (Transaction tx = Transaction.openOuter()) {
                     if (uuTank.insert(variant, takeDroplets, tx) == takeDroplets) {
                         tx.commit();
-                        FluidCellItem1201.setFluid(matterStack, variant, cellMb - takeMb);
+                        if (matterStack.getCount() == 1) {
+                            FluidCellItem1201.setFluid(matterStack, variant, cellMb - takeMb);
+                        } else {
+                            matterStack.decrement(1);
+                            ItemStack updated = new ItemStack(matterStack.getItem());
+                            FluidCellItem1201.setFluid(updated, variant, cellMb - takeMb);
+                            if (world != null) ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, updated);
+                        }
                         markDirty();
                     }
                 }
@@ -164,7 +172,12 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                 try (Transaction tx = Transaction.openOuter()) {
                     if (uuTank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
-                        inventory[MATTER_SLOT] = emptyCell;
+                        if (matterStack.getCount() == 1) {
+                            inventory[MATTER_SLOT] = emptyCell;
+                        } else {
+                            matterStack.decrement(1);
+                            if (world != null) ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, emptyCell);
+                        }
                         markDirty();
                     }
                 }

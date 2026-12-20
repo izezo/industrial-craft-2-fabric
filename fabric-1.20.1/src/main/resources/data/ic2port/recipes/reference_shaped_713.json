@@ -10,7 +10,7 @@
       "tag": "c:plates/bronze"
     },
     "C": {
-      "item": "ic2port:casing_bronze"
+      "tag": "c:casings/bronze"
     }
   },
   "result": {

@@ -131,13 +131,11 @@ public final class RecipeBooks {
         list.add(recipe("ic2port:raw_lead", "ic2port:crushed_lead", 2, 600, 300));
         list.add(recipe("ic2port:raw_silver", "ic2port:crushed_silver", 2, 600, 300));
         list.add(recipe("ic2port:raw_uranium", "ic2port:crushed_uranium", 2, 600, 300));
-        list.add(recipe("minecraft:copper_ingot", "ic2port:copper_dust", 1, 600, 300));
         return list;
     }
 
     private static List<MachineRecipe> extraCompressor() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(new MachineRecipe("minecraft:copper_ingot", 9, "minecraft:copper_block", 1, 600, 300));
         list.add(new MachineRecipe("ic2port:raw_tin", 9, "ic2port:raw_tin_block", 1, 600, 300));
         list.add(new MachineRecipe("ic2port:raw_lead", 9, "ic2port:raw_lead_block", 1, 600, 300));
         list.add(new MachineRecipe("ic2port:raw_silver", 9, "ic2port:raw_silver_block", 1, 600, 300));
@@ -147,13 +145,11 @@ public final class RecipeBooks {
 
     private static List<MachineRecipe> extraMetalFormerRolling() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("minecraft:copper_ingot", "ic2port:plate_copper", 1, 2000, 200));
         return list;
     }
 
     private static List<MachineRecipe> extraMetalFormerExtruding() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(recipe("minecraft:copper_ingot", "ic2port:copper_cable", 3, 2000, 200));
         return list;
     }
 

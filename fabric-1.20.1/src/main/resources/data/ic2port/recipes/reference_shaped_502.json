@@ -16,7 +16,7 @@
       "tag": "c:dusts/lapis"
     },
     "T": {
-      "item": "ic2port:casing_tin"
+      "tag": "c:casings/tin"
     }
   },
   "result": {

@@ -107,7 +107,7 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
             if (++coil.cooldown < 10) return;
             coil.cooldown = 0;
             List<LivingEntity> targets = world.getEntitiesByClass(LivingEntity.class, new Box(pos).expand(4.0),
-                    e -> e.isAlive() && !e.isSpectator()
+                    e -> e.isAlive() && !e.isSpectator() && !e.isInvulnerable()
                             && !(e instanceof ArmorStandEntity)
                             && !(e instanceof PlayerEntity p && p.isCreative())
                             && !RadiationStatusEffect1201.hasHazmatProtection(e));

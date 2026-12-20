@@ -10,7 +10,7 @@
       "item": "ic2port:universal_fluid_cell"
     },
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     },
     "B": {
       "tag": "ic2port:circuits/basic"

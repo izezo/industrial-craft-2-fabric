@@ -115,12 +115,17 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
                 && held.isOf(ModItems1201.byId("universal_fluid_cell"))
                 && FluidCellItem1201.fluid(held).isOf(Fluids.WATER)
                 && FluidCellItem1201.amountMb(held) > 0;
+        boolean isFluidCellWater = !held.isEmpty()
+                && held.isOf(ModItems1201.byId("fluid_cell"))
+                && FluidCellItem1201.fluid(held).isOf(Fluids.WATER)
+                && FluidCellItem1201.amountMb(held) > 0;
         if (!held.isEmpty() && "ore_washer".equals(machineId)
                 && (held.isOf(Items.WATER_BUCKET)
                 || held.isOf(ModItems1201.byId("water_cell"))
-                || isUniversalWater)) {
+                || isUniversalWater
+                || isFluidCellWater)) {
             try (var tx = Transaction.openOuter()) {
-                long addDrops = isUniversalWater
+                long addDrops = (isUniversalWater || isFluidCellWater)
                         ? (long) FluidCellItem1201.amountMb(held) * (FluidConstants.BUCKET / 1000L)
                         : FluidConstants.BUCKET;
                 long inserted = machine.waterTank().insert(
@@ -133,6 +138,8 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
                                 ? new ItemStack(Items.BUCKET)
                                 : isUniversalWater
                                 ? new ItemStack(ModItems1201.byId("universal_fluid_cell"))
+                                : isFluidCellWater
+                                ? new ItemStack(ModItems1201.byId("fluid_cell"))
                                 : new ItemStack(ModItems1201.byId("empty_cell"));
                         held.decrement(1);
                         if (held.isEmpty()) player.setStackInHand(hand, replacement);

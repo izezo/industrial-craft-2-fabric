@@ -16,7 +16,7 @@
       "tag": "ic2port:circuits/basic"
     },
     "I": {
-      "item": "ic2port:casing_iron"
+      "tag": "c:casings/iron"
     }
   },
   "result": {

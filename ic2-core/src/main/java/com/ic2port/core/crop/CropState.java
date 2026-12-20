@@ -57,7 +57,13 @@ public final class CropState {
 
     public void applyWeedEx(int ticks) {
         this.weedExTicks = Math.max(this.weedExTicks, Math.max(0, ticks));
-        this.weedLevel = Math.max(0, this.weedLevel - 40);
+        if (!isWeed()) {
+            this.weedLevel = Math.max(0, this.weedLevel - 40);
+        }
+    }
+
+    public void addWeedLevel(int delta) {
+        this.weedLevel = Math.max(0, Math.min(100, this.weedLevel + delta));
     }
 
     public void restoreWeedExTicks(int ticks) {
@@ -132,7 +138,9 @@ public final class CropState {
      * Hydrate the crop, reducing weed level.
      */
     public void hydrate() {
-        weedLevel = Math.max(0, weedLevel - 10);
+        if (!isWeed()) {
+            weedLevel = Math.max(0, weedLevel - 10);
+        }
     }
 
     public void removeWeeds() { weedLevel = 0; }

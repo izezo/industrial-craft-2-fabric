@@ -23,6 +23,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldView;
 import com.ic2port.core.reactor.ReactorComponents;
 import com.ic2port.fabric.v1201.Ic2PortFabric1201;
 import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
@@ -47,6 +48,20 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public BlockState getPlacementState(ItemPlacementContext context) {
         return getDefaultState().with(FACING, context.getHorizontalPlayerFacing().getOpposite()).with(LIT, false);
+    }
+
+    @Override public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            BlockPos chamberPos = pos.offset(dir);
+            if (!(world.getBlockState(chamberPos).getBlock() instanceof ReactorChamberBlock1201)) continue;
+            for (Direction adj : Direction.values()) {
+                BlockPos other = chamberPos.offset(adj);
+                if (!other.equals(pos) && world.getBlockState(other).isOf(ModBlocks1201.REACTOR)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
@@ -87,6 +102,7 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof ReactorBlockEntity1201)) return ActionResult.PASS;
         ReactorBlockEntity1201 reactor = (ReactorBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getStackInHand(hand);

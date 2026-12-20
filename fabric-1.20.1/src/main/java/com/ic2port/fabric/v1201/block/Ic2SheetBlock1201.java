@@ -12,7 +12,9 @@ import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
@@ -73,8 +75,27 @@ public final class Ic2SheetBlock1201 extends Block implements Waterloggable {
         if (amount <= 0 || !source.isIn(DamageTypeTags.IS_FALL)) return true;
         World world = entity.getWorld();
         if (world.isClient) return true;
-        BlockState state = world.getBlockState(entity.getBlockPos());
-        if (!(state.getBlock() instanceof Ic2SheetBlock1201 sheet)) return true;
+        Box box = entity.getBoundingBox();
+        int y = MathHelper.floor(entity.getY() - 0.05);
+        int minX = MathHelper.floor(box.minX);
+        int maxX = MathHelper.floor(box.maxX);
+        int minZ = MathHelper.floor(box.minZ);
+        int maxZ = MathHelper.floor(box.maxZ);
+        Ic2SheetBlock1201 sheet = null;
+        for (int x = minX; x <= maxX && sheet == null; x++) {
+            for (int z = minZ; z <= maxZ && sheet == null; z++) {
+                BlockState state = world.getBlockState(new BlockPos(x, y, z));
+                if (state.getBlock() instanceof Ic2SheetBlock1201 candidate) {
+                    sheet = candidate;
+                } else {
+                    BlockState above = world.getBlockState(new BlockPos(x, y + 1, z));
+                    if (above.getBlock() instanceof Ic2SheetBlock1201 candidateAbove) {
+                        sheet = candidateAbove;
+                    }
+                }
+            }
+        }
+        if (sheet == null) return true;
         if ("sheet_rubber".equals(sheet.sheetId) && !entity.bypassesLandingEffects()) {
             return false;
         }

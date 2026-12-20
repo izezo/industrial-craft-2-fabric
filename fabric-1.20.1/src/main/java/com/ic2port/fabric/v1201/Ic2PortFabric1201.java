@@ -105,8 +105,12 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             if (state.getBlock() instanceof CableBlock1201
                     && entity instanceof CableAppearance1201 cable
                     && cable.foamed) {
+                if (player != null && player.isCreative()) {
+                    return true;
+                }
                 if (!world.isClient) {
                     cable.foamed = false;
+                    cable.foamColor = 0xffffff;
                     cable.cover = null;
                     cable.update();
                 }
@@ -120,7 +124,11 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                     long stored = ChainsawItem1201.charge(mainHand);
                     if (stored >= chainsaw.energyPerBlock()) {
                         world.removeBlock(pos, false);
-                        Block.dropStack(world, pos, new ItemStack(state.getBlock()));
+                        if (state.isOf(Blocks.TALL_SEAGRASS)) {
+                            Block.dropStack(world, pos, new ItemStack(Items.SEAGRASS, 2));
+                        } else {
+                            Block.dropStack(world, pos, new ItemStack(state.getBlock()));
+                        }
                         ChainsawItem1201.setCharge(mainHand, stored - chainsaw.energyPerBlock());
                         world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
                                 SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
@@ -155,10 +163,14 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             NukeBlock1201.clearAllState();
             LogisticsBlockEntity1201.clearAllStaticState();
         });
-        ServerWorldEvents.UNLOAD.register((server, world) ->
-                WorldEnergyNetworks1201.clearWorld(world));
+        ServerWorldEvents.UNLOAD.register((server, world) -> {
+            WorldEnergyNetworks1201.clearWorld(world);
+            LogisticsBlockEntity1201.clearWorld(world);
+        });
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) ->
                 WorldEnergyNetworks1201.invalidateChunk(world, chunk.getPos()));
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) ->
+                WorldEnergyNetworks1201.invalidateChunkAndNeighbors(world, chunk.getPos()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (!handler.player.getCommandTags().contains("ic2port_guide_given")) {
                 handler.player.addCommandTag("ic2port_guide_given");

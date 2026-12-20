@@ -114,12 +114,17 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
                         fencePos.getX() + 1.1, maxY + 1.0, fencePos.getZ() + 1.1);
                 for (PlayerEntity player : world.getEntitiesByClass(PlayerEntity.class,
                         poleBox, p -> !p.isSpectator() && !p.getAbilities().flying && hasMetalBoots(p))) {
+                    if (player.isSneaking() && player.isOnGround()) continue;
                     if (!lifted.add(player.getUuid())) continue;
                     if (mag.energy.buffer().stored() < 10) return;
                     if (mag.energy.buffer().extract(10) < 10) return;
                     double dy = player.isSneaking() ? -0.35 : (player.getY() >= maxY + 0.5 ? 0.0 : 0.35);
-                    double vx = MathHelper.clamp(player.getX() - player.prevX, -0.35, 0.35);
-                    double vz = MathHelper.clamp(player.getZ() - player.prevZ, -0.35, 0.35);
+                    if (player instanceof net.minecraft.server.network.ServerPlayerEntity sp && sp.networkHandler != null) {
+                        ((com.ic2port.fabric.v1201.mixin.ServerPlayNetworkHandlerAccessor) sp.networkHandler).ic2port$setFloatingTicks(0);
+                    }
+                    Vec3d vel = player.getVelocity();
+                    double vx = MathHelper.clamp(vel.x, -0.35, 0.35);
+                    double vz = MathHelper.clamp(vel.z, -0.35, 0.35);
                     player.setVelocity(vx, dy, vz);
                     player.velocityModified = true;
                     player.fallDistance = 0;

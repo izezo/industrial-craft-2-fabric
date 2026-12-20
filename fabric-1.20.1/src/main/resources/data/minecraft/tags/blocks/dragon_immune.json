@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:reinforced_stone",
+    "ic2port:reinforced_glass",
+    "ic2port:reinforced_glass_pane",
+    "ic2port:reinforced_door",
+    "ic2port:personal_safe",
+    "ic2port:personal_chest",
+    "ic2port:trade_o_mat",
+    "ic2port:wireless_trade_o_mat",
+    "ic2port:trading_terminal",
+    "ic2port:energy_o_mat"
+  ]
+}

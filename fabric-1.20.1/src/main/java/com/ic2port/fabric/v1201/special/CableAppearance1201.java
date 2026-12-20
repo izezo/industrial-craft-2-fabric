@@ -12,6 +12,7 @@ import net.minecraft.registry.Registries;
 /** Cosmetic cable data plus transient redstone activity state for detector cables. */
 public final class CableAppearance1201 extends BlockEntity {
     public int color = 0xffffff;
+    public int foamColor = 0xffffff;
     public BlockState cover;
     public boolean foamed = false;
     public transient int poweredTicks;
@@ -28,6 +29,7 @@ public final class CableAppearance1201 extends BlockEntity {
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);
         nbt.putInt("color", color);
+        nbt.putInt("foamColor", foamColor);
         nbt.putBoolean("foamed", foamed);
         if (cover != null) nbt.put("cover", NbtHelper.fromBlockState(cover));
     }
@@ -35,6 +37,7 @@ public final class CableAppearance1201 extends BlockEntity {
     @Override public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
         color = nbt.contains("color") ? nbt.getInt("color") & 0xffffff : 0xffffff;
+        foamColor = nbt.contains("foamColor") ? nbt.getInt("foamColor") & 0xffffff : 0xffffff;
         foamed = nbt.getBoolean("foamed");
         cover = nbt.contains("cover") ? NbtHelper.toBlockState(
                 Registries.BLOCK.getReadOnlyWrapper(), nbt.getCompound("cover")) : null;

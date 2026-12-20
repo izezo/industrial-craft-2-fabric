@@ -202,10 +202,18 @@ public final class MiningLaserItem1201 extends Item
         float dmg = mode.mobDamage;
         int fireSeconds = Math.max(1, (int) dmg * (mode == LaserMode.SUPER_HEAT ? 2 : 1));
         boolean hitEntity = false;
+        Vec3d firstEntityHit = null;
+        double firstEntityDistSq = Double.MAX_VALUE;
         for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, searchBox,
                 e -> e != player && e.isAlive() && !e.isSpectator())) {
-            if (victim.getBoundingBox().expand(0.35).raycast(start, end).isPresent()) {
+            var hitOpt = victim.getBoundingBox().expand(0.35).raycast(start, end);
+            if (hitOpt.isPresent()) {
                 hitEntity = true;
+                double dSq = start.squaredDistanceTo(hitOpt.get());
+                if (dSq < firstEntityDistSq) {
+                    firstEntityDistSq = dSq;
+                    firstEntityHit = hitOpt.get();
+                }
                 boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
                         player, player.getDamageSources().playerAttack(player)), dmg);
                 if (hurt) victim.setOnFireFor(fireSeconds);
@@ -216,14 +224,15 @@ public final class MiningLaserItem1201 extends Item
             }
         }
 
-        if (raycast.getType() != HitResult.Type.BLOCK) {
-            if (mode == LaserMode.EXPLOSIVE && hitEntity) {
-                BlockPos expPos = BlockPos.ofFloored(end);
-                if (player.canModifyAt(world, expPos)) {
-                    ExplosiveEntity1201.createDropRateExplosion(
-                            world, player, end.x, end.y, end.z, 4.0f, 0.85f, 1.0f);
-                }
+        if (mode == LaserMode.EXPLOSIVE && hitEntity && firstEntityHit != null) {
+            BlockPos expPos = BlockPos.ofFloored(firstEntityHit);
+            if (player.canModifyAt(world, expPos)) {
+                ExplosiveEntity1201.createDropRateExplosion(
+                        world, null, firstEntityHit.x, firstEntityHit.y, firstEntityHit.z, 4.0f, 0.85f, 1.0f);
             }
+            return;
+        }
+        if (raycast.getType() != HitResult.Type.BLOCK) {
             return;
         }
         BlockHitResult hit = (BlockHitResult) raycast;
@@ -237,10 +246,26 @@ public final class MiningLaserItem1201 extends Item
             int radius = mode == LaserMode.SCATTER ? 2 : 1; // Scatter: 5x5 (25 beams); 3x3: 9 beams
             for (int a = -radius; a <= radius; a++) for (int b = -radius; b <= radius; b++) {
                 BlockPos sPos = target.offset(tangentA, a).offset(tangentB, b);
-                targets.add(sPos);
                 if (a != 0 || b != 0) {
-                    Ic2Packets1201.sendLaserBeam(
-                            (ServerWorld) world, start, Vec3d.ofCenter(sPos), beamColor);
+                    Vec3d outerEnd = Vec3d.ofCenter(sPos);
+                    BlockHitResult outerHit = world.raycast(new RaycastContext(
+                            start, outerEnd, RaycastContext.ShapeType.COLLIDER,
+                            RaycastContext.FluidHandling.NONE, player));
+                    BlockPos resolved = outerHit.getType() == HitResult.Type.BLOCK ? outerHit.getBlockPos() : sPos;
+                    targets.add(resolved);
+                    Vec3d beamEnd = outerHit.getType() == HitResult.Type.BLOCK ? outerHit.getPos() : outerEnd;
+                    Ic2Packets1201.sendLaserBeam((ServerWorld) world, start, beamEnd, beamColor);
+                    Box outerBox = new Box(start, beamEnd).expand(0.5);
+                    for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, outerBox,
+                            e -> e != player && e.isAlive() && !e.isSpectator())) {
+                        if (victim.getBoundingBox().expand(0.25).raycast(start, beamEnd).isPresent()) {
+                            boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
+                                    player, player.getDamageSources().playerAttack(player)), dmg);
+                            if (hurt) victim.setOnFireFor(fireSeconds);
+                        }
+                    }
+                } else {
+                    targets.add(sPos);
                 }
             }
         } else if (mode == LaserMode.HORIZONTAL) {
@@ -256,13 +281,18 @@ public final class MiningLaserItem1201 extends Item
         if (mode == LaserMode.EXPLOSIVE) {
             if (player.canModifyAt(world, target)) {
                 ExplosiveEntity1201.createDropRateExplosion(
-                        world, player, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
+                        world, null, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
                         4.0f, 0.85f, 1.0f);
             }
             return;
         }
         for (BlockPos pos : targets) {
             if (!world.isChunkLoaded(pos) || !player.canModifyAt(world, pos)) continue;
+            if (!net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                    .beforeBlockBreak(world, player, pos, world.getBlockState(pos), world.getBlockEntity(pos))) {
+                if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
+                break;
+            }
             if (world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 special
                     && (special.isSafe() || special.isTrade() || special.isWirelessTrade()) && !special.ownedBy(player)) {
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;

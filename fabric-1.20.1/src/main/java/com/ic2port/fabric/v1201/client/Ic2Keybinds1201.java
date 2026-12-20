@@ -42,6 +42,16 @@ public final class Ic2Keybinds1201 {
                 lastMask = -1;
                 return;
             }
+            if (client.currentScreen != null || client.isPaused()) {
+                while (modeKey.wasPressed()) { }
+                if (lastMask != 0) {
+                    lastMask = 0;
+                    PacketByteBuf buf = PacketByteBufs.create();
+                    buf.writeInt(0);
+                    ClientPlayNetworking.send(Ic2Packets1201.C2S_KEY_STATE, buf);
+                }
+                return;
+            }
             // Send key mask FIRST so same-tick C2S_ITEM_MODE reads updated ALT/BOOST state on server
             int mask = 0;
             if (modeKey.isPressed()) mask |= PlayerKeyState1201.MODE;
@@ -127,7 +137,7 @@ public final class Ic2Keybinds1201 {
                         }
                     }
                     if (client.options.jumpKey.isPressed()) {
-                        vy = Math.min(0.4, vy + 0.1);
+                        vy = Math.max(vy, Math.min(0.4, vy + 0.1));
                     }
                     player.setVelocity(vx, vy, vz);
                 }

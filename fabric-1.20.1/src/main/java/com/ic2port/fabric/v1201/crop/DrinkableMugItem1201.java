@@ -51,8 +51,7 @@ public final class DrinkableMugItem1201 extends Item {
                     user.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 200, 0));
                 }
                 if (nextSpeedAmp >= 4) {
-                    user.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.ALCOHOL,
-                            user.getDamageSources().magic()), 6.0f);
+                    user.damage(user.getDamageSources().magic(), 6.0f);
                 }
             } else if ("booze_mug_black_stuff".equals(path)) {
                 switch (world.random.nextInt(5)) {
@@ -67,7 +66,8 @@ public final class DrinkableMugItem1201 extends Item {
                 int prevLevel = Math.max(
                         prevStrength != null ? prevStrength.getAmplifier() + 1 : 0,
                         prevResist != null ? prevResist.getAmplifier() + 1 : 0);
-                if ("booze_mug_youngster".equals(path) && prevSpeed != null) {
+                if ("booze_mug_youngster".equals(path) && prevSpeed != null
+                        && !prevSpeed.isAmbient() && prevHaste == null) {
                     prevLevel = Math.max(prevLevel, prevSpeed.getAmplifier() + 1);
                 }
                 if (prevLevel >= 1) {
@@ -98,7 +98,7 @@ public final class DrinkableMugItem1201 extends Item {
         if (emptyMug == null) return result;
         if (user instanceof PlayerEntity player && !player.getAbilities().creativeMode) {
             if (result.isEmpty()) return new ItemStack(emptyMug);
-            player.getInventory().offerOrDrop(new ItemStack(emptyMug));
+            if (!user.getWorld().isClient) player.getInventory().offerOrDrop(new ItemStack(emptyMug));
         }
         return result;
     }

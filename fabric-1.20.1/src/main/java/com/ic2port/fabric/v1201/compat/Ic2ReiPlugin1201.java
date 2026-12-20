@@ -68,7 +68,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
     private static final String[] SPECIAL_CATEGORIES = {
             "block_cutter", "canner", "fermenter", "electrolyzer", "condenser",
             "solar_distiller", "coke_kiln", "lathe", "replicator", "mass_fabricator", "recycler",
-            "foam_hardening"
+            "foam_hardening", "liquid_heat_exchanger"
     };
     private static final String[] MULTI_MACHINES = {
             "ore_washer", "thermal_centrifuge", "blast_furnace"
@@ -93,6 +93,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         addWorkstation(registry, "induction_furnace", cat("electric_furnace"));
         addWorkstation(registry, "solid_canner", cat("canner"));
         addWorkstation(registry, "fluid_bottler", cat("canner"));
+        addWorkstation(registry, "uu_assembly_bench", cat("replicator"));
 
         addWorkstation(registry, "iron_furnace", VANILLA_SMELTING);
         addWorkstation(registry, "electric_furnace", VANILLA_SMELTING);
@@ -232,6 +233,20 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                     List.of(EntryIngredients.of(new ItemStack(filledCan, 4))),
                     Text.translatable("jei.ic2port.info_canner", 50)));
         }
+        Item emptyFuelCan = findItem("ic2port:fuel_can_empty");
+        Item fullFuelCan = findItem("ic2port:fuel_can_full");
+        if (emptyFuelCan != Items.AIR && fullFuelCan != Items.AIR) {
+            EntryIngredient.Builder fuelBuilder = EntryIngredient.builder();
+            fuelBuilder.add(EntryStacks.of(Items.COAL));
+            fuelBuilder.add(EntryStacks.of(Items.CHARCOAL));
+            Item bioCell = findItem("ic2port:biofuel_cell");
+            if (bioCell != Items.AIR) fuelBuilder.add(EntryStacks.of(bioCell));
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(emptyFuelCan)), fuelBuilder.build()),
+                    List.of(EntryIngredients.of(new ItemStack(fullFuelCan))),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        Fluid coolant = findFluid("ic2port:coolant");
         Item bioChaff = findItem("ic2port:bio_chaff");
         Fluid biomass = findFluid("ic2port:biomass");
         if (bioChaff != Items.AIR && biomass != Fluids.EMPTY) {
@@ -249,10 +264,15 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                     Text.translatable("jei.ic2port.info_canner", 50)));
         }
         Fluid distilled = findFluid("ic2port:distilled_water");
-        Fluid coolant = findFluid("ic2port:coolant");
         if (distilled != Fluids.EMPTY && coolant != Fluids.EMPTY) {
             registry.add(new Ic2MachineDisplay(catId,
                     List.of(EntryIngredients.of(new ItemStack(Items.LAPIS_LAZULI)), EntryIngredients.of(distilled, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(coolant, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_canner", 50)));
+        }
+        if (coolant != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(Items.LAPIS_LAZULI, 8)), EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
                     List.of(EntryIngredients.of(coolant, FluidConstants.BUCKET)),
                     Text.translatable("jei.ic2port.info_canner", 50)));
         }
@@ -268,6 +288,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         if (book != null) {
             for (MachineRecipe recipe : book.all()) {
                 if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
+                if ("ic2port:fuel_can_empty".equals(recipe.input()) || "ic2port:tin_can".equals(recipe.input())) continue;
                 Item in = findItem(recipe.input());
                 Item out = findItem(recipe.output());
                 if (in == Items.AIR || out == Items.AIR) continue;
@@ -286,10 +307,10 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         Item fertilizer = findItem("ic2port:fertilizer");
         if (biomass != Fluids.EMPTY && biogas != Fluids.EMPTY) {
             List<EntryIngredient> outs = new ArrayList<>();
-            outs.add(EntryIngredients.of(biogas, 400L * FluidConstants.BUCKET / 1000L));
+            outs.add(EntryIngredients.of(biogas, 10L * FluidConstants.BUCKET));
             if (fertilizer != Items.AIR) outs.add(EntryIngredients.of(new ItemStack(fertilizer)));
             registry.add(new Ic2MachineDisplay(cat("fermenter"),
-                    List.of(EntryIngredients.of(biomass, 20L * FluidConstants.BUCKET / 1000L)),
+                    List.of(EntryIngredients.of(biomass, 500L * FluidConstants.BUCKET / 1000L)),
                     outs,
                     Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200)));
         }
@@ -302,19 +323,46 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                     List.of(EntryIngredients.of(hydrogen, FluidConstants.BUCKET / 2),
                             EntryIngredients.of(oxygen, FluidConstants.BUCKET / 2)),
                     Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100)));
+            registry.add(new Ic2MachineDisplay(cat("electrolyzer"),
+                    List.of(EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(hydrogen, FluidConstants.BUCKET / 2),
+                            EntryIngredients.of(oxygen, FluidConstants.BUCKET / 2)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100)));
         }
         Fluid steam = findFluid("ic2port:steam");
+        Fluid superheatedSteam = findFluid("ic2port:superheated_steam");
         if (steam != Fluids.EMPTY && distilled != Fluids.EMPTY) {
             registry.add(new Ic2MachineDisplay(cat("condenser"),
                     List.of(EntryIngredients.of(steam, FluidConstants.BUCKET)),
                     List.of(EntryIngredients.of(distilled, 10L * FluidConstants.BUCKET / 1000L)),
                     Text.translatable("jei.ic2port.info_eu_ticks", 200, 25)));
+            if (superheatedSteam != Fluids.EMPTY) {
+                registry.add(new Ic2MachineDisplay(cat("condenser"),
+                        List.of(EntryIngredients.of(superheatedSteam, FluidConstants.BUCKET)),
+                        List.of(EntryIngredients.of(distilled, 10L * FluidConstants.BUCKET / 1000L)),
+                        Text.translatable("jei.ic2port.info_eu_ticks", 200, 25)));
+            }
         }
         if (distilled != Fluids.EMPTY) {
             registry.add(new Ic2MachineDisplay(cat("solar_distiller"),
-                    List.of(EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET)),
-                    List.of(EntryIngredients.of(distilled, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_sunlight", 200)));
+                    List.of(EntryIngredients.of(Fluids.WATER, FluidConstants.BUCKET / 1000L)),
+                    List.of(EntryIngredients.of(distilled, FluidConstants.BUCKET / 1000L)),
+                    Text.translatable("jei.ic2port.info_sunlight", 72)));
+        }
+        Fluid hotCoolant = findFluid("ic2port:hot_coolant");
+        Fluid coolant = findFluid("ic2port:coolant");
+        Fluid pahoehoe = findFluid("ic2port:pahoehoe_lava");
+        if (hotCoolant != Fluids.EMPTY && coolant != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(cat("liquid_heat_exchanger"),
+                    List.of(EntryIngredients.of(hotCoolant, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(coolant, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 200, 20)));
+        }
+        if (pahoehoe != Fluids.EMPTY) {
+            registry.add(new Ic2MachineDisplay(cat("liquid_heat_exchanger"),
+                    List.of(EntryIngredients.of(Fluids.LAVA, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(pahoehoe, FluidConstants.BUCKET)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 20)));
         }
         Item coke = findItem("ic2port:coke");
         Fluid creosote = findFluid("ic2port:creosote");
@@ -353,8 +401,10 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         }
         Item bronzeShaft = findItem("ic2port:bronze_shaft");
         if (bronzeShaft == Items.AIR) bronzeShaft = findItem("ic2port:lathe_bronze_shaft");
-        if (bronzeShaft != Items.AIR) {
-            registry.add(new Ic2MachineDisplay(catId, inputs, List.of(EntryIngredients.of(bronzeShaft)),
+        EntryIngredient bronzeBlanks = firstMatchingIngredient(1, "ic2port:turning_blank");
+        if (bronzeShaft != Items.AIR && !bronzeBlanks.isEmpty()) {
+            List<EntryIngredient> bronzeInputs = tools.isEmpty() ? List.of(bronzeBlanks) : List.of(bronzeBlanks, tools);
+            registry.add(new Ic2MachineDisplay(catId, bronzeInputs, List.of(EntryIngredients.of(bronzeShaft)),
                     Text.translatable("jei.ic2port.info_lathe", "4-3-2-3-4", 900)));
         }
     }
@@ -469,6 +519,8 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         machineMap.put("condenser", List.of(cat("condenser")));
         machineMap.put("solar_distiller", List.of(cat("solar_distiller")));
         machineMap.put("coke_kiln", List.of(cat("coke_kiln")));
+        machineMap.put("liquid_heat_exchanger", List.of(cat("liquid_heat_exchanger")));
+        machineMap.put("uu_assembly_bench", List.of(cat("replicator")));
         machineMap.put("recycler", List.of(cat("recycler")));
 
         registry.registerClickArea(OreProcessorScreen1201.class, context -> {
@@ -546,14 +598,12 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
 
     private static EntryIngredient validBladesIngredient(int reqHardness) {
         EntryIngredient.Builder builder = EntryIngredient.builder();
-        if (reqHardness <= 2) addIfPresent(builder, "ic2port:cutting_blade_iron");
-        if (reqHardness <= 5) {
+        if (reqHardness <= 3) addIfPresent(builder, "ic2port:cutting_blade_iron");
+        if (reqHardness <= 6) {
             addIfPresent(builder, "ic2port:cutting_blade_steel");
-            addIfPresent(builder, "ic2port:cutting_blade_refined_iron");
         }
-        if (reqHardness <= 8) {
+        if (reqHardness <= 9) {
             addIfPresent(builder, "ic2port:cutting_blade_diamond");
-            addIfPresent(builder, "ic2port:diamond_block_cutting_blade");
         }
         return builder.build();
     }

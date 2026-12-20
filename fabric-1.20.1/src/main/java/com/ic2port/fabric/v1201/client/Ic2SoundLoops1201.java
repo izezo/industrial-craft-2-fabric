@@ -184,7 +184,11 @@ public final class Ic2SoundLoops1201 {
             String cid = Registries.ITEM.getId(chest.getItem()).getPath();
             return player.getY() < ElectricArmorItem1201.jetpackCeiling(player.getWorld(), cid);
         }
-        return ElectricArmorItem1201.isHoverMode(chest) && !player.isOnGround() && !player.isSneaking();
+        return ElectricArmorItem1201.isHoverMode(chest)
+                && !player.isOnGround()
+                && !player.isTouchingWater()
+                && !player.isInLava()
+                && !player.isClimbing();
     }
 
     private static SoundEvent activeMachineSound(World world, BlockPos pos, BlockState state) {

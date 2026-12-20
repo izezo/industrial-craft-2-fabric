@@ -107,8 +107,7 @@ public final class StorageBoxScreenHandler1201 extends ScreenHandler implements 
         if (index < PAGE_SIZE) {
             if (!insertItem(stack, PAGE_SIZE, slots.size(), true)) return ItemStack.EMPTY;
         } else if (clientProxy) {
-            int limit = Math.min(PAGE_SIZE, totalSlots());
-            if (limit <= 0 || !insertItem(stack, 0, limit, false)) return ItemStack.EMPTY;
+            return ItemStack.EMPTY;
         } else {
             boolean moved = false;
             int total = Math.min(totalSlots(), backing.size());

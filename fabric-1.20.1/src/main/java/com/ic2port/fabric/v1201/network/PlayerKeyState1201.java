@@ -18,7 +18,9 @@ public final class PlayerKeyState1201 {
     private PlayerKeyState1201() { }
 
     public static void set(UUID playerId, int mask) {
-        if (playerId != null) KEY_MASKS.put(playerId, mask);
+        if (playerId == null) return;
+        if (mask == 0) KEY_MASKS.remove(playerId);
+        else KEY_MASKS.put(playerId, mask);
     }
 
     public static void clear(UUID playerId) {

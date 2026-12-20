@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:universal_fluid_cell"
+      "item": "ic2port:empty_cell"
     },
     {
       "item": "minecraft:lava_bucket"
