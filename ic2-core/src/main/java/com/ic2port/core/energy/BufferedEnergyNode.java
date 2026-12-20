@@ -8,6 +8,7 @@ public final class BufferedEnergyNode implements EnergyNode {
     private int tierBonus;
 
     public BufferedEnergyNode(VoltageTier tier, long capacity) {
+        if (tier == null) throw new NullPointerException("tier is required");
         this.tier = tier;
         this.baseCapacity = capacity;
         this.buffer = new EnergyBuffer(capacity);
@@ -28,7 +29,9 @@ public final class BufferedEnergyNode implements EnergyNode {
     }
 
     public void setCapacityBonus(long bonus) {
-        this.buffer.setCapacity(baseCapacity + Math.max(0L, bonus));
+        long clamped = Math.max(0L, bonus);
+        long total = clamped > Long.MAX_VALUE - baseCapacity ? Long.MAX_VALUE : baseCapacity + clamped;
+        this.buffer.setCapacity(total);
     }
 
     @Override

@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "ic2port:deepslate_iridium_ore"
+          "name": "ic2port:iridium_ore"
         }
       ],
       "conditions": [

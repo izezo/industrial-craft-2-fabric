@@ -88,13 +88,16 @@ public final class CFSprayerItem1201 extends Item {
             ItemStack chest = player != null ? player.getEquippedStack(EquipmentSlot.CHEST) : ItemStack.EMPTY;
             boolean usePack = chest.getItem() instanceof ElectricArmorItem1201 armor
                     && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
-                    && ElectricArmorItem1201.getCfFoam(chest) > 0;
+                    && ElectricArmorItem1201.getCfFoam(chest) >= 10;
             int foam = getFoam(context.getStack());
             boolean creative = player != null && player.getAbilities().creativeMode;
             if (!creative && !usePack && foam <= 0) return ActionResult.FAIL;
             if (world.isClient) return ActionResult.SUCCESS;
             if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, clicked))) {
                 return ActionResult.FAIL;
+            }
+            if (clickedState.contains(CableBlock1201.WATERLOGGED) && clickedState.get(CableBlock1201.WATERLOGGED)) {
+                world.setBlockState(clicked, clickedState.with(CableBlock1201.WATERLOGGED, false), Block.NOTIFY_ALL);
             }
             cable.foamed = true;
             cable.update();
@@ -110,13 +113,13 @@ public final class CFSprayerItem1201 extends Item {
         boolean clickedScaffold = clickedState.getBlock()
                 instanceof ScaffoldBlock1201;
         BlockPos targetPos = clickedScaffold ? clicked : pos;
-        if (!clickedScaffold && !world.getBlockState(targetPos).isAir()) {
+        if (!clickedScaffold && !world.getBlockState(targetPos).isReplaceable()) {
             return ActionResult.PASS;
         }
         ItemStack chest = player != null ? player.getEquippedStack(EquipmentSlot.CHEST) : ItemStack.EMPTY;
         boolean usePack = chest.getItem() instanceof ElectricArmorItem1201 armor
                 && armor.spec().hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
-                && ElectricArmorItem1201.getCfFoam(chest) > 0;
+                && ElectricArmorItem1201.getCfFoam(chest) >= 10;
         int foam = getFoam(context.getStack());
         boolean creative = player != null && player.getAbilities().creativeMode;
         if (!creative && !usePack && foam <= 0) return ActionResult.FAIL;
@@ -129,6 +132,39 @@ public final class CFSprayerItem1201 extends Item {
                 ironScaffold ? "ic2port:reinforced_construction_foam" : "ic2port:construction_foam"));
         if (foamBlock == Blocks.AIR) return ActionResult.FAIL;
 
+        if (clickedScaffold) {
+            java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+            java.util.HashSet<Long> visited = new java.util.HashSet<>();
+            queue.add(targetPos);
+            visited.add(targetPos.asLong());
+            int sprayed = 0;
+            while (!queue.isEmpty() && sprayed < 8) {
+                BlockPos cur = queue.poll();
+                if (!world.isChunkLoaded(cur)) continue;
+                var curState = world.getBlockState(cur);
+                if (curState.getBlock() != clickedState.getBlock()) continue;
+                if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, cur))) continue;
+                if (!creative) {
+                    if (usePack && ElectricArmorItem1201.getCfFoam(chest) >= 10) {
+                        ElectricArmorItem1201.addCfFoam(chest, -10);
+                    } else if (getFoam(context.getStack()) > 0) {
+                        addFoam(context.getStack(), -1);
+                    } else {
+                        break;
+                    }
+                }
+                world.setBlockState(cur, foamBlock.getDefaultState());
+                sprayed++;
+                for (net.minecraft.util.math.Direction dir : net.minecraft.util.math.Direction.values()) {
+                    BlockPos next = cur.offset(dir);
+                    if (visited.add(next.asLong()) && world.isChunkLoaded(next)
+                            && world.getBlockState(next).getBlock() == clickedState.getBlock()) {
+                        queue.add(next);
+                    }
+                }
+            }
+            return sprayed > 0 ? ActionResult.SUCCESS : ActionResult.FAIL;
+        }
         if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, targetPos))) {
             return ActionResult.FAIL;
         }
@@ -156,7 +192,9 @@ public final class CFSprayerItem1201 extends Item {
         if (!packNeeds && !sprayerNeeds) return TypedActionResult.pass(stack);
         for (int i = 0; i < user.getInventory().size(); i++) {
             ItemStack inv = user.getInventory().getStack(i);
-            boolean fixedCf = inv.isOf(ModItems1201.byId("construction_foam_cell"));
+            boolean fixedCf = inv.isOf(ModItems1201.byId("construction_foam_cell"))
+                    && "ic2port:construction_foam".equals(
+                            Registries.FLUID.getId(FluidCellItem1201.fluid(inv).getFluid()).toString());
             boolean univCf = false;
             if (inv.isOf(ModItems1201.byId("universal_fluid_cell"))) {
                 var fv = FluidCellItem1201.fluid(inv);
@@ -177,7 +215,11 @@ public final class CFSprayerItem1201 extends Item {
                     }
                 }
                 if (packNeeds) {
+                    int before = ElectricArmorItem1201.getCfFoam(chest);
                     ElectricArmorItem1201.addCfFoam(chest, 640);
+                    int added = ElectricArmorItem1201.getCfFoam(chest) - before;
+                    int overflow = (640 - added) / 10;
+                    if (overflow > 0 && sprayerNeeds) addFoam(stack, overflow);
                 } else {
                     addFoam(stack, 64);
                 }

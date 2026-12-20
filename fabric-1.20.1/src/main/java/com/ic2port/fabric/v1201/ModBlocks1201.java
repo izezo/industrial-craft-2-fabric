@@ -559,6 +559,19 @@ public final class ModBlocks1201 {
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), RCI_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), STORAGE_BOX_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), NUKE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), REACTOR_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> {
+            ReactorBlockEntity1201 rx = ReactorChamberBlock1201.findAdjacentReactor(entity.getWorld(), entity.getPos());
+            return rx != null ? InventoryStorage.of(rx, side) : Storage.empty();
+        }, REACTOR_CHAMBER_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> {
+            if (!(entity.getCachedState().getBlock() instanceof ReactorPortBlock1201 port)
+                    || !"reactor_access_hatch".equals(port.portId())) {
+                return Storage.empty();
+            }
+            ReactorBlockEntity1201 rx = ReactorPortBlock1201.findCoreReactor(entity.getWorld(), entity.getPos());
+            return rx != null ? InventoryStorage.of(rx, side) : Storage.empty();
+        }, REACTOR_PORT_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity(
                 (entity, side) -> "energy_o_mat".equals(entity.machineId())
                         ? Storage.empty() : InventoryStorage.of(entity, side),
@@ -657,7 +670,7 @@ public final class ModBlocks1201 {
                         AbstractBlock.Settings.copy(Blocks.OAK_SAPLING));
             } else if (def.id().equals("bronze_tank") || def.id().equals("iron_tank")
                     || def.id().equals("steel_tank") || def.id().equals("iridium_tank") || def.id().equals("steam_tank")) {
-                long buckets = def.id().startsWith("bronze") ? 32 : def.id().startsWith("iron") ? 32
+                long buckets = def.id().startsWith("bronze") ? 32 : def.id().startsWith("iron") ? 64
                         : def.id().startsWith("steel") ? 128 : def.id().startsWith("iridium") ? 1024 : 128;
                 block = new TankBlock1201(
                         metalSettings(def.hardness()).requiresTool().nonOpaque(), buckets);
@@ -688,7 +701,7 @@ public final class ModBlocks1201 {
                         AbstractBlock.Settings.create().strength(0.2f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision());
             } else if (def.id().equals("construction_foam_wall") || def.id().startsWith("construction_foam_wall_")) {
                 block = new CfWallBlock1201(
-                        AbstractBlock.Settings.create().strength(def.hardness()).sounds(BlockSoundGroup.STONE));
+                        AbstractBlock.Settings.create().strength(3.0f, 10.0f).sounds(BlockSoundGroup.STONE));
                 CF_WALL_BLOCKS.add(block);
             } else if (def.id().equals("barrel")) {
                 block = new BarrelBlock1201(
@@ -706,6 +719,9 @@ public final class ModBlocks1201 {
                 } else if (def.kind() == BlockCatalog.Kind.METAL_BLOCK || def.id().equals("machine")
                         || def.id().equals("advanced_machine") || def.id().equals("reactor_vessel")) {
                     settings.sounds(BlockSoundGroup.METAL);
+                }
+                if (def.id().equals("reactor_vessel")) {
+                    settings.strength(40.0f, 150.0f);
                 }
                 if (def.id().equals("machine") || def.id().equals("advanced_machine")
                         || def.id().equals("reactor_vessel") || def.id().equals("refractory_bricks")

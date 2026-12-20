@@ -221,6 +221,7 @@ public final class StorageBlockEntity1201 extends BlockEntity
         if (allowsOut != storage.lastRedstoneAllowedOutput) {
             storage.lastRedstoneAllowedOutput = allowsOut;
             EnergyNetworkHooks1201.invalidate(world, pos);
+            CableBlock1201.refreshConnections(world, pos);
             changed = true;
         }
         int rsOut = storage.redstoneOutput();
@@ -229,7 +230,10 @@ public final class StorageBlockEntity1201 extends BlockEntity
             world.updateNeighborsAlways(pos, state.getBlock());
             changed = true;
         }
-        if (changed) storage.markDirty();
+        if (changed) {
+            storage.markDirty();
+            world.updateComparators(pos, state.getBlock());
+        }
         WorldEnergyNetworks1201.get(world).networkFor(pos);
     }
 

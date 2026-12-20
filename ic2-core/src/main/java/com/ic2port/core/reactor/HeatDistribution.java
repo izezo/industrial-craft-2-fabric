@@ -115,7 +115,10 @@ public final class HeatDistribution {
                     ReactorComponents.Component adjComp = ReactorComponents.find(layout.get(adjSlot));
                     ComponentState adjState = layout.getState(adjSlot);
                     if (adjComp == null || adjState == null || adjState.maxStoredHeat() <= 0
-                            || adjComp.kind() == ReactorComponents.Kind.CONDENSATOR) continue;
+                            || (adjComp.kind() != ReactorComponents.Kind.VENT
+                                    && adjComp.kind() != ReactorComponents.Kind.EXCHANGER
+                                    && adjComp.kind() != ReactorComponents.Kind.COOLANT
+                                    && adjComp.kind() != ReactorComponents.Kind.CONDENSATOR)) continue;
                     if (adjState.broken()) {
                         clearIfMelted(layout, adjSlot, adjComp, adjState);
                         continue;
@@ -131,13 +134,15 @@ public final class HeatDistribution {
                     long delta = Math.max(1L, Math.round(Math.abs(targetPct - selfPct) * Math.min(selfCap, adjCap)));
                     delta = Math.min(sideRate, delta);
                     if (adjPct > selfPct) {
-                        delta = Math.min(delta, Math.min(adjState.storedHeat(), selfCap - exchangerState.storedHeat()));
+                        long selfRoom = Math.max(0L, selfCap - exchangerState.storedHeat() - exchangerState.damage());
+                        delta = Math.min(delta, Math.min(adjState.storedHeat(), selfRoom));
                         if (delta > 0) {
                             adjState.addHeat(-delta);
                             exchangerState.addHeat(delta);
                         }
                     } else {
-                        delta = Math.min(delta, Math.min(exchangerState.storedHeat(), adjCap - adjState.storedHeat()));
+                        long adjRoom = Math.max(0L, adjCap - adjState.storedHeat() - adjState.damage());
+                        delta = Math.min(delta, Math.min(exchangerState.storedHeat(), adjRoom));
                         if (delta > 0) {
                             exchangerState.addHeat(-delta);
                             adjState.addHeat(delta);
@@ -152,19 +157,22 @@ public final class HeatDistribution {
                     double hullPct = (double) state.heat() / (double) maxHullHeat;
                     double targetPct = (double) (exchangerState.storedHeat() + state.heat())
                             / (double) (selfCap + maxHullHeat);
-                    if (selfPct > hullPct && exchangerState.storedHeat() > 0) {
-                        long delta = Math.max(1L, Math.round((selfPct - targetPct) * Math.min(selfCap, maxHullHeat)));
-                        delta = Math.min(hullRate, Math.min(delta, exchangerState.storedHeat()));
-                        if (delta > 0) {
-                            exchangerState.addHeat(-delta);
-                            state.addHeat(delta);
-                        }
-                    } else if (hullPct > selfPct && state.heat() > 0) {
-                        long delta = Math.max(1L, Math.round((targetPct - selfPct) * Math.min(selfCap, maxHullHeat)));
-                        delta = Math.min(hullRate, Math.min(delta, Math.min(state.heat(), selfCap - exchangerState.storedHeat())));
-                        if (delta > 0) {
-                            state.cool(delta);
-                            exchangerState.addHeat(delta);
+                    if (Math.abs(selfPct - hullPct) >= 1e-6) {
+                        if (selfPct > hullPct && exchangerState.storedHeat() > 0) {
+                            long delta = Math.max(1L, Math.round((selfPct - targetPct) * Math.min(selfCap, maxHullHeat)));
+                            delta = Math.min(hullRate, Math.min(delta, exchangerState.storedHeat()));
+                            if (delta > 0) {
+                                exchangerState.addHeat(-delta);
+                                state.addHeat(delta);
+                            }
+                        } else if (hullPct > selfPct && state.heat() > 0) {
+                            long selfRoom = Math.max(0L, selfCap - exchangerState.storedHeat() - exchangerState.damage());
+                            long delta = Math.max(1L, Math.round((targetPct - selfPct) * Math.min(selfCap, maxHullHeat)));
+                            delta = Math.min(hullRate, Math.min(delta, Math.min(state.heat(), selfRoom)));
+                            if (delta > 0) {
+                                state.cool(delta);
+                                exchangerState.addHeat(delta);
+                            }
                         }
                     }
                 }

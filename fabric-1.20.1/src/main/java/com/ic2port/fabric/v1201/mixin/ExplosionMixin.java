@@ -21,7 +21,8 @@ public abstract class ExplosionMixin {
 
     @Inject(method = "affectWorld", at = @At("HEAD"))
     private void ic2port$captureChainNukes(boolean particles, CallbackInfo ci) {
-        if (world == null || world.isClient || !Ic2Config1201.get().enableNuke()) return;
+        if (world == null || world.isClient || !Ic2Config1201.get().enableNuke()
+                || !((Explosion) (Object) this).shouldDestroy()) return;
         for (BlockPos pos : affectedBlocks) {
             if (world.isChunkLoaded(pos) && world.getBlockState(pos).getBlock() instanceof NukeBlock1201) {
                 NukeBlock1201.prepareChainDetonation(world, pos);

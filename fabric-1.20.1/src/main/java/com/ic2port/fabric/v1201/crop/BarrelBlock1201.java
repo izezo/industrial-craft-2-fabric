@@ -56,6 +56,7 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -90,6 +91,19 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         }
         if (held.isOf(Items.SUGAR_CANE) && barrel.addSugarCane()) {
             if (!player.isCreative()) held.decrement(1);
+            return ActionResult.SUCCESS;
+        }
+        if (player.isSneaking() && held.isEmpty() && barrel.isSpigotInstalled()) {
+            Item treetap = ModItems1201.byId("treetap");
+            if (treetap != null) {
+                ItemStack tapDrop = new ItemStack(treetap);
+                if (barrel.spigotDamage() > 0 && tapDrop.isDamageable()) {
+                    tapDrop.setDamage(Math.min(tapDrop.getMaxDamage() - 1, barrel.spigotDamage()));
+                }
+                player.getInventory().offerOrDrop(tapDrop);
+            }
+            barrel.setSpigotInstalled(false, 0);
+            player.sendMessage(Text.translatable("message.ic2port.barrel_spigot_removed"), true);
             return ActionResult.SUCCESS;
         }
         Item mugEmpty = ModItems1201.byId("mug_empty");
@@ -131,20 +145,18 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !world.isClient
                 && world.getBlockEntity(pos) instanceof BarrelBlockEntity1201 barrel) {
-            if (barrel.servings() <= 0) {
-                if (barrel.wheatCount() > 0) {
-                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                            new ItemStack(Items.WHEAT, barrel.wheatCount()));
-                }
-                Item hops = ModItems1201.byId("hops");
-                if (hops != null && barrel.hopsCount() > 0) {
-                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                            new ItemStack(hops, barrel.hopsCount()));
-                }
-                if (barrel.sugarCaneCount() > 0) {
-                    ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                            new ItemStack(Items.SUGAR_CANE, barrel.sugarCaneCount()));
-                }
+            if (barrel.wheatCount() > 0) {
+                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        new ItemStack(Items.WHEAT, barrel.wheatCount()));
+            }
+            Item hops = ModItems1201.byId("hops");
+            if (hops != null && barrel.hopsCount() > 0) {
+                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        new ItemStack(hops, barrel.hopsCount()));
+            }
+            if (barrel.sugarCaneCount() > 0) {
+                ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        new ItemStack(Items.SUGAR_CANE, barrel.sugarCaneCount()));
             }
             if (barrel.isSpigotInstalled()) {
                 Item treetap = ModItems1201.byId("treetap");

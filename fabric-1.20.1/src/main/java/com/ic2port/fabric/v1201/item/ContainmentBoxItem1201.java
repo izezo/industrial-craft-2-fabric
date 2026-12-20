@@ -69,7 +69,10 @@ public final class ContainmentBoxItem1201 extends Item {
             }
         }
         if (list.isEmpty()) {
-            if (box.getNbt() != null) box.getNbt().remove("Items");
+            if (box.getNbt() != null) {
+                box.getNbt().remove("Items");
+                if (box.getNbt().isEmpty()) box.setNbt(null);
+            }
         } else {
             box.getOrCreateNbt().put("Items", list);
         }
@@ -82,7 +85,10 @@ public final class ContainmentBoxItem1201 extends Item {
         }
         SimpleInventory inv = readInventory(box);
         ItemStack remaining = inv.addStack(item.copy());
+        int inserted = item.getCount() - remaining.getCount();
+        if (inserted <= 0) return false;
         writeInventory(box, inv);
+        item.decrement(inserted);
         return remaining.isEmpty();
     }
 

@@ -77,7 +77,9 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
                 && world.getBlockEntity(pos) instanceof CropMachineBlockEntity1201 entity) {
             entity.dropInventory();
         }
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!state.isOf(newState.getBlock())) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
         super.onStateReplaced(state, world, pos, newState, moved);
     }
 
@@ -98,6 +100,7 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {

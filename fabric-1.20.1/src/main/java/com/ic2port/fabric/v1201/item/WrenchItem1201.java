@@ -60,6 +60,9 @@ public class WrenchItem1201 extends Item {
         if (world.isClient) {
             BlockState state = world.getBlockState(pos);
             boolean wrenchable = world.getBlockEntity(pos) != null
+                    && !(world.getBlockEntity(pos) instanceof CropBlockEntity1201)
+                    && !(world.getBlockEntity(pos) instanceof CfWallBlockEntity1201)
+                    && !(world.getBlockEntity(pos) instanceof CableAppearance1201)
                     && "ic2port".equals(Registries.BLOCK.getId(state.getBlock()).getNamespace());
             if (!wrenchable) {
                 wrenchable = ModBlocks1201.machineId(state) != null
@@ -132,7 +135,7 @@ public class WrenchItem1201 extends Item {
         }
         boolean isElectric = wrench.getItem() instanceof ElectricWrenchItem1201;
         boolean useLossless = isElectric && player.isSneaking() && ElectricWrenchItem1201.isLossless(wrench);
-        if (isElectric && !player.getAbilities().creativeMode && !ElectricWrenchItem1201.hasCharge(wrench, useLossless)) {
+        if (isElectric && !ElectricWrenchItem1201.hasCharge(wrench, useLossless)) {
             player.sendMessage(Text.translatable(
                     "message.ic2port.wrench_needs_eu", ElectricWrenchItem1201.costFor(wrench, useLossless)), true);
             return ActionResult.CONSUME;
@@ -153,7 +156,7 @@ public class WrenchItem1201 extends Item {
                 Direction current = state.get(StorageBlock1201.FACING);
                 Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
                         ? hitSide : (current.getAxis().isHorizontal() ? current.rotateYClockwise() : Direction.NORTH);
-                world.setBlockState(pos, state.with(StorageBlock1201.FACING, next), Block.NOTIFY_LISTENERS);
+                world.setBlockState(pos, state.with(StorageBlock1201.FACING, next), Block.NOTIFY_ALL);
             } else {
                 rotate6WayFacing(world, pos, StorageBlock1201.FACING, hitSide);
             }
@@ -167,7 +170,7 @@ public class WrenchItem1201 extends Item {
             Direction current = state.get(Properties.HORIZONTAL_FACING);
             Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
                     ? hitSide : current.rotateYClockwise();
-            world.setBlockState(pos, state.with(Properties.HORIZONTAL_FACING, next), Block.NOTIFY_LISTENERS);
+            world.setBlockState(pos, state.with(Properties.HORIZONTAL_FACING, next), Block.NOTIFY_ALL);
             EnergyNetworkHooks1201.invalidate(world, pos);
             result = ActionResult.CONSUME;
         } else if (state.contains(Properties.FACING)) {
@@ -180,13 +183,11 @@ public class WrenchItem1201 extends Item {
         if (result == ActionResult.CONSUME) {
             world.playSound(null, pos, ModSounds1201.WRENCH,
                     SoundCategory.BLOCKS, 0.7f, 1.0f);
-            if (!player.getAbilities().creativeMode) {
-                if (isElectric) {
-                    ElectricWrenchItem1201.consumeUse(wrench, useLossless);
-                } else {
-                    EquipmentSlot slot = player.getOffHandStack() == wrench ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
-                    wrench.damage(1, player, broken -> broken.sendEquipmentBreakStatus(slot));
-                }
+            if (isElectric) {
+                ElectricWrenchItem1201.consumeUse(wrench, useLossless);
+            } else if (!player.getAbilities().creativeMode) {
+                EquipmentSlot slot = player.getOffHandStack() == wrench ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+                wrench.damage(1, player, broken -> broken.sendEquipmentBreakStatus(slot));
             }
         }
         return result;
@@ -200,7 +201,7 @@ public class WrenchItem1201 extends Item {
         Direction next = (hitSide != null && hitSide != current)
                 ? hitSide
                 : Direction.values()[(current.ordinal() + 1) % Direction.values().length];
-        world.setBlockState(pos, state.with(property, next), Block.NOTIFY_LISTENERS);
+        world.setBlockState(pos, state.with(property, next), Block.NOTIFY_ALL);
     }
 
     private static ActionResult dismantle(World world, BlockPos pos, PlayerEntity player,

@@ -190,6 +190,10 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             flags |= 8;  // Hide battery/discharge slot on non-EU machines
             flags |= 16; // Hide electric upgrade slots on non-EU machines
         }
+        if ("liquid_heat_exchanger".equals(machineId) || "condenser".equals(machineId)
+                || "electrolyzer".equals(machineId) || "solar_distiller".equals(machineId)) {
+            flags |= 32; // Hide unused item input/output slots on fluid-only machines
+        }
         return flags;
     }
 
@@ -198,6 +202,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             case "induction_furnace" -> 10_000;
             case "fermenter", "coke_kiln", "crucible" -> 4_000;
             case "burning_box" -> 2_000;
+            case "liquid_heat_exchanger" -> Math.max(200, heatConductorCount() * 200);
             default -> 5_000;
         };
     }
@@ -252,7 +257,9 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             return ProcessingMachineNode.effectiveDuration(100, oc);
         }
         if ("condenser".equals(machineId)) {
-            return ProcessingMachineNode.effectiveDuration(Math.max(10, 100 / (1 + heatVentCount())), oc);
+            int baseDur = Math.max(10, 25 / (1 + heatVentCount()));
+            return machine.storedEnergy() >= ProcessingMachineNode.scaledCost(8L, oc)
+                    ? ProcessingMachineNode.effectiveDuration(baseDur, oc) : 100;
         }
         if ("uu_assembly_bench".equals(machineId)) {
             return ProcessingMachineNode.effectiveDuration(100, oc);
@@ -331,17 +338,19 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             boolean universal = cannerFluidId.startsWith("universal|");
             String rawFluid = universal ? cannerFluidId.substring("universal|".length()) : cannerFluidId;
             Fluid fluid = Registries.FLUID.get(Identifier.tryParse(rawFluid));
+            boolean inserted = false;
             if (fluid != Fluids.EMPTY) {
                 try (var tx = Transaction.openOuter()) {
                     if (fluidTank.insert(FluidVariant.of(fluid),
                             FluidConstants.BUCKET, tx)
                             == FluidConstants.BUCKET) {
                         tx.commit();
+                        inserted = true;
                     }
                 }
             }
-            if (universal) activeId = "ic2port:universal_fluid_cell";
-            cannerFluidId = "";
+            if (universal && inserted) activeId = "ic2port:universal_fluid_cell";
+            if (inserted || fluid == Fluids.EMPTY) cannerFluidId = "";
         }
         restoreInput(activeId, count);
         machine.restoreProgress(null, 0);
@@ -404,7 +413,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         }
         entity.applyUpgrades();
         boolean dirty = false;
-        if (!entity.isNonEuMachine() && !entity.dischargeSlot.isEmpty()) {
+        if (!entity.isNonEuMachine() && !entity.dischargeSlot.isEmpty() && entity.canDischargeTier(entity.dischargeSlot)) {
             long room = Math.max(0L, entity.machine.energyCapacity() - entity.machine.storedEnergy());
             if (room > 0L) {
                 long pull = ChargeableItem1201.discharge(
@@ -729,7 +738,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         boolean hasAirCell = !auxInput.isEmpty() && (auxInput.isOf(ModItems1201.byId("air_cell"))
                 || auxInput.isOf(ModItems1201.byId("compressed_air_cell")));
         if (input.isEmpty() || (!hasAirTank && !hasAirCell)) {
-            fluidProgress = 0;
+            if (input.isEmpty()) fluidProgress = 0;
             return false;
         }
         String id = TagRecipeResolver1201.resolveMachineInputId(input, machine.recipes());
@@ -797,9 +806,13 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 }
             }
             fluidProgress = 0;
-            fermenterCycle++;
-            if (fermenterCycle % 25 == 0 && canAcceptInto(output, "ic2port:fertilizer", 1)) {
-                output = insertStackInto(output, "ic2port:fertilizer", 1);
+            if ((fermenterCycle + 1) % 25 == 0) {
+                if (canAcceptInto(output, "ic2port:fertilizer", 1)) {
+                    output = insertStackInto(output, "ic2port:fertilizer", 1);
+                    fermenterCycle++;
+                }
+            } else {
+                fermenterCycle++;
             }
         }
         return true;
@@ -1082,9 +1095,15 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             return false;
         }
         if (machine.activeInput() != null && "ic2port:empty_cell".equals(machine.activeInput())) {
+            boolean isUniversal = cannerFluidId.startsWith("universal|");
+            String rawFluid = isUniversal ? cannerFluidId.substring("universal|".length()) : cannerFluidId;
+            FluidVariant pendingVar = rawFluid.isEmpty() ? FluidVariant.blank() : fluid(rawFluid);
+            if (!pendingVar.isBlank() && !outputCanAcceptCell(pendingVar, isUniversal)) {
+                return false;
+            }
             MachineOutput result = machine.tick("ic2port:empty_cell");
             if (result != null) {
-                String usedCell = cannerFluidId.startsWith("universal|")
+                String usedCell = isUniversal
                         ? "ic2port:universal_fluid_cell" : "ic2port:empty_cell";
                 insertOutput(result, usedCell, 1);
             }
@@ -1163,6 +1182,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickCokeKiln(World world, BlockPos pos) {
+        int pulled = heat < 4000
+                ? HeatSourceProvider1201.pullAdjacentHeat(world, pos, Math.min(50, 4000 - heat))
+                : 0;
+        if (pulled > 0) heat = Math.min(4000, heat + pulled);
+        else if (heat > 0) heat = Math.max(0, heat - 1);
         if (input.isEmpty()) {
             fluidProgress = 0;
             return false;
@@ -1196,6 +1220,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             fluidProgress = 0;
             return false;
         }
+        if (heat < 20) return false;
+        heat -= 20;
         if (++fluidProgress >= 100) {
             input = input.copyWithCount(input.getCount() - 1);
             output = insertStackInto(output, outItem, 1);
@@ -1428,15 +1454,15 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             fluidProgress = 0;
             return false;
         }
-        int baseDur = "condenser".equals(machineId) ? Math.max(10, 100 / (1 + heatVentCount())) : recipe.duration;
+        int baseDur = "condenser".equals(machineId) ? Math.max(10, 25 / (1 + heatVentCount())) : recipe.duration;
         int effDur = "solar_distiller".equals(machineId)
                 ? solarDistillerDuration()
                 : ProcessingMachineNode.effectiveDuration(baseDur, machine.overclockLevel());
         long stepEu = recipe.euPerTick == 0 ? 0L : ProcessingMachineNode.scaledCost(recipe.euPerTick, machine.overclockLevel());
-        boolean passiveCondense = false;
         if (stepEu > 0 && !machine.consumeEnergy(stepEu)) {
             if ("condenser".equals(machineId)) {
-                passiveCondense = true;
+                // Passive unpowered condensation runs at a fixed slow rate without Overclocker/vent speedups
+                effDur = 100;
                 if (world != null && (world.getTime() & 1L) != 0L) return true;
             } else {
                 return false;
@@ -1496,10 +1522,15 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             return false;
         }
         long totalEu = Math.max(6400L, ReplicationRecipes.getEnergyCost(sampleId));
-        long euPerTickBase = Math.max(64L, totalEu / 100L);
+        long euPerTickBase = Math.min(512L, Math.max(64L, (totalEu + 99L) / 100L));
+        int baseDur = Math.max(100, (int) Math.ceil((double) totalEu / euPerTickBase));
         long euStep = ProcessingMachineNode.scaledCost(euPerTickBase, machine.overclockLevel());
+        if (euStep > machine.energyCapacity()) {
+            euStep = Math.max(64L, machine.energyCapacity() / 2L);
+            baseDur = Math.max(1, (int) Math.ceil((double) totalEu / euStep));
+        }
         if (!machine.consumeEnergy(euStep)) return false;
-        int effDur = ProcessingMachineNode.effectiveDuration(100, machine.overclockLevel());
+        int effDur = ProcessingMachineNode.effectiveDuration(baseDur, machine.overclockLevel());
         if (++fluidProgress >= effDur) {
             try (var tx = Transaction.openOuter()) {
                 if (fluidTank.extract(tankUu, mbDroplets, tx) == mbDroplets) {
@@ -1562,7 +1593,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 case "electrolyzer" -> new FluidProcess("ic2port:distilled_water", bucket,
                         "ic2port:hydrogen", bucket / 2, "ic2port:oxygen", bucket / 2, 16, 100);
                 case "condenser" -> new FluidProcess("ic2port:steam", bucket,
-                        "ic2port:distilled_water", bucket / 100L, null, 0, 16, 100);
+                        "ic2port:distilled_water", bucket / 100L, null, 0, 8, 100);
                 case "solar_distiller" -> {
                     long mb = FluidConstants.BUCKET / 1000L;
                     yield new FluidProcess("minecraft:water", mb, "ic2port:distilled_water", mb, null, 0, 0, 72);
@@ -1582,58 +1613,98 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
 
     private void pullItems() {
-        if (itemPullingRange == 0 || world == null || (!input.isEmpty() && input.getCount() >= 64)) return;
-        Direction direction = itemPullDir != null ? itemPullDir : automationDirection();
-        for (int distance = 1; distance <= itemPullingRange && (input.isEmpty() || input.getCount() < 64); distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            BlockEntity adjacent = world.getBlockEntity(adjPos);
-            if (!(adjacent instanceof Inventory)) continue;
-            Inventory source = (Inventory) adjacent;
-            Direction sourceSide = direction.getOpposite();
-            int[] slots = source instanceof SidedInventory
-                    ? ((SidedInventory) source).getAvailableSlots(sourceSide)
-                    : allSlots(source);
-            for (int slot : slots) {
-                if (slot < 0 || slot >= source.size()) continue;
-                ItemStack candidate = source.getStack(slot);
-                if (candidate.isEmpty() || !isValid(INPUT_SLOT, candidate)
-                        || (source instanceof SidedInventory
-                        && !((SidedInventory) source).canExtract(slot, candidate, sourceSide))) continue;
-                ItemStack moved = candidate.copy();
-                int amount = insertInput(moved);
-                if (amount > 0) source.removeStack(slot, amount);
-                if (!input.isEmpty() && input.getCount() >= 64) break;
+        if (itemPullingRange == 0 || world == null) return;
+        boolean inputFull = !input.isEmpty() && input.getCount() >= 64;
+        boolean auxFull = (auxSlotFlags() & 1) == 0 || (!auxInput.isEmpty() && auxInput.getCount() >= 64);
+        if (inputFull && auxFull) return;
+        Direction[] dirs = itemPullDir != null ? new Direction[]{itemPullDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= itemPullingRange; distance++) {
+                inputFull = !input.isEmpty() && input.getCount() >= 64;
+                auxFull = (auxSlotFlags() & 1) == 0 || (!auxInput.isEmpty() && auxInput.getCount() >= 64);
+                if (inputFull && auxFull) return;
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                BlockEntity adjacent = world.getBlockEntity(adjPos);
+                if (!(adjacent instanceof Inventory)) continue;
+                Inventory source = (Inventory) adjacent;
+                Direction sourceSide = direction.getOpposite();
+                int[] slots = source instanceof SidedInventory
+                        ? ((SidedInventory) source).getAvailableSlots(sourceSide)
+                        : allSlots(source);
+                for (int slot : slots) {
+                    if (slot < 0 || slot >= source.size()) continue;
+                    ItemStack candidate = source.getStack(slot);
+                    if (candidate.isEmpty()
+                            || (source instanceof SidedInventory
+                            && !((SidedInventory) source).canExtract(slot, candidate, sourceSide))) continue;
+                    if (isValid(INPUT_SLOT, candidate) && (input.isEmpty() || input.getCount() < 64)) {
+                        ItemStack moved = candidate.copy();
+                        int amount = insertInput(moved);
+                        if (amount > 0) {
+                            source.removeStack(slot, amount);
+                            continue;
+                        }
+                    }
+                    if ((auxSlotFlags() & 1) != 0 && isValid(AUX_INPUT_SLOT, candidate)
+                            && (auxInput.isEmpty() || (ItemStack.canCombine(auxInput, candidate)
+                                    && auxInput.getCount() < auxInput.getMaxCount()))) {
+                        int room = auxInput.isEmpty()
+                                ? candidate.getMaxCount()
+                                : (auxInput.getMaxCount() - auxInput.getCount());
+                        int move = Math.min(room, candidate.getCount());
+                        if (move > 0) {
+                            if (auxInput.isEmpty()) auxInput = candidate.copyWithCount(move);
+                            else auxInput.increment(move);
+                            source.removeStack(slot, move);
+                            markDirty();
+                        }
+                    }
+                }
             }
         }
     }
 
     private void pushItems() {
-        if (itemEjectorRange == 0 || world == null || (output.isEmpty() && auxOutput.isEmpty())) return;
-        Direction direction = itemEjectDir != null ? itemEjectDir : automationDirection();
-        for (int distance = 1; distance <= itemEjectorRange && (!output.isEmpty() || !auxOutput.isEmpty()); distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            BlockEntity adjacent = world.getBlockEntity(adjPos);
-            if (!(adjacent instanceof Inventory)) continue;
-            Inventory target = (Inventory) adjacent;
-            Direction targetSide = direction.getOpposite();
-            if (!output.isEmpty()) {
-                ItemStack moving = output.copy();
-                int moved = insertIntoInventory(target, targetSide, moving);
-                if (moved > 0) {
-                    output.decrement(moved);
-                    if (output.isEmpty()) output = ItemStack.EMPTY;
-                    markDirty();
+        boolean pushTool = "blast_furnace".equals(machineId) && !toolSlot.isEmpty();
+        if (itemEjectorRange == 0 || world == null || (output.isEmpty() && auxOutput.isEmpty() && !pushTool)) return;
+        Direction[] dirs = itemEjectDir != null ? new Direction[]{itemEjectDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= itemEjectorRange; distance++) {
+                pushTool = "blast_furnace".equals(machineId) && !toolSlot.isEmpty();
+                if (output.isEmpty() && auxOutput.isEmpty() && !pushTool) return;
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                BlockEntity adjacent = world.getBlockEntity(adjPos);
+                if (!(adjacent instanceof Inventory)) continue;
+                Inventory target = (Inventory) adjacent;
+                Direction targetSide = direction.getOpposite();
+                if (!output.isEmpty()) {
+                    ItemStack moving = output.copy();
+                    int moved = insertIntoInventory(target, targetSide, moving);
+                    if (moved > 0) {
+                        output.decrement(moved);
+                        if (output.isEmpty()) output = ItemStack.EMPTY;
+                        markDirty();
+                    }
                 }
-            }
-            if (!auxOutput.isEmpty()) {
-                ItemStack moving = auxOutput.copy();
-                int moved = insertIntoInventory(target, targetSide, moving);
-                if (moved > 0) {
-                    auxOutput.decrement(moved);
-                    if (auxOutput.isEmpty()) auxOutput = ItemStack.EMPTY;
-                    markDirty();
+                if (!auxOutput.isEmpty()) {
+                    ItemStack moving = auxOutput.copy();
+                    int moved = insertIntoInventory(target, targetSide, moving);
+                    if (moved > 0) {
+                        auxOutput.decrement(moved);
+                        if (auxOutput.isEmpty()) auxOutput = ItemStack.EMPTY;
+                        markDirty();
+                    }
+                }
+                if (pushTool && !toolSlot.isEmpty()) {
+                    ItemStack moving = toolSlot.copy();
+                    int moved = insertIntoInventory(target, targetSide, moving);
+                    if (moved > 0) {
+                        toolSlot.decrement(moved);
+                        if (toolSlot.isEmpty()) toolSlot = ItemStack.EMPTY;
+                        markDirty();
+                    }
                 }
             }
         }
@@ -1840,7 +1911,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     public boolean interactBucket(PlayerEntity player, Hand hand) {
         if (!hasFluidTanks()) return false;
         ItemStack held = player.getStackInHand(hand);
-        if (held.isOf(Items.BUCKET)) {
+        if (held.isOf(Items.BUCKET)
+                || (held.getItem() instanceof FluidCellItem1201 && FluidCellItem1201.isFillableEmptyCell(held))) {
             if (!fluidOutputTank.isResourceBlank() && fluidOutputTank.getAmount()
                     >= FluidConstants.BUCKET
                     && FluidStorageUtil.interactWithFluidStorage(
@@ -1871,6 +1943,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     || variant.isOf(Fluids.LAVA);
             case "uu_assembly_bench" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_UU_MATTER);
             case "blast_furnace" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_AIR);
+            case "coke_kiln" -> false;
             default -> true;
         };
     }
@@ -1944,13 +2017,28 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         if (machine.active()) {
             String activeId = machine.activeInput();
             int count = machine.activeInputCount();
-            if (isCanner(machineId) && cannerFluidId.startsWith("universal|")) {
+            boolean isUniversal = isCanner(machineId) && cannerFluidId.startsWith("universal|");
+            if (isUniversal) {
                 activeId = "ic2port:universal_fluid_cell";
             }
             Identifier id = activeId == null ? null : Identifier.tryParse(activeId);
             Item item = id == null ? null : Registries.ITEM.get(id);
             if (item != null && item != Items.AIR && count > 0) {
-                scatter(new ItemStack(item, count));
+                ItemStack dropped = new ItemStack(item, count);
+                if (isCanner(machineId) && !cannerFluidId.isEmpty() && "ic2port:empty_cell".equals(machine.activeInput())) {
+                    String rawFluid = isUniversal ? cannerFluidId.substring("universal|".length()) : cannerFluidId;
+                    FluidVariant pending = fluid(rawFluid);
+                    if (!pending.isBlank()) {
+                        if (isUniversal) {
+                            dropped = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
+                            FluidCellItem1201.setFluid(dropped, pending);
+                        } else {
+                            dropped = FluidCellItem1201.filledCell(pending);
+                        }
+                        cannerFluidId = "";
+                    }
+                }
+                scatter(dropped);
             }
             machine.restoreProgress(null, 0);
         }
@@ -2050,7 +2138,13 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
     @Override public void setStack(int slot, ItemStack stack) {
         if (slot < 0 || slot >= SIZE) return;
-        if (slot == INPUT_SLOT) input = stack;
+        if (slot == INPUT_SLOT) {
+            if ("recycler".equals(machineId)
+                    && (input.isEmpty() != stack.isEmpty() || !input.isOf(stack.getItem()))) {
+                recyclerProgress = 0;
+            }
+            input = stack;
+        }
         else if (slot == OUTPUT_SLOT) output = stack;
         else if (slot == AUX_INPUT_SLOT) auxInput = stack;
         else if (slot == AUX_OUTPUT_SLOT) auxOutput = stack;
@@ -2160,13 +2254,18 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             return false;
         }
         if (slot == DISCHARGE_SLOT) {
-            return ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.isDischargeable(stack) && canDischargeTier(stack);
         }
         if (slot >= UPGRADE_SLOT_START && slot < UPGRADE_SLOT_END) {
-            return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
+            return !isNonEuMachine() && UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
         }
         return false;
     }
+    private boolean canDischargeTier(ItemStack stack) {
+        if (ChargeableItem1201.capacityOf(stack) <= 0L) return true;
+        return ChargeableItem1201.tierOf(stack).level() <= machine.effectiveTier().level();
+    }
+
     @Override public void clear() {
         input = ItemStack.EMPTY;
         output = ItemStack.EMPTY;

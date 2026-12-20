@@ -77,8 +77,11 @@ public final class TransformerBlock1201 extends BlockWithEntity {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
+        if (world.isClient) {
+            return (!player.isSneaking() || (!held.isEmpty() && held.getItem() instanceof WrenchItem1201))
+                    ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }

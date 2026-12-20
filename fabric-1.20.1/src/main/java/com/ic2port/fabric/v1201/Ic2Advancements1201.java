@@ -68,7 +68,7 @@ public final class Ic2Advancements1201 {
     private static final Set<String> IC2_ORE_PATHS = Set.of(
             "copper_ore", "tin_ore", "deepslate_tin_ore", "lead_ore", "deepslate_lead_ore",
             "silver_ore", "deepslate_silver_ore", "uranium_ore", "deepslate_uranium_ore",
-            "iridium_ore", "deepslate_iridium_ore"
+            "deepslate_iridium_ore"
     );
 
     private Ic2Advancements1201() { }

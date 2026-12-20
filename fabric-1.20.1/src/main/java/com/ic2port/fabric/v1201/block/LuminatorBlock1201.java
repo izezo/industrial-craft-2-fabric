@@ -107,14 +107,20 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (player.isSneaking()) return ActionResult.PASS;
         if (!world.isClient) {
-            boolean next = !state.get(LIT);
+            boolean newOff = false;
+            boolean shouldLight = false;
             if (world.getBlockEntity(pos) instanceof LuminatorBlockEntity1201 lum) {
-                lum.setManualOff(!next);
+                newOff = !lum.manualOff();
+                lum.setManualOff(newOff);
+                shouldLight = !newOff && !world.isReceivingRedstonePower(pos) && lum.bufferNode().buffer().stored() > 0L;
             }
-            world.setBlockState(pos, state.with(LIT, next), Block.NOTIFY_LISTENERS);
-            world.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.BLOCKS, 0.4f, next ? 1.15f : 0.85f);
+            if (state.get(LIT) != shouldLight) {
+                world.setBlockState(pos, state.with(LIT, shouldLight), Block.NOTIFY_LISTENERS);
+            }
+            world.playSound(null, pos, SoundEvents.BLOCK_LEVER_CLICK, SoundCategory.BLOCKS, 0.4f, newOff ? 0.85f : 1.15f);
         }
         return ActionResult.success(world.isClient);
     }

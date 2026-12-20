@@ -73,10 +73,12 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
             if (world.isClient) return ActionResult.SUCCESS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
-        if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
+        if (player.isSneaking()) return ActionResult.PASS;
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
             player.openHandledScreen(factory);
         }
-        return ActionResult.SUCCESS;
+        return ActionResult.CONSUME;
     }
 
     @Override

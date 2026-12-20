@@ -1,7 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:iridium_ore",
     "ic2port:deepslate_iridium_ore"
   ]
 }

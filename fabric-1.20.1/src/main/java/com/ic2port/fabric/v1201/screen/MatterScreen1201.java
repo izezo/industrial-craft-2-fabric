@@ -79,8 +79,8 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
 
         if (!isScanner()) {
             int maxMb = isReplicator() ? 16000 : 8000;
-            int barX = isReplicator() ? x + 98 : x + 100;
-            int barY = isReplicator() ? y + 20 : y + 26;
+            int barX = isReplicator() ? x + 98 : x + 99;
+            int barY = isReplicator() ? y + 20 : y + 21;
             int barH = isReplicator() ? 50 : 47;
             Identifier uuId = new Identifier("ic2port", "uu_matter");
             Fluid uuFluid = Registries.FLUID.containsId(uuId) ? Registries.FLUID.get(uuId) : Fluids.WATER;
@@ -94,7 +94,7 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
         int boltY = isReplicator() ? y + 18 : y + 39;
         double energyRatio = handler.energy() > 0L
                 ? Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity())
-                : (handler.progress() > 0 ? 1.0 : 0.0);
+                : 0.0;
         GuiWidgets1201.drawEnergyBolt(context, boltX, boltY, energyRatio);
     }
 
@@ -159,8 +159,8 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
         int maxMb = isReplicator() ? 16000 : 8000;
         int boltX = isReplicator() ? x + 70 : x + 48;
         int boltY = isReplicator() ? y + 18 : y + 39;
-        int barX = isReplicator() ? x + 98 : x + 100;
-        int barY = isReplicator() ? y + 20 : y + 26;
+        int barX = isReplicator() ? x + 98 : x + 99;
+        int barY = isReplicator() ? y + 20 : y + 21;
         int barH = isReplicator() ? 50 : 47;
         FabricLoader loader = FabricLoader.getInstance();
         boolean hasRecipeViewer = loader.isModLoaded("jei")
@@ -168,6 +168,9 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
         if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, x + 94, y + 40, 22, 16)) {
+            int pct = Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
         } else if (!isScanner() && !hasRecipeViewer && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, 12, barH)) {
             Identifier uuId = new Identifier("ic2port", "uu_matter");
             Fluid uuFluid = Registries.FLUID.containsId(uuId) ? Registries.FLUID.get(uuId) : Fluids.WATER;

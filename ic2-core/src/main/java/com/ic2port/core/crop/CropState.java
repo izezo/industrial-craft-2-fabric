@@ -91,21 +91,27 @@ public final class CropState {
             }
         }
         if (isWeed()) {
-            weedLevel += random.nextInt(3);
+            weedLevel = Math.min(100, weedLevel + random.nextInt(3));
             return false;
         }
 
         // Weed accumulation (suppressed while Weed-EX is active)
         int weedChance = Math.max(5, 100 - resistance * 2 + (humidity > 70 ? 15 : 0));
         if (weedExTicks <= 0 && random.nextInt(1000) < weedChance) {
-            weedLevel += 1 + random.nextInt(2);
+            weedLevel = Math.min(100, weedLevel + 1 + random.nextInt(2));
         }
 
         if (!canGrow() || !soilRequirementMet) return false;
 
-        // Growth chance based on stats, light, environment, and fertilizer
+        // Growth chance based on stats, light, environment, fertilizer, and crop tier
         int envBonus = (humidity >= 40 ? 2 : 0) + (airQuality >= 40 ? 2 : 0);
-        int growthChance = growth + envBonus + (fertilized ? 10 : 0) + (lightLevel >= 9 ? 5 : 0);
+        int rawChance = growth + envBonus + (fertilized ? 10 : 0) + (lightLevel >= 9 ? 5 : 0);
+        CropSpec spec = CropRegistry.find(cropId);
+        int tier = spec != null ? Math.max(1, spec.tier()) : 1;
+        int growthChance = Math.max(1, rawChance * 2 / (tier + 1));
+        if (growth >= 24 && weedExTicks <= 0 && random.nextInt(1000) < (growth - 20) * 2) {
+            weedLevel = Math.min(100, weedLevel + 5);
+        }
         if (random.nextInt(100) < growthChance) {
             growthStage++;
             nutrients = Math.max(0, nutrients - 2);
@@ -119,7 +125,7 @@ public final class CropState {
      * Fertilize the crop, restoring nutrients.
      */
     public void fertilize(int amount) {
-        nutrients = Math.min(100, nutrients + amount);
+        nutrients = Math.max(0, Math.min(100, nutrients + amount));
     }
 
     /**
@@ -136,7 +142,7 @@ public final class CropState {
      */
     public int harvest() {
         if (!isMature()) return 0;
-        growthStage = Math.max(1, growthStage - 2);  // Set back 2 stages
+        growthStage = "stickreed".equals(cropId) ? 1 : 2;
         return 1 + gain / 10;  // 1-4 drops depending on gain
     }
 
@@ -173,7 +179,8 @@ public final class CropState {
         // Authentic IC2 tier-ladder discovery: prefer species near parents' average tier (+0..+1)
         int avgTier = (spec1.tier() + spec2.tier()) / 2;
         if (random.nextInt(100) < 75) {
-            return spec1.tier() >= spec2.tier() ? spec1.id() : spec2.id();
+            if (spec1.tier() == spec2.tier()) return random.nextBoolean() ? spec1.id() : spec2.id();
+            return spec1.tier() > spec2.tier() ? spec1.id() : spec2.id();
         } else {
             return CropRegistry.randomCropNearTier(avgTier + (random.nextInt(3) == 0 ? 1 : 0), random);
         }

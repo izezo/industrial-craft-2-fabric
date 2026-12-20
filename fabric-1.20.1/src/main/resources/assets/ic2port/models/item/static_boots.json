@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "ic2port:item/ic2_derived/static_boots"
+    "layer0": "ic2port:item/ic2/armor/static_boots"
   }
 }

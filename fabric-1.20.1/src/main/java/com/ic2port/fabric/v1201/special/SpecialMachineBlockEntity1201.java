@@ -35,7 +35,7 @@ import java.util.stream.IntStream;
 /** Server-owned special machine state. Values are local gameplay baselines. */
 public final class SpecialMachineBlockEntity1201 extends BlockEntity implements SidedInventory, EnergyNodeProvider1201 {
     private final DefaultedList<ItemStack> items = DefaultedList.ofSize(27, ItemStack.EMPTY);
-    public final BufferedEnergyNode energy = new BufferedEnergyNode(VoltageTier.EV, 10_000_000);
+    public final BufferedEnergyNode energy;
     private static final EnergyNode INACTIVE = new EnergyNode() {
         public VoltageTier tier() { return VoltageTier.HV; }
         public long packetLimit() { return 0; }
@@ -50,7 +50,13 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     private int cooldown;
     private int openers;
 
-    public SpecialMachineBlockEntity1201(BlockPos pos, BlockState state) { super(ModBlocks1201.SPECIAL_ENTITY, pos, state); }
+    public SpecialMachineBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.SPECIAL_ENTITY, pos, state);
+        boolean isTerraformer = "terraformer".equals(Registries.BLOCK.getId(state.getBlock()).getPath());
+        this.energy = isTerraformer
+                ? new BufferedEnergyNode(VoltageTier.HV, 100_000)
+                : new BufferedEnergyNode(VoltageTier.EV, 10_000_000);
+    }
     public String kind() { return Registries.BLOCK.getId(getCachedState().getBlock()).getPath(); }
     public boolean isSafe() { return kind().equals("personal_chest") || kind().equals("personal_safe"); }
     public boolean isTrade() { return kind().equals("trade_o_mat"); }
@@ -90,13 +96,17 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (!kind.equals("teleporter") && !kind.equals("terraformer")) return;
         WorldEnergyNetworks1201.get(world).networkFor(pos);
         boolean active = kind.equals("teleporter")
-                ? ((world.isReceivingRedstonePower(pos) && machine.target != null && machine.energy.buffer().stored() >= 1000) || machine.cooldown > 0)
+                ? ((world.isReceivingRedstonePower(pos) && machine.target != null && machine.energy.buffer().stored() >= 2500) || machine.cooldown > 0)
                 : (!world.isReceivingRedstonePower(pos) && machine.isValid(0, machine.items.get(0)) && machine.energy.buffer().stored() >= 500);
         boolean litChanged = state.contains(SpecialMachineBlock1201.LIT) && state.get(SpecialMachineBlock1201.LIT) != active;
         if (litChanged) {
             world.setBlockState(pos, state.with(SpecialMachineBlock1201.LIT, active), Block.NOTIFY_LISTENERS);
         }
-        if (machine.cooldown > 0) { machine.cooldown--; machine.markDirty(); return; }
+        if (machine.cooldown > 0) {
+            machine.cooldown--;
+            if (machine.cooldown == 0) machine.markDirty();
+            return;
+        }
         if (kind.equals("teleporter")) {
             if (world.isReceivingRedstonePower(pos)) {
                 for (Entity entity : world.getEntitiesByClass(
@@ -135,17 +145,18 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (!(world instanceof ServerWorld server) || target == null || cooldown > 0 || entity.hasPortalCooldown()
                 || entity.hasVehicle() || entity.hasPassengers()
                 || !world.getWorldBorder().contains(target)) return false;
+        int weight = teleportWeight(entity);
+        long cost = teleportCost(Math.sqrt(pos.getSquaredDistance(target)), weight);
+        if (energy.buffer().stored() < cost) return false;
         server.getChunk(target);
         if (!(world.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201 destination)
-                || !destination.kind().equals("teleporter")) return false;
+                || !destination.kind().equals("teleporter")
+                || !pos.equals(destination.target())) return false;
         Vec3d landing = Vec3d.ofBottomCenter(target.up());
         Box box = entity.getBoundingBox().offset(landing.subtract(entity.getPos()));
         if (box.maxY > world.getTopY() || !world.isSpaceEmpty(entity, box)
                 || !world.getBlockState(target.up()).getFluidState().isEmpty()
                 || !world.getBlockState(target.up(2)).getFluidState().isEmpty()) return false;
-        int weight = teleportWeight(entity);
-        long cost = teleportCost(Math.sqrt(pos.getSquaredDistance(target)), weight);
-        if (energy.buffer().stored() < cost) return false;
         if (!entity.teleport(server, landing.x, landing.y, landing.z, Set.of(), entity.getYaw(), entity.getPitch())) return false;
         energy.buffer().extract(cost);
         entity.setPortalCooldown(40);
@@ -246,9 +257,11 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             }
             case "tfbp_flatification" -> {
                 if (p.getY() > pos.getY() && (before.isIn(BlockTags.DIRT) || before.isIn(BlockTags.SAND)
-                        || before.isIn(BlockTags.BASE_STONE_OVERWORLD) || before.isIn(BlockTags.LEAVES))) {
+                        || before.isIn(BlockTags.BASE_STONE_OVERWORLD) || before.isIn(BlockTags.LEAVES)
+                        || before.isIn(BlockTags.LOGS) || before.isOf(Blocks.GRAVEL) || before.isOf(Blocks.SNOW))) {
                     next = Blocks.AIR.getDefaultState();
-                } else if (p.getY() < pos.getY() && before.isAir()) {
+                } else if (p.getY() < pos.getY() && before.isAir()
+                        && server.isSpaceEmpty(new Box(p))) {
                     next = Blocks.DIRT.getDefaultState();
                 }
             }
@@ -294,6 +307,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (kind().equals("terraformer")) return slot == 0 && Registries.ITEM.getId(stack.getItem()).getNamespace().equals("ic2port")
                 && Registries.ITEM.getId(stack.getItem()).getPath().matches("tfbp_(cultivation|irrigation|chilling|desertification|flatification|mushroom|freezing|heating)");
+        if (isTrade()) return slot >= 0 && slot < 14;
         return !kind().equals("teleporter");
     }
     @Override public int[] getAvailableSlots(Direction side) {
@@ -301,7 +315,9 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return new int[0];
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) { return side != null && isTrade() && slot >= 2 && slot < 14 && ItemStack.canCombine(stack, items.get(1)); }
-    @Override public boolean canExtract(int slot, ItemStack stack, Direction side) { return false; }
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
+        return side != null && isTrade() && slot >= 14 && slot < 27;
+    }
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt); Inventories.writeNbt(nbt, items); nbt.putLong("energy", energy.buffer().stored());
         if (owner != null) nbt.putUuid("owner", owner);
@@ -327,6 +343,11 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         openers = nbt.contains("openers") ? Math.max(0, nbt.getInt("openers")) : 0;
     }
     @Override public NbtCompound toInitialChunkDataNbt() {
+        if (isSafe() || isTrade() || isWirelessTrade()) {
+            NbtCompound nbt = new NbtCompound();
+            nbt.putInt("openers", openers);
+            return nbt;
+        }
         NbtCompound nbt = createNbt();
         nbt.putInt("openers", openers);
         return nbt;

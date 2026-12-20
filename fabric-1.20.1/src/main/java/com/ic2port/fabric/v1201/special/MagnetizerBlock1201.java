@@ -61,7 +61,12 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(held)) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
+        if (world.isClient) {
+            if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201 && !player.isSneaking()) {
+                return ActionResult.PASS;
+            }
+            return ActionResult.SUCCESS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
@@ -105,13 +110,14 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
                     if (!world.isChunkLoaded(downPos) || !isIronPole(world.getBlockState(downPos))) break;
                     minY = fencePos.getY() - step;
                 }
-                Box poleBox = new Box(fencePos.getX() - 0.5, minY, fencePos.getZ() - 0.5,
-                        fencePos.getX() + 1.5, maxY + 2.0, fencePos.getZ() + 1.5);
+                Box poleBox = new Box(fencePos.getX() - 0.1, minY, fencePos.getZ() - 0.1,
+                        fencePos.getX() + 1.1, maxY + 1.0, fencePos.getZ() + 1.1);
                 for (PlayerEntity player : world.getEntitiesByClass(PlayerEntity.class,
                         poleBox, p -> !p.isSpectator() && !p.getAbilities().flying && hasMetalBoots(p))) {
                     if (!lifted.add(player.getUuid())) continue;
+                    if (mag.energy.buffer().stored() < 10) return;
                     if (mag.energy.buffer().extract(10) < 10) return;
-                    double dy = player.isSneaking() ? -0.35 : 0.35;
+                    double dy = player.isSneaking() ? -0.35 : (player.getY() >= maxY + 0.5 ? 0.0 : 0.35);
                     double vx = MathHelper.clamp(player.getX() - player.prevX, -0.35, 0.35);
                     double vz = MathHelper.clamp(player.getZ() - player.prevZ, -0.35, 0.35);
                     player.setVelocity(vx, dy, vz);

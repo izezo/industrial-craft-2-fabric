@@ -2,5 +2,13 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "ic2port:item/ic2/crafting/crystal_memory"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "ic2port:encoded": 1.0
+      },
+      "model": "ic2port:item/encoded_crystal_memory"
+    }
+  ]
 }

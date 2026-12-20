@@ -8,6 +8,7 @@ import com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
 import com.ic2port.fabric.v1201.energy.StorageBlockEntity1201;
 import com.ic2port.fabric.v1201.energy.TransformerBlockEntity1201;
+import com.ic2port.fabric.v1201.fluid.FluidPipeBlockEntity1201;
 import com.ic2port.fabric.v1201.fluid.TankBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.IronFurnaceBlockEntity1201;
@@ -36,6 +37,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Direction;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -96,7 +98,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             } else if (be instanceof ProcessingMachineBlockEntity1201 proc) {
                 data.putLong("ic2_eu", proc.machine().storedEnergy());
                 data.putLong("ic2_maxEu", proc.machine().energyCapacity());
-                data.putString("ic2_tier", proc.energyNode().tier().name());
+                data.putString("ic2_tier", proc.machine().effectiveTier().name());
                 if (proc.heat() > 0) data.putInt("ic2_heat", proc.heat());
                 if (proc.duration() > 0 && proc.progress() > 0) {
                     data.putInt("ic2_prog", Math.min(100, proc.progress() * 100 / proc.duration()));
@@ -109,7 +111,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             } else if (be instanceof MultiOutputMachineBlockEntity1201 multi) {
                 data.putLong("ic2_eu", multi.machine().storedEnergy());
                 data.putLong("ic2_maxEu", multi.machine().energyCapacity());
-                data.putString("ic2_tier", multi.energyNode().tier().name());
+                data.putString("ic2_tier", multi.machine().effectiveTier().name());
                 if (multi.heat() > 0) data.putInt("ic2_heat", multi.heat());
                 int dur = multi.machine().activeDuration();
                 int prog = multi.machine().progress();
@@ -120,9 +122,11 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                     putFluid(data, multi.waterTank());
                 }
             } else if (be instanceof GeneratorBlockEntity1201 gen) {
-                data.putLong("ic2_eu", gen.storedEnergy());
-                if (gen.energyCapacity() > 0) data.putLong("ic2_maxEu", gen.energyCapacity());
-                data.putString("ic2_tier", gen.energyNode().tier().name());
+                if (!gen.isNonEuBlock()) {
+                    data.putLong("ic2_eu", gen.storedEnergy());
+                    if (gen.energyCapacity() > 0) data.putLong("ic2_maxEu", gen.energyCapacity());
+                    data.putString("ic2_tier", gen.energyNode().tier().name());
+                }
                 if (gen.heatNode().buffer() > 0) data.putInt("ic2_hu", gen.heatNode().buffer());
                 if (gen.kineticNode().buffer() > 0) data.putInt("ic2_ku", gen.kineticNode().buffer());
             } else if (be instanceof MatterMachineBlockEntity1201 matter) {
@@ -178,7 +182,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 if ("teleporter".equals(kind) || "terraformer".equals(kind)) {
                     data.putLong("ic2_eu", special.energy.buffer().stored());
                     data.putLong("ic2_maxEu", special.energy.buffer().capacity());
-                    data.putString("ic2_tier", "HV");
+                    data.putString("ic2_tier", special.energy.tier().name());
                     if ("teleporter".equals(kind)) {
                         data.putBoolean("ic2_linked", special.target() != null);
                     }
@@ -196,14 +200,25 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 data.putInt("ic2_rci_repaired", rci.repairedTotal());
             } else if (be instanceof TankBlockEntity1201 tank) {
                 putFluid(data, tank.tank);
+            } else if (be instanceof FluidPipeBlockEntity1201 pipe) {
+                putFluid(data, pipe.buffer);
+                data.putInt("ic2_pipe_rate", pipe.pipeRateMb());
+                int covers = 0;
+                for (Direction d : Direction.values()) {
+                    if (pipe.pumpCover(d) != null) covers++;
+                }
+                if (covers > 0) data.putInt("ic2_pipe_covers", covers);
             } else if (be instanceof BarrelBlockEntity1201 barrel) {
                 data.putString("ic2_barrel_brew", barrel.brewType());
+                if (!barrel.brewType().isEmpty()) {
+                    data.putString("ic2_barrel_item", barrel.resolveBoozeItemId());
+                }
                 data.putInt("ic2_barrel_water", barrel.waterMb());
                 data.putInt("ic2_barrel_age", barrel.ageTicks());
                 data.putInt("ic2_barrel_servings", barrel.servings());
             } else if (be instanceof CropBlockEntity1201 crop && crop.hasCrop()) {
                 CropState cs = crop.state();
-                data.putString("ic2_crop_id", cs.cropId());
+                data.putString("ic2_crop_id", cs.isWeed() ? "weed" : cs.cropId());
                 data.putInt("ic2_crop_stage", cs.growthStage());
                 data.putInt("ic2_crop_g", cs.growth());
                 data.putInt("ic2_crop_ga", cs.gain());
@@ -246,8 +261,8 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             if (data.contains("ic2_xf_in")) {
                 tooltip.add(Text.translatable("tooltip.ic2port.energy",
                         data.getLong("ic2_eu"), data.getLong("ic2_maxEu")));
-                String low = data.getString("ic2_xf_in");
-                String high = data.getString("ic2_xf_out");
+                String high = data.getString("ic2_xf_in");
+                String low = data.getString("ic2_xf_out");
                 String from = data.getBoolean("ic2_xf_up") ? low : high;
                 String to = data.getBoolean("ic2_xf_up") ? high : low;
                 tooltip.add(Text.translatable("tooltip.ic2port.jade_transformer_io", from, to));
@@ -323,13 +338,19 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 tooltip.add(GuiWidgets1201.fluidAmountTooltip(fluid,
                         (int) data.getLong("ic2_mb"), (int) data.getLong("ic2_maxMb")));
             }
+            if (data.contains("ic2_pipe_rate")) {
+                tooltip.add(Text.translatable("tooltip.ic2port.jade_pipe_rate",
+                        data.getInt("ic2_pipe_rate")));
+                if (data.contains("ic2_pipe_covers")) {
+                    tooltip.add(Text.translatable("tooltip.ic2port.jade_pipe_covers",
+                            data.getInt("ic2_pipe_covers")));
+                }
+            }
             if (data.contains("ic2_barrel_brew")) {
-                String brew = data.getString("ic2_barrel_brew");
-                Text brewText = switch (brew) {
-                    case "beer" -> Text.translatable("item.ic2port.booze_mug_beer");
-                    case "rum" -> Text.translatable("item.ic2port.booze_mug_rum");
-                    default -> Text.translatable("tooltip.ic2port.jade_barrel_idle");
-                };
+                String brewItem = data.getString("ic2_barrel_item");
+                Text brewText = !brewItem.isEmpty()
+                        ? Text.translatable("item.ic2port." + brewItem)
+                        : Text.translatable("tooltip.ic2port.jade_barrel_idle");
                 tooltip.add(Text.translatable("tooltip.ic2port.jade_barrel",
                         brewText,
                         data.getInt("ic2_barrel_water"),

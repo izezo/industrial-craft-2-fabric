@@ -104,6 +104,9 @@ public final class FluidCellItem1201 extends Item {
             String fluid = name.substring(0, name.length() - 5);
             if (fluid.equals("water")) return FluidVariant.of(Fluids.WATER);
             if (fluid.equals("lava")) return FluidVariant.of(Fluids.LAVA);
+            if (fluid.equals("cf")) fluid = "construction_foam";
+            else if (fluid.equals("compressed_air")) fluid = "air";
+            else if (fluid.equals("biofuel")) fluid = "biogas";
             var defaultId = new Identifier("ic2port", fluid);
             return Registries.FLUID.containsId(defaultId) ? FluidVariant.of(Registries.FLUID.get(defaultId)) : FluidVariant.blank();
         }
@@ -282,12 +285,15 @@ public final class FluidCellItem1201 extends Item {
         Storage<FluidVariant> storage = FluidStorage.SIDED.find(world, pos, context.getSide());
         if (storage != null) {
             if (!heldFluid.isBlank() || fillable) {
+                boolean wasEmpty = heldFluid.isBlank();
                 if (transfer(stack, storage, player, hand)) {
-                    world.playSound(null, pos, SoundEvents.ITEM_BUCKET_EMPTY, SoundCategory.BLOCKS, 0.6f, 1.0f);
+                    world.playSound(null, pos,
+                            wasEmpty ? SoundEvents.ITEM_BUCKET_FILL : SoundEvents.ITEM_BUCKET_EMPTY,
+                            SoundCategory.BLOCKS, 0.6f, 1.0f);
                     if (player != null) player.getItemCooldownManager().set(this, 4);
                     return ActionResult.CONSUME;
                 }
-                return ActionResult.FAIL;
+                return ActionResult.PASS;
             }
             return ActionResult.PASS;
         }
@@ -325,7 +331,7 @@ public final class FluidCellItem1201 extends Item {
             String fPath = Registries.FLUID.getId(heldFluid.getFluid()).getPath();
             if ("air".equals(fPath) || "steam".equals(fPath) || "superheated_steam".equals(fPath)
                     || "biogas".equals(fPath) || "hydrogen".equals(fPath)
-                    || "oxygen".equals(fPath) || "weed_ex".equals(fPath)) {
+                    || "oxygen".equals(fPath) || "methane".equals(fPath) || "weed_ex".equals(fPath)) {
                 return ActionResult.PASS;
             }
             if (heldFluid.isOf(Fluids.WATER) && world.getDimension().ultrawarm()) {

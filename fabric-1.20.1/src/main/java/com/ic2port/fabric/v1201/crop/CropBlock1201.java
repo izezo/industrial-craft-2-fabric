@@ -188,15 +188,19 @@ public final class CropBlock1201 extends BlockWithEntity {
     }
     @Override public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
         if (!world.isClient && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop && crop.hasCrop()) {
+            if ("cactus".equals(crop.state().cropId()) && crop.state().growthStage() >= 2
+                    && entity instanceof LivingEntity) {
+                entity.damage(world.getDamageSources().cactus(), 1.0f);
+            }
             if ("venomilia".equals(crop.state().cropId()) && crop.state().isMature()
                     && entity instanceof LivingEntity living
                     && !RadiationStatusEffect1201.hasHazmatProtection(living)) {
                 living.addStatusEffect(new StatusEffectInstance(
                         StatusEffects.POISON, 100, 0));
             }
-            if (entity instanceof LivingEntity living && living.isSprinting()
+            if (entity instanceof LivingEntity living && !living.isSpectator() && living.isSprinting()
+                    && (!(living instanceof PlayerEntity pl) || (pl.canModifyBlocks() && world.canPlayerModifyAt(pl, pos)))
                     && world.random.nextInt(31) + 1 > crop.state().resistance()) {
-                crop.removeCrop();
                 world.breakBlock(pos, true);
             }
         }

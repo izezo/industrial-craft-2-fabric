@@ -115,12 +115,17 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
             ColorProviderRegistry.BLOCK.register((state, view, pos, tint) -> {
                 int raw = view != null && pos != null && view.getBlockEntity(pos) instanceof CableAppearance1201 cable
                         ? cable.color : 0xffffff;
-                if (raw == 0xffffff
-                        && cableBlock.spec().insulated()
-                        && cableBlock.spec() != CableTypes.GLASS_FIBER
-                        && cableBlock.spec() != CableTypes.DETECTOR
-                        && cableBlock.spec() != CableTypes.SPLITTER) {
-                    return 0x2E2E2E;
+                if (raw == 0xffffff) {
+                    var cs = cableBlock.spec();
+                    if (cs == CableTypes.INSULATED_TIN
+                            || cs == CableTypes.INSULATED_COPPER
+                            || cs == CableTypes.INSULATED_GOLD
+                            || cs == CableTypes.DOUBLE_INSULATED_GOLD
+                            || cs == CableTypes.INSULATED_HV
+                            || cs == CableTypes.DOUBLE_INSULATED_IRON
+                            || cs == CableTypes.TRIPLE_INSULATED_IRON) {
+                        return 0x2E2E2E;
+                    }
                 }
                 return raw;
             }, block);
@@ -267,6 +272,12 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                     new Identifier(Ic2PortFabric1201.MOD_ID, "filled"),
                     (stack, world, entity, seed) -> FluidCellItem1201.fluid(stack).isBlank() ? 0.0f : 1.0f);
         }
+        var crystal = ModItems1201.MEMORY_CRYSTAL;
+        if (crystal != null) {
+            ModelPredicateProviderRegistry.register(crystal,
+                    new Identifier(Ic2PortFabric1201.MOD_ID, "encoded"),
+                    (stack, world, entity, seed) -> (stack.getNbt() != null && stack.getNbt().contains("scanned")) ? 1.0f : 0.0f);
+        }
     }
 
     private static Block blockById(String id) {
@@ -408,6 +419,11 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                 if (sId != null) {
                     var ss = StorageCatalog.find(sId);
                     if (ss != null) {
+                        if (stack.hasNbt() && stack.getNbt().contains("stored")) {
+                            lines.add(Text.translatable("tooltip.ic2port.energy",
+                                            stack.getNbt().getLong("stored"), ss.capacity())
+                                    .formatted(Formatting.AQUA));
+                        }
                         lines.add(Text.translatable("tooltip.ic2port.storage_stats",
                                         ss.tier().label(), ss.tier().packetLimit(), ss.capacity())
                                 .formatted(Formatting.GRAY));
@@ -457,9 +473,25 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                     case FUEL -> lines.add(Text.translatable("tooltip.ic2port.reactor_fuel_stats",
                             comp.euPerTick(), comp.heatPerTick(), comp.durability())
                             .formatted(Formatting.GRAY));
-                    case VENT, EXCHANGER -> lines.add(Text.translatable("tooltip.ic2port.reactor_cooling_stats",
+                    case VENT -> lines.add(Text.translatable("tooltip.ic2port.reactor_cooling_stats",
                             comp.coolingPerTick())
                             .formatted(Formatting.GRAY));
+                    case EXCHANGER -> {
+                        int sideRate = switch (itemPath) {
+                            case "component_heat_exchanger" -> 36;
+                            case "advanced_heat_exchanger" -> 24;
+                            case "reactor_heat_exchanger" -> 0;
+                            default -> 12;
+                        };
+                        int hullRate = switch (itemPath) {
+                            case "reactor_heat_exchanger" -> 72;
+                            case "advanced_heat_exchanger" -> 8;
+                            case "component_heat_exchanger" -> 0;
+                            default -> 4;
+                        };
+                        lines.add(Text.translatable("tooltip.ic2port.reactor_exchanger_stats", sideRate, hullRate)
+                                .formatted(Formatting.GRAY));
+                    }
                     case PLATING -> lines.add(Text.translatable("tooltip.ic2port.reactor_plating_stats",
                             comp.maxHeatBonus())
                             .formatted(Formatting.GRAY));

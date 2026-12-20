@@ -47,6 +47,7 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
+                    if (Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) != 2) continue;
                     BlockPos p = portPos.add(dx, dy, dz);
                     if (!world.isChunkLoaded(p)) continue;
                     if (world.getBlockEntity(p) instanceof ReactorBlockEntity1201 reactor) return reactor;
@@ -61,8 +62,11 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
+        if (world.isClient) {
+            if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) return ActionResult.SUCCESS;
+            return findCoreReactor(world, pos) != null ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }

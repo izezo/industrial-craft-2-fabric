@@ -1,6 +1,7 @@
 package com.ic2port.fabric.v1201.screen;
 
 import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.machine.PatternStorageBlockEntity1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import net.minecraft.entity.player.PlayerEntity;
@@ -22,7 +23,7 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
 
     public PatternStorageScreenHandler1201(int syncId, PlayerInventory playerInv) {
         this(syncId, playerInv, new SimpleInventory(PatternStorageBlockEntity1201.SIZE),
-                new ArrayPropertyDelegate(5), null);
+                new ArrayPropertyDelegate(6), null);
     }
 
     public PatternStorageScreenHandler1201(int syncId, PlayerInventory playerInv,
@@ -36,7 +37,9 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
         inventory.onOpen(playerInv.player);
 
         addSlot(new Slot(inventory, 0, 152, 29) {
-            @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(0, stack); }
+            @Override public boolean canInsert(ItemStack stack) {
+                return !stack.isEmpty() && stack.isOf(ModItems1201.MEMORY_CRYSTAL);
+            }
         });
         addSlot(new Slot(inventory, 1, 152, 57) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
@@ -56,7 +59,10 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
     public int selectedIndex() { return properties.get(1); }
     public int selectedUuMb() { return properties.get(2); }
     public int selectedEuK() { return properties.get(3); }
-    public int selectedItemRawId() { return properties.size() > 4 ? properties.get(4) : 0; }
+    public int selectedItemRawId() {
+        if (properties.size() > 5) return (int) EnergyProperties1201.read32(properties, 4, 5);
+        return properties.size() > 4 ? (properties.get(4) & 0xFFFF) : 0;
+    }
 
     @Override
     public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {

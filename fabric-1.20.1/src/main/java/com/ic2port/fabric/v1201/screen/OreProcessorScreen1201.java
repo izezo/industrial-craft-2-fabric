@@ -72,13 +72,13 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         if (!isNonEuKey(key)) {
             GuiWidgets1201.drawEnergyBolt(context, x + 56, y + 36, energyRatio);
         } else if ("solar_distiller".equals(key)) {
-            boolean sunLit = handler.progress() > 0 || handler.inputFluidMb() > 0;
+            boolean sunLit = handler.progress() > 0;
             context.drawTexture(SOLAR_SUN, x + 57, y + 37, 0, sunLit ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
         }
 
         int maxHeat = Math.max(1, handler.maxHeat());
         if (hasHeatBar(key)) {
-            GuiWidgets1201.drawHeatFlame(context, x + 34, y + 36, Math.max(0.0, (double) handler.heat() / (double) maxHeat));
+            GuiWidgets1201.drawHeatFlame(context, x + heatGaugeX(key), y + 36, Math.max(0.0, (double) handler.heat() / (double) maxHeat));
         }
         if (handler.inputFluidMb() > 0 || "ore_washer".equals(key) || "fermenter".equals(key)
                 || "electrolyzer".equals(key) || "condenser".equals(key) || "canner".equals(key)
@@ -102,7 +102,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
                 || "condenser".equals(key) || "canner".equals(key)
                 || "fluid_bottler".equals(key)) {
             Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
-            GuiWidgets1201.drawFluidBar(context, x + 136, y + 17, 10, 50, outFluid,
+            GuiWidgets1201.drawFluidBar(context, x + outputTankX(key), y + 17, outputTankW(key), 50, outFluid,
                     (double) Math.max(0, handler.outputFluidMb()) / 4000.0);
         }
     }
@@ -113,10 +113,22 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
                 || "liquid_heat_exchanger".equals(key) || "solar_distiller".equals(key);
     }
 
+    private static int heatGaugeX(String key) {
+        return isNonEuKey(key) ? 56 : 34;
+    }
+
+    private static int outputTankX(String key) {
+        return isNonEuKey(key) ? 142 : 136;
+    }
+
+    private static int outputTankW(String key) {
+        return isNonEuKey(key) ? 14 : 10;
+    }
+
     private boolean hasHeatBar(String key) {
         return handler.heat() > 0 || "induction_furnace".equals(key) || "blast_furnace".equals(key)
                 || "thermal_centrifuge".equals(key) || "coke_kiln".equals(key) || "crucible".equals(key)
-                || "burning_box".equals(key) || "fermenter".equals(key);
+                || "burning_box".equals(key) || "fermenter".equals(key) || "liquid_heat_exchanger".equals(key);
     }
 
     private static Fluid resolveInputFluid(String key, int rawId) {
@@ -165,7 +177,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         String id = machineKey();
         if (hasHeatBar(id)) {
             int heatPct = Math.min(100, Math.max(0, handler.heat() * 100 / Math.max(1, handler.maxHeat())));
-            int hx = "blast_furnace".equals(id) ? 54 : 30;
+            int hx = isNonEuKey(id) ? 52 : 30;
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.literal(heatPct + "%"), hx, 56, 24, heatPct >= 50 ? 0xA03010 : 0x404040);
         }
@@ -201,7 +213,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
                 && GuiWidgets1201.inRect(mouseX, mouseY, x + 80, y + 35, 24, 17)) {
             int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if (hasHeatBar(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 34, y + 36, 16, 16)) {
+        } else if (hasHeatBar(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + heatGaugeX(key), y + 36, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
         } else if ((handler.inputFluidMb() > 0 || "ore_washer".equals(key) || "fermenter".equals(key)
                 || "liquid_heat_exchanger".equals(key) || "solar_distiller".equals(key)
@@ -221,7 +233,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         } else if (!"electrolyzer".equals(key) && (handler.outputFluidMb() > 0 || "coke_kiln".equals(key) || "fermenter".equals(key)
                 || "solar_distiller".equals(key) || "liquid_heat_exchanger".equals(key)
                 || "condenser".equals(key) || "canner".equals(key) || "fluid_bottler".equals(key))
-                && GuiWidgets1201.inRect(mouseX, mouseY, x + 136, y + 17, 10, 50)) {
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + outputTankX(key), y + 17, outputTankW(key), 50)) {
             Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
             context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(outFluid, handler.outputFluidMb(), 4000), mouseX, mouseY);
         } else {

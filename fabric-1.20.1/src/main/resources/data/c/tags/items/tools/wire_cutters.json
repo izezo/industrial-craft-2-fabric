@@ -1,7 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:cutter",
-    "ic2port:wire_cutter"
+    "ic2port:cutter"
   ]
 }

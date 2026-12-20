@@ -360,7 +360,9 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
 
     @Override public int[] getAvailableSlots(Direction side) { return ALL_SLOTS; }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) { return isCropMatron() && acceptsSupply(stack); }
-    @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) { return !isCropMatron(); }
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
+        return !isCropMatron() || stack.isOf(ModItems1201.byId("empty_cell"));
+    }
     @Override public int size() { return INVENTORY_SIZE; }
     @Override public boolean isEmpty() { for (ItemStack s : slots) if (!s.isEmpty()) return false; return true; }
     @Override public ItemStack getStack(int slot) { return slots[slot]; }

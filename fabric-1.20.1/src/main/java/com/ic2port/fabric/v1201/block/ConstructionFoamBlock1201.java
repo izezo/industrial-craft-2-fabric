@@ -30,6 +30,7 @@ public final class ConstructionFoamBlock1201 extends Block {
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.isOf(Items.SAND)) {
             if (!world.isClient) {

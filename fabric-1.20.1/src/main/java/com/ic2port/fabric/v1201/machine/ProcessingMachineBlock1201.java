@@ -62,7 +62,15 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
     @Override public boolean hasComparatorOutput(BlockState state) { return true; }
 
     @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
-        return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
+        if (world.getBlockEntity(pos) instanceof ProcessingMachineBlockEntity1201 m) {
+            ItemStack in = m.getStack(ProcessingMachineBlockEntity1201.INPUT_SLOT);
+            ItemStack out = m.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT);
+            int sum = 0, total = 0;
+            if (!in.isEmpty()) { sum += in.getCount() * 14 / Math.max(1, in.getMaxCount()); total++; }
+            if (!out.isEmpty()) { sum += out.getCount() * 14 / Math.max(1, out.getMaxCount()); total++; }
+            return total == 0 ? 0 : Math.min(15, 1 + sum / 2);
+        }
+        return 0;
     }
 
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
@@ -101,7 +109,11 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (!held.isEmpty() && (held.getItem() instanceof BucketItem
-                || held.isOf(Items.MILK_BUCKET))
+                || held.isOf(Items.MILK_BUCKET)
+                || (held.getItem() instanceof com.ic2port.fabric.v1201.item.FluidCellItem1201
+                        && ("fermenter".equals(machineId) || "electrolyzer".equals(machineId)
+                                || "condenser".equals(machineId) || "solar_distiller".equals(machineId)
+                                || "coke_kiln".equals(machineId) || "liquid_heat_exchanger".equals(machineId))))
                 && machine.interactBucket(player, hand)) {
             return ActionResult.CONSUME;
         }
@@ -131,9 +143,9 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         if (!held.isEmpty() && machine.isValid(ProcessingMachineBlockEntity1201.TOOL_SLOT, held)) {
             ItemStack current = machine.getStack(ProcessingMachineBlockEntity1201.TOOL_SLOT);
-            if (current.isEmpty() || (ItemStack.canCombine(current, held)
-                    && current.getCount() < ("liquid_heat_exchanger".equals(machineId) ? 10 : current.getMaxCount()))) {
-                int max = "liquid_heat_exchanger".equals(machineId) ? 10 : Math.min(held.getMaxCount(), 64);
+            int max = "liquid_heat_exchanger".equals(machineId) ? 10
+                    : ("condenser".equals(machineId) ? 4 : Math.min(held.getMaxCount(), 64));
+            if (current.isEmpty() || (ItemStack.canCombine(current, held) && current.getCount() < max)) {
                 int moved = Math.min(held.getCount(), max - (current.isEmpty() ? 0 : current.getCount()));
                 if (moved > 0) {
                     if (current.isEmpty()) machine.setStack(ProcessingMachineBlockEntity1201.TOOL_SLOT, held.copyWithCount(moved));

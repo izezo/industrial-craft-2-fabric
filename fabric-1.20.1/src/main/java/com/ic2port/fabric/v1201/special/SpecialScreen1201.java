@@ -15,9 +15,11 @@ public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1
     }
     @Override protected void init() {
         super.init();
-        addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.buy"), button -> {
+        ButtonWidget buy = ButtonWidget.builder(Text.translatable("screen.ic2port.buy"), button -> {
             if (client != null && client.interactionManager != null) client.interactionManager.clickButton(handler.syncId, 0);
-        }).dimensions(x + 38, y + 92, 100, 20).build());
+        }).dimensions(x + 38, y + 92, 100, 20).build();
+        buy.visible = handler.isCustomer();
+        addDrawableChild(buy);
     }
     @Override protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
         OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);

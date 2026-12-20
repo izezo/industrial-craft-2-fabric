@@ -34,7 +34,7 @@ public final class ElectricHoeItem1201 extends HoeItem {
     }
 
     public static long charge(ItemStack stack) {
-        return stack.getNbt() == null ? 0 : stack.getNbt().getLong("charge");
+        return stack.getNbt() == null ? 0 : Math.max(0L, Math.min(CAPACITY, stack.getNbt().getLong("charge")));
     }
 
     public static void setCharge(ItemStack stack, long amount) {
@@ -44,8 +44,7 @@ public final class ElectricHoeItem1201 extends HoeItem {
     private boolean till(World world, BlockPos pos, PlayerEntity player,
             ItemStack stack) {
         BlockState soil = world.getBlockState(pos);
-        boolean creative = player != null && player.getAbilities().creativeMode;
-        if ((!creative && charge(stack) < ENERGY_PER_TILL) || !world.canPlayerModifyAt(player, pos)
+        if (charge(stack) < ENERGY_PER_TILL || !world.canPlayerModifyAt(player, pos)
                 || !world.getBlockState(pos.up()).isAir()) return false;
         BlockState result;
         if (soil.isOf(Blocks.COARSE_DIRT)) result = Blocks.DIRT.getDefaultState();
@@ -56,7 +55,7 @@ public final class ElectricHoeItem1201 extends HoeItem {
                 || soil.isOf(Blocks.DIRT_PATH) || soil.isOf(Blocks.MYCELIUM)) result = Blocks.FARMLAND.getDefaultState();
         else return false;
         world.setBlockState(pos, result, 3);
-        if (!creative) setCharge(stack, charge(stack) - ENERGY_PER_TILL);
+        setCharge(stack, charge(stack) - ENERGY_PER_TILL);
         world.playSound(null, pos, SoundEvents.ITEM_HOE_TILL, SoundCategory.BLOCKS, 1.0f, 1.0f);
         world.emitGameEvent(GameEvent.BLOCK_CHANGE, pos,
                 GameEvent.Emitter.of(player, result));
@@ -69,8 +68,14 @@ public final class ElectricHoeItem1201 extends HoeItem {
     }
 
     @Override
+    public boolean canRepair(ItemStack stack, ItemStack ingredient) {
+        return false;
+    }
+
+    @Override
     public boolean isSuitableFor(BlockState state) {
-        return state.isIn(BlockTags.HOE_MINEABLE);
+        return net.fabricmc.fabric.api.mininglevel.v1.MiningLevelManager.getRequiredMiningLevel(state) <= getMaterial().getMiningLevel()
+                && state.isIn(BlockTags.HOE_MINEABLE);
     }
 
     @Override
@@ -81,8 +86,7 @@ public final class ElectricHoeItem1201 extends HoeItem {
     @Override
     public boolean postMine(ItemStack stack, World world, BlockState state, BlockPos pos,
             LivingEntity miner) {
-        if (!world.isClient && state.getHardness(world, pos) != 0.0f
-                && !(miner instanceof PlayerEntity p && p.getAbilities().creativeMode)) {
+        if (!world.isClient && state.getHardness(world, pos) != 0.0f) {
             long stored = charge(stack);
             if (stored >= ENERGY_PER_TILL) setCharge(stack, stored - ENERGY_PER_TILL);
         }
@@ -107,7 +111,7 @@ public final class ElectricHoeItem1201 extends HoeItem {
         if (player == null) return ActionResult.PASS;
         if (!player.canModifyBlocks() || context.getSide() == Direction.DOWN
                 || !world.canPlayerModifyAt(player, pos)) return ActionResult.PASS;
-        if (!player.getAbilities().creativeMode && charge(stack) < ENERGY_PER_TILL) return ActionResult.PASS;
+        if (charge(stack) < ENERGY_PER_TILL) return ActionResult.PASS;
 
         // Shift+right-click for 3x3 tilling
         if (player.isSneaking()) {
@@ -157,6 +161,6 @@ public final class ElectricHoeItem1201 extends HoeItem {
 
     @Override
     public int getItemBarColor(ItemStack stack) {
-        return 0x00FF00;  // Green bar
+        return 0x4AA3FF;
     }
 }

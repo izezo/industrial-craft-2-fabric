@@ -108,6 +108,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
     }
 
     @Override public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
+        if (!"advanced_miner".equals(machineId)) return;
         if (actionId == ACTION_TOGGLE_SILK) {
             setSilkTouch(arg >= 0 ? arg > 0 : !silkTouch);
         } else if (actionId == ACTION_TOGGLE_BLACKLIST) {
@@ -171,7 +172,8 @@ public final class MinerBlockEntity1201 extends BlockEntity
             return true;
         }
         int interval = drillInterval(drill);
-        int radius = scannerRadius(slots[SCANNER_SLOT]);
+        ItemStack scannerStack = slots[SCANNER_SLOT];
+        int radius = scannerRadius(scannerStack);
         // Scan current Y slice for mineable ores
         String drillPath = Registries.ITEM.getId(drill.getItem()).getPath();
         boolean highTierDrill = drillPath.contains("diamond") || drillPath.contains("iridium");
@@ -183,6 +185,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 if (isMineableOre(targetState)
                         && (highTierDrill || !targetState.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
                     if (!consumeOreEnergy(drill, drillCost(drill))) return false;
+                    if ((dx != 0 || dz != 0) && !scannerStack.isEmpty()) {
+                        ChargeableItem1201.extract(scannerStack, scannerCost(scannerStack));
+                    }
                     mineBlock(world, target, targetState, false);
                     cooldown = interval;
                     return true;
@@ -201,7 +206,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
             }
             if (below.getHardness(world, pipeTarget) >= 0 && below.getBlock() != Blocks.SPAWNER
                     && !slots[PIPE_SLOT].isEmpty()
-                    && slots[PIPE_SLOT].isOf(pipeBlock.asItem())) {
+                    && slots[PIPE_SLOT].isOf(pipeBlock.asItem())
+                    && (highTierDrill || !below.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
+                if (below.isLiquid() && !hasAdjacentPump(world, pos)) return false;
                 if (!energyNode.tryConsume(20)) return false;
                 if (!below.isAir() && !below.isLiquid()) {
                     mineBlock(world, pipeTarget, below, false);
@@ -217,18 +224,26 @@ public final class MinerBlockEntity1201 extends BlockEntity
         return false;
     }
 
+    private static boolean hasAdjacentPump(World world, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = pos.offset(dir);
+            if (world.isChunkLoaded(adj) && world.getBlockEntity(adj) instanceof PumpBlockEntity1201) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean tickAdvancedMiner(ServerWorld world) {
         if (world.isReceivingRedstonePower(pos) || !hasOutputSpace()) return false;
         if (energyNode.stored() < 512) return false;
         if (cooldown > 0) { cooldown--; return true; }
         if (currentY <= world.getBottomY()) return false;
-        if (!slots[SCANNER_SLOT].isEmpty()) {
-            int effRadius = advancedScannerRadius(slots[SCANNER_SLOT]);
-            if (effRadius != advRadius) {
-                advRadius = effRadius;
-                advX = Math.max(-advRadius, Math.min(advRadius, advX));
-                advZ = Math.max(-advRadius, Math.min(advRadius, advZ));
-            }
+        int effRadius = advancedScannerRadius(slots[SCANNER_SLOT]);
+        if (effRadius != advRadius) {
+            advRadius = effRadius;
+            advX = Math.max(-advRadius, Math.min(advRadius, advX));
+            advZ = Math.max(-advRadius, Math.min(advRadius, advZ));
         }
         for (int step = 0; step < 32; step++) {
             BlockPos target = new BlockPos(pos.getX() + advX, currentY, pos.getZ() + advZ);
@@ -247,7 +262,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
 
     private boolean isAdvancedMineable(ServerWorld world, BlockPos target, BlockState state) {
         if (target.equals(pos) || state.isAir() || !state.getFluidState().isEmpty()) return false;
-        if (state.getBlock() == Blocks.SPAWNER) return false;
+        if (state.getBlock() == Blocks.SPAWNER || world.getBlockEntity(target) != null) return false;
         return state.getHardness(world, target) >= 0.0f;
     }
 
@@ -284,21 +299,19 @@ public final class MinerBlockEntity1201 extends BlockEntity
         String drillPath = drill.isEmpty() ? "" : Registries.ITEM.getId(drill.getItem()).getPath();
         boolean useSilk = silk || (drillPath.contains("iridium")
                 && ElectricToolItem1201.isSilkMode(drill));
-        if (useSilk && targetState.getBlock().asItem() != Items.AIR) {
-            insertOutput(new ItemStack(targetState.getBlock().asItem()));
-        } else {
-            Item pickItem = drillPath.contains("iridium") ? Items.NETHERITE_PICKAXE
-                    : (drillPath.contains("diamond") || "advanced_miner".equals(machineId))
-                    ? Items.DIAMOND_PICKAXE : Items.IRON_PICKAXE;
-            ItemStack virtualTool = new ItemStack(pickItem);
-            if (drillPath.contains("iridium") && !useSilk) {
-                virtualTool.addEnchantment(Enchantments.FORTUNE, 3);
-            }
-            List<ItemStack> drops = Block.getDroppedStacks(targetState, world, target,
-                    world.getBlockEntity(target), null, virtualTool);
-            for (ItemStack drop : drops) {
-                insertOutput(drop);
-            }
+        Item pickItem = drillPath.contains("iridium") ? Items.NETHERITE_PICKAXE
+                : (drillPath.contains("diamond") || "advanced_miner".equals(machineId))
+                ? Items.DIAMOND_PICKAXE : Items.IRON_PICKAXE;
+        ItemStack virtualTool = new ItemStack(pickItem);
+        if (useSilk) {
+            virtualTool.addEnchantment(Enchantments.SILK_TOUCH, 1);
+        } else if (drillPath.contains("iridium")) {
+            virtualTool.addEnchantment(Enchantments.FORTUNE, 3);
+        }
+        List<ItemStack> drops = Block.getDroppedStacks(targetState, world, target,
+                world.getBlockEntity(target), null, virtualTool);
+        for (ItemStack drop : drops) {
+            insertOutput(drop);
         }
         world.setBlockState(target, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
     }
@@ -311,11 +324,20 @@ public final class MinerBlockEntity1201 extends BlockEntity
             hasFilter = true;
             if (slots[i].isOf(blockItem)) return !blacklistFilter;
         }
-        return !hasFilter || blacklistFilter;
+        if (!hasFilter) {
+            return blacklistFilter && isMineableOre(state);
+        }
+        return blacklistFilter;
     }
 
     public static boolean isMineableOre(BlockState state) {
         if (state.isAir() || state.getBlock() == Blocks.BEDROCK || state.getBlock() == Blocks.SPAWNER) return false;
+        if (state.isIn(BlockTags.COAL_ORES) || state.isIn(BlockTags.IRON_ORES)
+                || state.isIn(BlockTags.GOLD_ORES) || state.isIn(BlockTags.COPPER_ORES)
+                || state.isIn(BlockTags.DIAMOND_ORES) || state.isIn(BlockTags.EMERALD_ORES)
+                || state.isIn(BlockTags.LAPIS_ORES) || state.isIn(BlockTags.REDSTONE_ORES)) {
+            return true;
+        }
         String path = Registries.BLOCK.getId(state.getBlock()).getPath();
         return path.contains("_ore") || path.equals("ancient_debris");
     }
@@ -327,12 +349,21 @@ public final class MinerBlockEntity1201 extends BlockEntity
         return 20;
     }
 
+    private static long scannerCost(ItemStack scanner) {
+        if (scanner.isEmpty()) return 0L;
+        String path = Registries.ITEM.getId(scanner.getItem()).getPath();
+        if (path.equals("ov_scanner") || path.equals("advanced_scanner")) return 250L;
+        if (path.equals("od_scanner")) return 50L;
+        return 0L;
+    }
+
     private static int scannerRadius(ItemStack scanner) {
-        if (scanner.isEmpty()) return 1;
+        long cost = scannerCost(scanner);
+        if (cost <= 0L || ChargeableItem1201.charge(scanner) < cost) return 0;
         String path = Registries.ITEM.getId(scanner.getItem()).getPath();
         if (path.equals("ov_scanner") || path.equals("advanced_scanner")) return 4;
         if (path.equals("od_scanner")) return 2;
-        return 1;
+        return 0;
     }
 
     private static long drillCost(ItemStack drill) {

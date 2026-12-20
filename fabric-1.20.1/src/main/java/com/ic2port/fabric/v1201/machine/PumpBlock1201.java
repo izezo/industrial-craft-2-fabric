@@ -95,7 +95,9 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
         }
         if (!held.isEmpty() && held.isOf(Items.BUCKET) && !pump.tank().isResourceBlank()
                 && pump.tank().getAmount() >= FluidConstants.BUCKET) {
-            Item bucket = pump.tank().getResource().getFluid().getBucketItem();
+            Item bucket = Registries.FLUID.getId(pump.tank().getResource().getFluid()).toString().equals("ic2port:milk")
+                    ? Items.MILK_BUCKET
+                    : pump.tank().getResource().getFluid().getBucketItem();
             if (bucket != Items.AIR) {
                 try (Transaction tx = Transaction.openOuter()) {
                     if (pump.tank().extract(pump.tank().getResource(), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {

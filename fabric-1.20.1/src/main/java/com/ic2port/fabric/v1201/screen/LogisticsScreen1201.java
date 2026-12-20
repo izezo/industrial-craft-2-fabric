@@ -135,8 +135,11 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
         String key = machineKey();
         OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
         OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        GuiWidgets1201.drawEnergyBolt(context, x + 154, y + 2,
-                Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
+        if ("sorting_machine".equals(key) || "batch_crafter".equals(key) || "chunk_loader".equals(key)
+                || "energy_o_mat".equals(key) || "fluid_regulator".equals(key)) {
+            GuiWidgets1201.drawEnergyBolt(context, x + 154, y + 2,
+                    Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
+        }
         if ("fluid_regulator".equals(key)) {
             int rawId = handler.fluidRawId();
             Fluid fluid = rawId > 0
@@ -171,20 +174,19 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                     handler.energy(), handler.regulatorRateMb(), unit);
             OriginalGui1201.drawFittedTitle(context, textRenderer, status, 8, 78, 134, 0x404040);
         } else if (isFluidMachine(key)) {
-            Text status = Text.translatable("screen.ic2port.logistics_info",
-                    handler.energy(),
-                    Text.translatable(handler.concentrateMode() ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short"),
-                    handler.regulatorRateMb());
-            OriginalGui1201.drawFittedTitle(context, textRenderer, status, 68, 94, 98, 0x404040);
+            String modeShort = Text.translatable(handler.concentrateMode()
+                    ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short").getString();
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.literal(modeShort + " (" + handler.regulatorRateMb() + " mB/t)"),
+                    8, 38, 160, 0x404040);
         } else if (hasModeControl(key)) {
             int side = handler.chunkRadius() * 2 + 1;
             String modeLabel = key.equals("chunk_loader")
                     ? side + "x" + side + " | " + handler.energy() + " EU"
                     : Text.translatable(handler.concentrateMode()
-                            ? "screen.ic2port.item_mode_priority" : "screen.ic2port.item_mode_rr").getString()
-                            + " | " + handler.energy() + " EU";
+                            ? "screen.ic2port.item_mode_priority" : "screen.ic2port.item_mode_rr").getString();
             OriginalGui1201.drawFittedTitle(context, textRenderer, Text.literal(modeLabel), 56, 78, 112, 0x404040);
-        } else {
+        } else if ("batch_crafter".equals(key)) {
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.literal(handler.energy() + " / " + handler.energyCapacity() + " EU"),
                     8, 78, 160, 0x404040);
@@ -209,7 +211,9 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
         Fluid fluid = handler.fluidRawId() > 0
                 ? Registries.FLUID.get(handler.fluidRawId()) : Fluids.WATER;
         if (fluid == Fluids.EMPTY) fluid = Fluids.WATER;
-        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 154, y + 2, 16, 16)) {
+        if (("sorting_machine".equals(key) || "batch_crafter".equals(key) || "chunk_loader".equals(key)
+                || "energy_o_mat".equals(key) || "fluid_regulator".equals(key))
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + 154, y + 2, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 148, y + 20, 14, 48)) {

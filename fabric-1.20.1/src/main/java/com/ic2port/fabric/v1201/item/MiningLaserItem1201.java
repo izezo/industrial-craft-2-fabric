@@ -133,6 +133,13 @@ public final class MiningLaserItem1201 extends Item
             return TypedActionResult.success(stack, world.isClient);
         }
 
+        if (charge(stack) < getMode(stack).energyCost) {
+            if (!world.isClient) {
+                user.sendMessage(Text.translatable("message.ic2port.insufficient_energy"), true);
+            }
+            return TypedActionResult.fail(stack);
+        }
+
         if (!world.isClient) {
             fireBeam(stack, world, user);
             user.getItemCooldownManager().set(this, 6);
@@ -151,8 +158,7 @@ public final class MiningLaserItem1201 extends Item
         LaserMode mode = getMode(stack);
         long stored = charge(stack);
 
-        boolean creative = user instanceof PlayerEntity p && p.getAbilities().creativeMode;
-        if (!creative && stored < mode.energyCost) {
+        if (stored < mode.energyCost) {
             if (user instanceof PlayerEntity player) {
                 player.sendMessage(Text.translatable("message.ic2port.insufficient_energy"), true);
             }
@@ -177,10 +183,8 @@ public final class MiningLaserItem1201 extends Item
             raycast = player.raycast(mode.range, 1.0f, false);
         }
 
-        // Deduct firing cost upfront for every shot (no free mob/air firing exploit)
-        if (!player.getAbilities().creativeMode) {
-            setCharge(stack, stored - mode.energyCost);
-        }
+        // Deduct firing cost upfront for every shot (strict IC2 parity including creative)
+        setCharge(stack, stored - mode.energyCost);
 
         SoundEvent laserSound = ModSounds1201.MINING_LASER;
         if (mode == LaserMode.EXPLOSIVE) laserSound = ModSounds1201.MINING_LASER_EXPLOSIVE;
@@ -197,12 +201,14 @@ public final class MiningLaserItem1201 extends Item
         Box searchBox = new Box(start, end).expand(1.0);
         float dmg = mode.mobDamage;
         int fireSeconds = Math.max(1, (int) dmg * (mode == LaserMode.SUPER_HEAT ? 2 : 1));
+        boolean hitEntity = false;
         for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, searchBox,
-                e -> e != player && e.isAlive())) {
+                e -> e != player && e.isAlive() && !e.isSpectator())) {
             if (victim.getBoundingBox().expand(0.35).raycast(start, end).isPresent()) {
-                victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
+                hitEntity = true;
+                boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
                         player, player.getDamageSources().playerAttack(player)), dmg);
-                victim.setOnFireFor(fireSeconds);
+                if (hurt) victim.setOnFireFor(fireSeconds);
                 if (victim instanceof EnderDragonEntity
                         && victim.isDead() && player instanceof ServerPlayerEntity sp) {
                     Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
@@ -210,7 +216,16 @@ public final class MiningLaserItem1201 extends Item
             }
         }
 
-        if (raycast.getType() != HitResult.Type.BLOCK) return;
+        if (raycast.getType() != HitResult.Type.BLOCK) {
+            if (mode == LaserMode.EXPLOSIVE && hitEntity) {
+                BlockPos expPos = BlockPos.ofFloored(end);
+                if (player.canModifyAt(world, expPos)) {
+                    ExplosiveEntity1201.createDropRateExplosion(
+                            world, player, end.x, end.y, end.z, 4.0f, 0.85f, 1.0f);
+                }
+            }
+            return;
+        }
         BlockHitResult hit = (BlockHitResult) raycast;
         BlockPos target = hit.getBlockPos();
         Set<BlockPos> targets = new LinkedHashSet<>();

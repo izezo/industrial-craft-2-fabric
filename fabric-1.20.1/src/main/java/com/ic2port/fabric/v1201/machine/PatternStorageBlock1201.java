@@ -4,6 +4,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.block.ModelBlockWithEntity1201;
 import com.ic2port.fabric.v1201.item.WrenchItem1201;
+import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
@@ -71,7 +72,7 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
         if (!(world.getBlockEntity(pos) instanceof PatternStorageBlockEntity1201 ps)) return ActionResult.PASS;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
-            return WrenchItem1201.wrench(world, pos, player, held);
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (!held.isEmpty() && held.isOf(ModItems1201.MEMORY_CRYSTAL)) {
             if (held.getNbt() != null && held.getNbt().contains("scanned")) {
@@ -86,7 +87,7 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
                 return ActionResult.CONSUME;
             }
         }
-        if (player.isSneaking()) {
+        if (player.isSneaking() && held.isEmpty()) {
             ps.selectNext();
             player.sendMessage(Text.translatable("message.ic2port.pattern_select", ps.patternCount(),
                     ps.selectedPattern().isEmpty()
@@ -106,13 +107,19 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
                         if (sel.isEmpty()) yield 0;
                         var id = Identifier.tryParse(sel);
                         if (id == null || !Registries.ITEM.containsId(id)) yield 0;
-                        yield Registries.ITEM.getRawId(Registries.ITEM.get(id));
+                        yield EnergyProperties1201.low16(Registries.ITEM.getRawId(Registries.ITEM.get(id)));
+                    }
+                    case 5 -> {
+                        if (sel.isEmpty()) yield 0;
+                        var id = Identifier.tryParse(sel);
+                        if (id == null || !Registries.ITEM.containsId(id)) yield 0;
+                        yield EnergyProperties1201.high16(Registries.ITEM.getRawId(Registries.ITEM.get(id)));
                     }
                     default -> 0;
                 };
             }
             @Override public void set(int i, int v) { }
-            @Override public int size() { return 5; }
+            @Override public int size() { return 6; }
         };
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                 (syncId, inv, p) -> new PatternStorageScreenHandler1201(syncId, inv, ps, props, ps),

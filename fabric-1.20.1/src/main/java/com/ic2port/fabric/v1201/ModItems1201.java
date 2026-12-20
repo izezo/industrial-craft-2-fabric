@@ -42,6 +42,7 @@ import com.ic2port.fabric.v1201.item.FluidCellItem1201;
 import com.ic2port.fabric.v1201.item.FuelCanItem1201;
 import com.ic2port.fabric.v1201.item.GuideBookItem1201;
 import com.ic2port.fabric.v1201.item.Ic2BoatItem1201;
+import com.ic2port.fabric.v1201.item.MilkWartItem1201;
 import com.ic2port.fabric.v1201.item.MiningLaserItem1201;
 import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
 import com.ic2port.fabric.v1201.item.TerraWartItem1201;
@@ -136,7 +137,7 @@ public final class ModItems1201 {
         register("cropnalyzer", new CropnalyzerItem1201(new Item.Settings().maxCount(1)));
         register("containment_box", new ContainmentBoxItem1201(new Item.Settings().maxCount(1)));
         register("rubber_boat", new Ic2BoatItem1201("rubber", new Item.Settings().maxCount(1)));
-        register("carbon_boat", new Ic2BoatItem1201("carbon", new Item.Settings().maxCount(1)));
+        register("carbon_boat", new Ic2BoatItem1201("carbon", new Item.Settings().maxCount(1).fireproof()));
         register("electric_boat", new Ic2BoatItem1201("electric", new Item.Settings().maxCount(1).fireproof()));
         register("wind_meter", new DiagnosticMeterItem1201(
                 DiagnosticMeterItem1201.Kind.WIND_METER, new Item.Settings()));
@@ -145,6 +146,7 @@ public final class ModItems1201 {
         register("meter", new UtilityToolItem1201(
                 UtilityToolItem1201.Kind.EU_READER, new Item.Settings(), 0));
         register("terra_wart", new TerraWartItem1201(new Item.Settings()));
+        register("milk_wart", new MilkWartItem1201(new Item.Settings()));
         register("personal_safe_card", new AccessCardItem1201(new Item.Settings()));
         register("trade_o_mat_card", new AccessCardItem1201(new Item.Settings()));
         int emptyCanMax = ItemCatalog.find("fuel_can_empty") != null ? ItemCatalog.find("fuel_can_empty").maxStack() : 16;
@@ -172,14 +174,16 @@ public final class ModItems1201 {
                 var player = context.getPlayer();
                 var state = world.getBlockState(pos);
                 String blockPath = Registries.BLOCK.getId(state.getBlock()).getPath();
-                if (!"mfe".equals(blockPath)) return ActionResult.PASS;
+                String targetPath = "mfe".equals(blockPath) ? "mfsu"
+                        : ("chargepad_mfe".equals(blockPath) ? "chargepad_mfsu" : null);
+                if (targetPath == null) return ActionResult.PASS;
                 if (world.isClient) return ActionResult.SUCCESS;
                 if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
                     return ActionResult.FAIL;
                 }
                 if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 oldStorage) {
                     NbtCompound saved = oldStorage.createNbt();
-                    var mfsuBlock = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, "mfsu"));
+                    var mfsuBlock = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, targetPath));
                     if (mfsuBlock != Blocks.AIR) {
                         var facing = state.contains(StorageBlock1201.FACING)
                                 ? state.get(StorageBlock1201.FACING)
@@ -270,9 +274,9 @@ public final class ModItems1201 {
         register("diamond_block_cutting_blade", new Item(new Item.Settings().maxDamage(10000)));
         register("nano_saber", new NanoSaberItem1201(new Item.Settings()));
         register("od_scanner", new UtilityToolItem1201(
-                UtilityToolItem1201.Kind.OD_SCANNER, new Item.Settings(), 100_000));
+                UtilityToolItem1201.Kind.OD_SCANNER, new Item.Settings(), 10_000));
         register("advanced_scanner", new UtilityToolItem1201(
-                UtilityToolItem1201.Kind.OV_SCANNER, new Item.Settings(), 500_000));
+                UtilityToolItem1201.Kind.OV_SCANNER, new Item.Settings(), 10_000));
         register("eu_reader", new UtilityToolItem1201(
                 UtilityToolItem1201.Kind.EU_READER, new Item.Settings(), 0));
         register("tool_box", new UtilityToolItem1201(
@@ -398,12 +402,12 @@ public final class ModItems1201 {
                             StatusEffects.SPEED, 200, 0), 1.0f);
                     builder.statusEffect(new StatusEffectInstance(
                             StatusEffects.HASTE, 200, 0), 1.0f);
-                } else if (def.id().equals("mug_dark_coffee")) {
+                } else if (def.id().equals("mug_coffee")) {
                     builder.statusEffect(new StatusEffectInstance(
                             StatusEffects.SPEED, 600, 1), 1.0f);
                     builder.statusEffect(new StatusEffectInstance(
                             StatusEffects.HASTE, 600, 1), 1.0f);
-                } else if (def.id().equals("mug_coffee")) {
+                } else if (def.id().equals("mug_dark_coffee")) {
                     builder.statusEffect(new StatusEffectInstance(
                             StatusEffects.SPEED, 1200, 2), 1.0f);
                     builder.statusEffect(new StatusEffectInstance(
@@ -456,7 +460,9 @@ public final class ModItems1201 {
                 if (rc != null) {
                     final int maxDmg = Math.max(rc.durability(), rc.maxDamage());
                     final boolean isHeatCap = rc.kind() == ReactorComponents.Kind.VENT
-                            || rc.kind() == ReactorComponents.Kind.EXCHANGER;
+                            || rc.kind() == ReactorComponents.Kind.EXCHANGER
+                            || rc.kind() == ReactorComponents.Kind.COOLANT
+                            || rc.kind() == ReactorComponents.Kind.CONDENSATOR;
                     register(def.id(), new Item(new Item.Settings().maxCount(1)) {
                         @Override public boolean isItemBarVisible(ItemStack stack) {
                             var nbt = stack.getNbt();
@@ -472,8 +478,8 @@ public final class ModItems1201 {
                                 return Math.round(13.0f * rem / (float) maxDmg);
                             }
                             long h = Math.max(0L, nbt.getLong("reactorHeat"));
-                            int cap = Math.max(1, maxDmg);
-                            return Math.min(13, Math.round(13.0f * h / (float) cap));
+                            if (maxDmg <= 0) return 0;
+                            return Math.min(13, Math.round(13.0f * h / (float) maxDmg));
                         }
                         @Override public int getItemBarColor(ItemStack stack) {
                             var nbt = stack.getNbt();

@@ -61,7 +61,14 @@ public class ExplosiveBlock1201 extends Block {
         }
         return ActionResult.success(world.isClient);
     }
-    @Override public void onProjectileHit(World world, BlockState state, BlockHitResult hit, ProjectileEntity projectile) { if (projectile.isOnFire()) prime(world, hit.getBlockPos(), false); }
+    @Override public void onProjectileHit(World world, BlockState state, BlockHitResult hit, ProjectileEntity projectile) {
+        if (!projectile.isOnFire()) return;
+        if (projectile.getOwner() instanceof PlayerEntity p
+                && (!p.canModifyBlocks() || !world.canPlayerModifyAt(p, hit.getBlockPos()))) {
+            return;
+        }
+        prime(world, hit.getBlockPos(), false);
+    }
     @Override public boolean shouldDropItemsOnExplosion(Explosion explosion) { return false; }
     @Override public void onDestroyedByExplosion(World world, BlockPos pos, Explosion explosion) {
         if (!world.isClient) {

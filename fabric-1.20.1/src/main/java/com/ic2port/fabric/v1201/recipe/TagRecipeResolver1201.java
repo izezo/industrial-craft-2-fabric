@@ -128,8 +128,8 @@ public final class TagRecipeResolver1201 {
         addMaterial("iridium_nuggets", "nuggets/iridium", "ic2port:iridium_shard");
         add("rubber", "ic2port:rubber");
         add("rubbers", "ic2port:rubber");
-        add("resin", "ic2port:sticky_resin");
-        add("raw_rubber", "ic2port:sticky_resin");
+        add("resin", "ic2port:resin");
+        add("raw_rubber", "ic2port:resin");
         add("coke", "ic2port:coke");
         add("coal_coke", "ic2port:coke");
         add("slag", "ic2port:slag");
@@ -163,6 +163,14 @@ public final class TagRecipeResolver1201 {
     public static String resolveMachineInputId(ItemStack stack, RecipeBook book) {
         if (stack == null || stack.isEmpty() || book == null) return null;
         String exact = Registries.ITEM.getId(stack.getItem()).toString();
+        if ("ic2port:universal_fluid_cell".equals(exact) || "ic2port:fluid_cell".equals(exact)) {
+            var fv = com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(stack);
+            if (!fv.isBlank()) {
+                String fPath = Registries.FLUID.getId(fv.getFluid()).getPath();
+                String cellId = "ic2port:" + fPath + "_cell";
+                return book.find(cellId) != null ? cellId : null;
+            }
+        }
         if (book.find(exact) != null) return exact;
         for (TagMapping mapping : ITEM_MAPPINGS) {
             if (stack.isIn(mapping.tag()) && book.find(mapping.canonicalId()) != null) {
@@ -179,6 +187,14 @@ public final class TagRecipeResolver1201 {
     public static String resolveMultiOutputInputId(ItemStack stack, MultiOutputRecipeBook book) {
         if (stack == null || stack.isEmpty() || book == null) return null;
         String exact = Registries.ITEM.getId(stack.getItem()).toString();
+        if ("ic2port:universal_fluid_cell".equals(exact) || "ic2port:fluid_cell".equals(exact)) {
+            var fv = com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(stack);
+            if (!fv.isBlank()) {
+                String fPath = Registries.FLUID.getId(fv.getFluid()).getPath();
+                String cellId = "ic2port:" + fPath + "_cell";
+                return book.find(cellId) != null ? cellId : null;
+            }
+        }
         if (book.find(exact) != null) return exact;
         for (TagMapping mapping : ITEM_MAPPINGS) {
             if (stack.isIn(mapping.tag()) && book.find(mapping.canonicalId()) != null) {
@@ -224,12 +240,14 @@ public final class TagRecipeResolver1201 {
 
     public static boolean isRedstoneDust(ItemStack stack) {
         return stack != null && !stack.isEmpty()
-                && (stack.isIn(ITEM_REDSTONE) || stack.isIn(ITEM_REDSTONE_FLAT));
+                && (stack.isOf(net.minecraft.item.Items.REDSTONE)
+                || stack.isIn(ITEM_REDSTONE) || stack.isIn(ITEM_REDSTONE_FLAT));
     }
 
     public static boolean isLapis(ItemStack stack) {
         return stack != null && !stack.isEmpty()
-                && (stack.isIn(ITEM_LAPIS_GEM) || stack.isIn(ITEM_LAPIS_DUST) || stack.isIn(ITEM_LAPIS_DUST_FLAT));
+                && (stack.isOf(net.minecraft.item.Items.LAPIS_LAZULI)
+                || stack.isIn(ITEM_LAPIS_GEM) || stack.isIn(ITEM_LAPIS_DUST) || stack.isIn(ITEM_LAPIS_DUST_FLAT));
     }
 
     public static boolean isLapisDust(ItemStack stack) {

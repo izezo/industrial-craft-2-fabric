@@ -22,7 +22,13 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
     private final PropertyDelegate properties;
     private final ScreenHandlerContext context;
     public GeneratorScreenHandler1201(int syncId, PlayerInventory inventory) {
-        this(syncId, inventory, new SimpleInventory(3), new ArrayPropertyDelegate(21), ScreenHandlerContext.EMPTY);
+        this(syncId, inventory, new SimpleInventory(3), defaultProps(), ScreenHandlerContext.EMPTY);
+    }
+
+    private static PropertyDelegate defaultProps() {
+        ArrayPropertyDelegate d = new ArrayPropertyDelegate(22);
+        d.set(21, 7);
+        return d;
     }
     public GeneratorScreenHandler1201(int syncId, PlayerInventory inventory, Inventory machineInventory, PropertyDelegate properties, ScreenHandlerContext context) {
         super(ModBlocks1201.GENERATOR_SCREEN, syncId);
@@ -33,17 +39,15 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
         addProperties(properties);
         machineInventory.onOpen(inventory.player);
         addSlot(new FuelSlot(machineInventory, 0, 80, 44));
-        addSlot(new Slot(machineInventory, 1, 112, 44) { @Override public boolean canInsert(ItemStack stack) { return false; } });
+        addSlot(new Slot(machineInventory, 1, 112, 44) {
+            @Override public boolean isEnabled() { return (slotMask() & 2) != 0; }
+            @Override public boolean canInsert(ItemStack stack) { return false; }
+        });
         addSlot(new Slot(machineInventory, 2, 80, 18) {
-            @Override public boolean isEnabled() { return pressureSetting() <= 0; }
+            @Override public boolean isEnabled() { return (slotMask() & 4) != 0; }
             @Override public boolean canInsert(ItemStack stack) { return isEnabled() && machineInventory.isValid(2, stack); }
             @Override public int getMaxItemCount(ItemStack stack) {
-                if (ChargeableItem1201.capacityOf(stack) > 0) return 1;
-                String p = Registries.ITEM.getId(stack.getItem()).getPath();
-                if ("radioisotope_heat_generator_pellet".equals(p)) return 6;
-                if ("coil".equals(p) || "electric_motor".equals(p)) return 10;
-                if ("steam_turbine".equals(p)) return 1;
-                return 64;
+                return ChargeableItem1201.capacityOf(stack) > 0 ? 1 : 64;
             }
         });
         addPlayerInventory(inventory);
@@ -78,6 +82,7 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
     public int boilerCalcificationPct() { return properties.size() > 18 ? properties.get(18) : 0; }
     public int inputFluidRawId() { return properties.size() > 19 ? properties.get(19) : 0; }
     public int outputFluidRawId() { return properties.size() > 20 ? properties.get(20) : 0; }
+    public int slotMask() { return properties.size() > 21 ? properties.get(21) : 7; }
 
     @Override
     public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {
@@ -93,11 +98,11 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
         ItemStack moving = slot.getStack(); ItemStack original = moving.copy();
         if (index < 3) {
             if (!insertItem(moving, 3, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (isSlot2PriorityItem(moving) && slots.get(2).canInsert(moving)) {
+        } else if (isSlot2PriorityItem(moving) && slots.get(2).isEnabled() && slots.get(2).canInsert(moving)) {
             if (!insertRespectingSlotLimit(moving, 2, 3)) return ItemStack.EMPTY;
-        } else if (slots.get(0).canInsert(moving)) {
+        } else if (slots.get(0).isEnabled() && slots.get(0).canInsert(moving)) {
             if (!insertRespectingSlotLimit(moving, 0, 1)) return ItemStack.EMPTY;
-        } else if (slots.get(2).canInsert(moving)) {
+        } else if (slots.get(2).isEnabled() && slots.get(2).canInsert(moving)) {
             if (!insertRespectingSlotLimit(moving, 2, 3)) return ItemStack.EMPTY;
         } else {
             return ItemStack.EMPTY;
@@ -106,10 +111,7 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
     }
 
     private static boolean isSlot2PriorityItem(ItemStack stack) {
-        if (ChargeableItem1201.capacityOf(stack) > 0) return true;
-        String path = Registries.ITEM.getId(stack.getItem()).getPath();
-        return "steam_turbine".equals(path) || "coil".equals(path) || "electric_motor".equals(path)
-                || "radioisotope_heat_generator_pellet".equals(path);
+        return ChargeableItem1201.capacityOf(stack) > 0;
     }
 
     private boolean insertRespectingSlotLimit(ItemStack stack, int startIndex, int endIndex) {
@@ -144,8 +146,16 @@ public final class GeneratorScreenHandler1201 extends ScreenHandler
         super.onClosed(player);
         machineInventory.onClose(player);
     }
-    private static final class FuelSlot extends Slot {
+    private final class FuelSlot extends Slot {
         FuelSlot(Inventory inventory, int index, int x, int y) { super(inventory, index, x, y); }
-        @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(getIndex(), stack); }
+        @Override public boolean isEnabled() { return (slotMask() & 1) != 0; }
+        @Override public boolean canInsert(ItemStack stack) { return isEnabled() && inventory.isValid(getIndex(), stack); }
+        @Override public int getMaxItemCount(ItemStack stack) {
+            String p = Registries.ITEM.getId(stack.getItem()).getPath();
+            if ("radioisotope_heat_generator_pellet".equals(p)) return 6;
+            if ("coil".equals(p) || "electric_motor".equals(p)) return 10;
+            if ("steam_turbine".equals(p) || p.startsWith("rotor_") || p.endsWith("_rotor")) return 1;
+            return 64;
+        }
     }
 }

@@ -47,15 +47,15 @@ public final class GeneratorCatalog {
 
     static {
         add(new GeneratorSpec("generator", VoltageTier.LV, 10, 4_000, Source.FUEL));
-        add(new GeneratorSpec("geothermal_generator", VoltageTier.LV, 20, 4_000, Source.LAVA));
+        add(new GeneratorSpec("geothermal_generator", VoltageTier.LV, 20, 24_000, Source.LAVA));
         add(new GeneratorSpec("solar_generator", VoltageTier.LV, 1, 4_000, Source.SOLAR));
         add(new GeneratorSpec("water_generator", VoltageTier.LV, 1, 4_000, Source.WATER));
         add(new GeneratorSpec("wind_generator", VoltageTier.LV, 2, 4_000, Source.WIND));
-        add(new GeneratorSpec("semifluid_generator", VoltageTier.LV, 16, 8_000, Source.FUEL));
+        add(new GeneratorSpec("semifluid_generator", VoltageTier.LV, 16, 32_000, Source.FUEL));
         add(new GeneratorSpec("stirling_generator", VoltageTier.LV, 10, 4_000, Source.FUEL));
         add(new GeneratorSpec("rt_generator", VoltageTier.LV, 1, 4_000, Source.PASSIVE));
         add(new GeneratorSpec("creative_generator", VoltageTier.LV, 32, 1_000_000_000L, Source.CREATIVE));
-        add(new GeneratorSpec("kinetic_generator", VoltageTier.HV, 200, 32_000, Source.PASSIVE));
+        add(new GeneratorSpec("kinetic_generator", VoltageTier.HV, 500, 200_000, Source.PASSIVE));
         add(new GeneratorSpec("manual_kinetic_generator", VoltageTier.LV, 5, 4_000, Source.PASSIVE));
         add(new GeneratorSpec("steam_generator", VoltageTier.LV, 10, 4_000, Source.FUEL));
         add(new GeneratorSpec("steam_kinetic_generator", VoltageTier.LV, 10, 4_000, Source.PASSIVE));

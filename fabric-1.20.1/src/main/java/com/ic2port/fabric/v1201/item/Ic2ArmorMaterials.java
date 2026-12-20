@@ -21,8 +21,8 @@ public enum Ic2ArmorMaterials implements ArmorMaterial {
     JETPACK("jetpack", 15, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, Ingredient.EMPTY, true),
     SOLAR("solar", 10, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, Ingredient.EMPTY, true),
     NIGHTVISION("nightvision", 10, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, Ingredient.EMPTY, true),
-    NANO("nano", 30, new int[]{0, 0, 0, 0}, 20, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 0.0f, 0.0f, Ingredient.EMPTY, true),
-    QUANTUM("quantum", 40, new int[]{0, 0, 0, 0}, 25, SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE, 0.0f, 0.0f, Ingredient.EMPTY, true);
+    NANO("nano", 30, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_DIAMOND, 0.0f, 0.0f, Ingredient.EMPTY, true),
+    QUANTUM("quantum", 40, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE, 0.0f, 0.0f, Ingredient.EMPTY, true);
 
     private static final int[] BASE_DURABILITY = {13, 15, 16, 11};
     private final String name;

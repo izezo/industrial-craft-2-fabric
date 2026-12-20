@@ -58,13 +58,11 @@ public final class DiagnosticMeterItem1201 extends Item {
         ItemStack stack = user.getStackInHand(hand);
         if (kind != Kind.WIND_METER) return TypedActionResult.pass(stack);
         if (!world.isClient) {
-            if (!user.getAbilities().creativeMode && ChargeableItem1201.charge(stack) < WIND_METER_EU_USE) {
+            if (ChargeableItem1201.charge(stack) < WIND_METER_EU_USE) {
                 user.sendMessage(Text.translatable("message.ic2port.wind_meter_needs_eu", WIND_METER_EU_USE), true);
                 return TypedActionResult.fail(stack);
             }
-            if (!user.getAbilities().creativeMode) {
-                ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
-            }
+            ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
             double wind = measureWindStrength(world, user.getBlockPos());
             user.sendMessage(Text.translatable("message.ic2port.wind_meter",
                     String.format(Locale.ROOT, "%.1f", wind)), true);
@@ -79,27 +77,39 @@ public final class DiagnosticMeterItem1201 extends Item {
         BlockPos pos = context.getBlockPos();
         BlockEntity be = world.getBlockEntity(pos);
         if (world.isClient || player == null) {
-            if (kind == Kind.WIND_METER) return ActionResult.SUCCESS;
+            if (kind == Kind.WIND_METER) {
+                boolean isWindGen = be instanceof GeneratorBlockEntity1201 gen
+                        && ("wind_generator".equals(gen.spec().id()) || "wind_kinetic_generator".equals(gen.spec().id()));
+                return isWindGen ? ActionResult.SUCCESS : ActionResult.PASS;
+            }
             boolean thermometerTarget = be instanceof ReactorBlockEntity1201
-                    || be instanceof ReactorChamberBlockEntity1201
-                    || be instanceof ReactorPortBlockEntity1201
+                    || (be instanceof ReactorChamberBlockEntity1201 && ReactorChamberBlock1201.findAdjacentReactor(world, pos) != null)
+                    || (be instanceof ReactorPortBlockEntity1201 && ReactorPortBlock1201.findCoreReactor(world, pos) != null)
                     || be instanceof GeneratorBlockEntity1201
                     || be instanceof ProcessingMachineBlockEntity1201;
             return thermometerTarget ? ActionResult.SUCCESS : ActionResult.PASS;
         }
 
         if (kind == Kind.WIND_METER) {
+            if (!(be instanceof GeneratorBlockEntity1201 gen)
+                    || (!"wind_generator".equals(gen.spec().id()) && !"wind_kinetic_generator".equals(gen.spec().id()))) {
+                return ActionResult.PASS;
+            }
             ItemStack stack = context.getStack();
-            if (!player.getAbilities().creativeMode && ChargeableItem1201.charge(stack) < WIND_METER_EU_USE) {
+            if (ChargeableItem1201.charge(stack) < WIND_METER_EU_USE) {
                 player.sendMessage(Text.translatable("message.ic2port.wind_meter_needs_eu", WIND_METER_EU_USE), true);
                 return ActionResult.FAIL;
             }
-            if (!player.getAbilities().creativeMode) {
-                ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
-            }
-            if (be instanceof GeneratorBlockEntity1201 gen && ("wind_generator".equals(gen.spec().id())
-                    || "wind_kinetic_generator".equals(gen.spec().id()))) {
-                int obstructed = 0;
+            ChargeableItem1201.extract(stack, WIND_METER_EU_USE);
+            double wind;
+            int obstructed;
+            if ("wind_kinetic_generator".equals(gen.spec().id())) {
+                GeneratorBlockEntity1201.WindReading reading =
+                        GeneratorBlockEntity1201.measureKineticWind(world, pos, gen.facing());
+                wind = Math.round(reading.wind() * 10.0) / 10.0;
+                obstructed = reading.frontBlocked() ? 9 : reading.frontSolid();
+            } else {
+                obstructed = 0;
                 for (int dx = -4; dx <= 4; dx++) {
                     for (int dy = 0; dy <= 5; dy++) {
                         for (int dz = -4; dz <= 4; dz++) {
@@ -111,17 +121,13 @@ public final class DiagnosticMeterItem1201 extends Item {
                         }
                     }
                 }
-                double wind = measureWindStrength(world, pos.up());
-                boolean hasRotor = gen.hasInstalledRotor() || "wind_generator".equals(gen.spec().id());
-                player.sendMessage(Text.translatable("message.ic2port.wind_meter_gen",
-                        String.format(Locale.ROOT, "%.1f", wind),
-                        Text.translatable(hasRotor ? "message.ic2port.on" : "message.ic2port.off"),
-                        obstructed), true);
-                return ActionResult.CONSUME;
+                wind = measureWindStrength(world, pos.up());
             }
-            double wind = measureWindStrength(world, pos.up());
-            player.sendMessage(Text.translatable("message.ic2port.wind_meter",
-                    String.format(Locale.ROOT, "%.1f", wind)), true);
+            boolean hasRotor = gen.hasInstalledRotor() || "wind_generator".equals(gen.spec().id());
+            player.sendMessage(Text.translatable("message.ic2port.wind_meter_gen",
+                    String.format(Locale.ROOT, "%.1f", wind),
+                    Text.translatable(hasRotor ? "message.ic2port.on" : "message.ic2port.off"),
+                    obstructed), true);
             return ActionResult.CONSUME;
         }
         ReactorBlockEntity1201 reactor = null;
@@ -155,6 +161,9 @@ public final class DiagnosticMeterItem1201 extends Item {
         }
         return ActionResult.PASS;
     }
+
+    @Override public boolean allowContinuingBlockBreaking(PlayerEntity player, ItemStack oldStack, ItemStack newStack) { return true; }
+    @Override public boolean allowNbtUpdateAnimation(PlayerEntity player, Hand hand, ItemStack oldStack, ItemStack newStack) { return false; }
 
     @Override public boolean isItemBarVisible(ItemStack stack) { return kind == Kind.WIND_METER; }
     @Override public int getItemBarStep(ItemStack stack) {

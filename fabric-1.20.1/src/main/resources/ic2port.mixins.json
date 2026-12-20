@@ -6,6 +6,7 @@
   "mixins": [
     "ExplosionMixin",
     "GrindstoneScreenHandlerMixin",
+    "LivingEntityMixin",
     "MilkBucketItemMixin",
     "PlayerEntityMixin",
     "PlayerInventoryMixin",

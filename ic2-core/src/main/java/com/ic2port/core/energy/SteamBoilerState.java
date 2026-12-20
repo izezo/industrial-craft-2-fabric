@@ -14,11 +14,14 @@ public final class SteamBoilerState {
     private int inputRateMb = 10;    // 1..1000 mB/t
     private int calcification = 0;
     private double heatBuffer = 0.0;
+    private boolean wasDry = false;
 
     public double temperature() { return temperature; }
     public int pressureSetting() { return pressureSetting; }
     public int inputRateMb() { return inputRateMb; }
     public int calcification() { return calcification; }
+    public double heatBuffer() { return heatBuffer; }
+    public boolean wasDry() { return wasDry; }
 
     public void setPressureSetting(int bar) {
         this.pressureSetting = Math.max(0, Math.min(MAX_PRESSURE, bar));
@@ -29,11 +32,17 @@ public final class SteamBoilerState {
     }
 
     public void restore(double temperature, int pressureSetting, int inputRateMb, int calcification) {
-        this.temperature = Math.max(0.0, temperature);
+        restore(temperature, pressureSetting, inputRateMb, calcification, 0.0, false);
+    }
+
+    public void restore(double temperature, int pressureSetting, int inputRateMb, int calcification,
+                        double heatBuffer, boolean wasDry) {
+        this.temperature = Double.isFinite(temperature) ? Math.max(0.0, temperature) : 20.0;
         setPressureSetting(pressureSetting);
         setInputRateMb(inputRateMb);
         this.calcification = Math.max(0, Math.min(MAX_CALCIFICATION, calcification));
-        this.heatBuffer = 0.0;
+        this.heatBuffer = Double.isFinite(heatBuffer) ? Math.max(0.0, heatBuffer) : 0.0;
+        this.wasDry = wasDry;
     }
 
     public boolean isSuperheated() {
@@ -75,6 +84,7 @@ public final class SteamBoilerState {
             return new StepResult(0, 0, false, false);
         }
         if (waterAvailableMb <= 0) {
+            wasDry = true;
             if (heatInputHu > 0) {
                 temperature += heatInputHu * 0.0005;
             } else {
@@ -84,8 +94,15 @@ public final class SteamBoilerState {
             return new StepResult(0, 0, false, explode);
         }
 
+        if (wasDry && temperature >= 150.0) {
+            wasDry = false;
+            return new StepResult(0, 0, false, true);
+        }
+        wasDry = false;
+
         if (heatInputHu > 0) {
-            temperature = Math.min(MAX_TEMP, temperature + heatInputHu * 0.05);
+            double targetMax = Math.min(MAX_TEMP - 10.0, Math.max(boilingPoint() + 10.0, 385.0));
+            temperature = Math.min(targetMax, temperature + heatInputHu * 0.05);
         } else {
             temperature = Math.max(20.0, temperature - 0.1);
         }
@@ -96,7 +113,7 @@ public final class SteamBoilerState {
         }
 
         heatBuffer += heatInputHu;
-        double huPerMb = 100.0 + (pressureSetting / 220.0) * 100.0;
+        double huPerMb = 100.0 + (Math.min(220, pressureSetting) / 220.0) * 100.0;
         long maxByWater = Math.min(waterAvailableMb, inputRateMb);
         long maxByHeat = (long) (heatBuffer / huPerMb);
         long consumed = Math.min(maxByWater, maxByHeat);

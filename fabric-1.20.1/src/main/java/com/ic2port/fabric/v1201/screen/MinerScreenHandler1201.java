@@ -133,9 +133,13 @@ public final class MinerScreenHandler1201 extends ScreenHandler implements Ic2Pa
             if (!insertItem(stack, SLOTS, slots.size(), true)) return ItemStack.EMPTY;
         } else {
             boolean moved = false;
+            if (isAdvanced() && slots.get(MinerBlockEntity1201.SCANNER_SLOT).canInsert(stack)
+                    && insertItem(stack, MinerBlockEntity1201.SCANNER_SLOT, MinerBlockEntity1201.SCANNER_SLOT + 1, false)) {
+                moved = true;
+            }
             int start = isAdvanced() ? MinerBlockEntity1201.FILTER_START : 0;
             int end = isAdvanced() ? MinerBlockEntity1201.FILTER_START + MinerBlockEntity1201.FILTER_COUNT : 4;
-            for (int target = start; target < end; target++) {
+            for (int target = start; !moved && target < end; target++) {
                 if (slots.get(target).canInsert(stack) && insertItem(stack, target, target + 1, false)) {
                     moved = true;
                     break;

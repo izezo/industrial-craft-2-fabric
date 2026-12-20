@@ -44,12 +44,13 @@ public abstract class MatterMachineBlockEntity1201 extends BlockEntity
                 case 7 -> EnergyProperties1201.low16(energy.buffer().capacity());
                 case 8 -> EnergyProperties1201.high16(energy.buffer().capacity());
                 case 9 -> EnergyProperties1201.high16(extraMetric());
-                case 10 -> selectedItemRawId();
+                case 10 -> EnergyProperties1201.low16(selectedItemRawId());
+                case 11 -> EnergyProperties1201.high16(selectedItemRawId());
                 default -> 0;
             };
         }
         @Override public void set(int index, int value) { }
-        @Override public int size() { return 11; }
+        @Override public int size() { return 12; }
     };
 
     protected MatterMachineBlockEntity1201(BlockEntityType<?> type, BlockPos pos,

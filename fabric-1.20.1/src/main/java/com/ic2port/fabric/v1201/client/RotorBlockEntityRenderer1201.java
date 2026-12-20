@@ -48,7 +48,7 @@ public final class RotorBlockEntityRenderer1201 implements BlockEntityRenderer<G
             float effectiveDelta = entity.advanceClientRotorAngle(time, tickDelta, speed);
             entity.clientRotorAngle = (entity.clientRotorAngle + effectiveDelta * speed) % 360.0f;
         } else {
-            entity.resetClientRotorRenderTick(time + tickDelta);
+            entity.resetClientRotorRenderTick((time % 72000L) + tickDelta);
         }
         float angle = entity.clientRotorAngle;
 

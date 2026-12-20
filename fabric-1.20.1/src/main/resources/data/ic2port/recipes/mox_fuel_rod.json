@@ -4,14 +4,9 @@
     {
       "item": "ic2port:fuel_rod"
     },
-    [
-      {
-        "item": "ic2port:mox_fuel_ingot"
-      },
-      {
-        "item": "ic2port:mox_fuel"
-      }
-    ]
+    {
+      "item": "ic2port:mox_fuel_ingot"
+    }
   ],
   "result": {
     "item": "ic2port:mox_fuel_rod",

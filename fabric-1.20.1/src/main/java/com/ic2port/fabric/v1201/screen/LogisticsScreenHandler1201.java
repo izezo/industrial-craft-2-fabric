@@ -43,8 +43,11 @@ public final class LogisticsScreenHandler1201 extends ScreenHandler implements I
                 addSlot(new Slot(inventory, idx, 8 + c * 18, 20 + r * 18) {
                     @Override public boolean isEnabled() {
                         int k = machineKind();
-                        if (k == 4) return false;
+                        if (k == 4 || k == 5) return false;
+                        if (k == 1) return idx < 19;
+                        if (k == 2) return idx < 2;
                         if (k == 3) return idx < 9 || (idx >= 18 && idx < 25);
+                        if (k == 6) return idx < 9;
                         return true;
                     }
                     @Override public boolean canInsert(ItemStack stack) {
@@ -119,8 +122,9 @@ public final class LogisticsScreenHandler1201 extends ScreenHandler implements I
             if (machineKind() == 3 && index >= 18) return ItemStack.EMPTY;
             if (!insertItem(stack, DISPLAY_SLOTS, slots.size(), true)) return ItemStack.EMPTY;
         } else {
-            int start = machineKind() == 1 ? 9 : 0;
-            int end = machineKind() == 1 ? 18 : (machineKind() == 3 ? 9 : DISPLAY_SLOTS);
+            int k = machineKind();
+            int start = k == 1 ? 9 : 0;
+            int end = k == 1 ? 18 : (k == 2 ? 2 : ((k == 3 || k == 6) ? 9 : ((k == 4 || k == 5) ? 0 : DISPLAY_SLOTS)));
             boolean moved = false;
             for (int pass = 0; pass < 2 && !stack.isEmpty(); pass++) {
                 for (int i = start; i < end && !stack.isEmpty(); i++) {

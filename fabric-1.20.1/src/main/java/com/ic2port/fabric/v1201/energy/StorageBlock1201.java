@@ -1,6 +1,7 @@
 package com.ic2port.fabric.v1201.energy;
 
 import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.item.WrenchItem1201;
 import com.ic2port.fabric.v1201.screen.StorageScreenHandler1201;
 import net.minecraft.block.Block;
@@ -124,6 +125,7 @@ public final class StorageBlock1201 extends BlockWithEntity {
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
             ItemScatterer.spawn(world, pos, storage);
+            world.updateComparators(pos, this);
         }
         EnergyNetworkHooks1201.invalidate(world, pos);
         super.onStateReplaced(state, world, pos, newState, moved);
@@ -140,8 +142,14 @@ public final class StorageBlock1201 extends BlockWithEntity {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
+        if (held.isOf(ModItems1201.byId("upgrade_kit_mfsu"))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) {
+            return (!player.isSneaking() || (!held.isEmpty() && held.getItem() instanceof WrenchItem1201))
+                    ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }

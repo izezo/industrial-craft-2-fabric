@@ -62,7 +62,9 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     public Storage<FluidVariant> waterFluidStorage() {
         return new FilteringStorage<>(waterTank) {
             @Override protected boolean canInsert(FluidVariant resource) {
-                return TagRecipeResolver1201.isWater(resource);
+                return TagRecipeResolver1201.isWater(resource)
+                        && sugarCaneCount == 0
+                        && !("rum".equals(brewType) && servings > 0);
             }
             @Override protected boolean canExtract(FluidVariant resource) {
                 return false;
@@ -97,6 +99,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     }
 
     public boolean addWater(int mb) {
+        if (sugarCaneCount > 0 || ("rum".equals(brewType) && servings > 0)) return false;
         if (waterMb() + mb > MAX_WATER_MB) return false;
         long droplets = mb * FluidConstants.BUCKET / 1000L;
         try (Transaction tx = Transaction.openOuter()) {

@@ -63,7 +63,7 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
         return inventory.canPlayerUse(player);
     }
     @Override public boolean onButtonClick(PlayerEntity player, int id) {
-        if (id != 0 || !isCustomer() || !canUse(player) || !(inventory instanceof SpecialMachineBlockEntity1201 machine)) return false;
+        if (player.isSpectator() || id != 0 || !isCustomer() || !canUse(player) || !(inventory instanceof SpecialMachineBlockEntity1201 machine)) return false;
         player.sendMessage(Text.translatable(machine.trade(player, distanceAnchor != null) ? "message.ic2port.trade_ok" : "message.ic2port.trade_failed"), true);
         sendContentUpdates(); return true;
     }
@@ -74,10 +74,11 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
         if (index < 27) {
             if (!insertItem(moving, 27, slots.size(), true)) return ItemStack.EMPTY;
         } else {
-            int maxEnd = (isTrade() || isSafe()) ? 27 : 1;
+            int start = isTrade() ? 2 : 0;
+            int maxEnd = isTrade() ? 14 : (isSafe() ? 27 : 1);
             boolean moved = false;
             for (int pass = 0; pass < 2 && !moving.isEmpty(); pass++) {
-                for (int i = 0; i < maxEnd && !moving.isEmpty(); i++) {
+                for (int i = start; i < maxEnd && !moving.isEmpty(); i++) {
                     Slot dst = slots.get(i);
                     if (!dst.isEnabled() || !dst.canInsert(moving)) continue;
                     ItemStack cur = dst.getStack();

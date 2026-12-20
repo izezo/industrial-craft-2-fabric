@@ -187,9 +187,10 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
             if (state.getBlock() instanceof CableBlock1201 cable) {
                 if (player != null) {
                     var spec = cable.spec();
+                    String lossFmt = spec.lossPerBlockMilliEu() < 100L ? "%.3f" : "%.2f";
                     player.sendMessage(Text.translatable("message.ic2port.eu_reader_cable",
                             spec.tier().name(), spec.packetSize(),
-                            String.format(Locale.ROOT, "%.2f", spec.lossPerBlockMilliEu() / 1000.0)), true);
+                            String.format(Locale.ROOT, lossFmt, spec.lossPerBlockMilliEu() / 1000.0)), true);
                 }
                 return ActionResult.CONSUME;
             }
@@ -336,6 +337,10 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
             if (remaining.isEmpty()) {
                 nbt.remove("coords");
                 nbt.remove("linked");
+                nbt.remove("linkX");
+                nbt.remove("linkY");
+                nbt.remove("linkZ");
+                nbt.remove("linkDim");
             } else {
                 nbt.put("coords", remaining);
             }
@@ -362,11 +367,19 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
         SimpleInventory inv = new SimpleInventory(9) {
             @Override public void markDirty() {
                 super.markDirty();
+                boolean any = false;
                 NbtList list = new NbtList();
                 for (int i = 0; i < size(); i++) {
-                    list.add(getStack(i).isEmpty() ? new NbtCompound() : getStack(i).writeNbt(new NbtCompound()));
+                    ItemStack st = getStack(i);
+                    if (!st.isEmpty()) any = true;
+                    list.add(st.isEmpty() ? new NbtCompound() : st.writeNbt(new NbtCompound()));
                 }
-                stack.getOrCreateNbt().put("toolbox", list);
+                if (any) {
+                    stack.getOrCreateNbt().put("toolbox", list);
+                } else if (stack.getNbt() != null) {
+                    stack.getNbt().remove("toolbox");
+                    if (stack.getNbt().isEmpty()) stack.setNbt(null);
+                }
             }
         };
         NbtList list = stack.getOrCreateNbt().getList("toolbox", 10);

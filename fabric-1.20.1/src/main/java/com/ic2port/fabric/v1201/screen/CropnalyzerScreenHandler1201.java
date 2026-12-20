@@ -67,7 +67,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 141 + row * 18) {
                     @Override public boolean canTakeItems(PlayerEntity player) {
-                        return hostStack.isEmpty() || getStack() != hostStack;
+                        return !isHeldHost(player, getStack());
                     }
                 });
             }
@@ -75,7 +75,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(playerInv, col, 8 + col * 18, 199) {
                 @Override public boolean canTakeItems(PlayerEntity player) {
-                    return hostStack.isEmpty() || getStack() != hostStack;
+                    return !isHeldHost(player, getStack());
                 }
             });
         }
@@ -132,7 +132,9 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
             properties.set(2, 0);
             properties.set(3, 0);
         }
-        long bat = !battery.isEmpty() ? ChargeableItem1201.charge(battery) : ChargeableItem1201.charge(hostStack);
+        long bat = !battery.isEmpty()
+                ? ChargeableItem1201.charge(battery) + ChargeableItem1201.charge(hostStack)
+                : ChargeableItem1201.charge(hostStack);
         if (properties.size() > 5) {
             EnergyProperties1201.write32(properties, 4, 5, bat);
         } else {
@@ -148,18 +150,25 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         }
     }
 
+    private boolean isHeldHost(PlayerEntity player, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (!hostStack.isEmpty()) return stack == hostStack;
+        return stack.getItem() instanceof CropnalyzerItem1201
+                && (stack == player.getMainHandStack() || stack == player.getOffHandStack());
+    }
+
     @Override
     public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
-        if (actionType == SlotActionType.SWAP && !hostStack.isEmpty()) {
-            if (button == 40 && player.getOffHandStack() == hostStack) {
+        if (actionType == SlotActionType.SWAP) {
+            if (button == 40 && isHeldHost(player, player.getOffHandStack())) {
                 return;
             }
-            if (button >= 0 && button < 9 && player.getInventory().getStack(button) == hostStack) {
+            if (button >= 0 && button < 9 && isHeldHost(player, player.getInventory().getStack(button))) {
                 return;
             }
         }
-        if (slotIndex >= 0 && slotIndex < slots.size() && !hostStack.isEmpty()
-                && slots.get(slotIndex).getStack() == hostStack) {
+        if (slotIndex >= 0 && slotIndex < slots.size()
+                && isHeldHost(player, slots.get(slotIndex).getStack())) {
             return;
         }
         super.onSlotClick(slotIndex, button, actionType, player);
@@ -171,7 +180,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         Slot slot = slots.get(index);
         if (!slot.hasStack()) return ItemStack.EMPTY;
         ItemStack stack = slot.getStack();
-        if (!hostStack.isEmpty() && stack == hostStack) return ItemStack.EMPTY;
+        if (isHeldHost(player, stack)) return ItemStack.EMPTY;
         ItemStack copy = stack.copy();
         if (index < 2) {
             if (!insertItem(stack, 2, slots.size(), true)) return ItemStack.EMPTY;

@@ -2,6 +2,7 @@ package com.ic2port.fabric.v1201.crop;
 
 import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.ModItems1201;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -10,8 +11,11 @@ import net.minecraft.item.FoodComponent;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.UseAction;
 import net.minecraft.world.World;
+import java.util.List;
 
 /**
  * Drinkable IC2 coffee and barrel-brewed booze mugs with progressive stacking and empty mug return.
@@ -37,8 +41,8 @@ public final class DrinkableMugItem1201 extends Item {
         ItemStack result = super.finishUsing(stack, world, user);
         if (!world.isClient) {
             if ("mug_cold_coffee".equals(path) || "mug_dark_coffee".equals(path) || "mug_coffee".equals(path)) {
-                int step = "mug_cold_coffee".equals(path) ? 1 : ("mug_dark_coffee".equals(path) ? 2 : 3);
-                int baseDur = "mug_cold_coffee".equals(path) ? 200 : ("mug_dark_coffee".equals(path) ? 600 : 1200);
+                int step = "mug_cold_coffee".equals(path) ? 1 : ("mug_coffee".equals(path) ? 2 : 3);
+                int baseDur = "mug_cold_coffee".equals(path) ? 200 : ("mug_coffee".equals(path) ? 600 : 1200);
                 int nextSpeedAmp = prevSpeed != null ? prevSpeed.getAmplifier() + step : (step - 1);
                 int nextHasteAmp = prevHaste != null ? prevHaste.getAmplifier() + step : (step - 1);
                 user.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, baseDur, Math.min(5, nextSpeedAmp)));
@@ -63,12 +67,23 @@ public final class DrinkableMugItem1201 extends Item {
                 int prevLevel = Math.max(
                         prevStrength != null ? prevStrength.getAmplifier() + 1 : 0,
                         prevResist != null ? prevResist.getAmplifier() + 1 : 0);
+                if ("booze_mug_youngster".equals(path) && prevSpeed != null) {
+                    prevLevel = Math.max(prevLevel, prevSpeed.getAmplifier() + 1);
+                }
                 if (prevLevel >= 1) {
                     int drunkAmp = Math.min(3, prevLevel);
                     user.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 400, drunkAmp - 1));
                     user.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 400, drunkAmp - 1));
                     user.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 300 + drunkAmp * 100, Math.min(2, drunkAmp - 1)));
                     if ("booze_mug_rum".equals(path)) {
+                        user.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 600, Math.min(3, drunkAmp)));
+                    } else if ("booze_mug_youngster".equals(path)) {
+                        user.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 600, Math.min(3, drunkAmp)));
+                    } else if ("booze_mug_brew".equals(path)) {
+                        user.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 600, Math.min(3, drunkAmp)));
+                        user.addStatusEffect(new StatusEffectInstance(StatusEffects.HASTE, 600, Math.min(3, drunkAmp)));
+                    } else if ("booze_mug_dragon_blood".equals(path)) {
+                        user.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 600, Math.min(3, drunkAmp)));
                         user.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 600, Math.min(3, drunkAmp)));
                     } else {
                         user.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 600, Math.min(3, drunkAmp)));
@@ -86,5 +101,15 @@ public final class DrinkableMugItem1201 extends Item {
             player.getInventory().offerOrDrop(new ItemStack(emptyMug));
         }
         return result;
+    }
+
+    @Override
+    public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+        if (stack.getNbt() != null && stack.getNbt().contains("brewTicks")) {
+            int ticks = Math.max(0, stack.getNbt().getInt("brewTicks"));
+            int seconds = ticks / 20;
+            tooltip.add(Text.translatable("tooltip.ic2port.brew_age", seconds, ticks / 600)
+                    .formatted(Formatting.GRAY));
+        }
     }
 }

@@ -102,7 +102,9 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
     private static void addWorkstation(CategoryRegistry registry, String blockId, CategoryIdentifier<?>... categories) {
         Item item = findItem(Ic2PortFabric1201.MOD_ID + ":" + blockId);
         if (item != Items.AIR) {
-            registry.addWorkstations(categories[0], EntryStacks.of(item));
+            for (CategoryIdentifier<?> catId : categories) {
+                registry.addWorkstations(catId, EntryStacks.of(item));
+            }
         }
     }
 
@@ -110,7 +112,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         CategoryIdentifier<Ic2MachineDisplay> catId = cat(machineId);
         String blockId = machineId.startsWith("metal_former_")
                 ? "metal_former"
-                : ("foam_hardening".equals(machineId) ? "cf_sprayer" : machineId);
+                : ("foam_hardening".equals(machineId) ? "foam_sprayer" : machineId);
         String titleKey = machineId.startsWith("metal_former_") || "foam_hardening".equals(machineId)
                 ? "jei.ic2port." + machineId : "block.ic2port." + machineId;
         Item icon = findItem(Ic2PortFabric1201.MOD_ID + ":" + blockId);
@@ -284,12 +286,12 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         Item fertilizer = findItem("ic2port:fertilizer");
         if (biomass != Fluids.EMPTY && biogas != Fluids.EMPTY) {
             List<EntryIngredient> outs = new ArrayList<>();
-            outs.add(EntryIngredients.of(biogas, FluidConstants.BUCKET));
+            outs.add(EntryIngredients.of(biogas, 400L * FluidConstants.BUCKET / 1000L));
             if (fertilizer != Items.AIR) outs.add(EntryIngredients.of(new ItemStack(fertilizer)));
             registry.add(new Ic2MachineDisplay(cat("fermenter"),
-                    List.of(EntryIngredients.of(biomass, FluidConstants.BUCKET)),
+                    List.of(EntryIngredients.of(biomass, 20L * FluidConstants.BUCKET / 1000L)),
                     outs,
-                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)));
+                    Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200)));
         }
         Fluid distilled = findFluid("ic2port:distilled_water");
         Fluid hydrogen = findFluid("ic2port:hydrogen");
@@ -305,8 +307,8 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         if (steam != Fluids.EMPTY && distilled != Fluids.EMPTY) {
             registry.add(new Ic2MachineDisplay(cat("condenser"),
                     List.of(EntryIngredients.of(steam, FluidConstants.BUCKET)),
-                    List.of(EntryIngredients.of(distilled, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100)));
+                    List.of(EntryIngredients.of(distilled, 10L * FluidConstants.BUCKET / 1000L)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 200, 25)));
         }
         if (distilled != Fluids.EMPTY) {
             registry.add(new Ic2MachineDisplay(cat("solar_distiller"),
@@ -317,13 +319,21 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         Item coke = findItem("ic2port:coke");
         Fluid creosote = findFluid("ic2port:creosote");
         if (coke != Items.AIR && creosote != Fluids.EMPTY) {
-            EntryIngredient.Builder fuelBuilder = EntryIngredient.builder();
-            fuelBuilder.add(EntryStacks.of(Items.COAL));
-            fuelBuilder.add(EntryStacks.of(Items.CHARCOAL));
-            fuelBuilder.add(EntryStacks.of(Items.OAK_LOG));
             registry.add(new Ic2MachineDisplay(cat("coke_kiln"),
-                    List.of(fuelBuilder.build()),
+                    List.of(EntryIngredients.of(new ItemStack(Items.COAL))),
                     List.of(EntryIngredients.of(new ItemStack(coke)),
+                            EntryIngredients.of(creosote, FluidConstants.BUCKET / 2)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)));
+            EntryIngredient.Builder logBuilder = EntryIngredient.builder();
+            logBuilder.add(EntryStacks.of(Items.OAK_LOG));
+            logBuilder.add(EntryStacks.of(Items.SPRUCE_LOG));
+            logBuilder.add(EntryStacks.of(Items.BIRCH_LOG));
+            logBuilder.add(EntryStacks.of(Items.JUNGLE_LOG));
+            logBuilder.add(EntryStacks.of(Items.ACACIA_LOG));
+            logBuilder.add(EntryStacks.of(Items.DARK_OAK_LOG));
+            registry.add(new Ic2MachineDisplay(cat("coke_kiln"),
+                    List.of(logBuilder.build()),
+                    List.of(EntryIngredients.of(new ItemStack(Items.CHARCOAL)),
                             EntryIngredients.of(creosote, FluidConstants.BUCKET / 4)),
                     Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)));
         }
@@ -375,7 +385,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         Item uuCell = findItem("ic2port:uu_matter_cell");
         if (uuFluid == Fluids.EMPTY && uuCell == Items.AIR) return;
         EntryIngredient out = uuFluid != Fluids.EMPTY
-                ? EntryIngredients.of(uuFluid, FluidConstants.BUCKET)
+                ? EntryIngredients.of(uuFluid, FluidConstants.BUCKET / 1000L)
                 : EntryIngredients.of(new ItemStack(uuCell));
         Item scrap = findItem("ic2port:scrap");
         if (scrap != Items.AIR) {
@@ -408,7 +418,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
     }
 
     private static void registerFoamHardeningDisplays(DisplayRegistry registry) {
-        Item sprayer = findItem("ic2port:cf_sprayer");
+        Item sprayer = findItem("ic2port:foam_sprayer");
         Item ironScaffold = findItem("ic2port:scaffold_iron");
         Item woodScaffold = findItem("ic2port:scaffold_wood");
         Item reinforcedStone = findItem("ic2port:reinforced_stone");
@@ -428,6 +438,13 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                             EntryIngredients.of(new ItemStack(woodScaffold))),
                     List.of(EntryIngredients.of(new ItemStack(foamWall))),
                     Text.translatable("jei.ic2port.info_foam_harden")));
+        }
+        if (foamWall != Items.AIR) {
+            registry.add(new Ic2MachineDisplay(catId,
+                    List.of(EntryIngredients.of(new ItemStack(sprayer)),
+                            EntryIngredients.of(new ItemStack(Items.SAND))),
+                    List.of(EntryIngredients.of(new ItemStack(foamWall))),
+                    Text.translatable("jei.ic2port.info_foam_harden_bare")));
         }
     }
 
@@ -489,7 +506,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
                     });
                 }
             } else {
-                if (mouse.x >= guiX + 100 && mouse.x < guiX + 112 && mouse.y >= guiY + 26 && mouse.y < guiY + 73) {
+                if (mouse.x >= guiX + 99 && mouse.x < guiX + 111 && mouse.y >= guiY + 21 && mouse.y < guiY + 68) {
                     Text line = GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 8000);
                     return ClickArea.Result.success().category(cat("mass_fabricator")).tooltip(() -> new Text[]{
                             line, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY)

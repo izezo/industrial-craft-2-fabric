@@ -1,5 +1,7 @@
-minecraft:iron_ingot	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	0	0	1
-ic2port:crushed_iron	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	0	0	1
-minecraft:iron_ore	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	0	0	1
-ic2port:purified_iron	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	0	0	1
-ic2port:iron_dust	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	0	0	1
+minecraft:iron_ingot	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1
+ic2port:crushed_iron	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1
+minecraft:iron_ore	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1
+minecraft:deepslate_iron_ore	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1
+minecraft:raw_iron	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1
+ic2port:purified_iron	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1
+ic2port:iron_dust	1	ic2port:steel_ingot*1,ic2port:slag*1	0	6000	5000	0	1

@@ -52,7 +52,6 @@ public final class StorageBoxBlockEntity1201 extends BlockEntity implements Side
 
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);
-        nbt.putInt("slotCount", slotCount);
         NbtList list = new NbtList();
         for (int i = 0; i < slotCount; i++) {
             if (!items[i].isEmpty()) {

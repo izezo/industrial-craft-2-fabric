@@ -74,10 +74,10 @@ public final class Ic2Packets1201 {
                 // Alt+M targets armor directly (Boost targets boots first; Sneak targets head; default chest)
                 if (altDown) {
                     EquipmentSlot[] order = boostDown
-                            ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
+                            ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
                             : sneaking
-                            ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.FEET, EquipmentSlot.CHEST}
-                            : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.FEET};
+                            ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.CHEST}
+                            : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.FEET};
                     for (var slot : order) {
                         ItemStack armorStack = player.getEquippedStack(slot);
                         if (armorStack.getItem() instanceof ElectricArmorItem1201 ea
@@ -109,10 +109,10 @@ public final class Ic2Packets1201 {
                     return;
                 }
                 EquipmentSlot[] fallback = boostDown
-                        ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
+                        ? new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.CHEST}
                         : sneaking
-                        ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.FEET, EquipmentSlot.CHEST}
-                        : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.FEET};
+                        ? new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.CHEST}
+                        : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.FEET};
                 for (var slot : fallback) {
                     ItemStack armorStack = player.getEquippedStack(slot);
                     if (armorStack.getItem() instanceof ElectricArmorItem1201 ea

@@ -69,8 +69,10 @@ public final class ElectricWrenchItem1201 extends WrenchItem1201 implements Ic2P
     @Override public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
         boolean next = !isLossless(stack);
         setLossless(stack, next);
-        player.sendMessage(Text.translatable("message.ic2port.wrench_mode",
-                Text.translatable(next ? "message.ic2port.wrench_lossless" : "message.ic2port.wrench_normal")), true);
+        if (player != null) {
+            player.sendMessage(Text.translatable("message.ic2port.wrench_mode",
+                    Text.translatable(next ? "message.ic2port.wrench_lossless" : "message.ic2port.wrench_normal")), true);
+        }
     }
 
     @Override public boolean allowContinuingBlockBreaking(PlayerEntity player,

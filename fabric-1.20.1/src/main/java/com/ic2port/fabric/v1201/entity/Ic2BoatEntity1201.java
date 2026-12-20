@@ -32,6 +32,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
     private double prevServerZ;
     private double lastStepSpeed;
     private boolean hasPrevServerPos;
+    private int poweredGraceTicks;
 
     public Ic2BoatEntity1201(EntityType<? extends BoatEntity> entityType, World world) {
         super(entityType, world);
@@ -60,7 +61,8 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
 
     @Override
     public boolean isFireImmune() {
-        return KIND_ELECTRIC.equals(boatKind()) || super.isFireImmune();
+        String k = boatKind();
+        return KIND_ELECTRIC.equals(k) || KIND_CARBON.equals(k) || super.isFireImmune();
     }
 
     @Override
@@ -70,24 +72,42 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
     }
 
     @Override
+    protected void fall(double heightDifference, boolean onGround, net.minecraft.block.BlockState state, net.minecraft.util.math.BlockPos landedPosition) {
+        if (onGround && fallDistance > 3.0f && !getWorld().isClient && !isRemoved()) {
+            String kind = boatKind();
+            if (KIND_RUBBER.equals(kind)) {
+                Item broken = ModItems1201.byId("broken_rubber_boat");
+                if (broken != null) dropItem(broken);
+                discard();
+            } else {
+                dropItem(asItem());
+                discard();
+            }
+        }
+        if (onGround) onLanding();
+    }
+
+    @Override
     public void tick() {
+        double preVelSq = getVelocity().horizontalLengthSquared();
         super.tick();
         World world = getWorld();
         String kind = boatKind();
         double stepSpeed = hasPrevServerPos ? Math.hypot(getX() - prevServerX, getZ() - prevServerZ) : 0.0;
         if (!world.isClient && KIND_RUBBER.equals(kind) && horizontalCollision
-                && ((lastStepSpeed > 0.42 && stepSpeed < 0.08) || getVelocity().horizontalLengthSquared() > 0.18)) {
+                && ((lastStepSpeed > 0.35 && stepSpeed < 0.08) || preVelSq > 0.14)) {
             Item broken = ModItems1201.byId("broken_rubber_boat");
             if (broken != null) dropItem(broken);
             discard();
             return;
         }
-        if (KIND_ELECTRIC.equals(kind) && isInLava()) {
+        if ((KIND_ELECTRIC.equals(kind) || KIND_CARBON.equals(kind)) && isInLava()) {
             var v = getVelocity();
             setVelocity(v.x, Math.min(0.08, v.y + 0.06), v.z);
         }
         if (hasPassengers() && getControllingPassenger() instanceof PlayerEntity rider) {
             if (KIND_CARBON.equals(kind)) {
+                if (rider.isOnFire()) rider.extinguish();
                 if (isTouchingWater()) {
                     var v = getVelocity().multiply(1.03, 1.0, 1.03);
                     double maxSq = 0.35 * 0.35;
@@ -100,14 +120,30 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                 }
             } else if (KIND_ELECTRIC.equals(kind)) {
                 if (rider.isOnFire()) rider.extinguish();
-                boolean moving = (!world.isClient && hasPrevServerPos && stepSpeed > 0.02)
-                        || getVelocity().horizontalLengthSquared() > 0.0004
+                boolean moving = (!world.isClient && hasPrevServerPos && stepSpeed > 0.002)
+                        || getVelocity().horizontalLengthSquared() > 0.00001
                         || Math.abs(rider.forwardSpeed) > 0.01f
                         || Math.abs(rider.sidewaysSpeed) > 0.01f;
-                boolean powered = world.isClient
-                        ? dataTracker.get(POWERED)
-                        : (moving && (rider.isCreative() || drainPlayerEu(rider, 4)));
-                if (!world.isClient) dataTracker.set(POWERED, powered);
+                boolean powered;
+                if (world.isClient) {
+                    powered = dataTracker.get(POWERED);
+                } else {
+                    if (moving) {
+                        if (rider.isCreative() || drainPlayerEu(rider, 4)) {
+                            poweredGraceTicks = 4;
+                            powered = true;
+                        } else {
+                            poweredGraceTicks = 0;
+                            powered = false;
+                        }
+                    } else if (poweredGraceTicks > 0) {
+                        poweredGraceTicks--;
+                        powered = poweredGraceTicks > 0;
+                    } else {
+                        powered = false;
+                    }
+                    dataTracker.set(POWERED, powered);
+                }
                 if (powered) {
                     var v = getVelocity().multiply(1.06, 1.0, 1.06);
                     double maxSq = 0.68 * 0.68;
@@ -123,8 +159,11 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                     setVelocity(v.x * 0.25, v.y, v.z * 0.25);
                 }
             }
-        } else if (!world.isClient && dataTracker.get(POWERED)) {
-            dataTracker.set(POWERED, false);
+        } else if (!world.isClient) {
+            poweredGraceTicks = 0;
+            if (dataTracker.get(POWERED)) {
+                dataTracker.set(POWERED, false);
+            }
         }
         if (!world.isClient) {
             prevServerX = getX();

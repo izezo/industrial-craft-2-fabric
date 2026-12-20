@@ -719,14 +719,14 @@ public final class SelfTest1201 {
         scanner.setStack(0, new ItemStack(Items.DIAMOND));
         scanner.setStack(1, new ItemStack(ModItems1201.MEMORY_CRYSTAL));
         check(!scanner.isValid(0, new ItemStack(Items.BEDROCK)), "scanner rejects unsupported samples");
-        for (int tick = 0; tick < 100; tick++) {
-            scanner.energyNode().accept(50);
+        for (int tick = 0; tick < 1650; tick++) {
+            scanner.energyNode().accept(512);
             ScannerBlockEntity1201.tick(world, pos, world.getBlockState(pos), scanner);
         }
         NbtCompound saved = scanner.createNbt();
         scanner.readNbt(saved);
-        for (int tick = 0; tick < 100; tick++) {
-            scanner.energyNode().accept(50);
+        for (int tick = 0; tick < 1650; tick++) {
+            scanner.energyNode().accept(512);
             ScannerBlockEntity1201.tick(world, pos, world.getBlockState(pos), scanner);
         }
         ItemStack pattern = scanner.getStack(2).copy();
@@ -1363,10 +1363,10 @@ public final class SelfTest1201 {
                 new Identifier("ic2port:blast_furnace")).getDefaultState());
         var bfHeat = (GeneratorBlockEntity1201) world.getBlockEntity(bfHeatPos);
         var bf = (ProcessingMachineBlockEntity1201) world.getBlockEntity(bfPos);
-        bfHeat.insertFuel(new ItemStack(Items.COAL_BLOCK, 2));
+        bfHeat.setStack(0, new ItemStack(Items.COAL_BLOCK, 2));
         bf.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.IRON_INGOT));
         bf.setStack(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, new ItemStack(ModItems1201.byId("air_cell")));
-        for (int t = 0; t < 6050; t++) {
+        for (int t = 0; t < 6400; t++) {
             GeneratorBlockEntity1201.tick(world, bfHeatPos, world.getBlockState(bfHeatPos), bfHeat);
             ProcessingMachineBlockEntity1201.tick(world, bfPos, world.getBlockState(bfPos), bf);
         }
@@ -1412,6 +1412,9 @@ public final class SelfTest1201 {
         var miner = (MinerBlockEntity1201) world.getBlockEntity(minerPos);
         miner.setStack(MinerBlockEntity1201.DRILL_SLOT,
                 new ItemStack(ModItems1201.byId("iridium_drill")));
+        ItemStack odScanner = new ItemStack(ModItems1201.byId("od_scanner"));
+        ChargeableItem1201.setCharge(odScanner, 10_000L);
+        miner.setStack(MinerBlockEntity1201.SCANNER_SLOT, odScanner);
         miner.setStack(MinerBlockEntity1201.PIPE_SLOT,
                 new ItemStack(ModItems1201.byId("mining_pipe"), 8));
         for (int t = 0; t < 40; t++) {
@@ -1420,8 +1423,9 @@ public final class SelfTest1201 {
         }
         check(world.getBlockState(minerPos.down(1)).isOf(Registries.BLOCK.get(
                         new Identifier("ic2port:mining_pipe")))
-                        && world.getBlockState(minerPos.down(2).east()).isAir(),
-                "miner places mining pipes and mines nearby ore");
+                        && world.getBlockState(minerPos.down(2).east()).isAir()
+                        && ChargeableItem1201.charge(miner.getStack(MinerBlockEntity1201.SCANNER_SLOT)) < 10_000L,
+                "miner places mining pipes, mines nearby ore, and drains scanner EU");
 
         // 2. Advanced Miner (no pipes, Silk Touch)
         BlockPos advPos = pos.east(4);
@@ -1871,6 +1875,31 @@ public final class SelfTest1201 {
             boat.discard();
             reloadedBoat.discard();
         }
+        // 6b. Regression assertions: empty armor tooltip headers & foam hardening recipe item
+        for (String zeroArmorId : new String[]{"nightvision_goggles", "solar_helmet", "batpack", "jetpack", "rubber_boots"}) {
+            Item zItem = ModItems1201.byId(zeroArmorId);
+            check(zItem instanceof ElectricArmorItem1201, zeroArmorId + " is ElectricArmorItem1201");
+            ItemStack zStack = new ItemStack(zItem);
+            boolean anyNonEmpty = false;
+            for (EquipmentSlot sl : EquipmentSlot.values()) {
+                if (!zItem.getAttributeModifiers(sl).isEmpty() || !zStack.getAttributeModifiers(sl).isEmpty()) {
+                    anyNonEmpty = true;
+                }
+            }
+            check(!anyNonEmpty, zeroArmorId + " has empty attribute modifiers (no blank tooltip header)");
+        }
+        Item bronzeHelm = ModItems1201.byId("bronze_helmet");
+        check(!bronzeHelm.getAttributeModifiers(EquipmentSlot.HEAD).isEmpty(),
+                "bronze_helmet keeps HEAD armor modifier");
+        ItemStack chargedNanoHelm = new ItemStack(ModItems1201.byId("nano_helmet"));
+        ChargeableItem1201.insert(chargedNanoHelm, 100_000);
+        check(!chargedNanoHelm.getAttributeModifiers(EquipmentSlot.HEAD).isEmpty(),
+                "charged nano_helmet keeps HEAD armor modifier");
+        check(ModItems1201.byId("foam_sprayer") != null && ModItems1201.byId("foam_sprayer") != Items.AIR,
+                "foam_sprayer item registered for JEI/REI foam hardening");
+        check(CreativeTabFilter1201.isHiddenItem("construction_foam_cell"),
+                "legacy construction_foam_cell hidden from creative tab");
+
         check(LatheScreenHandler1201Exists(pos), "new ScreenHandler types callable");
 
         LOGGER.info("ic2port selftest: stage 16-20 lathe, chargepad, containment_box, nuke, 3x3x3 coke_kiln & boats PASS");
@@ -2245,23 +2274,23 @@ public final class SelfTest1201 {
         placeClean(world, energyMacPos, Registries.BLOCK.get(
                 new Identifier("ic2port:macerator")).getDefaultState());
         var energyMacBe = (ProcessingMachineBlockEntity1201) world.getBlockEntity(energyMacPos);
-        energyMacBe.machine().restoreEnergy(800L);
+        energyMacBe.machine().restoreEnergy(1_200L);
         var macHandler = new OreProcessorScreenHandler1201(
                 101, new PlayerInventory(null), energyMacBe, energyMacBe.properties());
-        check(macHandler.energy() == 800L && macHandler.energyCapacity() == 800L,
-                "Macerator screen handler reports true 800 / 800 EU capacity");
+        check(macHandler.energy() == 1_200L && macHandler.energyCapacity() == 1_200L,
+                "Macerator screen handler reports true 1,200 / 1,200 EU capacity");
         energyMacBe.setStack(ProcessingMachineBlockEntity1201.UPGRADE_SLOT_START,
                 new ItemStack(ModItems1201.byId("energy_storage_upgrade"), 4));
         ProcessingMachineBlockEntity1201.tick(world, energyMacPos, world.getBlockState(energyMacPos), energyMacBe);
-        check(energyMacBe.machine().energyCapacity() == 40_800L,
-                "4x energy_storage_upgrade expands Macerator capacity to 40,800 EU");
-        energyMacBe.machine().restoreEnergy(40_800L);
-        check(macHandler.energy() == 40_800L && macHandler.energyCapacity() == 40_800L,
-                "OreProcessorScreenHandler1201 syncs 40,800 / 40,800 EU without 16-bit overflow");
+        check(energyMacBe.machine().energyCapacity() == 41_200L,
+                "4x energy_storage_upgrade expands Macerator capacity to 41,200 EU");
+        energyMacBe.machine().restoreEnergy(41_200L);
+        check(macHandler.energy() == 41_200L && macHandler.energyCapacity() == 41_200L,
+                "OreProcessorScreenHandler1201 syncs 41,200 / 41,200 EU without 16-bit overflow");
         energyMacBe.setStack(ProcessingMachineBlockEntity1201.UPGRADE_SLOT_START, ItemStack.EMPTY);
         ProcessingMachineBlockEntity1201.tick(world, energyMacPos, world.getBlockState(energyMacPos), energyMacBe);
-        check(energyMacBe.machine().energyCapacity() == 800L && energyMacBe.machine().storedEnergy() == 800L,
-                "removing energy_storage_upgrade shrinks Macerator buffer cleanly to 800 EU without crash");
+        check(energyMacBe.machine().energyCapacity() == 1_200L && energyMacBe.machine().storedEnergy() == 1_200L,
+                "removing energy_storage_upgrade shrinks Macerator buffer cleanly to 1,200 EU without crash");
         placeClean(world, energyMacPos, Blocks.AIR.getDefaultState());
 
         BlockPos energyTcPos = base.add(25, 0, 0);
@@ -2885,9 +2914,13 @@ public final class SelfTest1201 {
         }
         placeClean(world, mfCheckPos, Blocks.AIR.getDefaultState());
 
-        // 6) OD Scanner is VoltageTier.LV
-        check(ChargeableItem1201.tierOf(new ItemStack(ModItems1201.byId("od_scanner"))) == VoltageTier.LV,
-                "od_scanner charges at LV tier");
+        // 6) OD Scanner is VoltageTier.LV (10k), OV/Advanced Scanner is VoltageTier.MV (10k)
+        check(ChargeableItem1201.tierOf(new ItemStack(ModItems1201.byId("od_scanner"))) == VoltageTier.LV
+                        && ChargeableItem1201.capacityOf(new ItemStack(ModItems1201.byId("od_scanner"))) == 10_000L,
+                "od_scanner charges at LV tier with 10,000 EU capacity");
+        check(ChargeableItem1201.tierOf(new ItemStack(ModItems1201.byId("advanced_scanner"))) == VoltageTier.MV
+                        && ChargeableItem1201.capacityOf(new ItemStack(ModItems1201.byId("advanced_scanner"))) == 10_000L,
+                "advanced_scanner charges at MV tier with 10,000 EU capacity");
 
         // 7) JetpackAttachRecipe1201 rejects packs & hazmat; attached fuel jetpack on nano needs fuel
         var jetHandler = new ScreenHandler(null, 0) {
@@ -3017,13 +3050,13 @@ public final class SelfTest1201 {
                         && scBe.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT).getCount() == 4,
                 "solid_canner cans cooked beef (8 hunger) into 4 filled_tin_can");
 
-        // Coffee buff scaling check (cold < dark < warm coffee)
+        // Coffee buff scaling check (cold < warm < dark coffee per IC2 Exp)
         var coldFx = ModItems1201.byId("mug_cold_coffee").getFoodComponent().getStatusEffects().get(0).getFirst();
-        var darkFx = ModItems1201.byId("mug_dark_coffee").getFoodComponent().getStatusEffects().get(0).getFirst();
         var warmFx = ModItems1201.byId("mug_coffee").getFoodComponent().getStatusEffects().get(0).getFirst();
-        check(coldFx.getDuration() < darkFx.getDuration() && darkFx.getDuration() < warmFx.getDuration()
-                        && coldFx.getAmplifier() < darkFx.getAmplifier() && darkFx.getAmplifier() < warmFx.getAmplifier(),
-                "coffee buff duration and amplifier strictly increase cold < dark < warm");
+        var darkFx = ModItems1201.byId("mug_dark_coffee").getFoodComponent().getStatusEffects().get(0).getFirst();
+        check(coldFx.getDuration() < warmFx.getDuration() && warmFx.getDuration() < darkFx.getDuration()
+                        && coldFx.getAmplifier() < warmFx.getAmplifier() && warmFx.getAmplifier() < darkFx.getAmplifier(),
+                "coffee buff duration and amplifier strictly increase cold < warm < dark");
 
         // Standalone advanced_ejector reaches 2 blocks without base ejector
         BlockPos advEjPos = base.add(16, 0, 0);
@@ -3410,7 +3443,7 @@ public final class SelfTest1201 {
         placeClean(world, rxPos.down(), Blocks.REDSTONE_BLOCK.getDefaultState());
         var rxBe = (ReactorBlockEntity1201) world.getBlockEntity(rxPos);
         rxBe.layout().set(0, "uranium_fuel_rod");
-        for (int t = 0; t < 39; t++) {
+        for (int t = 0; t < 20; t++) {
             ReactorBlockEntity1201.tick(world, rxPos, world.getBlockState(rxPos), rxBe);
         }
         placeClean(world, rxPos.down(), Blocks.AIR.getDefaultState());
@@ -3531,6 +3564,7 @@ public final class SelfTest1201 {
         checkAdvancements(world.getServer(), world, base.add(65, 0, 0));
         checkV011Regressions(world, base.add(75, 0, 0), owner);
         checkV020ParityRegressions(world, base.add(95, 0, 0));
+        checkWave9Regressions(world, base.add(120, 0, 0));
         LOGGER.info("ic2port selftest: Round 3 survival regressions PASS");
     }
 
@@ -3548,8 +3582,9 @@ public final class SelfTest1201 {
                 new Identifier("ic2port:rt_generator")).getDefaultState());
         var rtg = (GeneratorBlockEntity1201) world.getBlockEntity(rtgPos);
         ItemStack pellet = new ItemStack(ModItems1201.byId("radioisotope_heat_generator_pellet"));
-        check(rtg.isValid(2, pellet) && !rtg.isValid(3, pellet),
-                "P2: generator rejects hidden extra slots >= 3 while allowing slot 2");
+        ItemStack rtgBat = new ItemStack(ModItems1201.byId("re_battery"));
+        check(rtg.isValid(0, pellet) && !rtg.isValid(2, pellet) && rtg.isValid(2, rtgBat) && !rtg.isValid(3, pellet),
+                "P2: RTG puts pellets in slot 0, batteries in slot 2, and rejects hidden extra slots >= 3");
 
         BlockPos kinPos = base.east(2);
         placeClean(world, kinPos, Registries.BLOCK.get(
@@ -3874,12 +3909,12 @@ public final class SelfTest1201 {
         placeClean(world, ehgPos, Registries.BLOCK.get(
                 new Identifier("ic2port:electric_heat_generator")).getDefaultState());
         var ehg = (GeneratorBlockEntity1201) world.getBlockEntity(ehgPos);
-        ehg.setStack(2, new ItemStack(ModItems1201.byId("coil"), 1));
+        ehg.setStack(0, new ItemStack(ModItems1201.byId("coil"), 1));
         var genHandler = new GeneratorScreenHandler1201(1, owner.getInventory(),
-                ehg, new ArrayPropertyDelegate(21), ScreenHandlerContext.EMPTY);
+                ehg, ehg.properties(), ScreenHandlerContext.EMPTY);
         genHandler.quickMove(owner, 3);
-        check(ehg.getStack(2).getCount() == 10 && owner.getInventory().getStack(9).getCount() == 6,
-                "P5: GeneratorScreenHandler quickMove respects slot 2 coil cap of 10");
+        check(ehg.getStack(0).getCount() == 10 && owner.getInventory().getStack(9).getCount() == 6,
+                "P5: GeneratorScreenHandler quickMove respects slot 0 coil cap of 10");
 
         var opClientHandler = new OreProcessorScreenHandler1201(1, owner.getInventory());
         check(!opClientHandler.slots.get(2).canInsert(new ItemStack(Items.COBBLESTONE))
@@ -4181,7 +4216,9 @@ public final class SelfTest1201 {
             verifyInWorldAfterBreak(world, dropPos, tester, st, ironPick, "ic2port:" + oreId);
         }
 
-        for (String oreId : new String[]{"iridium_ore", "deepslate_iridium_ore", "reinforced_door"}) {
+        check(!(Registries.ITEM.get(new Identifier("ic2port:iridium_ore")) instanceof BlockItem),
+                "ic2port:iridium_ore is an authentic IC2 item (not a placeable stone ore block)");
+        for (String oreId : new String[]{"deepslate_iridium_ore", "reinforced_door"}) {
             Block blk = Registries.BLOCK.get(new Identifier("ic2port", oreId));
             BlockState st = blk.getDefaultState();
             check(st.isIn(BlockTags.NEEDS_DIAMOND_TOOL), oreId + " in NEEDS_DIAMOND_TOOL");
@@ -4564,8 +4601,8 @@ public final class SelfTest1201 {
         check(new ItemStack(Registries.ITEM.get(new Identifier("ic2port:quantum_boots")))
                         .isIn(ItemTags.FREEZE_IMMUNE_WEARABLES),
                 "1.20.1: quantum_boots in minecraft:freeze_immune_wearables");
-        check(new ItemStack(Registries.ITEM.get(new Identifier("ic2port:mining_drill"))).isIn(ItemTags.PICKAXES),
-                "1.20.1: mining_drill in minecraft:pickaxes");
+        check(new ItemStack(Registries.ITEM.get(new Identifier("ic2port:drill"))).isIn(ItemTags.PICKAXES),
+                "1.20.1: drill in minecraft:pickaxes");
         check(Registries.BLOCK.get(new Identifier("ic2port:sheet_rubber")).getDefaultState()
                         .isIn(BlockTags.DAMPENS_VIBRATIONS),
                 "1.20.1: sheet_rubber in minecraft:dampens_vibrations");
@@ -4690,5 +4727,196 @@ public final class SelfTest1201 {
         world.setBlockState(behindPos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
 
         LOGGER.info("ic2port selftest: v0.2.0 parity regressions PASS");
+    }
+
+    private static void checkWave9Regressions(ServerWorld world, BlockPos base) {
+        // 1. Strict 0-EU enforcement even in Creative mode across electric tools/scanners/meters/gadgets
+        PlayerEntity creative = new PlayerEntity(
+                world, base, 0, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "ic2_creative")) {
+            @Override public boolean isSpectator() { return false; }
+            @Override public boolean isCreative() { return true; }
+        };
+        creative.getAbilities().creativeMode = true;
+        creative.getAbilities().allowModifyWorld = true;
+
+        BlockPos orePos = base.down();
+        placeClean(world, orePos, Blocks.IRON_ORE.getDefaultState());
+        BlockPos dirtPos = base.east(2);
+        placeClean(world, dirtPos, Blocks.DIRT.getDefaultState());
+        BlockPos logPos = base.east(4);
+        placeClean(world, logPos, Registries.BLOCK.get(new Identifier("ic2port:rubber_log_wet")).getDefaultState());
+        BlockPos genPos = base.east(6);
+        placeClean(world, genPos, ModBlocks1201.GENERATOR.getDefaultState());
+        BlockPos cropPos = base.east(8);
+        placeClean(world, cropPos.down(), Blocks.FARMLAND.getDefaultState());
+        placeClean(world, cropPos, Registries.BLOCK.get(new Identifier("ic2port:crop_block")).getDefaultState());
+        if (world.getBlockEntity(cropPos) instanceof CropBlockEntity1201 cbe) {
+            cbe.setState(new CropState("wheat", 1, 1, 1));
+        }
+
+        // od_scanner & advanced_scanner reject at 0 EU, work & drain EU when charged
+        for (String scannerId : new String[]{"od_scanner", "advanced_scanner"}) {
+            ItemStack sc = new ItemStack(ModItems1201.byId(scannerId));
+            ChargeableItem1201.setCharge(sc, 0L);
+            creative.setStackInHand(Hand.MAIN_HAND, sc);
+            var res0 = sc.getItem().use(world, creative, Hand.MAIN_HAND);
+            check(!res0.getResult().isAccepted() && ChargeableItem1201.charge(sc) == 0L,
+                    "wave9: " + scannerId + " rejects 0 EU in creative");
+            ChargeableItem1201.setCharge(sc, 10_000L);
+            var res1 = sc.getItem().use(world, creative, Hand.MAIN_HAND);
+            check(res1.getResult().isAccepted() && ChargeableItem1201.charge(sc) < 10_000L,
+                    "wave9: " + scannerId + " drains EU in creative when charged");
+        }
+
+        // wind_meter rejects at 0 EU
+        ItemStack wm = new ItemStack(ModItems1201.byId("wind_meter"));
+        ChargeableItem1201.setCharge(wm, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, wm);
+        check(!wm.getItem().use(world, creative, Hand.MAIN_HAND).getResult().isAccepted(),
+                "wave9: wind_meter rejects 0 EU in creative");
+
+        // mining_laser rejects at 0 EU
+        ItemStack laser = new ItemStack(ModItems1201.byId("mining_laser"));
+        ChargeableItem1201.setCharge(laser, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, laser);
+        check(!laser.getItem().use(world, creative, Hand.MAIN_HAND).getResult().isAccepted(),
+                "wave9: mining_laser rejects 0 EU in creative");
+
+        // nano_saber rejects activation at 0 EU
+        ItemStack saber = new ItemStack(ModItems1201.byId("nano_saber"));
+        ChargeableItem1201.setCharge(saber, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, saber);
+        saber.getItem().use(world, creative, Hand.MAIN_HAND);
+        check(!NanoSaberItem1201.isActive(saber), "wave9: nano_saber rejects activation at 0 EU in creative");
+
+        // electric_hoe rejects at 0 EU
+        ItemStack eHoe = new ItemStack(ModItems1201.byId("electric_hoe"));
+        ChargeableItem1201.setCharge(eHoe, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, eHoe);
+        eHoe.getItem().useOnBlock(new ItemUsageContext(
+                creative, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(dirtPos), Direction.UP, dirtPos, false)));
+        check(world.getBlockState(dirtPos).isOf(Blocks.DIRT),
+                "wave9: electric_hoe does not till dirt at 0 EU in creative");
+
+        // electric_treetap rejects at 0 EU
+        ItemStack eTap = new ItemStack(ModItems1201.byId("electric_treetap"));
+        ChargeableItem1201.setCharge(eTap, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, eTap);
+        var tapRes = eTap.getItem().useOnBlock(new ItemUsageContext(
+                creative, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(logPos), Direction.NORTH, logPos, false)));
+        check(!tapRes.isAccepted(), "wave9: electric_treetap rejects at 0 EU in creative");
+
+        // electric_wrench rejects at 0 EU (facing unchanged) and drains EU in creative when charged
+        ItemStack eWrench = new ItemStack(ModItems1201.byId("electric_wrench"));
+        ChargeableItem1201.setCharge(eWrench, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, eWrench);
+        Direction genFacingBefore = world.getBlockState(genPos).get(GeneratorBlock1201.FACING);
+        WrenchItem1201.wrench(world, genPos, creative, eWrench, Direction.EAST);
+        check(!ElectricWrenchItem1201.hasCharge(eWrench, false)
+                        && world.getBlockState(genPos).get(GeneratorBlock1201.FACING) == genFacingBefore,
+                "wave9: electric_wrench rejects at 0 EU in creative");
+        ChargeableItem1201.setCharge(eWrench, 1_000L);
+        WrenchItem1201.wrench(world, genPos, creative, eWrench, Direction.EAST);
+        check(ChargeableItem1201.charge(eWrench) < 1_000L
+                        && world.getBlockState(genPos).get(GeneratorBlock1201.FACING) != genFacingBefore,
+                "wave9: electric_wrench rotates and drains EU in creative when charged");
+
+        // cropnalyzer rejects scanning at 0 EU
+        ItemStack cropnalyzer = new ItemStack(ModItems1201.byId("cropnalyzer"));
+        ChargeableItem1201.setCharge(cropnalyzer, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, cropnalyzer);
+        var cnRes = cropnalyzer.getItem().useOnBlock(new ItemUsageContext(
+                creative, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(cropPos), Direction.UP, cropPos, false)));
+        check(!cnRes.isAccepted(), "wave9: cropnalyzer rejects at 0 EU in creative");
+
+        // obscurator rejects sampling stone at 0 EU
+        ItemStack obscurator = new ItemStack(ModItems1201.byId("obscurator"));
+        ChargeableItem1201.setCharge(obscurator, 0L);
+        creative.setStackInHand(Hand.MAIN_HAND, obscurator);
+        var obsRes = obscurator.getItem().useOnBlock(new ItemUsageContext(
+                creative, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(orePos), Direction.UP, orePos, false)));
+        check(!obsRes.isAccepted() && (obscurator.getNbt() == null || !obscurator.getNbt().contains("cover")),
+                "wave9: obscurator rejects sampling at 0 EU in creative");
+
+        // 2. Advanced Scanner in Miner drains EU per off-center ore & depleted scanner stops bonus radius
+        BlockPos mPos = base.add(12, 0, 0);
+        placeClean(world, mPos, Registries.BLOCK.get(new Identifier("ic2port:miner")).getDefaultState());
+        placeClean(world, mPos.down(1), Blocks.STONE.getDefaultState());
+        placeClean(world, mPos.down(2), Blocks.IRON_ORE.getDefaultState());
+        placeClean(world, mPos.down(2).east(), Blocks.GOLD_ORE.getDefaultState());
+        var miner = (MinerBlockEntity1201) world.getBlockEntity(mPos);
+        miner.setStack(MinerBlockEntity1201.DRILL_SLOT, new ItemStack(ModItems1201.byId("iridium_drill")));
+        ItemStack advScan = new ItemStack(ModItems1201.byId("advanced_scanner"));
+        ChargeableItem1201.setCharge(advScan, 10_000L);
+        miner.setStack(MinerBlockEntity1201.SCANNER_SLOT, advScan);
+        miner.setStack(MinerBlockEntity1201.PIPE_SLOT, new ItemStack(ModItems1201.byId("mining_pipe"), 8));
+        for (int t = 0; t < 40; t++) {
+            miner.energyNode().accept(64);
+            MinerBlockEntity1201.tick(world, mPos, world.getBlockState(mPos), miner);
+        }
+        check(world.getBlockState(mPos.down(2).east()).isAir()
+                        && ChargeableItem1201.charge(miner.getStack(MinerBlockEntity1201.SCANNER_SLOT)) < 10_000L,
+                "wave9: advanced_scanner drains EU in Miner for off-center ore");
+        placeClean(world, mPos.down(2).west(), Blocks.GOLD_ORE.getDefaultState());
+        ChargeableItem1201.setCharge(miner.getStack(MinerBlockEntity1201.SCANNER_SLOT), 0L);
+        for (int t = 0; t < 40; t++) {
+            miner.energyNode().accept(64);
+            MinerBlockEntity1201.tick(world, mPos, world.getBlockState(mPos), miner);
+        }
+        check(world.getBlockState(mPos.down(2).west()).isOf(Blocks.GOLD_ORE),
+                "wave9: depleted scanner disables Miner radius bonus");
+
+        // 3. Wave 1-8 key regressions
+        BlockPos rPos = base.add(16, 0, 0);
+        placeClean(world, rPos, Registries.BLOCK.get(new Identifier("ic2port:nuclear_reactor")).getDefaultState());
+        var reactor = (ReactorBlockEntity1201) world.getBlockEntity(rPos);
+        ItemStack freshRod = new ItemStack(ModItems1201.byId("uranium_fuel_rod"));
+        ItemStack depletedRod = new ItemStack(ModItems1201.byId("depleted_uranium_fuel_rod"));
+        reactor.setStack(0, freshRod);
+        boolean cannotExtractFresh = !reactor.canExtract(0, freshRod, Direction.DOWN);
+        reactor.setStack(0, depletedRod);
+        boolean canExtractDepleted = reactor.canExtract(0, depletedRod, Direction.DOWN);
+        check(reactor.chambers() == 0 && cannotExtractFresh && canExtractDepleted,
+                "wave9: reactor starts at 0 chambers and extracts depleted rods only");
+
+        BlockPos repPos = base.add(20, 0, 0);
+        placeClean(world, repPos, Registries.BLOCK.get(new Identifier("ic2port:replicator")).getDefaultState());
+        var rep = (ReplicatorBlockEntity1201) world.getBlockEntity(repPos);
+        ItemStack crystal = new ItemStack(ModItems1201.MEMORY_CRYSTAL);
+        check(!rep.canExtract(ReplicatorBlockEntity1201.PATTERN_SLOT, crystal, Direction.EAST)
+                        && !rep.canExtract(ReplicatorBlockEntity1201.PATTERN_SLOT, crystal, Direction.DOWN),
+                "wave9: replicator blocks side/bottom extraction of PATTERN_SLOT");
+
+        BlockPos safePos = base.add(24, 0, 0);
+        placeClean(world, safePos, Registries.BLOCK.get(new Identifier("ic2port:personal_safe")).getDefaultState());
+        var safeBe = (SpecialMachineBlockEntity1201) world.getBlockEntity(safePos);
+        safeBe.claim(creative);
+        safeBe.setStack(0, new ItemStack(Items.DIAMOND, 4));
+        var safeSync = safeBe.toInitialChunkDataNbt();
+        check(!safeSync.contains("Items") && !safeSync.contains("owner") && !safeSync.contains("allowedPlayers"),
+                "wave9: personal_safe strips private data from chunk sync NBT");
+
+        BlockPos tradePos = base.add(26, 0, 0);
+        placeClean(world, tradePos, Registries.BLOCK.get(new Identifier("ic2port:trade_o_mat")).getDefaultState());
+        var tradeBe = (SpecialMachineBlockEntity1201) world.getBlockEntity(tradePos);
+        tradeBe.claim(creative);
+        tradeBe.setStack(0, new ItemStack(Items.EMERALD, 1));
+        var tradeSync = tradeBe.toInitialChunkDataNbt();
+        check(!tradeSync.contains("Items") && !tradeSync.contains("owner"),
+                "wave9: trade_o_mat strips private data from chunk sync NBT");
+
+        BlockPos tfPos = base.add(28, 0, 0);
+        placeClean(world, tfPos, Registries.BLOCK.get(new Identifier("ic2port:terraformer")).getDefaultState());
+        var tfBe = (SpecialMachineBlockEntity1201) world.getBlockEntity(tfPos);
+        check(tfBe.energy.tier() == VoltageTier.HV && tfBe.energy.buffer().capacity() == 100_000L,
+                "wave9: terraformer uses HV / 100,000 EU capacity");
+
+        BlockPos rumBarrelPos = base.add(30, 0, 0);
+        placeClean(world, rumBarrelPos, Registries.BLOCK.get(new Identifier("ic2port:barrel")).getDefaultState());
+        var rumBarrel = (BarrelBlockEntity1201) world.getBlockEntity(rumBarrelPos);
+        check(rumBarrel.addSugarCane() && !rumBarrel.addWater(1000),
+                "wave9: barrel rejects water when brewing rum");
+
+        LOGGER.info("ic2port selftest: wave 9 creative 0-EU & regression checks PASS");
     }
 }

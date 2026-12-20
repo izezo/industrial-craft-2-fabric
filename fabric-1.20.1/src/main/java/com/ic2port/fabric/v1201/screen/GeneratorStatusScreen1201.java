@@ -82,9 +82,11 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
 
     private static boolean usesComponentSlot(String key) {
         return key.equals("electric_heat_generator") || key.equals("electric_kinetic_generator")
-                || key.equals("wind_kinetic_generator") || key.equals("water_kinetic_generator")
-                || key.equals("steam_kinetic_generator") || key.equals("rt_generator")
-                || key.equals("rt_heat_generator");
+                || key.equals("rt_generator") || key.equals("rt_heat_generator");
+    }
+
+    private static boolean isEuConsumerKey(String key) {
+        return key.equals("electric_heat_generator") || key.equals("electric_kinetic_generator");
     }
 
     private boolean hasFlameGauge(String key) {
@@ -146,7 +148,7 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         OriginalGui1201.drawDefault(c, x, y, backgroundWidth, backgroundHeight);
         OriginalGui1201.drawSlotFrames(c, x, y, handler);
         boolean nonEu = isNonEuGenerator(key);
-        if (hasContainerArrow(key)) {
+        if ((handler.slotMask() & 3) == 3 && hasContainerArrow(key)) {
             // Subtle arrow from FUEL_SLOT (x+80) to CONTAINER_SLOT (x+112) showing empty container/byproduct output.
             c.fill(x + 100, y + 51, x + 108, y + 53, 0xFF7A7A7A);
             c.fill(x + 105, y + 49, x + 106, y + 55, 0xFF7A7A7A);
@@ -160,7 +162,7 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
             GuiWidgets1201.drawHeatFlame(c, x + 56, y + 44, burnRatio);
         } else if ("solar_generator".equals(key)) {
             boolean sunLit = handler.isLit();
-            c.drawTexture(SOLAR_SUN, x + 57, y + 45, 0, sunLit ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
+            c.drawTexture(SOLAR_SUN, x + 81, y + 45, 0, sunLit ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
         }
         if (!nonEu) {
             GuiWidgets1201.drawEnergyBolt(c, x + 134, y + 44,
@@ -217,16 +219,21 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
             OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, 18, 47, 0x404040);
             if (handler.heat() > 0) {
                 OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.hu_rate", handler.heat()), 30, 28, 47, 0x404040);
-            } else if (handler.boilerCalcificationPct() > 0) {
+            }
+            if (handler.boilerCalcificationPct() > 0) {
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
                         Text.translatable("screen.ic2port.steam_calcification", handler.boilerCalcificationPct()),
-                        30, 28, 47, handler.boilerCalcificationPct() >= 80 ? 0xA02020 : 0x404040);
+                        74, 46, 72, handler.boilerCalcificationPct() >= 80 ? 0xA02020 : 0x404040);
             }
             OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.pressure_val", handler.pressureSetting()),
                     100, 18, 49, 0x404040);
             OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.rate_val", handler.waterRateMb()),
                     100, 28, 49, 0x404040);
         } else {
+            if ("wind_generator".equals(key)) {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.wind_val", handler.windStrength()), 8, 22, 68, 0x404040);
+            }
             StringBuilder leftStatus = new StringBuilder();
             if (handler.heat() > 0) leftStatus.append(handler.heat()).append(" hU ");
             if (handler.kinetic() > 0) leftStatus.append(handler.kinetic()).append(" kU ");
@@ -262,18 +269,18 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
             int pct = handler.totalBurnTicks() == 0 ? 0
                     : Math.min(100, handler.burnTicks() * 100 / Math.max(1, handler.totalBurnTicks()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.burn_time", pct), mouseX, mouseY);
-        } else if ("solar_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 57, y + 45, 14, 14)) {
+        } else if ("solar_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 81, y + 45, 14, 14)) {
             context.drawTooltip(textRenderer, Text.translatable(
                     handler.isLit() ? "tooltip.ic2port.solar_active" : "tooltip.ic2port.solar_inactive"),
                     mouseX, mouseY);
-        } else if (focusedSlot != null && !focusedSlot.hasStack() && focusedSlot.id >= 0 && focusedSlot.id < 3) {
+        } else if (focusedSlot != null && focusedSlot.isEnabled() && !focusedSlot.hasStack() && focusedSlot.id >= 0 && focusedSlot.id < 3) {
             String slotKey = switch (focusedSlot.id) {
-                case 0 -> rotorKinetic ? "tooltip.ic2port.gen_slot_rotor" : "tooltip.ic2port.gen_slot_fuel";
-                case 1 -> "tooltip.ic2port.gen_slot_container";
-                default -> rotorKinetic ? "tooltip.ic2port.gen_slot_rotor"
-                        : ("steam_repressurizer".equals(key) ? "tooltip.ic2port.gen_slot_discharge"
+                case 0 -> (rotorKinetic || "steam_kinetic_generator".equals(key)) ? "tooltip.ic2port.gen_slot_rotor"
                         : (usesComponentSlot(key) ? "tooltip.ic2port.gen_slot_component"
-                        : (nonEu ? "tooltip.ic2port.gen_slot_unused" : "tooltip.ic2port.gen_slot_charge")));
+                        : "tooltip.ic2port.gen_slot_fuel");
+                case 1 -> "tooltip.ic2port.gen_slot_container";
+                default -> isEuConsumerKey(key) ? "tooltip.ic2port.gen_slot_discharge"
+                        : "tooltip.ic2port.gen_slot_charge";
             };
             context.drawTooltip(textRenderer, Text.translatable(slotKey), mouseX, mouseY);
         } else {

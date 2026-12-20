@@ -159,7 +159,6 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
             if (entity != null && player instanceof ServerPlayerEntity sp) {
                 entity.craftWorkbenchToPlayer(sp, true);
                 updateResultPreview();
-                return copy;
             }
             return ItemStack.EMPTY;
         } else if (index < MACHINE_SLOTS) {

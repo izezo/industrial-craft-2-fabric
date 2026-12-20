@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "ic2port:item/ingot_refined_iron"
+    "layer0": "ic2port:item/ic2/resource/ingot/refined_iron"
   }
 }

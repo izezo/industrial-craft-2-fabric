@@ -310,6 +310,7 @@ public final class ClientSelfTest1201 {
                     renderVerifyAndSave(client, fb, outDir, sc, lang, layoutWarnings);
                 }
                 renderVerifyGuideBook(client, fb, outDir, lang, layoutWarnings);
+                verifyAllItemTooltips(client, lang, layoutWarnings);
                 Ic2ConfigScreen1201 cfgScreen = new Ic2ConfigScreen1201(null);
                 cfgScreen.init(client, FB_W, FB_H);
                 for (Ic2ConfigScreen1201.Category cat : Ic2ConfigScreen1201.Category.values()) {
@@ -358,11 +359,11 @@ public final class ClientSelfTest1201 {
         list.add(procCase("canner", pInv, 8, 2400, 110, 200, 0, 2, 2400, 0, item("tin_can", 8), item("filled_tin_can", 4), 16, 30));
         list.add(procCase("solid_canner", pInv, 9, 2100, 95, 200, 0, 1, 0, 0, item("empty_fuel_rod", 4), item("uranium_fuel_rod", 2), 80, 35));
         list.add(procCase("fluid_bottler", pInv, 10, 2300, 105, 200, 0, 0, 3000, 0, item("empty_cell", 8), item("water_cell", 8), 16, 30));
-        list.add(procCase("blast_furnace", pInv, 11, 2200, 150, 200, 3800, 0, 0, 0, item("refined_iron_ingot", 4), item("steel_ingot", 2), 34, 36));
-        list.add(procCase("coke_kiln", pInv, 12, 1500, 100, 200, 2500, 0, 0, 2500, new ItemStack(Items.COAL, 16), item("coke", 8), 136, 30));
+        list.add(procCase("blast_furnace", pInv, 11, 2200, 150, 200, 3800, 0, 0, 0, item("refined_iron_ingot", 4), item("steel_ingot", 2), 56, 36));
+        list.add(procCase("coke_kiln", pInv, 12, 1500, 100, 200, 2500, 0, 0, 2500, new ItemStack(Items.COAL, 16), item("coke", 8), 146, 30));
         list.add(procCase("fermenter", pInv, 13, 1900, 130, 200, 0, 0, 2200, 1800, item("bio_chaff", 8), item("fertilizer", 4), 16, 30));
-        list.add(procCase("liquid_heat_exchanger", pInv, 14, 2100, 110, 200, 3200, 0, 2800, 2400, item("heat_conductor", 2), item("coolant_cell_10k", 1), 34, 36));
-        list.add(procCase("solar_distiller", pInv, 15, 0, 100, 200, 0, 0, 3400, 1600, item("water_cell", 4), item("distilled_water_cell", 4), 136, 30));
+        list.add(procCase("liquid_heat_exchanger", pInv, 14, 2100, 110, 200, 3200, 0, 2800, 2400, item("heat_conductor", 2), item("coolant_cell_10k", 1), 56, 36));
+        list.add(procCase("solar_distiller", pInv, 15, 0, 100, 200, 0, 0, 3400, 1600, item("water_cell", 4), item("distilled_water_cell", 4), 146, 30));
         list.add(procCase("condenser", pInv, 16, 2400, 120, 200, 0, 0, 3100, 2900, item("heat_vent", 2), item("distilled_water_cell", 4), 16, 30));
         list.add(procCase("electrolyzer", pInv, 17, 3500, 140, 200, 0, 0, 3200, 2100, item("empty_cell", 8), item("electrolyzed_water_cell", 4), 16, 30));
         list.add(procCase("steam_repressurizer", pInv, 18, 2500, 90, 200, 1600, 0, 3000, 2600, ItemStack.EMPTY, ItemStack.EMPTY, 80, 35));
@@ -409,9 +410,12 @@ public final class ClientSelfTest1201 {
         list.add(genCase("solid_heat_generator", pInv, 150, 200, 0, 240, 0, 25, 0, 0, new ItemStack(Items.COAL, 16), 140, 50));
         list.add(genCase("fluid_heat_generator", pInv, 130, 200, 0, 300, 0, 25, 5000, 0, item("lava_cell", 8), 20, 36));
         list.add(genCase("electric_heat_generator", pInv, 100, 100, 2400, 160, 0, 25, 0, 0, item("coil", 4), 140, 50));
-        list.add(genCase("steam_kinetic_generator", pInv, 120, 200, 0, 0, 320, 120, 4800, 1200, ItemStack.EMPTY, 20, 36));
+        list.add(genCase("steam_kinetic_generator", pInv, 120, 200, 0, 0, 320, 120, 4800, 1200, item("steam_turbine", 1), 20, 36));
         list.add(genCase("electric_kinetic_generator", pInv, 100, 100, 2200, 0, 210, 25, 0, 0, item("electric_motor", 4), 140, 50));
-        list.add(genCase("steam_generator", pInv, 100, 200, 1200, 100, 0, 340, 5400, 4200, ItemStack.EMPTY, 156, 36));
+        list.add(genCase("steam_generator", pInv, 100, 200, 0, 100, 0, 340, 5400, 4200, ItemStack.EMPTY, 156, 36));
+        list.add(genCase("rt_heat_generator", pInv, 100, 100, 0, 80, 0, 25, 0, 0, item("radioisotope_heat_generator_pellet", 4), 38, 26));
+        list.add(genCase("stirling_kinetic_generator", pInv, 100, 100, 0, 80, 160, 25, 1600, 800, ItemStack.EMPTY, 20, 36));
+        list.add(genCase("manual_kinetic_generator", pInv, 100, 100, 0, 0, 400, 25, 0, 0, ItemStack.EMPTY, 38, 26));
 
         // Reactors (EU & Fluid)
         var rEuProps = new ArrayPropertyDelegate(9);
@@ -537,7 +541,8 @@ public final class ClientSelfTest1201 {
         // Logistics & Batch Crafter & Chunk Loader & Energy-O-Mat
         for (String logId : new String[]{
                 "sorting_machine", "item_buffer", "batch_crafter",
-                "fluid_distributor", "fluid_regulator", "weighted_item_distributor", "chunk_loader", "energy_o_mat"
+                "fluid_distributor", "weighted_fluid_distributor", "fluid_regulator",
+                "weighted_item_distributor", "chunk_loader", "energy_o_mat"
         }) {
             var logInv = new SimpleInventory(LogisticsScreenHandler1201.SLOTS);
             logInv.setStack(0, item("copper_plate", 16));
@@ -546,8 +551,15 @@ public final class ClientSelfTest1201 {
             EnergyProperties1201.write32(logProps, 0, 5, 600L);
             logProps.set(1, 5200); logProps.set(2, 1); logProps.set(3, 400); logProps.set(4, 3);
             EnergyProperties1201.write32(logProps, 6, 7, 800L);
-            int kind = "batch_crafter".equals(logId) ? 1 : ("energy_o_mat".equals(logId) ? 2
-                    : ("sorting_machine".equals(logId) ? 3 : ("fluid_regulator".equals(logId) ? 4 : 0)));
+            int kind = switch (logId) {
+                case "batch_crafter" -> 1;
+                case "energy_o_mat" -> 2;
+                case "sorting_machine" -> 3;
+                case "fluid_regulator" -> 4;
+                case "fluid_distributor", "weighted_fluid_distributor", "chunk_loader" -> 5;
+                case "weighted_item_distributor" -> 6;
+                default -> 0;
+            };
             logProps.set(9, kind);
             logProps.set(10, 2); logProps.set(11, 0); logProps.set(12, 10);
             list.add(new ScreenCase(logId, new LogisticsScreen1201(
@@ -691,7 +703,7 @@ public final class ClientSelfTest1201 {
                     pInv, Text.translatable("block.ic2port." + trSpec[0])),
                     176, 166, 18, 34));
         }
-        list.add(procCase("crucible", pInv, 19, 1800, 110, 200, 2900, 0, 0, 0, new ItemStack(Items.RAW_IRON, 8), item("steel_ingot", 2), 34, 36));
+        list.add(procCase("crucible", pInv, 19, 1800, 110, 200, 2900, 0, 0, 0, new ItemStack(Items.RAW_IRON, 8), item("steel_ingot", 2), 56, 36));
         list.add(genCase("creative_generator", pInv, 100, 200, 10000, 0, 0, 25, 0, 0, ItemStack.EMPTY, 140, 50));
 
         return list;
@@ -752,24 +764,80 @@ public final class ClientSelfTest1201 {
                 Text.translatable("block.ic2port." + id)), 176, 166, hx, hy);
     }
 
+    private static int generatorSlotMask(String id) {
+        return switch (id) {
+            case "geothermal_generator", "semifluid_generator", "water_generator" -> 7;
+            case "solid_heat_generator", "fluid_heat_generator" -> 3;
+            case "solar_generator", "wind_generator", "stirling_generator", "kinetic_generator", "creative_generator" -> 4;
+            case "generator", "rt_generator", "electric_heat_generator", "electric_kinetic_generator" -> 5;
+            case "rt_heat_generator", "wind_kinetic_generator", "water_kinetic_generator", "steam_kinetic_generator" -> 1;
+            case "steam_generator", "stirling_kinetic_generator", "steam_repressurizer", "manual_kinetic_generator", "steam_engine" -> 0;
+            default -> 7;
+        };
+    }
+
     private static ScreenCase genCase(String id, PlayerInventory pInv, int burn, int totalBurn, int energy,
             int heat, int kinetic, int temp, int fIn, int fOut, ItemStack fuel, int hx, int hy) {
+        int mask = generatorSlotMask(id);
         var inv = new SimpleInventory(3);
-        inv.setStack(0, fuel);
-        inv.setStack(1, item("fluid_cell", 4));
-        inv.setStack(2, "steam_generator".equals(id) ? ItemStack.EMPTY : chargedItem("re_battery", 2500L));
-        var props = new ArrayPropertyDelegate(16);
+        inv.setStack(0, (mask & 1) != 0 ? fuel : ItemStack.EMPTY);
+        inv.setStack(1, (mask & 2) != 0 ? item("empty_cell", 4) : ItemStack.EMPTY);
+        inv.setStack(2, (mask & 4) != 0 ? chargedItem("re_battery", 2500L) : ItemStack.EMPTY);
+        var props = new ArrayPropertyDelegate(22);
         props.set(0, burn); props.set(1, totalBurn);
         EnergyProperties1201.write32(props, 2, 8, energy);
         props.set(3, heat);
         props.set(4, kinetic); props.set(5, temp); props.set(6, fIn); props.set(7, fOut);
         EnergyProperties1201.write32(props, 9, 10, Math.max(4000L, energy));
-        props.set(11, "steam_generator".equals(id) ? 220 : 0); props.set(12, 10); props.set(13, "steam_generator".equals(id) ? 4 : 0);
+        props.set(11, "steam_generator".equals(id) ? 220 : 0);
+        props.set(12, 10);
+        props.set(13, ("solar_generator".equals(id) || "wind_generator".equals(id) || burn > 0) ? 1 : 0);
         props.set(14, "wind_kinetic_generator".equals(id) ? 60 : ("water_kinetic_generator".equals(id) ? 45 : 0));
-        props.set(15, "wind_kinetic_generator".equals(id) ? 18 : 0);
+        props.set(15, ("wind_kinetic_generator".equals(id) || "wind_generator".equals(id)) ? 18 : 0);
+        props.set(18, "steam_generator".equals(id) ? 12 : 0);
+        props.set(21, mask);
         return new ScreenCase(id, new GeneratorStatusScreen1201(
                 new GeneratorScreenHandler1201(300, pInv, inv, props, ScreenHandlerContext.EMPTY), pInv,
                 Text.translatable("block.ic2port." + id)), 176, 166, hx, hy);
+    }
+
+    private static void verifyAllItemTooltips(MinecraftClient client, String lang, List<String> warnings) {
+        int checked = 0;
+        for (Item item : ModItems1201.ALL_ITEMS) {
+            Identifier id = Registries.ITEM.getId(item);
+            if (!"ic2port".equals(id.getNamespace()) || CreativeTabFilter1201.isHiddenItem(id.getPath())) {
+                continue;
+            }
+            ItemStack emptyStack = new ItemStack(item);
+            checkSingleTooltip(id.getPath() + "[empty]", emptyStack, lang, warnings);
+            checked++;
+            long cap = ChargeableItem1201.capacityOf(emptyStack);
+            if (cap > 0L) {
+                ItemStack fullStack = new ItemStack(item);
+                ChargeableItem1201.insert(fullStack, cap);
+                checkSingleTooltip(id.getPath() + "[full]", fullStack, lang, warnings);
+                checked++;
+            }
+        }
+        LOGGER.info("ic2port client selftest [{}]: verified {} item tooltips cleanly", lang, checked);
+    }
+
+    private static void checkSingleTooltip(String label, ItemStack stack, String lang, List<String> warnings) {
+        List<Text> lines = stack.getTooltip(null, net.minecraft.client.item.TooltipContext.Default.BASIC);
+        String lastNonEmpty = "";
+        for (Text t : lines) {
+            String s = t.getString().trim();
+            if (s.isEmpty()) continue;
+            if (s.contains("item.ic2port.") || s.contains("block.ic2port.")
+                    || s.contains("tooltip.ic2port.") || s.contains("screen.ic2port.")
+                    || s.contains("message.ic2port.")) {
+                warnings.add("[" + lang + "] untranslated tooltip on " + label + ": " + s);
+            }
+            lastNonEmpty = s;
+        }
+        if (lastNonEmpty.endsWith(":")) {
+            warnings.add("[" + lang + "] empty trailing tooltip header on " + label + ": " + lastNonEmpty);
+        }
     }
 
     private static void renderVerifyAndSave(MinecraftClient client, SimpleFramebuffer fb, Path outDir,
@@ -890,7 +958,7 @@ public final class ClientSelfTest1201 {
         for (int c = 0; c < guide.chapterCount(); c++) {
             var ch = GuideBookData1201.CHAPTERS.get(c);
             warnIfRawKeys("guide_book[" + lang + "] ch" + c, I18n.translate(ch.nameKey()), layoutWarnings);
-            for (int p = 0; p < guide.pageCount(); p++) {
+            for (int p = 0; p < ch.pages().size(); p++) {
                 guide.select(c, p);
                 var pg = ch.pages().get(p);
                 warnIfRawKeys("guide_book[" + lang + "] ch" + c + "p" + p + ".title",

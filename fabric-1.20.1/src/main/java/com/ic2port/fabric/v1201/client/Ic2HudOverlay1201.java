@@ -65,7 +65,7 @@ public final class Ic2HudOverlay1201 {
         String headPath = head.isEmpty() ? "" : Registries.ITEM.getId(head.getItem()).getPath();
         if ("nightvision_goggles".equals(headPath) || "nano_helmet".equals(headPath) || "quantum_helmet".equals(headPath)) {
             boolean nvActive = ElectricArmorItem1201.isModeActive(head) && ChargeableItem1201.charge(head) > 0;
-            boolean blinded = nvActive && client.world != null
+            boolean blinded = nvActive && !"quantum_helmet".equals(headPath) && client.world != null
                     && ElectricArmorItem1201.shouldBlindNightVision(client.world, client.player.getBlockPos().up());
             int nvColor = blinded ? 0xFFFFAA00 : (nvActive ? 0xFF55FF55 : 0xFFAAAAAA);
             Text nvText = blinded

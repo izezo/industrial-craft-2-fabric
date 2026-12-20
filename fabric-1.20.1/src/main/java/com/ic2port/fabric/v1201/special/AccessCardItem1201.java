@@ -2,6 +2,7 @@ package com.ic2port.fabric.v1201.special;
 
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -10,9 +11,11 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Access/link card items: {@code personal_safe_card} and {@code trade_o_mat_card}. */
@@ -35,21 +38,23 @@ public final class AccessCardItem1201 extends Item {
 
         String path = Registries.ITEM.getId(this).getPath();
         ItemStack stack = context.getStack();
-        NbtCompound nbt = stack.getOrCreateNbt();
 
         if ("personal_safe_card".equals(path) && machine.isSafe()) {
             String currentDim = world.getRegistryKey().getValue().toString();
             if (machine.ownedBy(player) && player.isSneaking()) {
+                NbtCompound nbt = stack.getOrCreateNbt();
                 nbt.putLong("safePos", pos.asLong());
                 nbt.putString("safeDim", currentDim);
                 nbt.putUuid("issuer", player.getUuid());
                 player.sendMessage(Text.translatable("message.ic2port.card_bound", pos.toShortString()), true);
                 return ActionResult.CONSUME;
             }
-            if (nbt.contains("safePos") && nbt.getLong("safePos") == pos.asLong() && nbt.containsUuid("issuer")
+            NbtCompound nbt = stack.getNbt();
+            if (nbt != null && nbt.contains("safePos") && nbt.getLong("safePos") == pos.asLong() && nbt.containsUuid("issuer")
                     && (!nbt.contains("safeDim") || currentDim.equals(nbt.getString("safeDim")))) {
                 UUID issuer = nbt.getUuid("issuer");
                 if (issuer.equals(machine.ownerUuid())) {
+                    if (machine.canAccessSafe(player)) return ActionResult.PASS;
                     machine.addAllowedPlayer(player.getUuid());
                     player.sendMessage(Text.translatable("message.ic2port.safe_access_granted"), true);
                     return ActionResult.CONSUME;
@@ -61,12 +66,14 @@ public final class AccessCardItem1201 extends Item {
         if ("trade_o_mat_card".equals(path)) {
             if (machine.isTrade()) {
                 if (!machine.ownedBy(player)) return ActionResult.FAIL;
+                NbtCompound nbt = stack.getOrCreateNbt();
                 nbt.putLong("tradePos", pos.asLong());
                 nbt.putString("tradeDim", world.getRegistryKey().getValue().toString());
                 player.sendMessage(Text.translatable("message.ic2port.card_bound", pos.toShortString()), true);
                 return ActionResult.CONSUME;
             }
-            if (machine.isWirelessTrade() && nbt.contains("tradePos")) {
+            NbtCompound nbt = stack.getNbt();
+            if (machine.isWirelessTrade() && nbt != null && nbt.contains("tradePos")) {
                 if (!machine.ownedBy(player)) return ActionResult.FAIL;
                 String currentDim = world.getRegistryKey().getValue().toString();
                 if (nbt.contains("tradeDim") && !currentDim.equals(nbt.getString("tradeDim"))) {
@@ -80,5 +87,30 @@ public final class AccessCardItem1201 extends Item {
             }
         }
         return ActionResult.PASS;
+    }
+
+    @Override
+    public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+        NbtCompound nbt = stack.getNbt();
+        String path = Registries.ITEM.getId(this).getPath();
+        if ("personal_safe_card".equals(path)) {
+            if (nbt != null && nbt.contains("safePos")) {
+                BlockPos bp = BlockPos.fromLong(nbt.getLong("safePos"));
+                String dim = nbt.contains("safeDim") ? nbt.getString("safeDim") : "?";
+                tooltip.add(Text.translatable("tooltip.ic2port.card_bound", bp.toShortString(), dim)
+                        .formatted(Formatting.GRAY));
+            } else {
+                tooltip.add(Text.translatable("tooltip.ic2port.card_unbound").formatted(Formatting.DARK_GRAY));
+            }
+        } else if ("trade_o_mat_card".equals(path)) {
+            if (nbt != null && nbt.contains("tradePos")) {
+                BlockPos bp = BlockPos.fromLong(nbt.getLong("tradePos"));
+                String dim = nbt.contains("tradeDim") ? nbt.getString("tradeDim") : "?";
+                tooltip.add(Text.translatable("tooltip.ic2port.card_bound", bp.toShortString(), dim)
+                        .formatted(Formatting.GRAY));
+            } else {
+                tooltip.add(Text.translatable("tooltip.ic2port.card_unbound").formatted(Formatting.DARK_GRAY));
+            }
+        }
     }
 }

@@ -60,17 +60,17 @@ public final class ReactorTest {
 
         ReactorLayout componentCooling = new ReactorLayout();
         componentCooling.set(0, "component_heat_vent");
-        componentCooling.set(1, "uranium_fuel_rod");
+        componentCooling.set(1, "heat_storage");
         componentCooling.set(2, "component_heat_exchanger");
-        check(componentCooling.coolingPerTick() == 8,
-                "component vent and exchanger only work beside fuel");
+        check(componentCooling.coolingPerTick() == 4,
+                "component_heat_vent cools adjacent heat-storing component (+4) and exchanger dissipates 0");
         componentCooling.clear(1);
         check(componentCooling.coolingPerTick() == 0,
-                "component cooling stops when its adjacent fuel is removed");
+                "component_heat_vent stops cooling when no adjacent heat-storing component remains");
 
         ReactorLayout transfer = new ReactorLayout();
         transfer.set(0, "heat_exchanger");
-        transfer.set(1, "neutron_reflector");
+        transfer.set(1, "heat_storage");
         transfer.set(2, "uranium_fuel_rod");
         transfer.getState(1).restore(0, 40);
         ReactorState transferState = new ReactorState(ReactorNode.defaultSpec(), transfer);
@@ -78,6 +78,15 @@ public final class ReactorTest {
         check(transfer.getState(1).storedHeat() < 40,
                 "exchanger removes heat from adjacent components");
         check(transferState.heat() > 0, "heat exchanger transfers heat to reactor hull");
+
+        ReactorLayout reflectorHeat = new ReactorLayout();
+        reflectorHeat.set(0, "heat_exchanger");
+        reflectorHeat.set(1, "neutron_reflector");
+        reflectorHeat.getState(0).restore(0, 100);
+        ReactorState reflectorState = new ReactorState(ReactorNode.defaultSpec(), reflectorHeat);
+        com.ic2port.core.reactor.HeatDistribution.distribute(reflectorHeat, reflectorState);
+        check(reflectorHeat.getState(1).storedHeat() == 0,
+                "heat exchanger does not transfer heat into neutron_reflector");
 
         ReactorLayout compExch = new ReactorLayout();
         compExch.set(0, "component_heat_exchanger");

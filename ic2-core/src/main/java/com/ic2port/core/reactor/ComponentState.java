@@ -46,7 +46,14 @@ public final class ComponentState {
     public long maxStoredHeat() {
         ReactorComponents.Component component = ReactorComponents.find(componentId);
         if (component == null) return 0;
-        return component.maxDamage(); // Heat capacity = durability for exchangers
+        ReactorComponents.Kind kind = component.kind();
+        if (kind != ReactorComponents.Kind.VENT
+                && kind != ReactorComponents.Kind.EXCHANGER
+                && kind != ReactorComponents.Kind.COOLANT
+                && kind != ReactorComponents.Kind.CONDENSATOR) {
+            return 0;
+        }
+        return component.maxDamage();
     }
 
     public void restore(int restoredDamage, long restoredHeat) {

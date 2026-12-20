@@ -102,7 +102,9 @@ public class ChargeableItem1201 extends Item {
                     ? VoltageTier.LV : item.spec().tier();
         }
         if (ElectricArmorItem1201.isAttachedElectricJetpack(stack)) return VoltageTier.LV;
-        if ("od_scanner".equals(Registries.ITEM.getId(stack.getItem()).getPath())) return VoltageTier.LV;
+        String itemPath = Registries.ITEM.getId(stack.getItem()).getPath();
+        if ("od_scanner".equals(itemPath)) return VoltageTier.LV;
+        if ("advanced_scanner".equals(itemPath) || "ov_scanner".equals(itemPath)) return VoltageTier.MV;
         long cap = capacityOf(stack);
         if (cap >= 10_000_000L) return VoltageTier.EV;
         if (cap >= 1_000_000L) return VoltageTier.HV;
@@ -138,9 +140,9 @@ public class ChargeableItem1201 extends Item {
             return extract(stack, Math.min(Math.max(0L, maxTransfer), room));
         }
         long val = consumableEnergyOf(stack);
-        if (val > 0L && (room >= val || (bufferCapacity > 0L && room >= bufferCapacity))) {
+        if (val > 0L && room >= val) {
             stack.decrement(1);
-            return Math.min(val, room);
+            return val;
         }
         return 0L;
     }
@@ -158,7 +160,7 @@ public class ChargeableItem1201 extends Item {
 
         @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
             ItemStack stack = user.getStackInHand(hand);
-            if (world.isClient) return TypedActionResult.pass(stack);
+            if (world.isClient) return TypedActionResult.success(stack);
             long remaining = energy;
             long sent = 0L;
             int sourceLevel = VoltageTier.LV.level();
@@ -245,9 +247,8 @@ public class ChargeableItem1201 extends Item {
             ItemStack off = player.getOffHandStack();
             for (int i = 0; i < total && budget > 0 && charge(stack) > 0; i++) {
                 ItemStack target = player.getInventory().getStack(i);
-                if (target.isEmpty() || target == stack || target.getItem() instanceof ChargingBatteryItem1201) continue;
+                if (!canBatteryChargeTarget(target, stack, sourceLevel)) continue;
                 if (mode == 2 && (target == main || target == off)) continue;
-                if (tierOf(target).level() > sourceLevel) continue;
                 long cap = capacityOf(target);
                 if (cap <= 0 || charge(target) >= cap) continue;
                 long send = Math.min(budget, Math.min(charge(stack), cap - charge(target)));
@@ -322,6 +323,8 @@ public class ChargeableItem1201 extends Item {
                 world.playSound(null, user.getBlockPos(), ModSounds1201.BATTERY_USE, SoundCategory.PLAYERS, 0.5f, 1.0f);
                 return TypedActionResult.success(stack);
             }
+        } else {
+            return TypedActionResult.success(stack);
         }
         return TypedActionResult.pass(stack);
     }

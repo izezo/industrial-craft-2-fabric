@@ -115,21 +115,23 @@ public final class ExplosiveEntity1201 extends TntEntity {
         if (!(held.getItem() instanceof WrenchItem1201)) {
             return super.interact(player, hand);
         }
+        if (!player.canModifyBlocks() || !getWorld().canPlayerModifyAt(player, getBlockPos())) {
+            return ActionResult.FAIL;
+        }
         if (held.getItem() instanceof ElectricWrenchItem1201
                 && !ElectricWrenchItem1201.hasCharge(held, false)) {
             return ActionResult.FAIL;
         }
         if (!getWorld().isClient) {
-            if (!player.getAbilities().creativeMode) {
-                if (held.getItem() instanceof ElectricWrenchItem1201) {
-                    ElectricWrenchItem1201.consumeUse(held, false);
-                } else {
-                    held.damage(1, player, p -> p.sendToolBreakStatus(hand));
-                }
+            if (held.getItem() instanceof ElectricWrenchItem1201) {
+                ElectricWrenchItem1201.consumeUse(held, false);
+            } else if (!player.getAbilities().creativeMode) {
+                held.damage(1, player, p -> p.sendToolBreakStatus(hand));
             }
             getWorld().playSound(null, getX(), getY(), getZ(),
                     ModSounds1201.WRENCH,
                     SoundCategory.PLAYERS, 0.8f, 1.0f);
+            dropItem(com.ic2port.fabric.v1201.ModItems1201.byId("nuke"));
             discard();
         }
         return ActionResult.success(getWorld().isClient);
@@ -196,6 +198,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
                         }
                     }
                 }
+                if (power <= 0.0f) return;
                 if (blockKind() == KIND_ITNT && !isNuke()) {
                     createDropRateExplosion(world, this, getX(), getY() + .0625, getZ(), power, 0.90f, 0.30f);
                 } else {
@@ -205,13 +208,14 @@ public final class ExplosiveEntity1201 extends TntEntity {
             return;
         }
         if (sticky() && stuck()) {
+            baseTick();
             setVelocity(Vec3d.ZERO);
             setFuse(getFuse() - 1);
             if (getWorld().isClient) getWorld().addParticle(ParticleTypes.SMOKE, getX(), getY() + .5, getZ(), 0, 0, 0);
             return;
         }
         super.tick();
-        if (sticky && (horizontalCollision || verticalCollision || isOnGround())) {
+        if (sticky() && (horizontalCollision || verticalCollision || isOnGround())) {
             stuck = true;
             this.dataTracker.set(TRACKED_STUCK, true);
             setVelocity(Vec3d.ZERO);
@@ -325,7 +329,8 @@ public final class ExplosiveEntity1201 extends TntEntity {
 
     @Override protected void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        power = nbt.contains("power") ? Math.max(1, Math.min(64, nbt.getFloat("power"))) : 4;
+        power = nbt.contains("power")
+                ? Math.max(0.0f, Math.min(Ic2Config1201.get().nukeExplosionPowerLimit(), nbt.getFloat("power"))) : 4.0f;
         sticky = nbt.getBoolean("sticky");
         stuck = nbt.contains("stuck") ? nbt.getBoolean("stuck") : sticky;
         underwater = nbt.getBoolean("underwater");

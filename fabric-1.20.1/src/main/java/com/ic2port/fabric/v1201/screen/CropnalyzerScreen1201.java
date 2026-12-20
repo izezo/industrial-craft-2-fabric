@@ -1,5 +1,7 @@
 package com.ic2port.fabric.v1201.screen;
 
+import com.ic2port.core.crop.CropRegistry;
+import com.ic2port.core.crop.CropSpec;
 import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -51,15 +53,27 @@ public final class CropnalyzerScreen1201 extends HandledScreen<CropnalyzerScreen
         ItemStack seed = handler.slots.get(0).getStack();
         NbtCompound nbt = seed.getNbt();
         Text speciesText;
+        int cropTier = -1;
         if (scan >= 1 && nbt != null && nbt.contains("crop")) {
             String cropId = nbt.getString("crop");
             String cropKey = "crop.ic2port." + cropId;
             speciesText = I18n.hasTranslation(cropKey)
                     ? Text.translatable(cropKey) : Text.literal(cropId);
+            CropSpec spec = CropRegistry.find(cropId);
+            if (spec != null) cropTier = spec.tier();
         } else {
             speciesText = Text.translatable("screen.ic2port.unknown");
         }
-        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.level", scan), 10, 42, 156, 0x00ff44);
+        if (cropTier >= 0) {
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable("screen.ic2port.cropnalyzer.level", scan)
+                            .append(Text.literal("  "))
+                            .append(Text.translatable("screen.ic2port.cropnalyzer.tier", cropTier)),
+                    10, 42, 156, 0x00ff44);
+        } else {
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable("screen.ic2port.cropnalyzer.level", scan), 10, 42, 156, 0x00ff44);
+        }
         OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.species", speciesText), 10, 56, 156, 0x00ff44);
         if (scan >= 2) {
             OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.cropnalyzer.growth", handler.growth()), 10, 72, 156, 0x88ff88);

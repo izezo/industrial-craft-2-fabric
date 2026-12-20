@@ -60,7 +60,8 @@ public final class ReactorLayout {
             int nextColumn = column + offset[0];
             int nextRow = row + offset[1];
             if (nextColumn < 0 || nextColumn >= activeColumns || nextRow < 0 || nextRow >= ROWS) continue;
-            if (isFuel(components[nextRow * COLUMNS + nextColumn])) count++;
+            int nextSlot = nextRow * COLUMNS + nextColumn;
+            if (isFuel(components[nextSlot]) && (states[nextSlot] == null || !states[nextSlot].broken())) count++;
         }
         return count;
     }
@@ -139,8 +140,21 @@ public final class ReactorLayout {
             String id = components[slot];
             ReactorComponents.Component component = ReactorComponents.find(id);
             if (component == null) continue;
-            if ((id.equals("component_heat_vent") || id.equals("component_heat_exchanger"))
-                    && adjacentFuelRods(slot) == 0) continue;
+            if (id.equals("component_heat_vent")) {
+                int adjCool = 0;
+                int col = slot % COLUMNS;
+                int row = slot / COLUMNS;
+                int[][] offs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                for (int[] off : offs) {
+                    int nc = col + off[0];
+                    int nr = row + off[1];
+                    if (nc < 0 || nc >= activeColumns || nr < 0 || nr >= ROWS) continue;
+                    ComponentState adjSt = states[nr * COLUMNS + nc];
+                    if (adjSt != null && !adjSt.broken() && adjSt.maxStoredHeat() > 0) adjCool++;
+                }
+                total += adjCool * 4L;
+                continue;
+            }
             total += component.coolingPerTick();
         }
         return total;

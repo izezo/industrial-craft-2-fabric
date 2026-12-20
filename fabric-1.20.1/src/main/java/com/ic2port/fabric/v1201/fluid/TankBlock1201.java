@@ -87,8 +87,13 @@ public final class TankBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
+        if (world.isClient) {
+            if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+                return player.isSneaking() ? ActionResult.SUCCESS : ActionResult.PASS;
+            }
+            return world.getBlockEntity(pos) instanceof TankBlockEntity1201 ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }

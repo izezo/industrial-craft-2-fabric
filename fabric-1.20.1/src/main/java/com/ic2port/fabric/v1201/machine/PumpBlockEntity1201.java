@@ -65,6 +65,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
     private int fluidEjectorRange;
     private Direction fluidEjectDir;
     private int overclockLevel;
+    private boolean redstoneInverter;
 
     public PumpBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.PUMP_ENTITY, pos, state);
@@ -81,7 +82,9 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         long prevFluid = entity.tank.getAmount();
         int prevCooldown = entity.cooldown;
         boolean dirty = false;
-        if (!entity.slots[DISCHARGE_SLOT].isEmpty()) {
+        if (!entity.slots[DISCHARGE_SLOT].isEmpty()
+                && (ChargeableItem1201.capacityOf(entity.slots[DISCHARGE_SLOT]) <= 0L
+                || ChargeableItem1201.tierOf(entity.slots[DISCHARGE_SLOT]).level() <= entity.energyNode.tier().level())) {
             long free = Math.max(0L, entity.energyNode.capacity() - entity.energyNode.stored());
             if (free > 0L) {
                 long pull = ChargeableItem1201.discharge(
@@ -95,11 +98,12 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         }
         entity.fillCellIfReady();
         entity.ejectFluid(world);
+        boolean rsPaused = entity.redstoneInverter && world.isReceivingRedstonePower(pos);
         boolean active = false;
         if (entity.cooldown > 0) {
             entity.cooldown--;
             active = true;
-        } else if (entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
+        } else if (!rsPaused && entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
             BlockPos sourcePos = entity.findLiquidSource(world);
             if (sourcePos != null
                     && entity.energyNode.tryConsume(ProcessingMachineNode.scaledCost(200L, entity.overclockLevel))) {
@@ -113,9 +117,12 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                                 && !(srcState.getBlock() instanceof FluidBlock)) {
                             drainable.tryDrainFluid(world, sourcePos, srcState);
                         } else {
+                            if (!srcState.isAir() && !(srcState.getBlock() instanceof FluidBlock)) {
+                                Block.dropStacks(srcState, world, sourcePos);
+                            }
                             world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
                         }
-                        entity.cooldown = Math.max(2, 20 / (1 + entity.overclockLevel));
+                        entity.cooldown = Math.max(2, (int) Math.round(20.0 * Math.pow(0.7, entity.overclockLevel)));
                         active = true;
                     }
                 }
@@ -153,7 +160,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
 
     private BlockPos scanAround(World world, BlockPos center) {
         BlockPos seed = null;
-        for (int radius = 0; radius <= 2 && seed == null; radius++) {
+        for (int radius = 0; radius <= 3 && seed == null; radius++) {
             for (int dx = -radius; dx <= radius && seed == null; dx++) {
                 for (int dz = -radius; dz <= radius && seed == null; dz++) {
                     BlockPos p = center.add(dx, 0, dz);
@@ -175,7 +182,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         int bestY = Integer.MIN_VALUE;
         double bestDistSq = -1.0;
         int scanned = 0;
-        while (!queue.isEmpty() && scanned < 512) {
+        while (!queue.isEmpty() && scanned < 2048) {
             BlockPos cur = queue.poll();
             scanned++;
             FluidState cfs = world.getFluidState(cur);
@@ -242,6 +249,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         int storage = 0;
         int eject = 0;
         int advEject = 0;
+        boolean inverter = false;
         Direction fEjectDir = null;
         for (int i = UPGRADE_START; i < UPGRADE_START + UPGRADE_SLOTS; i++) {
             ItemStack s = slots[i];
@@ -259,12 +267,14 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                 advEject += s.getCount();
                 fEjectDir = UpgradeItem1201.configuredDirection(s, fEjectDir);
             }
+            if (spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
         }
         this.overclockLevel = Math.min(4, oc);
         this.energyNode.setTierBonus(Math.min(4, transformers));
         this.energyNode.setCapacityBonus(10_000L * storage);
         this.fluidEjectorRange = advEject > 0 ? 2 : (eject > 0 ? 1 : 0);
         this.fluidEjectDir = fEjectDir;
+        this.redstoneInverter = inverter;
     }
 
     private void ejectFluid(World world) {

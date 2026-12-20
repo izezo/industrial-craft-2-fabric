@@ -38,6 +38,10 @@ public final class PumpScreen1201 extends HandledScreen<PumpScreenHandler1201> {
         super.render(context, mouseX, mouseY, delta);
         if (GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 24, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 28, y + 37, 36, 13)) {
+            context.drawTooltip(textRenderer,
+                    Text.translatable(handler.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
+                    mouseX, mouseY);
         } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 92, y + 18, 16, 48)) {
             context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
                     handler.fluid(), handler.fluidMb(), handler.capacityMb()), mouseX, mouseY);

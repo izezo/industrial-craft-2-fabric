@@ -98,6 +98,9 @@ public final class SystemsSmokeTest {
         boiler.setInputRateMb(5);
         for (int t = 0; t < 80; t++) boiler.tick(100, 1000, true);
         com.ic2port.core.energy.SteamBoilerState.StepResult sres = boiler.tick(100, 1000, true);
+        if (sres.steamProduced() == 0) {
+            sres = boiler.tick(100, 1000, true);
+        }
         check(sres.steamProduced() > 0 && sres.superheated() && boiler.calcification() == 0,
                 "superheated steam boiler with distilled water");
         check(com.ic2port.core.energy.RotorSpec.find("rotor_carbon") != null

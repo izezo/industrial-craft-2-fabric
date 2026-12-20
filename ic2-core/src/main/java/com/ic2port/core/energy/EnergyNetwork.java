@@ -254,7 +254,7 @@ public final class EnergyNetwork {
         Member removed = members.remove(id);
         if (removed == null) return;
         lastSinkBySource.remove(id);
-        lastSinkBySource.values().remove(id);
+        lastSinkBySource.values().removeAll(Collections.singleton(id));
         for (String link : new ArrayList<String>(removed.links.keySet())) {
             Member other = members.get(link);
             if (other != null) {
@@ -418,17 +418,18 @@ public final class EnergyNetwork {
                                     long sinkLimit = sink.node.inputPacketLimit();
                                     if (sourceLimit > cost.minTierLimit || sourceLimit > sinkLimit) {
                                         long available = peekAvailable(source.node, sourceLimit);
-                                        if (available > cost.minTierLimit) {
+                                        long voltageCheck = (source.role == Role.BUFFER && available > 0) ? sourceLimit : available;
+                                        if (voltageCheck > cost.minTierLimit) {
                                             overvoltageEvents.add(new OvervoltageEvent(
                                                     OvervoltageEvent.Kind.CABLE_OVERLOAD,
-                                                    source.id, sink.id, available, cost.minTierLimit));
+                                                    source.id, sink.id, voltageCheck, cost.minTierLimit));
                                             overloaded = true;
                                             break;
                                         }
-                                        if (available > sinkLimit) {
+                                        if (voltageCheck > sinkLimit) {
                                             overvoltageEvents.add(new OvervoltageEvent(
                                                     OvervoltageEvent.Kind.SINK_OVERLOAD,
-                                                    source.id, sink.id, available, sinkLimit));
+                                                    source.id, sink.id, voltageCheck, sinkLimit));
                                             overloaded = true;
                                             break;
                                         }
@@ -474,17 +475,18 @@ public final class EnergyNetwork {
                                 long sinkLimit = sink.node.inputPacketLimit();
                                 if (sourceLimit > cost.minTierLimit || sourceLimit > sinkLimit) {
                                     long available = peekAvailable(source.node, sourceLimit);
-                                    if (available > cost.minTierLimit) {
+                                    long voltageCheck = (source.role == Role.BUFFER && available > 0) ? sourceLimit : available;
+                                    if (voltageCheck > cost.minTierLimit) {
                                         overvoltageEvents.add(new OvervoltageEvent(
                                                 OvervoltageEvent.Kind.CABLE_OVERLOAD,
-                                                source.id, sink.id, available, cost.minTierLimit));
+                                                source.id, sink.id, voltageCheck, cost.minTierLimit));
                                         overloaded = true;
                                         break;
                                     }
-                                    if (available > sinkLimit) {
+                                    if (voltageCheck > sinkLimit) {
                                         overvoltageEvents.add(new OvervoltageEvent(
                                                 OvervoltageEvent.Kind.SINK_OVERLOAD,
-                                                source.id, sink.id, available, sinkLimit));
+                                                source.id, sink.id, voltageCheck, sinkLimit));
                                         overloaded = true;
                                         break;
                                     }

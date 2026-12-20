@@ -17,6 +17,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldView;
 import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 
 /** Reactor Chamber block: expands adjacent Nuclear Reactor by +1 active column and delegates IO/GUI. */
@@ -27,6 +28,16 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new ReactorChamberBlockEntity1201(pos, state);
+    }
+
+    @Override public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
+        int adjacentReactors = 0;
+        for (Direction dir : Direction.values()) {
+            if (world.getBlockState(pos.offset(dir)).isOf(ModBlocks1201.REACTOR)) {
+                adjacentReactors++;
+            }
+        }
+        return adjacentReactors == 1;
     }
 
     @Override public boolean hasComparatorOutput(BlockState state) { return true; }
@@ -76,11 +87,16 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
+        if (world.isClient) {
+            if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) return ActionResult.SUCCESS;
+            return (!player.isSneaking() && findAdjacentReactor(world, pos) != null)
+                    ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held);
         }
+        if (player.isSneaking()) return ActionResult.PASS;
         ReactorBlockEntity1201 reactor = findAdjacentReactor(world, pos);
         if (reactor == null) return ActionResult.PASS;
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(

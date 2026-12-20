@@ -6,6 +6,7 @@ public final class StorageNode implements EnergyNode {
     private final EnergyBuffer buffer;
 
     public StorageNode(VoltageTier tier, long capacity) {
+        if (tier == null) throw new NullPointerException("tier is required");
         this.tier = tier;
         this.buffer = new EnergyBuffer(capacity);
     }

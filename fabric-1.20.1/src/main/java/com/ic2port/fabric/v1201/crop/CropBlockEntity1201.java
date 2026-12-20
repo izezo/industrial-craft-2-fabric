@@ -150,6 +150,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
         else if (cropId.equals("stannum")) needle = "tin";
         else if (cropId.equals("argentum")) needle = "silver";
         else if (cropId.equals("plumbum")) needle = "lead";
+        else if (cropId.equals("bobs_yer_uncle_ranks_berry")) needle = "emerald";
         else if (cropId.equals("red_wheat")) return world.isReceivingRedstonePower(pos) || world.isReceivingRedstonePower(pos.down());
         if (needle == null) return true;
         for (int dy = 2; dy <= 4; dy++) {
@@ -239,7 +240,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
             }
         }
 
-        CropBlock1201.syncStage(world, pos);
+        if (world != null) CropBlock1201.syncStage(world, pos);
 
         markDirty();
         syncToClients();

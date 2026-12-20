@@ -93,7 +93,9 @@ public final class ChainsawItem1201 extends SwordItem
                 || state.isIn(BlockTags.WOOL) || state.isOf(Blocks.COBWEB)
                 || state.isOf(Blocks.VINE) || state.isIn(BlockTags.CLIMBABLE)
                 || state.isOf(Blocks.GRASS) || state.isOf(Blocks.TALL_GRASS)
-                || state.isOf(Blocks.FERN) || state.isOf(Blocks.DEAD_BUSH)) {
+                || state.isOf(Blocks.FERN) || state.isOf(Blocks.LARGE_FERN)
+                || state.isOf(Blocks.DEAD_BUSH)
+                || state.isOf(Blocks.SEAGRASS) || state.isOf(Blocks.TALL_SEAGRASS)) {
             return miningSpeed;
         }
         return 1.0f;
@@ -125,7 +127,7 @@ public final class ChainsawItem1201 extends SwordItem
         if (entity instanceof Shearable shearable && shearable.isShearable()) {
             if (!user.getWorld().isClient) {
                 shearable.sheared(SoundCategory.PLAYERS);
-                if (!user.getAbilities().creativeMode) setCharge(stack, charge(stack) - energyPerBlock);
+                setCharge(stack, charge(stack) - energyPerBlock);
             }
             return ActionResult.success(user.getWorld().isClient);
         }
@@ -140,7 +142,9 @@ public final class ChainsawItem1201 extends SwordItem
                 || state.isIn(BlockTags.WOOL) || state.isOf(Blocks.COBWEB)
                 || state.isOf(Blocks.VINE)
                 || state.isOf(Blocks.GRASS) || state.isOf(Blocks.TALL_GRASS)
-                || state.isOf(Blocks.FERN) || state.isOf(Blocks.DEAD_BUSH);
+                || state.isOf(Blocks.FERN) || state.isOf(Blocks.LARGE_FERN)
+                || state.isOf(Blocks.DEAD_BUSH)
+                || state.isOf(Blocks.SEAGRASS) || state.isOf(Blocks.TALL_SEAGRASS);
     }
 
     @Override public boolean isSuitableFor(ItemStack stack, BlockState state) {
@@ -159,23 +163,20 @@ public final class ChainsawItem1201 extends SwordItem
     @Override
     public boolean postMine(ItemStack stack, World world, BlockState state, BlockPos pos, LivingEntity miner) {
         if (world.isClient) return true;
-        boolean creative = miner instanceof PlayerEntity p && p.getAbilities().creativeMode;
         long stored = charge(stack);
         if (isShearableBlock(state) && stored >= energyPerBlock) {
-            if (!creative) {
-                setCharge(stack, stored - energyPerBlock);
-            }
+            setCharge(stack, stored - energyPerBlock);
             world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
                     SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
         } else if (state.isIn(BlockTags.LOGS)) {
             if (stored >= energyPerBlock) {
                 List<BlockPos> tree = findTree(world, pos);
-                long maxCost = tree.size() * energyPerBlock;
-
-                if (stored >= maxCost && tree.size() < MAX_TREE_SIZE) {
+                int maxByEnergy = (int) Math.min((long) MAX_TREE_SIZE, stored / Math.max(1L, energyPerBlock));
+                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE) {
                     int broken = 0;
                     PlayerEntity owner = miner instanceof PlayerEntity p ? p : null;
                     for (BlockPos logPos : tree) {
+                        if (broken + 1 >= maxByEnergy) break;
                         if (logPos.equals(pos)) continue;
                         if (owner != null && (!owner.canModifyBlocks() || !world.canPlayerModifyAt(owner, logPos))) continue;
                         BlockState logState = world.getBlockState(logPos);
@@ -183,15 +184,15 @@ public final class ChainsawItem1201 extends SwordItem
                             broken++;
                         }
                     }
-                    if (!creative) setCharge(stack, stored - (broken + 1L) * energyPerBlock);
+                    setCharge(stack, stored - (broken + 1L) * energyPerBlock);
                 } else {
-                    if (!creative) setCharge(stack, stored - energyPerBlock);
+                    setCharge(stack, stored - energyPerBlock);
                 }
                 world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
                         SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
             }
         } else if (state.getHardness(world, pos) != 0.0f && stored >= energyPerBlock) {
-            if (!creative) setCharge(stack, stored - energyPerBlock);
+            setCharge(stack, stored - energyPerBlock);
             world.playSound(null, pos, ModSounds1201.CHAINSAW_USE,
                     SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
         }
@@ -260,10 +261,20 @@ public final class ChainsawItem1201 extends SwordItem
     public boolean postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (attacker.getWorld().isClient) return true;
         long stored = charge(stack);
-        if (stored >= ENERGY_PER_HIT && !(attacker instanceof PlayerEntity p && p.getAbilities().creativeMode)) {
+        if (stored >= ENERGY_PER_HIT) {
             setCharge(stack, stored - ENERGY_PER_HIT);
+            attacker.getWorld().playSound(null, attacker.getBlockPos(), ModSounds1201.CHAINSAW_USE,
+                    SoundCategory.PLAYERS, 0.45f, 0.95f + attacker.getWorld().random.nextFloat() * 0.1f);
         }
         return super.postHit(stack, target, attacker);
+    }
+
+    @Override public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
+        return true;
+    }
+
+    @Override public boolean canRepair(ItemStack stack, ItemStack ingredient) {
+        return false;
     }
 
     @Override

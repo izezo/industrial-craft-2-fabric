@@ -179,7 +179,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                     : FilteringStorage.insertOnlyOf(tank);
         }
         if ("weighted_fluid_distributor".equals(machineId)) {
-            return tank;
+            return FilteringStorage.insertOnlyOf(tank);
         }
         return null;
     }
@@ -241,7 +241,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             if (st.isEmpty()) {
                 slots[i] = ItemStack.EMPTY;
                 // Refill matching item from 18-slot buffer (9..26) if available
-                for (int b = 9; b < 27; b++) {
+                for (int b = 9; b < 29; b++) {
+                    if (b >= 27 && !slots[b].isOf(origItem)) continue;
                     if (!slots[b].isEmpty() && slots[b].isOf(origItem)) {
                         slots[i] = slots[b].split(1);
                         if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
@@ -308,7 +309,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                 st.decrement(1);
                 if (st.isEmpty()) {
                     slots[i] = ItemStack.EMPTY;
-                    for (int b = 9; b < 27; b++) {
+                    for (int b = 9; b < 29; b++) {
+                        if (b >= 27 && !slots[b].isOf(origItem)) continue;
                         if (!slots[b].isEmpty() && slots[b].isOf(origItem)) {
                             slots[i] = slots[b].split(1);
                             if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
@@ -327,6 +329,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             }
             if (!player.getInventory().insertStack(out.copy())) {
                 ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), out.copy());
+                if (craftAll) break;
             }
         }
         markDirty();
@@ -781,12 +784,14 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
         if ("batch_crafter".equals(machineId)) return slot >= 9 && slot < 18;
         if ("energy_o_mat".equals(machineId)) return false;
+        if ("industrial_workbench".equals(machineId)) return slot >= 9 && slot < 27;
         if ("sorting_machine".equals(machineId) || "weighted_item_distributor".equals(machineId)) return slot < 9;
         return slot >= 0 && slot < SIZE;
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
         if ("batch_crafter".equals(machineId)) return slot == 18;
         if ("energy_o_mat".equals(machineId)) return false;
+        if ("sorting_machine".equals(machineId)) return false;
         if ("industrial_workbench".equals(machineId)) return slot >= 9 && slot < 27;
         return slot >= 0 && slot < SIZE;
     }

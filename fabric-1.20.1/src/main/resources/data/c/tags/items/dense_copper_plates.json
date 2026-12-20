@@ -1,8 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:dense_plate_copper",
-    "ic2port:dense_copper_plate",
-    "ic2port:dense_copper"
+    "ic2port:dense_plate_copper"
   ]
 }

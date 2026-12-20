@@ -32,6 +32,7 @@ public final class CfWallBlockEntity1201 extends BlockEntity {
         super.readNbt(nbt);
         cover = nbt.contains("cover") ? NbtHelper.toBlockState(
                 Registries.BLOCK.getReadOnlyWrapper(), nbt.getCompound("cover")) : null;
+        if (cover != null && cover.isAir()) cover = null;
         if (world != null && world.isClient) {
             world.updateListeners(pos, getCachedState(), getCachedState(), Block.REDRAW_ON_MAIN_THREAD);
         }

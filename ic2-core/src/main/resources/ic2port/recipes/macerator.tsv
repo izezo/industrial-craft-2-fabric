@@ -32,7 +32,7 @@ minecraft:potato	8	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:copper_ore	1	ic2port:crushed_copper	2	600	300	0	0	0
 minecraft:deepslate_copper_ore	1	ic2port:crushed_copper	2	600	300	0	0	0
 ic2port:copper_ore	1	ic2port:crushed_copper	2	600	300	0	0	0
-minecraft:melon_slice	8	ic2port:bio_chaff	1	600	300	0	0	0
+minecraft:melon	8	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:coal_block	1	ic2port:coal_dust	9	600	300	0	0	0
 minecraft:white_wool	1	minecraft:string	2	600	300	0	0	0
 minecraft:iron_ore	1	ic2port:crushed_iron	2	600	300	0	0	0
@@ -43,6 +43,7 @@ minecraft:wheat_seeds	16	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:diamond	1	ic2port:diamond_dust	1	600	300	0	0	0
 minecraft:poisonous_potato	1	ic2port:grin_powder	1	600	300	0	0	0
 ic2port:tin_ingot	1	ic2port:tin_dust	1	600	300	0	0	0
+ic2port:dense_plate_lapis	1	ic2port:lapis_dust	9	600	300	0	0	0
 ic2port:weed	32	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:clay	1	ic2port:clay_dust	2	600	300	0	0	0
 minecraft:redstone_block	1	minecraft:redstone	9	600	300	0	0	0
@@ -144,3 +145,4 @@ minecraft:mangrove_roots	4	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:pink_petals	16	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:big_dripleaf	8	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:kelp	8	ic2port:bio_chaff	1	600	300	0	0	0
+minecraft:ender_pearl	1	ic2port:ender_pearl_dust	1	600	300	0	0	0

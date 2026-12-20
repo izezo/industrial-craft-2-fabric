@@ -4,6 +4,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.recipe.RecipeType;
 import net.minecraft.screen.*;
 import net.minecraft.text.Text;
@@ -32,12 +33,23 @@ public final class IronFurnaceBlockEntity1201 extends AbstractFurnaceBlockEntity
         if (burn > 0 && cook > 0 && total > 1) {
             if (++entity.speedCounter >= 4) {
                 entity.speedCounter = 0;
-                if (cook < total - 1) {
-                    entity.propertyDelegate.set(2, cook + 1);
+                if (cook < total) {
+                    entity.propertyDelegate.set(2, Math.min(total - 1, cook + 1));
+                    entity.markDirty();
                 }
             }
         } else {
             entity.speedCounter = 0;
         }
+    }
+
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        nbt.putInt("speedCounter", speedCounter);
+    }
+
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        speedCounter = Math.max(0, Math.min(3, nbt.getInt("speedCounter")));
     }
 }

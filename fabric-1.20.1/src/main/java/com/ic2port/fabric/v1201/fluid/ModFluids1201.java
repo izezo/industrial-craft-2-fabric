@@ -59,8 +59,10 @@ public final class ModFluids1201 {
                 case "uu_matter" -> 7;
                 default -> 0;
             };
-            FluidBlock block = new Ic2FluidBlock1201(path, still,
-                    AbstractBlock.Settings.copy(Blocks.WATER).noCollision().dropsNothing().luminance(s -> lum));
+            AbstractBlock.Settings blockSettings = AbstractBlock.Settings.copy(Blocks.WATER)
+                    .noCollision().dropsNothing().luminance(s -> lum);
+            if ("pahoehoe_lava".equals(path)) blockSettings = blockSettings.ticksRandomly();
+            FluidBlock block = new Ic2FluidBlock1201(path, still, blockSettings);
             String blockPath = path.equals("construction_foam") ? "construction_foam_fluid" : path;
             Registry.register(Registries.BLOCK, id(blockPath), block);
             FLUID_BLOCKS.put(path, block);
@@ -76,18 +78,23 @@ public final class ModFluids1201 {
                             if (user.isSneaking()) {
                                 Item jetpackItem = ModItems1201.byId("jetpack");
                                 if (jetpackItem != null) {
-                                    ItemStack chest = user.getEquippedStack(EquipmentSlot.CHEST);
-                                    ItemStack target = (chest.isOf(jetpackItem)
-                                            && ElectricArmorItem1201.getFuel(chest) < 30_000)
-                                            ? chest : ItemStack.EMPTY;
-                                    if (target.isEmpty()) {
-                                        ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND
-                                                ? Hand.OFF_HAND : Hand.MAIN_HAND);
-                                        if (other.isOf(jetpackItem)
-                                                && ElectricArmorItem1201.getFuel(other) < 30_000) {
-                                            target = other;
-                                        }
+                                ItemStack chest = user.getEquippedStack(EquipmentSlot.CHEST);
+                                boolean chestValid = (chest.isOf(jetpackItem)
+                                        || (ElectricArmorItem1201.isJetpackAttached(chest)
+                                        && !ElectricArmorItem1201.isAttachedElectricJetpack(chest)))
+                                        && ElectricArmorItem1201.getFuel(chest) < 30_000;
+                                ItemStack target = chestValid ? chest : ItemStack.EMPTY;
+                                if (target.isEmpty()) {
+                                    ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND
+                                            ? Hand.OFF_HAND : Hand.MAIN_HAND);
+                                    boolean otherValid = (other.isOf(jetpackItem)
+                                            || (ElectricArmorItem1201.isJetpackAttached(other)
+                                            && !ElectricArmorItem1201.isAttachedElectricJetpack(other)))
+                                            && ElectricArmorItem1201.getFuel(other) < 30_000;
+                                    if (otherValid) {
+                                        target = other;
                                     }
+                                }
                                     if (!target.isEmpty()) {
                                         if (!world.isClient) {
                                             ElectricArmorItem1201.addFuel(target, 1000);
@@ -132,6 +139,7 @@ public final class ModFluids1201 {
 
     private static int color(String path) {
         if (path.contains("foam")) return 0xEEEEEE;
+        if (path.equals("hot_water")) return 0x33B5E5;
         if (path.contains("hot") || path.contains("lava")) return 0xFF6600;
         if (path.contains("uu")) return 0x9933FF;
         if (path.contains("biogas") || path.contains("biomass")) return 0x66AA33;

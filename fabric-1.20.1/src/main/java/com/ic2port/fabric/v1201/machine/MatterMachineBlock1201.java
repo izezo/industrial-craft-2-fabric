@@ -109,7 +109,7 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
-        if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof Inventory inventory) {
+        if (!state.isOf(newState.getBlock()) && !moved && world.getBlockEntity(pos) instanceof Inventory inventory) {
             ItemScatterer.spawn(world, pos, inventory);
             inventory.clear();
         }

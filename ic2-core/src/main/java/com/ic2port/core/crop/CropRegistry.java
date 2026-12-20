@@ -1,13 +1,13 @@
 package com.ic2port.core.crop;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Registry of all crop specifications. */
 public final class CropRegistry {
-    private static final Map<String, CropSpec> CROPS = new HashMap<String, CropSpec>();
+    private static final Map<String, CropSpec> CROPS = new LinkedHashMap<String, CropSpec>();
 
     static {
         register("wheat", 3, 3, 3, new String[]{"minecraft:wheat"}, 7, 1);

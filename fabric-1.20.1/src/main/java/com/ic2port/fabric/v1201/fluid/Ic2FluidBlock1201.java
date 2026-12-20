@@ -2,15 +2,20 @@ package com.ic2port.fabric.v1201.fluid;
 
 import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.fluid.FlowableFluid;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 
 /** Custom IC2 fluid world block with distinct physical/status effects for all IC2 fluids. */
@@ -20,6 +25,30 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
     public Ic2FluidBlock1201(String fluidId, FlowableFluid fluid, Settings settings) {
         super(fluid, settings);
         this.fluidId = fluidId;
+    }
+
+    @Override
+    public boolean hasRandomTicks(BlockState state) {
+        return "pahoehoe_lava".equals(fluidId) || super.hasRandomTicks(state);
+    }
+
+    @Override
+    public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        if ("pahoehoe_lava".equals(fluidId) && state.getFluidState().isStill() && random.nextInt(4) == 0) {
+            boolean exposed = false;
+            for (Direction dir : Direction.values()) {
+                BlockState adj = world.getBlockState(pos.offset(dir));
+                if (adj.isAir() || adj.isOf(Blocks.WATER) || adj.isOf(Blocks.BASALT)) {
+                    exposed = true;
+                    break;
+                }
+            }
+            if (exposed) {
+                world.setBlockState(pos, Blocks.BASALT.getDefaultState(), Block.NOTIFY_ALL);
+                return;
+            }
+        }
+        super.randomTick(state, world, pos, random);
     }
 
     @Override
@@ -92,7 +121,10 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
             case "milk" -> {
                 entity.extinguish();
                 if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
+                    var rad = living.getStatusEffect(RadiationStatusEffect1201.RADIATION);
+                    var radCopy = rad != null ? new StatusEffectInstance(rad) : null;
                     living.clearStatusEffects();
+                    if (radCopy != null) living.addStatusEffect(radCopy);
                 }
             }
             case "heavy_water" -> {

@@ -43,7 +43,14 @@ public final class TankFluidRenderer1201 implements BlockEntityRenderer<TankBloc
 
         int handlerColor = handler != null
                 ? handler.getFluidColor(entity.getWorld(), entity.getPos(), fluid.getDefaultState()) : -1;
-        int rgb = handlerColor != -1 ? handlerColor : fluidColor(fluid);
+        int rgb;
+        if (fluid == Fluids.WATER) {
+            rgb = handlerColor != -1 ? (handlerColor & 0xFFFFFF) : 0x3F76E4;
+        } else if (handler != null) {
+            rgb = handlerColor != -1 ? (handlerColor & 0xFFFFFF) : 0xFFFFFF;
+        } else {
+            rgb = fluidColor(fluid);
+        }
         float r = ((rgb >>> 16) & 0xFF) / 255.0f;
         float g = ((rgb >>> 8) & 0xFF) / 255.0f;
         float b = (rgb & 0xFF) / 255.0f;

@@ -199,12 +199,12 @@ public final class WorldEnergyNetworks1201 {
                 List<BlockPos> path = built.edgeCables.get(edgeKey(edge.sourceId(), edge.sinkId()));
                 if (path != null && edge.amount() > 0L) {
                     newlyDetectedCables.addAll(path);
-                    if (edge.amount() >= 5L) {
-                        VoltageTier tier = tierForPacket(edge.amount());
-                        for (BlockPos cablePos : path) {
-                            newlyEnergizedCables.add(cablePos);
-                            cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
-                        }
+                    long srcLimit = built.sourcePacketLimitById.getOrDefault(edge.sourceId(), edge.amount());
+                    long effVoltage = Math.max(edge.amount(), srcLimit);
+                    VoltageTier tier = tierForPacket(effVoltage);
+                    for (BlockPos cablePos : path) {
+                        newlyEnergizedCables.add(cablePos);
+                        cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
                     }
                 }
             }
@@ -260,6 +260,7 @@ public final class WorldEnergyNetworks1201 {
 
     private void electrocuteAlongCable(ServerWorld world, BlockPos pos, VoltageTier tier) {
         if (!world.isChunkLoaded(pos)) return;
+        if (world.getBlockEntity(pos) instanceof CableAppearance1201 ca && (ca.foamed || ca.cover != null)) return;
         CableSpec spec = cableSpec(world, pos);
         if (spec == null || isSafeForVoltage(spec, tier)) return;
         float damage = switch (tier) {
@@ -317,7 +318,7 @@ public final class WorldEnergyNetworks1201 {
                     if (!world.isChunkLoaded(cablePos)) continue;
                     CableSpec spec = cableSpec(world, cablePos);
                     if (spec != null && spec.tier().packetLimit() < event.offeredPacket()) {
-                        world.setBlockState(cablePos, Blocks.AIR.getDefaultState());
+                        world.removeBlock(cablePos, false);
                         world.spawnParticles(ParticleTypes.SMOKE, cablePos.getX() + 0.5, cablePos.getY() + 0.5,
                                 cablePos.getZ() + 0.5, 8, 0.2, 0.2, 0.2, 0.02);
                         world.spawnParticles(ParticleTypes.ELECTRIC_SPARK, cablePos.getX() + 0.5, cablePos.getY() + 0.5,
@@ -364,15 +365,18 @@ public final class WorldEnergyNetworks1201 {
         private final Set<BlockPos> positions;
         private final Map<BlockPos, BlockEntity> expectedEntities;
         private final Map<String, BlockPos> posById;
+        private final Map<String, Long> sourcePacketLimitById;
         private final Map<String, List<BlockPos>> edgeCables;
         private final boolean truncated;
 
         private Built(EnergyNetwork network, Set<BlockPos> positions, Map<BlockPos, BlockEntity> expectedEntities,
-                Map<String, BlockPos> posById, Map<String, List<BlockPos>> edgeCables, boolean truncated) {
+                Map<String, BlockPos> posById, Map<String, Long> sourcePacketLimitById,
+                Map<String, List<BlockPos>> edgeCables, boolean truncated) {
             this.network = network;
             this.positions = positions;
             this.expectedEntities = expectedEntities;
             this.posById = posById;
+            this.sourcePacketLimitById = sourcePacketLimitById;
             this.edgeCables = edgeCables;
             this.truncated = truncated;
         }
@@ -429,9 +433,11 @@ public final class WorldEnergyNetworks1201 {
         if (ids.isEmpty()) return null;
 
         EnergyNetwork network = new EnergyNetwork(nodeLimit + ids.size());
+        Map<String, Long> sourcePacketLimitById = new HashMap<String, Long>();
         for (Map.Entry<BlockPos, String> entry : ids.entrySet()) {
             EnergyNodeProvider1201 provider = (EnergyNodeProvider1201) expectedEntities.get(entry.getKey());
             network.register(entry.getValue(), provider.energyNode(), provider.energyRole(), provider.maxPacketsPerTick());
+            sourcePacketLimitById.put(entry.getValue(), provider.energyNode().packetLimit());
         }
 
         Map<String, List<BlockPos>> edgeCables = new HashMap<String, List<BlockPos>>();
@@ -462,7 +468,7 @@ public final class WorldEnergyNetworks1201 {
 
         Set<BlockPos> positions = new HashSet<BlockPos>(cables);
         positions.addAll(ids.keySet());
-        return new Built(network, positions, expectedEntities, posById, edgeCables, truncated);
+        return new Built(network, positions, expectedEntities, posById, sourcePacketLimitById, edgeCables, truncated);
     }
 
     private void seed(ServerWorld world, BlockPos from, Set<BlockPos> cables, Set<BlockPos> machines, Queue<BlockPos> pending) {

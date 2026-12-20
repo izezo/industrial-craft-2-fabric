@@ -221,7 +221,10 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
     @Override public ItemStack removeStack(int slot, int amount) {
         if (slot < 0 || slot >= SIZE || amount <= 0 || inventory[slot].isEmpty()) return ItemStack.EMPTY;
         ItemStack out = inventory[slot].split(amount);
-        if (inventory[slot].isEmpty()) inventory[slot] = ItemStack.EMPTY;
+        if (inventory[slot].isEmpty()) {
+            inventory[slot] = ItemStack.EMPTY;
+            if (slot == BLANK_SLOT) Arrays.fill(profile, 5);
+        }
         markDirty();
         return out;
     }
@@ -229,13 +232,17 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         if (slot < 0 || slot >= SIZE) return ItemStack.EMPTY;
         ItemStack out = inventory[slot];
         inventory[slot] = ItemStack.EMPTY;
+        if (slot == BLANK_SLOT) Arrays.fill(profile, 5);
         markDirty();
         return out;
     }
     @Override public void setStack(int slot, ItemStack stack) {
         if (slot < 0 || slot >= SIZE) return;
+        if (slot == BLANK_SLOT && (stack.isEmpty() || !inventory[BLANK_SLOT].isOf(stack.getItem()))) {
+            Arrays.fill(profile, 5);
+        }
         inventory[slot] = stack;
-        if (stack.getCount() > getMaxCountPerStack()) stack.setCount(getMaxCountPerStack());
+        if (!stack.isEmpty() && stack.getCount() > getMaxCountPerStack()) stack.setCount(getMaxCountPerStack());
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {

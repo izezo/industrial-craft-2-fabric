@@ -1,6 +1,8 @@
 package com.ic2port.fabric.v1201.machine;
 
 import com.ic2port.core.energy.VoltageTier;
+import com.ic2port.core.machine.UpgradeCatalog;
+import com.ic2port.core.recipe.ProcessingMachineNode;
 import com.ic2port.core.recipe.ReplicationRecipes;
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.ModItems1201;
@@ -31,7 +33,7 @@ import net.minecraft.server.world.ServerWorld;
 /** Fluid UU-Matter Replicator: accepts ic2port:uu_matter fluid/cells/items & adjacent Pattern Storage. */
 public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity1201
         implements Ic2Packets1201.MachineActionHandler {
-    public static final int PATTERN_SLOT = 0, OUTPUT_SLOT = 1, MATTER_SLOT = 2, SIZE = 3;
+    public static final int PATTERN_SLOT = 0, OUTPUT_SLOT = 1, MATTER_SLOT = 2, UPGRADE_START = 3, SIZE = 7;
     public static final int MODE_STOP = 0, MODE_SINGLE = 1, MODE_REPEAT = 2;
     public static final int ACTION_SET_MODE = 1;
     public static final int ACTION_PREV_PATTERN = 2;
@@ -42,9 +44,11 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
             FluidConstants.BUCKET * 16, this::markDirty);
     private int mode = MODE_STOP;
     private String activePatternId = "";
+    private int overclockLevel;
+    private boolean redstoneInverter;
 
     public ReplicatorBlockEntity1201(BlockPos pos, BlockState state) {
-        super(ModBlocks1201.REPLICATOR_ENTITY, pos, state, VoltageTier.HV, 1_000_000);
+        super(ModBlocks1201.REPLICATOR_ENTITY, pos, state, VoltageTier.EV, 2_000_000);
     }
 
     public SingleFluidStorage uuTank() { return uuTank; }
@@ -76,7 +80,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                 BlockPos adj = pos.offset(dir);
                 if (!world.isChunkLoaded(adj)) continue;
                 BlockEntity be = world.getBlockEntity(adj);
-                if (be instanceof PatternStorageBlockEntity1201 ps) {
+                if (be instanceof PatternStorageBlockEntity1201 ps && ps.patternCount() > 0) {
                     if (actionId == ACTION_PREV_PATTERN) ps.selectPrev();
                     else ps.selectNext();
                     break;
@@ -87,8 +91,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
 
     private String patternId() {
         ItemStack pattern = inventory[PATTERN_SLOT];
-        if (!pattern.isEmpty() && (pattern.isOf(ModItems1201.MEMORY_CRYSTAL)
-                || pattern.isOf(ModItems1201.PATTERN_STORAGE))) {
+        if (!pattern.isEmpty() && pattern.isOf(ModItems1201.MEMORY_CRYSTAL)) {
             NbtCompound nbt = pattern.getNbt();
             if (nbt != null) {
                 String value = nbt.getString("scanned");
@@ -137,32 +140,43 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                 boolean wasUniversal = matterStack.isOf(ModItems1201.byId("universal_fluid_cell"));
                 ItemStack emptyCell = new ItemStack(ModItems1201.byId(
                         wasUniversal ? "universal_fluid_cell" : "empty_cell"));
-                ItemStack out = inventory[OUTPUT_SLOT];
-                boolean fitInOutput = out.isEmpty() || (ItemStack.canCombine(out, emptyCell)
-                        && out.getCount() < out.getMaxCount());
-                if (matterStack.getCount() > 1 && !fitInOutput) {
+                if (matterStack.getCount() > 1) {
                     return;
                 }
                 try (Transaction tx = Transaction.openOuter()) {
                     if (uuTank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
-                        if (matterStack.getCount() > 1) {
-                            matterStack.decrement(1);
-                            if (out.isEmpty()) inventory[OUTPUT_SLOT] = emptyCell;
-                            else out.increment(1);
-                        } else {
-                            inventory[MATTER_SLOT] = emptyCell;
-                        }
+                        inventory[MATTER_SLOT] = emptyCell;
                     }
                 }
             }
         }
     }
 
+    private void applyUpgrades() {
+        int oc = 0, transformers = 0, storage = 0;
+        boolean inverter = false;
+        for (int slot = UPGRADE_START; slot < SIZE; slot++) {
+            ItemStack st = inventory[slot];
+            if (st.isEmpty()) continue;
+            var spec = UpgradeCatalog.find(Registries.ITEM.getId(st.getItem()).getPath());
+            if (spec == null) continue;
+            if (spec.type() == UpgradeCatalog.Type.OVERCLOCKER) oc += st.getCount();
+            else if (spec.type() == UpgradeCatalog.Type.TRANSFORMER) transformers += st.getCount();
+            else if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += st.getCount();
+            else if (spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
+        }
+        overclockLevel = Math.min(16, oc);
+        energy.setTierBonus(Math.min(4, transformers));
+        energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
+        redstoneInverter = inverter;
+    }
+
     @Override protected boolean processTick() {
+        applyUpgrades();
         drainMatterSlot();
+        if (world != null && redstoneInverter && world.isReceivingRedstonePower(pos)) return false;
         if (mode == MODE_STOP) {
-            resetProgress();
             return false;
         }
         String id = patternId();
@@ -178,14 +192,17 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
         int costMb = ReplicationRecipes.getCost(id);
         long costDroplets = costMb * DROPLETS_PER_MB;
         long totalEnergy = ReplicationRecipes.getEnergyCost(id);
-        long euPerTick = totalEnergy > 0 ? Math.max(64L, totalEnergy / Math.max(1, duration())) : 64L;
+        int effDur = duration();
+        int baseDur = baseDuration(id);
+        long baseEuPerTick = totalEnergy > 0 ? Math.min(512L, Math.max(64L, (totalEnergy + baseDur - 1) / baseDur)) : 64L;
+        long euPerTick = ProcessingMachineNode.scaledCost(baseEuPerTick, overclockLevel);
         Item item = Registries.ITEM.get(new Identifier(id));
         ItemStack output = inventory[OUTPUT_SLOT];
         if (item == Items.AIR || uuTank.getAmount() < costDroplets || (!output.isEmpty()
                 && (!ItemStack.canCombine(output, new ItemStack(item)) || output.getCount() >= output.getMaxCount()))
                 || energy.buffer().stored() < euPerTick) return false;
         energy.buffer().extract(euPerTick);
-        if (++progress >= duration()) {
+        if (++progress >= effDur) {
             try (Transaction tx = Transaction.openOuter()) {
                 if (uuTank.extract(uuTank.getResource(), costDroplets, tx) == costDroplets) {
                     tx.commit();
@@ -212,12 +229,26 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
         }
         markDirty();
     }
-    @Override protected int duration() { return 100 + ReplicationRecipes.getCost(patternId()) / 10; }
+    private static int baseDuration(String patternId) {
+        return Math.max(100 + ReplicationRecipes.getCost(patternId) / 10,
+                (int) Math.ceil(ReplicationRecipes.getEnergyCost(patternId) / 512.0));
+    }
+
+    @Override protected int duration() {
+        return ProcessingMachineNode.effectiveDuration(baseDuration(patternId()), overclockLevel);
+    }
     @Override protected int matterStored() { return (int) (uuTank.getAmount() / DROPLETS_PER_MB); }
     @Override protected int outputSlot() { return OUTPUT_SLOT; }
-    @Override protected String[] inventoryKeys() { return new String[]{"pattern", "output", "matterInput"}; }
+    @Override protected String[] inventoryKeys() { return new String[]{"pattern", "output", "matterInput", "up0", "up1", "up2", "up3"}; }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
+        if (slot >= UPGRADE_START && slot < SIZE) {
+            var spec = UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath());
+            return spec != null && (spec.type() == UpgradeCatalog.Type.OVERCLOCKER
+                    || spec.type() == UpgradeCatalog.Type.TRANSFORMER
+                    || spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE
+                    || spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER);
+        }
         if (slot == MATTER_SLOT) {
             if (stack.isOf(ModItems1201.UU_MATTER)) return true;
             if (stack.getItem() instanceof FluidCellItem1201) {
@@ -226,8 +257,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
             }
             return false;
         }
-        return slot == PATTERN_SLOT && (stack.isOf(ModItems1201.MEMORY_CRYSTAL)
-                || stack.isOf(ModItems1201.PATTERN_STORAGE)) && stack.getNbt() != null
+        return slot == PATTERN_SLOT && stack.isOf(ModItems1201.MEMORY_CRYSTAL) && stack.getNbt() != null
                 && ReplicationRecipes.canReplicate(stack.getNbt().getString("scanned"));
     }
     @Override public int[] getAvailableSlots(Direction side) {
@@ -236,7 +266,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
     }
 
     @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
-        return side != null && (slot == OUTPUT_SLOT || (slot == PATTERN_SLOT && side != Direction.DOWN)
+        return side != null && (slot == OUTPUT_SLOT
                 || (slot == MATTER_SLOT && (stack.isOf(ModItems1201.byId("empty_cell"))
                 || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank()))));
     }
@@ -250,6 +280,8 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
     }
     @Override public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
+        applyUpgrades();
+        energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), nbt.getLong("energy"))));
         mode = nbt.contains("mode") ? Math.max(0, Math.min(2, nbt.getInt("mode"))) : MODE_STOP;
         activePatternId = nbt.getString("activePattern");
         if (nbt.contains("uuTank")) {

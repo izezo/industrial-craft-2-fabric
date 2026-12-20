@@ -68,6 +68,7 @@ public final class ReactorState {
 
         if (layout != null) {
             HeatDistribution.distributeFuelHeat(layout, this, fluidMode);
+            long preCoolEu = fluidMode ? 0 : euPerTick();
             long emitted = HeatDistribution.distributeTwoPhase(layout, this, coolingAvailable);
             if (fluidMode && coolingAvailable) {
                 lastFluidHeat = emitted * 2L;
@@ -79,9 +80,8 @@ public final class ReactorState {
                 layout.tickComponents();
                 return 0;
             }
-            long eu = fluidMode ? 0 : euPerTick();
             layout.tickComponents();
-            return eu;
+            return preCoolEu;
         } else {
             long cooling = coolingAvailable ? coolingPerTick() : 0;
             long production = heatPerTick() * (fluidMode ? 2 : 1);

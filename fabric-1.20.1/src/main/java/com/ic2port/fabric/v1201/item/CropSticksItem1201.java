@@ -6,9 +6,12 @@ import net.minecraft.block.Blocks;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemUsageContext;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import net.minecraft.world.event.GameEvent;
 import net.minecraft.util.math.Direction;
 
 /**
@@ -34,11 +37,13 @@ public final class CropSticksItem1201 extends Item {
             BlockPos abovePos = pos.up();
             if (context.getSide() == Direction.UP && player != null
                     && player.canModifyBlocks() && world.canPlayerModifyAt(player, abovePos)
-                    && world.getBlockState(abovePos).isAir()) {
+                    && world.getBlockState(abovePos).isReplaceable()) {
                 if (world.isClient) return ActionResult.SUCCESS;
                 // Place crop block
                 world.setBlockState(abovePos, cropBlock.getDefaultState());
-                if (player != null && !player.isCreative()) {
+                world.playSound(null, abovePos, SoundEvents.BLOCK_WOOD_PLACE, SoundCategory.BLOCKS, 0.8f, 1.0f);
+                world.emitGameEvent(player, GameEvent.BLOCK_PLACE, abovePos);
+                if (!player.isCreative()) {
                     context.getStack().decrement(1);
                 }
                 return ActionResult.SUCCESS;

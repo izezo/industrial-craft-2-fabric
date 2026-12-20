@@ -58,14 +58,14 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
 
         int trunkHeight = 4 + random.nextInt(3); // 4..6 blocks trunk
         int spireHeight = 2 + random.nextInt(2); // 2..3 blocks top spire
-        int totalHeight = trunkHeight + spireHeight;
+        int totalHeight = trunkHeight + 2 + spireHeight;
         if (origin.getY() + totalHeight + 1 >= world.getTopY()) {
             return false;
         }
 
         // Verify clear vertical column & canopy clearance
         for (int y = 0; y <= totalHeight; y++) {
-            int radius = y == 0 ? 0 : (y <= trunkHeight - 2 ? 1 : 2);
+            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 2 ? 1 : 2);
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     BlockPos check = origin.add(dx, y, dz);
@@ -108,7 +108,7 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
         }
 
         // Characteristic IC2 1x1 spire rising 2-3 blocks above the canopy
-        for (int yOff = trunkHeight; yOff < totalHeight; yOff++) {
+        for (int yOff = trunkHeight + 2; yOff < totalHeight; yOff++) {
             BlockPos spirePos = origin.up(yOff);
             if (canReplace(world.getBlockState(spirePos))) {
                 setBlockState(world, spirePos, leavesState);

@@ -12,6 +12,9 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.listener.ClientPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
@@ -71,7 +74,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         String prev = installedPipeId.isEmpty() ? null : installedPipeId;
         installedPipeId = pipeId;
         pipeRateMb = r;
-        markDirty();
+        syncState();
         return prev;
     }
 
@@ -81,7 +84,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         if (rateForPumpCover(tier) <= 0 || tier.equals(pumpCovers[side.ordinal()])) return null;
         String prev = pumpCovers[side.ordinal()] == null ? null : ("cover_pump_" + pumpCovers[side.ordinal()]);
         pumpCovers[side.ordinal()] = tier;
-        markDirty();
+        syncState();
         return prev;
     }
 
@@ -89,14 +92,14 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         if (side != null && pumpCovers[side.ordinal()] != null) {
             String item = "cover_pump_" + pumpCovers[side.ordinal()];
             pumpCovers[side.ordinal()] = null;
-            markDirty();
+            syncState();
             return item;
         }
         for (int i = 0; i < 6; i++) {
             if (pumpCovers[i] != null) {
                 String item = "cover_pump_" + pumpCovers[i];
                 pumpCovers[i] = null;
-                markDirty();
+                syncState();
                 return item;
             }
         }
@@ -104,10 +107,26 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             String item = installedPipeId;
             installedPipeId = "";
             pipeRateMb = 250;
-            markDirty();
+            syncState();
             return item;
         }
         return null;
+    }
+
+    private void syncState() {
+        markDirty();
+        if (world != null && !world.isClient) {
+            BlockState st = getCachedState();
+            world.updateListeners(pos, st, st, 3);
+        }
+    }
+
+    @Override public Packet<ClientPlayPacketListener> toUpdatePacket() {
+        return BlockEntityUpdateS2CPacket.create(this);
+    }
+
+    @Override public NbtCompound toInitialChunkDataNbt() {
+        return createNbt();
     }
 
     public void dropUpgrades(World world, BlockPos pos) {
@@ -195,7 +214,8 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                     transferAmount = pipe.buffer.getAmount();
                 }
                 if (transferAmount > 0L) {
-                    long moved = StorageUtil.move(pipe.buffer, otherPipe.buffer, fv -> true, transferAmount, null);
+                    long clamped = Math.min(transferAmount, stepAmount);
+                    long moved = StorageUtil.move(pipe.buffer, otherPipe.buffer, fv -> true, clamped, null);
                     if (moved > 0) {
                         otherPipe.recentPipeInputMask |= (1 << dir.getOpposite().ordinal());
                         if (diff <= PIPE_HYSTERESIS) {
@@ -215,6 +235,9 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                 }
             }
             int skipMask = pulledMask | pipe.recentPipeInputMask;
+            for (int i = 0; i < 6; i++) {
+                if (pipe.pumpCovers[i] != null) skipMask |= (1 << i);
+            }
             for (Direction dir : Direction.values()) {
                 if (pipe.buffer.getAmount() <= 0) break;
                 if ((skipMask & (1 << dir.ordinal())) != 0) continue;

@@ -85,7 +85,9 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     public boolean exportToCrystal() {
         String id = selectedPattern();
         ItemStack stack = slots[CRYSTAL_SLOT];
-        if (id.isEmpty() || stack.isEmpty() || !stack.isOf(ModItems1201.MEMORY_CRYSTAL) || !slots[1].isEmpty()) return false;
+        if (id.isEmpty() || stack.isEmpty() || !stack.isOf(ModItems1201.MEMORY_CRYSTAL)
+                || (stack.getNbt() != null && stack.getNbt().contains("scanned"))
+                || !slots[1].isEmpty()) return false;
         stack.getOrCreateNbt().putString("scanned", id);
         slots[1] = stack.copy();
         slots[CRYSTAL_SLOT] = ItemStack.EMPTY;

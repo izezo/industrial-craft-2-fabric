@@ -1,8 +1,6 @@
 {
   "replace": false,
   "values": [
-    "ic2port:dense_plate_gold",
-    "ic2port:dense_gold_plate",
-    "ic2port:dense_gold"
+    "ic2port:dense_plate_gold"
   ]
 }

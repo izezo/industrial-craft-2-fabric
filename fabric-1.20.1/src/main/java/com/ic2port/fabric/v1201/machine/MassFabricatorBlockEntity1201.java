@@ -21,11 +21,14 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import com.ic2port.core.machine.UpgradeCatalog;
 import com.ic2port.fabric.v1201.Ic2Advancements1201;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.Direction;
 
 /** Fluid UU-Matter generator: converts EU (+ scrap amplifier) into liquid ic2port:uu_matter. */
 public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntity1201 {
-    public static final int SCRAP_SLOT = 0, OUTPUT_SLOT = 1, CELL_INPUT_SLOT = 2;
+    public static final int SCRAP_SLOT = 0, CELL_INPUT_SLOT = 1, OUTPUT_SLOT = 2;
     public static final int UPGRADE_START = 3, UPGRADE_SLOTS = 4, SIZE = 7;
     private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L;
     private final SingleFluidStorage uuTank = SingleFluidStorage.withFixedCapacity(
@@ -33,6 +36,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     private long invested;
     private long amplifierRemaining;
     private boolean redstoneInverter;
+    private boolean fluidEjector;
 
     public MassFabricatorBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.MASS_FABRICATOR_ENTITY, pos, state, VoltageTier.EV, 1_000_000);
@@ -46,6 +50,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     @Override protected boolean processTick() {
         applyUpgrades();
         fillCellFromTank();
+        if (fluidEjector) pushUuFluid();
         if (world != null && redstoneInverter != world.isReceivingRedstonePower(pos)) return false;
         Fluid uuFluid = Registries.FLUID.get(new Identifier("ic2port:uu_matter"));
         if (uuFluid == Fluids.EMPTY || uuTank.getAmount() + DROPLETS_PER_MB > uuTank.getCapacity()) return false;
@@ -78,8 +83,21 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             }
         }
         fillCellFromTank();
+        if (fluidEjector) pushUuFluid();
         progress = computeDisplayProgress(costPerMb);
         return spent > 0;
+    }
+
+    private void pushUuFluid() {
+        if (world == null || uuTank.getAmount() <= 0) return;
+        for (Direction dir : Direction.values()) {
+            BlockPos adj = pos.offset(dir);
+            if (!world.isChunkLoaded(adj)) continue;
+            Storage<FluidVariant> target = FluidStorage.SIDED.find(world, adj, dir.getOpposite());
+            if (target == null) continue;
+            StorageUtil.move(uuTank, target, fv -> true, FluidConstants.BUCKET, null);
+            if (uuTank.getAmount() <= 0) break;
+        }
     }
 
     private int computeDisplayProgress(long costPerMb) {
@@ -91,14 +109,15 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         ItemStack cellIn = inventory[CELL_INPUT_SLOT];
         if (cellIn.isEmpty()) return;
         boolean isEmptyCell = cellIn.isOf(ModItems1201.byId("empty_cell"));
-        boolean isBlankUniversal = !isEmptyCell && cellIn.isOf(ModItems1201.byId("universal_fluid_cell"))
+        boolean isBlankUniversal = !isEmptyCell && (cellIn.isOf(ModItems1201.byId("universal_fluid_cell"))
+                || cellIn.isOf(ModItems1201.byId("fluid_cell")))
                 && FluidCellItem1201.fluid(cellIn).isBlank();
         if (!isEmptyCell && !isBlankUniversal) return;
         if (uuTank.isResourceBlank() || uuTank.getAmount() < FluidConstants.BUCKET) return;
         FluidVariant res = uuTank.getResource();
         ItemStack filled;
         if (isBlankUniversal) {
-            filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
+            filled = new ItemStack(cellIn.getItem());
             FluidCellItem1201.setFluid(filled, res);
         } else {
             filled = FluidCellItem1201.filledCell(res);
@@ -120,6 +139,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         int transformers = 0;
         int storage = 0;
         boolean inverter = false;
+        boolean ejectFluid = false;
         for (int slot = UPGRADE_START; slot < SIZE; slot++) {
             ItemStack stack = inventory[slot];
             if (stack.isEmpty()) continue;
@@ -129,10 +149,12 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             if (spec.type() == UpgradeCatalog.Type.TRANSFORMER) transformers += count;
             else if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += count;
             else if (spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
+            else if (spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR) ejectFluid = true;
         }
         energy.setTierBonus(Math.min(4, transformers));
         energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
         redstoneInverter = inverter;
+        fluidEjector = ejectFluid;
     }
 
     @Override protected int duration() { return 10_000; }
@@ -144,11 +166,16 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (slot >= UPGRADE_START && slot < SIZE) {
-            return UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath()) != null;
+            var spec = UpgradeCatalog.find(Registries.ITEM.getId(stack.getItem()).getPath());
+            return spec != null && (spec.type() == UpgradeCatalog.Type.TRANSFORMER
+                    || spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE
+                    || spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER
+                    || spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR);
         }
         if (slot == CELL_INPUT_SLOT) {
             return stack.isOf(ModItems1201.byId("empty_cell"))
-                    || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank());
+                    || ((stack.isOf(ModItems1201.byId("universal_fluid_cell")) || stack.isOf(ModItems1201.byId("fluid_cell")))
+                            && FluidCellItem1201.fluid(stack).isBlank());
         }
         if (slot != SCRAP_SLOT) return false;
         String id = Registries.ITEM.getId(stack.getItem()).getPath();

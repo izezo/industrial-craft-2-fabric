@@ -38,6 +38,7 @@ public final class CableAppearance1201 extends BlockEntity {
         foamed = nbt.getBoolean("foamed");
         cover = nbt.contains("cover") ? NbtHelper.toBlockState(
                 Registries.BLOCK.getReadOnlyWrapper(), nbt.getCompound("cover")) : null;
+        if (cover != null && cover.isAir()) cover = null;
         if (world != null && world.isClient) {
             world.updateListeners(pos, getCachedState(), getCachedState(), Block.REDRAW_ON_MAIN_THREAD);
         }

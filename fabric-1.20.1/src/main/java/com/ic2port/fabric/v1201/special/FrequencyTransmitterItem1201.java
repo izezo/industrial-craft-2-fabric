@@ -39,10 +39,10 @@ public final class FrequencyTransmitterItem1201 extends Item {
             player.sendMessage(Text.translatable("message.ic2port.link_selected"), true); return ActionResult.CONSUME;
         }
         BlockPos first = BlockPos.fromLong(nbt.getLong("selected"));
-        if (!world.canPlayerModifyAt(player, first)) return ActionResult.FAIL;
         if (!nbt.getString("dimension").equals(world.getRegistryKey().getValue().toString()) || first.equals(context.getBlockPos())) {
             player.sendMessage(Text.translatable("message.ic2port.link_failed"), true); return ActionResult.CONSUME;
         }
+        if (!world.canPlayerModifyAt(player, first)) return ActionResult.FAIL;
         if (world instanceof ServerWorld sw && !world.isChunkLoaded(first)) {
             sw.getChunk(first);
         }

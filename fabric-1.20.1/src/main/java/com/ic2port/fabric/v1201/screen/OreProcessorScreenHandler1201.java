@@ -54,11 +54,11 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         this.inventory = inventory;
         this.properties = properties;
         inventory.onOpen(playerInventory.player);
-        addSlot(new InputSlot(inventory, 0, 56, 17));
+        addSlot(new InputSlot(inventory, 0, 56, 17, () -> outputCount != 1 || (auxSlotFlags() & 32) == 0));
         for (int i = 0; i < outputCount; i++) {
             int ox = 116;
             int oy = outputCount == 3 ? (17 + i * 18) : 35;
-            addSlot(new OutputSlot(inventory, 1 + i, ox, oy));
+            addSlot(new OutputSlot(inventory, 1 + i, ox, oy, () -> outputCount != 1 || (auxSlotFlags() & 32) == 0));
         }
         for (int i = 0; i < 4; i++) {
             addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, 152, 8 + i * 18,
@@ -217,13 +217,23 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     }
 
     private static final class OutputSlot extends Slot {
-        OutputSlot(Inventory inventory, int index, int x, int y) { super(inventory, index, x, y); }
+        private final BooleanSupplier enabled;
+        OutputSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
+            super(inventory, index, x, y);
+            this.enabled = enabled;
+        }
+        @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) { return false; }
     }
 
     private static final class InputSlot extends Slot {
-        InputSlot(Inventory inventory, int index, int x, int y) { super(inventory, index, x, y); }
-        @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(getIndex(), stack); }
+        private final BooleanSupplier enabled;
+        InputSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
+            super(inventory, index, x, y);
+            this.enabled = enabled;
+        }
+        @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
+        @Override public boolean canInsert(ItemStack stack) { return isEnabled() && inventory.isValid(getIndex(), stack); }
     }
 
     private static final class UpgradeSlot extends Slot {

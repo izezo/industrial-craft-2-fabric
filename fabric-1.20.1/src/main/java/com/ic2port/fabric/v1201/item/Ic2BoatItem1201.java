@@ -2,10 +2,13 @@ package com.ic2port.fabric.v1201.item;
 
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201;
+import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stat.Stats;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.hit.HitResult;
@@ -13,6 +16,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
+import java.util.List;
 
 /** Placement item for IC2 Rubber, Carbon, and Electric boats. */
 public final class Ic2BoatItem1201 extends Item {
@@ -36,7 +40,9 @@ public final class Ic2BoatItem1201 extends Item {
             boat.setBoatKind(kind);
             boat.setPosition(pos.x, pos.y, pos.z);
             boat.setYaw(user.getYaw());
-            if (!world.isSpaceEmpty(boat, boat.getBoundingBox())) {
+            if (!world.isSpaceEmpty(boat, boat.getBoundingBox())
+                    || !world.getOtherEntities(user, boat.getBoundingBox().expand(0.05),
+                            e -> e.isAlive() && e.canHit()).isEmpty()) {
                 return TypedActionResult.fail(stack);
             }
             world.spawnEntity(boat);
@@ -47,5 +53,15 @@ public final class Ic2BoatItem1201 extends Item {
             user.incrementStat(Stats.USED.getOrCreateStat(this));
         }
         return TypedActionResult.success(stack, world.isClient);
+    }
+
+    @Override
+    public void appendTooltip(ItemStack stack, World world, List<Text> tooltip, TooltipContext context) {
+        String key = switch (kind) {
+            case Ic2BoatEntity1201.KIND_CARBON -> "tooltip.ic2port.boat_carbon";
+            case Ic2BoatEntity1201.KIND_ELECTRIC -> "tooltip.ic2port.boat_electric";
+            default -> "tooltip.ic2port.boat_rubber";
+        };
+        tooltip.add(Text.translatable(key).formatted(Formatting.GRAY));
     }
 }

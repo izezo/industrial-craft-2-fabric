@@ -114,18 +114,23 @@ public final class NukeBlockEntity1201 extends BlockEntity implements Inventory,
 
     public static boolean isExplosiveItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        var id = Registries.ITEM.getId(stack.getItem());
+        if (!"ic2port".equals(id.getNamespace())) return false;
+        String path = id.getPath();
         return "industrial_tnt".equals(path) || "itnt".equals(path);
     }
 
     public static boolean isNuclearFuel(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        var id = Registries.ITEM.getId(stack.getItem());
+        if (!"ic2port".equals(id.getNamespace())) return false;
+        String path = id.getPath();
         return path.equals("uranium_block") || path.equals("uranium_238")
                 || path.equals("small_uranium_235") || path.equals("tiny_uranium_235")
-                || path.equals("uranium_235")
+                || path.equals("uranium_235") || path.equals("uranium_pellet")
                 || path.equals("small_plutonium") || path.equals("tiny_plutonium")
                 || path.equals("plutonium")
+                || path.equals("mox_fuel") || path.equals("mox_pellet")
                 || path.equals("mox_nuclear_fuel") || path.equals("enriched_uranium_nuclear_fuel")
                 || path.equals("uranium_fuel_ingot") || path.equals("mox_fuel_ingot")
                 || path.equals("uranium_fuel_rod") || path.equals("dual_uranium_fuel_rod")

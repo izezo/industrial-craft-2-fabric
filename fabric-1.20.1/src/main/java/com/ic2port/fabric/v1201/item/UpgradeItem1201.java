@@ -54,7 +54,7 @@ public final class UpgradeItem1201 extends Item {
     }
 
     @Override public void appendTooltip(ItemStack stack, @Nullable World world, List<Text> tooltip, TooltipContext context) {
-        tooltip.add(Text.translatable("tooltip.ic2port.upgrade." + spec.type().name().toLowerCase()));
+        tooltip.add(Text.translatable("tooltip.ic2port.upgrade." + spec.type().name().toLowerCase(java.util.Locale.ROOT)));
         if (isDirectional() && stack.hasNbt() && stack.getNbt().contains("direction")) {
             Direction dir = configuredDirection(stack, Direction.NORTH);
             tooltip.add(Text.translatable("tooltip.ic2port.upgrade_direction",

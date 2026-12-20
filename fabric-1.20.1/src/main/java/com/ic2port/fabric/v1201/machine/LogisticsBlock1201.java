@@ -81,6 +81,18 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
             long cap = Math.max(1L, log.tank().getCapacity());
             return (int) Math.min(15L, 1L + (amt * 14L) / cap);
         }
+        if ("sorting_machine".equals(machineId) && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 sorter) {
+            int filled = 0;
+            float fillRatio = 0.0f;
+            for (int i = 0; i < 9; i++) {
+                ItemStack st = sorter.getStack(i);
+                if (!st.isEmpty()) {
+                    fillRatio += (float) st.getCount() / (float) Math.max(1, st.getMaxCount());
+                    filled++;
+                }
+            }
+            return filled > 0 ? Math.min(15, 1 + (int) Math.floor(fillRatio / 9.0f * 14.0f)) : 0;
+        }
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 
@@ -136,7 +148,7 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
                 player.sendMessage(Text.translatable("message.ic2port.energy_o_mat", entity.creditedEu()), true);
                 return ActionResult.CONSUME;
             }
-            player.sendMessage(Text.translatable("message.ic2port.locked"), true);
+            player.sendMessage(Text.translatable("message.ic2port.energy_o_mat", entity.creditedEu()), true);
             return ActionResult.CONSUME;
         }
         if ("industrial_workbench".equals(machineId) && !player.isSneaking()) {
@@ -165,6 +177,8 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
                         case "energy_o_mat" -> 2;
                         case "sorting_machine" -> 3;
                         case "fluid_regulator" -> 4;
+                        case "fluid_distributor", "weighted_fluid_distributor", "chunk_loader" -> 5;
+                        case "weighted_item_distributor" -> 6;
                         default -> 0;
                     };
                     case 10 -> entity.selectedSortDir();

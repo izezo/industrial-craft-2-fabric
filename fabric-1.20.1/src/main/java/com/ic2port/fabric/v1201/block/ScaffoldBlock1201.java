@@ -10,6 +10,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -80,6 +81,21 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
+        if (!player.isSneaking() && held.getItem() instanceof BlockItem bi && bi.getBlock() == state.getBlock()) {
+            BlockPos scan = pos.up();
+            while (scan.getY() < world.getTopY() && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
+                scan = scan.up();
+            }
+            if (scan.getY() < world.getTopY() && world.getBlockState(scan).isAir()) {
+                if (!world.isClient) {
+                    boolean water = world.getFluidState(scan).getFluid() == Fluids.WATER;
+                    world.setBlockState(scan, state.getBlock().getDefaultState().with(WATERLOGGED, water), Block.NOTIFY_ALL);
+                    if (!player.getAbilities().creativeMode) held.decrement(1);
+                }
+                return ActionResult.success(world.isClient);
+            }
+            return ActionResult.PASS;
+        }
         String path = Registries.BLOCK.getId(state.getBlock()).getPath();
         String reinforcedId = null;
         if ("scaffold_wood".equals(path) && held.isOf(Items.STICK)) {
@@ -124,35 +140,48 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
                 return true;
             }
         }
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        HashSet<Long> visited = new HashSet<>();
-        queue.add(origin);
-        visited.add(origin.asLong());
+        ArrayDeque<SupportNode> queue = new ArrayDeque<>();
+        java.util.HashMap<Long, Integer> bestRem = new java.util.HashMap<>();
+        queue.add(new SupportNode(origin, maxRadius));
+        bestRem.put(origin.asLong(), maxRadius);
         int checked = 0;
         while (!queue.isEmpty() && checked < 2048) {
-            BlockPos cur = queue.poll();
+            SupportNode node = queue.poll();
+            BlockPos cur = node.pos;
             checked++;
             BlockPos d = cur.down();
             if (world.isChunkLoaded(d)) {
                 BlockState dState = world.getBlockState(d);
                 if (dState.getBlock() instanceof ScaffoldBlock1201) {
-                    int dist = Math.abs(d.getX() - origin.getX()) + Math.abs(d.getZ() - origin.getZ());
-                    if (dist <= maxRadius && visited.add(d.asLong())) queue.addFirst(d);
+                    int nextRem = maxSupportRadius(dState.getBlock());
+                    long dk = d.asLong();
+                    if (nextRem >= 0 && bestRem.getOrDefault(dk, -1) < nextRem) {
+                        bestRem.put(dk, nextRem);
+                        queue.addFirst(new SupportNode(d, nextRem));
+                    }
                 } else if (dState.isSideSolidFullSquare(world, d, Direction.UP)) {
                     return true;
                 }
             }
+            if (node.rem <= 0) continue;
             for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
                 BlockPos next = cur.offset(dir);
-                int dist = Math.abs(next.getX() - origin.getX()) + Math.abs(next.getZ() - origin.getZ());
-                if (dist > maxRadius || !world.isChunkLoaded(next)) continue;
-                if (world.getBlockState(next).getBlock() instanceof ScaffoldBlock1201 && visited.add(next.asLong())) {
-                    queue.add(next);
+                if (!world.isChunkLoaded(next)) continue;
+                BlockState nState = world.getBlockState(next);
+                if (nState.getBlock() instanceof ScaffoldBlock1201) {
+                    int nextRem = Math.min(node.rem - 1, maxSupportRadius(nState.getBlock()));
+                    long nk = next.asLong();
+                    if (nextRem >= 0 && bestRem.getOrDefault(nk, -1) < nextRem) {
+                        bestRem.put(nk, nextRem);
+                        queue.add(new SupportNode(next, nextRem));
+                    }
                 }
             }
         }
         return false;
     }
+
+    private record SupportNode(BlockPos pos, int rem) { }
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return COLLISION_SHAPE;

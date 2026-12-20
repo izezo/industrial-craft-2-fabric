@@ -153,7 +153,7 @@ public final class EnergyGridSolver {
         if (n <= EXACT_SOLVE_NODE_LIMIT) {
             solveNodalExact(n, symAdj, indexOf, isFixed, voltage);
         } else if (n <= 256) {
-            solveNodalGaussSeidel(n, symAdj, indexOf, isFixed, voltage, 24);
+            solveNodalGaussSeidel(n, symAdj, indexOf, isFixed, voltage, Math.max(128, n * 2));
         } else {
             double uniform = 1.0 / reachableSinkIds.size();
             for (int i = 0; i < reachableSinkIds.size(); i++) weights.put(reachableSinkIds.get(i), uniform);

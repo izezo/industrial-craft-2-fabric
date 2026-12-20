@@ -132,7 +132,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                 cat(guiHelper, REPLICATOR, "replicator", "block.ic2port.replicator"),
                 cat(guiHelper, MASS_FABRICATOR, "mass_fabricator", "block.ic2port.mass_fabricator"),
                 cat(guiHelper, RECYCLER, "recycler", "block.ic2port.recycler"),
-                cat(guiHelper, FOAM_HARDENING, "cf_sprayer", "jei.ic2port.foam_hardening")
+                cat(guiHelper, FOAM_HARDENING, "foam_sprayer", "jei.ic2port.foam_hardening")
         );
     }
 
@@ -373,6 +373,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         RecipeBook book = RecipeBooks.book("canner");
         if (book != null) {
             for (MachineRecipe recipe : book.all()) {
+                if (isHiddenRecipeItem(recipe.input()) || isHiddenRecipeItem(recipe.output())) continue;
                 Item in = findItem(recipe.input());
                 Item out = findItem(recipe.output());
                 if (in == Items.AIR || out == Items.AIR) continue;
@@ -396,10 +397,10 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
             List<ItemStack> outs = fertilizer != Items.AIR ? List.of(new ItemStack(fertilizer)) : Collections.emptyList();
             reg.addRecipes(FERMENTER, List.of(new JeiMachineRecipe(
                     Collections.emptyList(),
-                    List.of(new FluidSpec(biomass, FluidConstants.BUCKET)),
+                    List.of(new FluidSpec(biomass, 20L * FluidConstants.BUCKET / 1000L)),
                     outs,
-                    List.of(new FluidSpec(biogas, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100))));
+                    List.of(new FluidSpec(biogas, 400L * FluidConstants.BUCKET / 1000L)),
+                    Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200))));
         }
 
         Fluid distilled = findFluid("ic2port:distilled_water");
@@ -421,8 +422,8 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     Collections.emptyList(),
                     List.of(new FluidSpec(steam, FluidConstants.BUCKET)),
                     Collections.emptyList(),
-                    List.of(new FluidSpec(distilled, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_eu_ticks", 1600, 100))));
+                    List.of(new FluidSpec(distilled, 10L * FluidConstants.BUCKET / 1000L)),
+                    Text.translatable("jei.ic2port.info_eu_ticks", 200, 25))));
         }
 
         if (distilled != Fluids.EMPTY) {
@@ -437,17 +438,21 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         Item coke = findItem("ic2port:coke");
         Fluid creosote = findFluid("ic2port:creosote");
         if (coke != Items.AIR && creosote != Fluids.EMPTY) {
-            List<ItemStack> fuels = List.of(
-                    new ItemStack(Items.COAL),
-                    new ItemStack(Items.CHARCOAL),
-                    new ItemStack(Items.OAK_LOG)
-            );
-            reg.addRecipes(COKE_KILN, List.of(new JeiMachineRecipe(
-                    List.of(fuels),
-                    Collections.emptyList(),
-                    List.of(new ItemStack(coke)),
-                    List.of(new FluidSpec(creosote, FluidConstants.BUCKET / 4)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100))));
+            reg.addRecipes(COKE_KILN, List.of(
+                    new JeiMachineRecipe(
+                            List.of(List.of(new ItemStack(Items.COAL))),
+                            Collections.emptyList(),
+                            List.of(new ItemStack(coke)),
+                            List.of(new FluidSpec(creosote, FluidConstants.BUCKET / 2)),
+                            Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)),
+                    new JeiMachineRecipe(
+                            List.of(List.of(new ItemStack(Items.OAK_LOG), new ItemStack(Items.SPRUCE_LOG),
+                                    new ItemStack(Items.BIRCH_LOG), new ItemStack(Items.JUNGLE_LOG),
+                                    new ItemStack(Items.ACACIA_LOG), new ItemStack(Items.DARK_OAK_LOG))),
+                            Collections.emptyList(),
+                            List.of(new ItemStack(Items.CHARCOAL)),
+                            List.of(new FluidSpec(creosote, FluidConstants.BUCKET / 4)),
+                            Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100))));
         }
     }
 
@@ -516,7 +521,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         Item uuCell = findItem("ic2port:uu_matter_cell");
         if (uuFluid == Fluids.EMPTY && uuCell == Items.AIR) return;
         List<FluidSpec> fluidOuts = uuFluid != Fluids.EMPTY
-                ? List.of(new FluidSpec(uuFluid, FluidConstants.BUCKET))
+                ? List.of(new FluidSpec(uuFluid, DROPLETS_PER_MB))
                 : Collections.emptyList();
         List<ItemStack> itemOuts = (uuFluid == Fluids.EMPTY && uuCell != Items.AIR)
                 ? List.of(new ItemStack(uuCell))
@@ -563,7 +568,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
     }
 
     private static void registerFoamHardeningRecipes(IRecipeRegistration reg) {
-        Item sprayer = findItem("ic2port:cf_sprayer");
+        Item sprayer = findItem("ic2port:foam_sprayer");
         Item ironScaffold = findItem("ic2port:scaffold_iron");
         Item woodScaffold = findItem("ic2port:scaffold_wood");
         Item reinforcedStone = findItem("ic2port:reinforced_stone");
@@ -585,6 +590,14 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new ItemStack(foamWall)),
                     Collections.emptyList(),
                     Text.translatable("jei.ic2port.info_foam_harden")));
+        }
+        if (foamWall != Items.AIR) {
+            list.add(new JeiMachineRecipe(
+                    List.of(List.of(new ItemStack(sprayer)), List.of(new ItemStack(Items.SAND))),
+                    Collections.emptyList(),
+                    List.of(new ItemStack(foamWall)),
+                    Collections.emptyList(),
+                    Text.translatable("jei.ic2port.info_foam_harden_bare")));
         }
         if (!list.isEmpty()) reg.addRecipes(FOAM_HARDENING, list);
     }
@@ -614,7 +627,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         addCatalyst(registration, "replicator", REPLICATOR);
         addCatalyst(registration, "mass_fabricator", MASS_FABRICATOR);
         addCatalyst(registration, "recycler", RECYCLER);
-        addCatalyst(registration, "cf_sprayer", FOAM_HARDENING);
+        addCatalyst(registration, "foam_sprayer", FOAM_HARDENING);
 
         // Allow vanilla Furnace recipes lookup via IC2 electric/induction/iron furnaces
         addCatalyst(registration, "iron_furnace", RecipeTypes.SMELTING);
@@ -683,7 +696,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                             return List.of(clickableAreaWithInfo(98, 20, 12, 50,
                                     GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 16000), REPLICATOR));
                         }
-                        return List.of(clickableAreaWithInfo(100, 26, 12, 47,
+                        return List.of(clickableAreaWithInfo(99, 21, 12, 47,
                                 GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 8000), MASS_FABRICATOR));
                     }
                 });

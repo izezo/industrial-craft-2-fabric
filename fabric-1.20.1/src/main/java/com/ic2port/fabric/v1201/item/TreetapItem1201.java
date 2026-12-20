@@ -47,7 +47,7 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
             return ActionResult.PASS;
         }
         ItemStack stack = context.getStack();
-        if (electric && !player.isCreative() && charge(stack) < 50) return ActionResult.FAIL;
+        if (electric && charge(stack) < 50) return ActionResult.FAIL;
         if (!context.getWorld().isClient) {
             var dirFacing = state.contains(RubberLogBlock1201.FACING)
                     ? state.get(RubberLogBlock1201.FACING)
@@ -72,10 +72,8 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
             }
             context.getWorld().playSound(null, context.getBlockPos(), ModSounds1201.TREETAP,
                     SoundCategory.BLOCKS, 0.7f, 1.0f);
-            if (!player.isCreative()) {
-                if (electric) extract(stack, 50);
-                else stack.damage(1, player, p -> p.sendToolBreakStatus(context.getHand()));
-            }
+            if (electric) extract(stack, 50);
+            else if (!player.isCreative()) stack.damage(1, player, p -> p.sendToolBreakStatus(context.getHand()));
         }
         return ActionResult.success(context.getWorld().isClient);
     }

@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v1201.special;
 
+import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.ModSounds1201;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
@@ -77,10 +78,15 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         ChainPayload payload = computeAndClearNuke(world, pos);
         if (payload.power() < 0.0f) return false;
         world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
-        ExplosiveEntity1201 entity = spawn(world, Vec3d.ofBottomCenter(pos), Vec3d.ZERO, payload.power(),
-                chain ? 20 + world.random.nextInt(30) : 300, false, false, false);
-        entity.configureNuke(payload.power(), chain ? 20 + world.random.nextInt(30) : 300, payload.radiationRange());
+        int fuse = chain ? 20 + world.random.nextInt(30) : 300;
+        ExplosiveEntity1201 entity = new ExplosiveEntity1201(ModBlocks1201.EXPLOSIVE_ENTITY, world);
+        entity.setPosition(Vec3d.ofBottomCenter(pos));
+        entity.setVelocity(Vec3d.ZERO);
+        entity.configureNuke(payload.power(), fuse, payload.radiationRange());
         entity.setPlacerUuid(payload.placer());
+        world.spawnEntity(entity);
+        world.playSound(null, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
+                net.minecraft.sound.SoundEvents.ENTITY_TNT_PRIMED, net.minecraft.sound.SoundCategory.BLOCKS, 1, 1);
         return true;
     }
 
@@ -125,7 +131,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
             return ActionResult.PASS;
         }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
-            if (world.isClient) return ActionResult.SUCCESS;
+            if (world.isClient) return player.isSneaking() ? ActionResult.SUCCESS : ActionResult.PASS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (held.isOf(Items.FLINT_AND_STEEL) || held.isOf(Items.FIRE_CHARGE)) {

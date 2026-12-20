@@ -153,6 +153,11 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
                         || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST)
                         || st.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST_FLAT)) {
                     value = 40_000;
+                } else if (st.isOf(Items.REDSTONE_BLOCK) || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)) {
+                    value = 45_000;
+                } else if (st.isOf(Items.REDSTONE) || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE)
+                        || st.isIn(TagRecipeResolver1201.ITEM_REDSTONE_FLAT)) {
+                    value = 5_000;
                 }
             }
             if (value > 0) {
@@ -169,6 +174,10 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
         if (!world.isChunkLoaded(adj)) return null;
         BlockEntity be = world.getBlockEntity(adj);
         if (be instanceof ReactorBlockEntity1201 r) return r;
+        if (be instanceof ReactorPortBlockEntity1201) {
+            ReactorBlockEntity1201 core = ReactorPortBlock1201.findCoreReactor(world, adj);
+            if (core != null) return core;
+        }
         if (be instanceof ReactorChamberBlockEntity1201) {
             for (Direction cd : Direction.values()) {
                 BlockPos core = adj.offset(cd);
@@ -254,7 +263,12 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
                     || stack.isOf(Items.LAPIS_LAZULI)
                     || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_GEM)
                     || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST)
-                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST_FLAT);
+                    || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_DUST_FLAT)
+                    || stack.isOf(Items.REDSTONE_BLOCK)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)
+                    || stack.isOf(Items.REDSTONE)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE)
+                    || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_FLAT);
         }
         return stack.isOf(Items.REDSTONE_BLOCK)
                 || stack.isIn(TagRecipeResolver1201.ITEM_REDSTONE_BLOCK)

@@ -23,14 +23,17 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
     private String lastScannedId = "";
 
     public ScannerBlockEntity1201(BlockPos pos, BlockState state) {
-        super(ModBlocks1201.SCANNER_ENTITY, pos, state, VoltageTier.MV, 100_000);
+        super(ModBlocks1201.SCANNER_ENTITY, pos, state, VoltageTier.HV, 512_000);
     }
 
     @Override protected int extraMetric() { return lastScannedId.isEmpty() ? 0 : 1; }
     @Override protected int machineKind() { return 1; }
     @Override protected int selectedItemRawId() {
-        if (lastScannedId.isEmpty()) return 0;
-        Identifier id = Identifier.tryParse(lastScannedId);
+        String idStr = !lastScannedId.isEmpty() ? lastScannedId
+                : (progress > 0 && !inventory[INPUT_SLOT].isEmpty()
+                        ? Registries.ITEM.getId(inventory[INPUT_SLOT].getItem()).toString() : "");
+        if (idStr.isEmpty()) return 0;
+        Identifier id = Identifier.tryParse(idStr);
         if (id == null || !Registries.ITEM.containsId(id)) return 0;
         return Registries.ITEM.getRawId(Registries.ITEM.get(id));
     }
@@ -77,14 +80,14 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
         PatternStorageBlockEntity1201 adjacentStorage = findAdjacentPatternStorage();
         boolean hasCrystal = isValid(CRYSTAL_SLOT, inventory[CRYSTAL_SLOT]);
         boolean directTarget = hasCrystal || adjacentStorage != null;
-        if (!isValid(INPUT_SLOT, inventory[INPUT_SLOT]) || (!directTarget && !lastScannedId.isEmpty())) {
+        if (!lastScannedId.isEmpty() || !isValid(INPUT_SLOT, inventory[INPUT_SLOT])) {
             resetProgress();
             return false;
         }
         trackInput(inventory[INPUT_SLOT]);
         if (hasCrystal && !inventory[OUTPUT_SLOT].isEmpty()) return false;
-        if (energy.buffer().stored() < 50) return false;
-        energy.buffer().extract(50);
+        if (energy.buffer().stored() < 256) return false;
+        energy.buffer().extract(256);
         if (++progress >= duration()) {
             String id = Registries.ITEM.getId(inventory[INPUT_SLOT].getItem()).toString();
             if (directTarget) {
@@ -116,14 +119,14 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
         lastScannedId = nbt.getString("lastScanned");
     }
 
-    @Override protected int duration() { return 200; }
+    @Override protected int duration() { return 3_300; }
     @Override protected int outputSlot() { return OUTPUT_SLOT; }
     @Override protected String[] inventoryKeys() { return new String[]{"input", "crystal", "output"}; }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (slot == CRYSTAL_SLOT) return stack.isOf(ModItems1201.MEMORY_CRYSTAL)
                 && (stack.getNbt() == null || !stack.getNbt().contains("scanned"));
-        return slot == INPUT_SLOT && (stack.getNbt() == null || stack.getNbt().isEmpty())
+        return slot == INPUT_SLOT
                 && ReplicationRecipes.canReplicate(Registries.ITEM.getId(stack.getItem()).toString());
     }
 }

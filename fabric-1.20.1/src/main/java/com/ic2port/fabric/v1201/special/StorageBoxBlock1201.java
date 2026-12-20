@@ -41,7 +41,7 @@ public final class StorageBoxBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.PASS;
         }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
-            if (world.isClient) return ActionResult.SUCCESS;
+            if (world.isClient) return player.isSneaking() ? ActionResult.SUCCESS : ActionResult.PASS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {

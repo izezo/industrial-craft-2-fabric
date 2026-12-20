@@ -94,19 +94,16 @@ public final class CropnalyzerItem1201 extends Item {
         if (context.getWorld().isClient) return ActionResult.SUCCESS;
 
         ItemStack stack = context.getStack();
-        if (!player.getAbilities().creativeMode && ChargeableItem1201.charge(stack) < PLANTED_SCAN_EU) {
-            player.sendMessage(Text.translatable("message.ic2port.cropnalyzer_needs_eu", PLANTED_SCAN_EU), true);
-            return ActionResult.FAIL;
-        }
-
         if (!crop.hasCrop()) {
             player.sendMessage(Text.translatable("message.ic2port.crop.empty"), true);
             return ActionResult.SUCCESS;
         }
-
-        if (!player.getAbilities().creativeMode) {
-            ChargeableItem1201.extract(stack, PLANTED_SCAN_EU);
+        if (ChargeableItem1201.charge(stack) < PLANTED_SCAN_EU) {
+            player.sendMessage(Text.translatable("message.ic2port.cropnalyzer_needs_eu", PLANTED_SCAN_EU), true);
+            return ActionResult.FAIL;
         }
+
+        ChargeableItem1201.extract(stack, PLANTED_SCAN_EU);
 
         CropState state = crop.state();
         CropSpec spec = CropRegistry.find(state.cropId());
@@ -114,7 +111,7 @@ public final class CropnalyzerItem1201 extends Item {
         // Display crop info in chat
         player.sendMessage(Text.translatable("message.ic2port.crop.header"), false);
         player.sendMessage(Text.translatable("message.ic2port.crop.species",
-                spec != null ? Text.literal(spec.id()) : Text.translatable("screen.ic2port.unknown")), false);
+                spec != null ? Text.translatable("crop.ic2port." + spec.id()) : Text.translatable("screen.ic2port.unknown")), false);
         player.sendMessage(Text.translatable("message.ic2port.crop.stage", state.growthStage(),
                 spec != null ? String.valueOf(spec.maxGrowthStage()) : "?"), false);
         player.sendMessage(Text.translatable("message.ic2port.crop.growth", state.growth()), false);
@@ -132,6 +129,9 @@ public final class CropnalyzerItem1201 extends Item {
 
         return ActionResult.SUCCESS;
     }
+
+    @Override public boolean allowContinuingBlockBreaking(PlayerEntity player, ItemStack oldStack, ItemStack newStack) { return true; }
+    @Override public boolean allowNbtUpdateAnimation(PlayerEntity player, Hand hand, ItemStack oldStack, ItemStack newStack) { return false; }
 
     @Override public boolean isItemBarVisible(ItemStack stack) { return true; }
     @Override public int getItemBarStep(ItemStack stack) {

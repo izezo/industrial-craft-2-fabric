@@ -112,9 +112,9 @@ public final class GuideBookData1201 {
                                     "detector_cable", "splitter_cable", "eu_reader")),
                     new PageSpec("guide.ic2port.ch1.p2.title", "guide.ic2port.ch1.p2.body",
                             VisualSpec.crafting(new String[]{
-                                    "plate_tin", "plate_tin", "plate_tin",
-                                    "battery", "copper_cable", "battery",
-                                    "plate_tin", "plate_tin", "plate_tin"
+                                    "minecraft:oak_planks", "insulated_tin_cable", "minecraft:oak_planks",
+                                    "battery", "battery", "battery",
+                                    "minecraft:oak_planks", "minecraft:oak_planks", "minecraft:oak_planks"
                             }, "batbox", 1, "guide.ic2port.vis.crafting"))
             )),
 
@@ -128,14 +128,14 @@ public final class GuideBookData1201 {
                             }, "generator", 1, "guide.ic2port.vis.crafting")),
                     new PageSpec("guide.ic2port.ch2.p1.title", "guide.ic2port.ch2.p1.body",
                             VisualSpec.crafting(new String[]{
-                                    "minecraft:glass", "minecraft:glass", "minecraft:glass",
-                                    "minecraft:glass", "electronic_circuit", "minecraft:glass",
-                                    "plate_iron", "copper_cable", "plate_iron"
+                                    "coal_dust", "minecraft:glass", "coal_dust",
+                                    "minecraft:glass", "coal_dust", "minecraft:glass",
+                                    "electronic_circuit", "generator", "electronic_circuit"
                             }, "solar_generator", 1, "guide.ic2port.vis.crafting")),
                     new PageSpec("guide.ic2port.ch2.p2.title", "guide.ic2port.ch2.p2.body",
                             VisualSpec.flow(
                                     new FlowStep("solid_heat_generator", "guide.ic2port.badge.hu"),
-                                    new FlowStep("copper_boiler", "guide.ic2port.badge.steam"),
+                                    new FlowStep("steam_generator", "guide.ic2port.badge.steam"),
                                     new FlowStep("steam_kinetic_generator", "guide.ic2port.badge.ku"),
                                     new FlowStep("kinetic_generator", "guide.ic2port.badge.eu")
                             ))
@@ -224,11 +224,11 @@ public final class GuideBookData1201 {
                                     "heat_storage", "heat_storage", "heat_storage",
                                     "insulated_copper_cable", "electronic_circuit", "insulated_copper_cable",
                                     null, null, null
-                            }, "overclocker_upgrade", 1, "guide.ic2port.vis.crafting")),
+                            }, "overclocker_upgrade", 2, "guide.ic2port.vis.crafting")),
                     new PageSpec("guide.ic2port.ch6.p1.title", "guide.ic2port.ch6.p1.body",
                             VisualSpec.showcase("guide.ic2port.vis.upgrades",
                                     "ejector_upgrade", "pulling_upgrade", "fluid_ejector_upgrade",
-                                    "fluid_pulling_upgrade", "redstone_signal_inverter_upgrade", "fluid_regulator")),
+                                    "fluid_pulling_upgrade", "redstone_inverter", "fluid_regulator")),
                     new PageSpec("guide.ic2port.ch6.p2.title", "guide.ic2port.ch6.p2.body",
                             VisualSpec.table("guide.ic2port.tbl.upgrade", "guide.ic2port.tbl.effect", "guide.ic2port.tbl.stack",
                                     new TableRow("overclocker_upgrade", "guide.ic2port.tbl.upg_oc", "guide.ic2port.tbl.eu_16x"),
@@ -249,10 +249,10 @@ public final class GuideBookData1201 {
                             }, "nuclear_reactor", 1, "guide.ic2port.vis.crafting")),
                     new PageSpec("guide.ic2port.ch7.p1.title", "guide.ic2port.ch7.p1.body",
                             VisualSpec.reactor("guide.ic2port.vis.reactor_mk1", new String[]{
-                                    "heat_vent", "dual_uranium_fuel_rod", "overclocked_heat_vent", "component_heat_vent", "uranium_fuel_rod", "heat_vent", "dual_uranium_fuel_rod", "overclocked_heat_vent", "heat_vent",
-                                    "component_heat_vent", "overclocked_heat_vent", "dual_uranium_fuel_rod", "overclocked_heat_vent", "component_heat_vent", "overclocked_heat_vent", "dual_uranium_fuel_rod", "component_heat_vent", "containment_reactor_plating",
-                                    "heat_vent", "dual_uranium_fuel_rod", "overclocked_heat_vent", "component_heat_vent", "uranium_fuel_rod", "heat_vent", "dual_uranium_fuel_rod", "overclocked_heat_vent", "heat_vent",
-                                    "containment_reactor_plating", "component_heat_vent", "reactor_heat_vent", "heat_vent", "thick_neutron_reflector", "reactor_heat_vent", "component_heat_vent", "heat_vent", "containment_reactor_plating"
+                                    "heat_vent", "uranium_fuel_rod", "heat_vent", "advanced_heat_vent", "dual_uranium_fuel_rod", "advanced_heat_vent", "heat_vent", "uranium_fuel_rod", "heat_vent",
+                                    "uranium_fuel_rod", "heat_vent", "component_heat_vent", "overclocked_heat_vent", "component_heat_vent", "overclocked_heat_vent", "component_heat_vent", "heat_vent", "uranium_fuel_rod",
+                                    "heat_vent", "uranium_fuel_rod", "heat_vent", "advanced_heat_vent", "dual_uranium_fuel_rod", "advanced_heat_vent", "heat_vent", "uranium_fuel_rod", "heat_vent",
+                                    "containment_plating", "heat_vent", "reactor_heat_vent", "component_heat_vent", "advanced_heat_vent", "component_heat_vent", "reactor_heat_vent", "heat_vent", "containment_plating"
                             })),
                     new PageSpec("guide.ic2port.ch7.p2.title", "guide.ic2port.ch7.p2.body",
                             VisualSpec.flow(
@@ -292,11 +292,11 @@ public final class GuideBookData1201 {
                             VisualSpec.crafting(new String[]{
                                     null, "iridium_plate", null,
                                     "iridium_plate", "diamond_drill", "iridium_plate",
-                                    null, "iridium_plate", null
+                                    null, "energy_crystal", null
                             }, "iridium_drill", 1, "guide.ic2port.vis.crafting")),
                     new PageSpec("guide.ic2port.ch9.p1.title", "guide.ic2port.ch9.p1.body",
                             VisualSpec.showcase("guide.ic2port.vis.armor",
-                                    "electric_jetpack", "advanced_electric_jetpack", "lappack",
+                                    "electric_jetpack", "jetpack", "lappack",
                                     "nano_helmet", "quantum_chestplate", "quantum_boots")),
                     new PageSpec("guide.ic2port.ch9.p2.title", "guide.ic2port.ch9.p2.body",
                             VisualSpec.table("guide.ic2port.tbl.gear", "guide.ic2port.tbl.keybind", "guide.ic2port.tbl.action",
@@ -315,7 +315,7 @@ public final class GuideBookData1201 {
                                     "minecraft:stick", null, "minecraft:stick",
                                     "minecraft:stick", null, "minecraft:stick",
                                     null, null, null
-                            }, "crop_sticks", 4, "guide.ic2port.vis.crafting")),
+                            }, "crop_sticks", 2, "guide.ic2port.vis.crafting")),
                     new PageSpec("guide.ic2port.ch10.p1.title", "guide.ic2port.ch10.p1.body",
                             VisualSpec.showcase("guide.ic2port.vis.crops",
                                     "cropnalyzer", "cropmatron", "crop_seed_bag",
@@ -324,8 +324,8 @@ public final class GuideBookData1201 {
                             VisualSpec.flow(
                                     new FlowStep("bio_chaff", "guide.ic2port.badge.macerate"),
                                     new FlowStep("fermenter", "guide.ic2port.badge.water"),
-                                    new FlowStep("biomass_cell", "guide.ic2port.badge.ferment"),
-                                    new FlowStep("biogas_cell", "guide.ic2port.badge.burn")
+                                    new FlowStep("universal_fluid_cell", "guide.ic2port.badge.ferment"),
+                                    new FlowStep("bio_chaff", "guide.ic2port.badge.burn")
                             ))
             )),
 
@@ -336,7 +336,7 @@ public final class GuideBookData1201 {
                                     "pump", "miner", "advanced_miner", "teleporter", "magnetizer", "chunk_loader")),
                     new PageSpec("guide.ic2port.ch11.p1.title", "guide.ic2port.ch11.p1.body",
                             VisualSpec.showcase("guide.ic2port.vis.utility_blocks",
-                                    "personal_safe", "trade_o_mat", "energy_o_mat", "tesla_coil", "scaffold", "foam_sprayer")),
+                                    "personal_chest", "trade_o_mat", "energy_o_mat", "tesla_coil", "scaffold_wood", "foam_sprayer")),
                     new PageSpec("guide.ic2port.ch11.p2.title", "guide.ic2port.ch11.p2.body",
                             VisualSpec.showcase("guide.ic2port.vis.explosives",
                                     "itnt", "dynamite", "sticky_dynamite", "nuke", "reinforced_stone", "containment_box"))

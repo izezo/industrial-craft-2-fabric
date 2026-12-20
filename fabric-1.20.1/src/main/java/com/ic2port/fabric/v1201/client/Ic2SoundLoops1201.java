@@ -170,7 +170,9 @@ public final class Ic2SoundLoops1201 {
     private static boolean isSaberActive(PlayerEntity player) {
         if (!player.isAlive()) return false;
         ItemStack main = player.getMainHandStack();
-        return main.getItem() instanceof NanoSaberItem1201 && NanoSaberItem1201.isActive(main);
+        ItemStack off = player.getOffHandStack();
+        return (main.getItem() instanceof NanoSaberItem1201 && NanoSaberItem1201.isActive(main))
+                || (off.getItem() instanceof NanoSaberItem1201 && NanoSaberItem1201.isActive(off));
     }
 
     private static boolean isJetpackAudioActive(PlayerEntity player, boolean jumpPressed) {
@@ -178,8 +180,9 @@ public final class Ic2SoundLoops1201 {
                 || player.hasVehicle() || player.isFallFlying()) return false;
         ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
         if (!ElectricArmorItem1201.canUseJetpack(chest)) return false;
-        if (jumpPressed && chest.getItem() instanceof ElectricArmorItem1201 armor) {
-            return player.getY() < ElectricArmorItem1201.jetpackCeiling(player.getWorld(), armor.spec().id());
+        if (jumpPressed && (chest.getItem() instanceof ElectricArmorItem1201 || ElectricArmorItem1201.isJetpackAttached(chest))) {
+            String cid = Registries.ITEM.getId(chest.getItem()).getPath();
+            return player.getY() < ElectricArmorItem1201.jetpackCeiling(player.getWorld(), cid);
         }
         return ElectricArmorItem1201.isHoverMode(chest) && !player.isOnGround() && !player.isSneaking();
     }
@@ -188,9 +191,7 @@ public final class Ic2SoundLoops1201 {
         Block block = state.getBlock();
         String path = Registries.BLOCK.getId(block).getPath();
         if (block instanceof ReactorBlock1201
-                && ((state.contains(Properties.LIT) && state.get(Properties.LIT))
-                || (world.getBlockEntity(pos) instanceof ReactorBlockEntity1201 reactor
-                && (reactor.state().euPerTick() > 0 || reactor.state().heat() > 0)))) {
+                && (state.contains(Properties.LIT) && state.get(Properties.LIT))) {
             return ModSounds1201.NUCLEAR_REACTOR_LOOP;
         }
         boolean lit = state.contains(Properties.LIT) && state.get(Properties.LIT);

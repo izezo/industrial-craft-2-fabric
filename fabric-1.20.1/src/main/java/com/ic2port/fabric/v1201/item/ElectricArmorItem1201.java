@@ -1,5 +1,7 @@
 package com.ic2port.fabric.v1201.item;
 
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 import com.ic2port.core.armor.ArmorCatalog;
 import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.config.Ic2Config1201;
@@ -45,7 +47,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * chemical/fall immunity, and Jetpack/Batpack/Solar/Static/Nightvision gear.
  */
 public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets1201.ModeSwitchableItem {
-    private static final ThreadLocal<Boolean> REDUCING_NANO_HIT = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<LivingEntity> REDUCING_TARGET = new ThreadLocal<>();
+    public static boolean isReducingElectricHit(LivingEntity target) {
+        return target != null && REDUCING_TARGET.get() == target;
+    }
     private static final Map<UUID, Long> LAST_FIRE_DRAIN_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, StaticPos> LAST_STATIC_POS = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> LAST_PRE_ABSORB_DAMAGE = new ConcurrentHashMap<>();
@@ -122,6 +127,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         return spec.hasEffect(ArmorCatalog.Effect.FLIGHT) || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
                 || isJetpackAttached(stack)
                 || spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)
+                || spec.hasEffect(ArmorCatalog.Effect.SPEED)
                 || spec.hasEffect(ArmorCatalog.Effect.JUMP_BOOST);
     }
 
@@ -181,7 +187,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
     public static double jetpackCeiling(World world, String id) {
         int topY = world == null ? 320 : world.getTopY();
-        if ("jetpack".equals(id)) return topY;
+        if ("jetpack".equals(id) || "advanced_electric_jetpack".equals(id) || "jetpack_electric_advanced".equals(id)) return topY;
         if ("electric_jetpack".equals(id) || (id != null && !id.startsWith("nano_") && !id.startsWith("quantum_"))) {
             return topY / 1.28;
         }
@@ -210,6 +216,10 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             stack.getOrCreateNbt().putBoolean("nvActive", next);
             if (!next) {
                 player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                StatusEffectInstance blind = player.getStatusEffect(StatusEffects.BLINDNESS);
+                if (blind != null && blind.getDuration() <= 100) {
+                    player.removeStatusEffect(StatusEffects.BLINDNESS);
+                }
             }
             player.sendMessage(Text.translatable("message.ic2port.nv_mode",
                     Text.translatable(next ? "message.ic2port.on" : "message.ic2port.off")), true);
@@ -222,7 +232,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                     Text.translatable(isHoverMode(stack) ? "message.ic2port.on" : "message.ic2port.off")), true);
             return;
         }
-        if (spec.hasEffect(ArmorCatalog.Effect.JUMP_BOOST)) {
+        if (spec.hasEffect(ArmorCatalog.Effect.JUMP_BOOST) || spec.hasEffect(ArmorCatalog.Effect.SPEED)) {
             boolean next = !isModeActive(stack);
             stack.getOrCreateNbt().putBoolean("modeDisabled", !next);
             player.sendMessage(Text.translatable("message.ic2port.item_mode", stack.getName(),
@@ -232,7 +242,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
     /** Fabric ALLOW_DAMAGE callback: returns {@code false} to cancel absorbed damage, {@code true} to allow. */
     public static boolean absorbHit(LivingEntity entity, DamageSource source, float amount) {
-        if (REDUCING_NANO_HIT.get()) return true;
+        if (REDUCING_TARGET.get() == entity) return true;
         if (!(entity instanceof PlayerEntity player) || amount <= 0 || player.isCreative() || player.isSpectator()) {
             return true;
         }
@@ -384,11 +394,13 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     }
 
     private static void applyReducedDamage(PlayerEntity player, DamageSource source, float residual) {
-        REDUCING_NANO_HIT.set(true);
+        LivingEntity prev = REDUCING_TARGET.get();
+        REDUCING_TARGET.set(player);
         try {
             player.damage(source, residual);
         } finally {
-            REDUCING_NANO_HIT.set(false);
+            if (prev == null) REDUCING_TARGET.remove();
+            else REDUCING_TARGET.set(prev);
         }
     }
 
@@ -437,12 +449,14 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 sw.spawnParticles(particle, player.getX(), player.getY() + 0.2, player.getZ(),
                         2, 0.15, 0.05, 0.15, 0.02);
             }
-        } else if (!belowCeiling && jumping && player.getY() >= ceiling + 2.0) {
+        } else if (!belowCeiling && jumping) {
             Vec3d vel = player.getVelocity();
-            player.setVelocity(vel.x, 0.0, vel.z);
+            player.setVelocity(vel.x, Math.min(0.0, vel.y), vel.z);
             player.velocityModified = true;
             player.fallDistance = 0;
             activeFlight = true;
+            if (electricUse) consume(stack, 7L);
+            else addFuel(stack, -1);
         } else if (hover && !player.isOnGround()) {
             player.fallDistance = 0;
             activeFlight = true;
@@ -531,12 +545,14 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
 
         // Per-tick Quantum Leggings sprint & swim boost
-        if (spec.hasEffect(ArmorCatalog.Effect.SPEED) && stored >= 50L) {
+        if (spec.hasEffect(ArmorCatalog.Effect.SPEED) && isModeActive(stack) && stored >= 50L) {
             if (player.isOnGround() && !player.isTouchingWater()
                     && (player.isSprinting() || (!Ic2Config1201.get().quantumSpeedOnSprint() && boostKey))) {
-                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 6, boostKey ? 4 : 3, false, false, false));
-                consume(stack, boostKey ? 100L : 50L);
+                boolean superSprint = boostKey && stored >= 100L;
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 6, superSprint ? 4 : 3, false, false, false));
+                consume(stack, superSprint ? 100L : 50L);
             } else if (player.isTouchingWater() && (player.isSwimming() || jumping || Math.abs(player.forwardSpeed) > 0.01f)) {
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.DOLPHINS_GRACE, 10, 0, false, false, false));
                 consume(stack, 50L);
             }
         }
@@ -572,7 +588,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             if (player.getAir() < 100 && consume(stack, 1_000L)) {
                 player.setAir(player.getMaxAir());
             }
-            if (player.getHungerManager().getFoodLevel() < 20 && charge(stack) >= 500L) {
+            if (player.getHungerManager().getFoodLevel() <= 18 && charge(stack) >= 500L) {
                 for (int i = 0; i < player.getInventory().size(); i++) {
                     ItemStack invStack = player.getInventory().getStack(i);
                     if (invStack.isOf(ModItems1201.byId("filled_tin_can"))) {
@@ -601,15 +617,17 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                                 Registries.FLUID.getId(fv.getFluid()).toString());
                     }
                     if (isLegacyAir || isAirCell || isUniversalAir) {
-                        if (isUniversalAir) {
-                            ItemStack emptyCell = invStack.copyWithCount(1);
-                            invStack.decrement(1);
-                            FluidCellItem1201.clearFluid(emptyCell);
-                            if (!player.getInventory().insertStack(emptyCell)) player.dropItem(emptyCell, false);
-                        } else {
-                            invStack.decrement(1);
-                            ItemStack empty = new ItemStack(ModItems1201.byId("empty_cell"));
-                            if (!player.getInventory().insertStack(empty)) player.dropItem(empty, false);
+                        if (!player.isCreative()) {
+                            if (isUniversalAir) {
+                                ItemStack emptyCell = invStack.copyWithCount(1);
+                                invStack.decrement(1);
+                                FluidCellItem1201.clearFluid(emptyCell);
+                                if (!player.getInventory().insertStack(emptyCell)) player.dropItem(emptyCell, false);
+                            } else {
+                                invStack.decrement(1);
+                                ItemStack empty = new ItemStack(ModItems1201.byId("empty_cell"));
+                                if (!player.getInventory().insertStack(empty)) player.dropItem(empty, false);
+                            }
                         }
                         player.setAir(player.getMaxAir());
                         break;
@@ -622,9 +640,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             }
         }
 
-        // Night vision (1 EU/t while active; refresh at 300 ticks to avoid vanilla flicker; blind Nano, Quantum & Goggles on bright light > 8)
+        // Night vision (1 EU/t while active; refresh at 300 ticks to avoid vanilla flicker; blind Nano & Goggles on bright light > 8; Quantum Helmet compensates)
         if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION) && stored > 0 && isModeActive(stack)) {
-            boolean blinds = shouldBlindNightVision(world, player.getBlockPos().up());
+            boolean blinds = !"quantum_helmet".equals(spec.id()) && shouldBlindNightVision(world, player.getBlockPos().up());
             if (blinds) {
                 player.removeStatusEffect(StatusEffects.NIGHT_VISION);
                 if (player.age % 10 == 0) {
@@ -683,12 +701,27 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     }
 
     @Override
-    public com.google.common.collect.Multimap<EntityAttribute, EntityAttributeModifier> getAttributeModifiers(
+    public Multimap<EntityAttribute, EntityAttributeModifier> getAttributeModifiers(EquipmentSlot slot) {
+        if (slot != getSlotForType(spec.type())
+                || spec.id().startsWith("nano_")
+                || spec.id().startsWith("quantum_")
+                || (getMaterial().getProtection(getType()) <= 0
+                && getMaterial().getToughness() <= 0.0f
+                && getMaterial().getKnockbackResistance() <= 0.0f)) {
+            return ImmutableMultimap.of();
+        }
+        return super.getAttributeModifiers(slot);
+    }
+
+    @Override
+    public Multimap<EntityAttribute, EntityAttributeModifier> getAttributeModifiers(
             ItemStack stack, EquipmentSlot slot) {
-        if (slot == getSlotForType(spec.type())
-                && (spec.id().startsWith("nano_") || spec.id().startsWith("quantum_"))) {
+        if (slot != getSlotForType(spec.type())) {
+            return ImmutableMultimap.of();
+        }
+        if (spec.id().startsWith("nano_") || spec.id().startsWith("quantum_")) {
             if (charge(stack) <= 0L) {
-                return com.google.common.collect.ImmutableMultimap.of();
+                return ImmutableMultimap.of();
             }
             boolean quantum = spec.id().startsWith("quantum_");
             int armorPts = switch (slot) {
@@ -698,7 +731,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 case FEET -> quantum ? 3 : 2;
                 default -> 0;
             };
-            var builder = com.google.common.collect.ImmutableMultimap.<EntityAttribute, EntityAttributeModifier>builder();
+            var builder = ImmutableMultimap.<EntityAttribute, EntityAttributeModifier>builder();
             UUID uuid = HUD_MODIFIER_UUIDS.get(slot);
             if (uuid != null && armorPts > 0) {
                 builder.put(EntityAttributes.GENERIC_ARMOR,
@@ -711,6 +744,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 }
             }
             return builder.build();
+        }
+        if (getMaterial().getProtection(getType()) <= 0
+                && getMaterial().getToughness() <= 0.0f
+                && getMaterial().getKnockbackResistance() <= 0.0f) {
+            return ImmutableMultimap.of();
         }
         return super.getAttributeModifiers(stack, slot);
     }
@@ -728,7 +766,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     private boolean usesCustomBar(ItemStack stack) {
         return spec.isElectric() || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
                 || spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
-                || isAttachedElectricJetpack(stack);
+                || isJetpackAttached(stack);
     }
 
     @Override
@@ -771,7 +809,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         if (spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) {
             tooltip.add(Text.translatable("tooltip.ic2port.cf_foam", getCfFoam(stack), 2560));
         }
-        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT) || (isJetpackAttached(stack) && getFuel(stack) > 0)) {
+        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT) || (isJetpackAttached(stack) && !isAttachedElectricJetpack(stack))) {
             tooltip.add(Text.translatable("tooltip.ic2port.fuel", getFuel(stack), 30_000));
         }
         if (isJetpackAttached(stack)) {

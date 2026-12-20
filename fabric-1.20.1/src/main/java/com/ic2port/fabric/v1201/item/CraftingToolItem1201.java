@@ -44,6 +44,9 @@ public final class CraftingToolItem1201 extends Item {
         BlockPos pos = context.getBlockPos();
         BlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof CableBlock1201)) return ActionResult.PASS;
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1201.special.CableAppearance1201 app && app.foamed) {
+            return ActionResult.PASS;
+        }
         String cablePath = Registries.BLOCK.getId(state.getBlock()).getPath();
         String nextPath = stripInsulationPath(cablePath);
         if (nextPath == null) return ActionResult.PASS;
@@ -93,15 +96,24 @@ public final class CraftingToolItem1201 extends Item {
     public static boolean swapCableVariant(World world, BlockPos pos, String nextBlockPath) {
         Block nextBlock = Registries.BLOCK.get(new Identifier(Ic2PortFabric1201.MOD_ID, nextBlockPath));
         if (nextBlock == null || nextBlock == Blocks.AIR) return false;
+        BlockState oldState = world.getBlockState(pos);
+        boolean wasWaterlogged = oldState.contains(CableBlock1201.WATERLOGGED) && oldState.get(CableBlock1201.WATERLOGGED);
         NbtCompound savedAppearance = null;
         if (world.getBlockEntity(pos) instanceof CableAppearance1201 app) {
             savedAppearance = app.createNbt();
         }
         BlockState nextState = nextBlock.getDefaultState();
+        if (nextState.contains(CableBlock1201.WATERLOGGED)) {
+            nextState = nextState.with(CableBlock1201.WATERLOGGED, wasWaterlogged);
+        }
         world.setBlockState(pos, nextState, Block.NOTIFY_ALL);
         if (savedAppearance != null && world.getBlockEntity(pos) instanceof CableAppearance1201 newApp) {
             newApp.readNbt(savedAppearance);
-            newApp.markDirty();
+            if ("tin_cable".equals(nextBlockPath) || "copper_cable".equals(nextBlockPath)
+                    || "gold_cable".equals(nextBlockPath) || "hv_cable".equals(nextBlockPath)) {
+                newApp.color = 0xffffff;
+            }
+            newApp.update();
         }
         CableBlock1201.refreshConnections(world, pos);
         return true;

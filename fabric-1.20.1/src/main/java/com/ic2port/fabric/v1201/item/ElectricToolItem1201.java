@@ -42,7 +42,7 @@ public final class ElectricToolItem1201 extends Item
     private final long capacity;
 
     public ElectricToolItem1201(Settings settings, ToolCatalog.ToolSpec spec) {
-        super(settings);
+        super(settings.maxCount(1).maxDamage(-1));
         this.spec = spec;
         this.capacity = spec.capacity();
     }
@@ -193,8 +193,13 @@ public final class ElectricToolItem1201 extends Item
 
     @Override public boolean postMine(ItemStack stack, World world, BlockState state, BlockPos pos, LivingEntity miner) {
         if (!world.isClient && state.getHardness(world, pos) != 0.0f) {
-            boolean creative = miner instanceof PlayerEntity p && p.getAbilities().creativeMode;
-            boolean used = creative || consume(stack, miner);
+            boolean used = consume(stack, miner);
+            if ("iridium_drill".equals(spec.id()) && charge(stack) < spec.energyPerUse()) {
+                Map<Enchantment, Integer> ench = new LinkedHashMap<>(EnchantmentHelper.get(stack));
+                boolean removed = ench.remove(Enchantments.SILK_TOUCH) != null;
+                removed |= ench.remove(Enchantments.FORTUNE) != null;
+                if (removed) EnchantmentHelper.set(ench, stack);
+            }
             if (used && spec.id().contains("drill")) {
                 world.playSound(null, pos, ModSounds1201.DRILL_USE,
                         SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);

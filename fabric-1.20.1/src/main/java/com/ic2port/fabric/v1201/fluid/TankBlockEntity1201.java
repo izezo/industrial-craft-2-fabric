@@ -20,7 +20,7 @@ public final class TankBlockEntity1201 extends BlockEntity {
 
     public TankBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.TANK_ENTITY, pos, state);
-        capacity = ((TankBlock1201) state.getBlock()).buckets() * FluidConstants.BUCKET;
+        capacity = (state.getBlock() instanceof TankBlock1201 tb ? tb.buckets() : 32L) * FluidConstants.BUCKET;
         tank = SingleFluidStorage.withFixedCapacity(capacity, this::syncAndMarkDirty);
     }
 

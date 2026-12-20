@@ -62,8 +62,13 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
+        if (world.isClient) {
+            if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201 && !player.isSneaking()) {
+                return ActionResult.PASS;
+            }
+            return ActionResult.SUCCESS;
+        }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held);
         }
@@ -96,7 +101,7 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
             if (!world.isReceivingRedstonePower(pos)) return;
             if (coil.energy.buffer().stored() < 1) return;
             coil.energy.buffer().extract(1);
-            coil.markDirty();
+            if ((world.getTime() & 15L) == 0L) coil.markDirty();
             long stored = coil.energy.buffer().stored();
             if (stored < 400) return;
             if (++coil.cooldown < 10) return;
@@ -106,24 +111,30 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
                             && !(e instanceof ArmorStandEntity)
                             && !(e instanceof PlayerEntity p && p.isCreative())
                             && !RadiationStatusEffect1201.hasHazmatProtection(e));
-            long zapCost = Math.min(stored, 5_000L);
+            if (targets.isEmpty()) return;
+            int maxTargets = (int) Math.min(targets.size(), stored / 400L);
+            long zapCost = Math.min(5_000L, stored / maxTargets);
             float damage = Math.max(1.0f, (float) zapCost / 400.0f);
-            if (!targets.isEmpty() && coil.energy.buffer().extract(zapCost) > 0) {
-                world.playSound(null, pos, ModSounds1201.ELECTROSHOCK,
-                        SoundCategory.BLOCKS, 0.65f, 1.1f);
-                for (LivingEntity target : targets) {
-                    target.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.ELECTRICITY,
-                            world.getDamageSources().lightningBolt()), damage);
-                    if (world instanceof ServerWorld sw) {
-                        Ic2Packets1201.sendLaserBeam(sw,
-                                Vec3d.ofCenter(pos).add(0, 0.5, 0),
-                                target.getEyePos(), 0xFF66DDFF);
-                        sw.spawnParticles(ParticleTypes.ELECTRIC_SPARK,
-                                target.getX(), target.getBodyY(0.5), target.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
-                    }
+            boolean zappedAny = false;
+            for (int i = 0; i < maxTargets; i++) {
+                LivingEntity target = targets.get(i);
+                if (coil.energy.buffer().stored() < zapCost || coil.energy.buffer().extract(zapCost) <= 0) break;
+                if (!zappedAny) {
+                    world.playSound(null, pos, ModSounds1201.ELECTROSHOCK,
+                            SoundCategory.BLOCKS, 0.65f, 1.1f);
+                    zappedAny = true;
                 }
-                coil.markDirty();
+                target.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.ELECTRICITY,
+                        world.getDamageSources().lightningBolt()), damage);
+                if (world instanceof ServerWorld sw) {
+                    Ic2Packets1201.sendLaserBeam(sw,
+                            Vec3d.ofCenter(pos).add(0, 0.5, 0),
+                            target.getEyePos(), 0xFF66DDFF);
+                    sw.spawnParticles(ParticleTypes.ELECTRIC_SPARK,
+                            target.getX(), target.getBodyY(0.5), target.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
+                }
             }
+            if (zappedAny) coil.markDirty();
         }
 
         @Override public EnergyNode energyNode() { return energy; }
@@ -133,10 +144,12 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
         @Override protected void writeNbt(NbtCompound nbt) {
             super.writeNbt(nbt);
             nbt.putLong("energy", energy.buffer().stored());
+            nbt.putInt("cooldown", cooldown);
         }
         @Override public void readNbt(NbtCompound nbt) {
             super.readNbt(nbt);
             energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), nbt.getLong("energy"))));
+            cooldown = Math.max(0, nbt.getInt("cooldown"));
         }
     }
 }

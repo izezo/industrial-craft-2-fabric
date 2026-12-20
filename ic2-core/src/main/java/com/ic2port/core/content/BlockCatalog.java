@@ -39,7 +39,6 @@ public final class BlockCatalog {
         add("lead_ore", Kind.ORE, 3.0f, 1);
         add("uranium_ore", Kind.ORE, 3.5f, 2);
         add("silver_ore", Kind.ORE, 3.0f, 2);
-        add("iridium_ore", Kind.ORE, 4.0f, 3);
         add("deepslate_tin_ore", Kind.ORE, 4.5f, 1);
         add("deepslate_lead_ore", Kind.ORE, 4.5f, 1);
         add("deepslate_uranium_ore", Kind.ORE, 5.0f, 2);
@@ -55,7 +54,7 @@ public final class BlockCatalog {
         add("raw_silver_block", Kind.METAL_BLOCK, 5.0f, 2);
         add("raw_uranium_block", Kind.METAL_BLOCK, 5.0f, 2);
 
-        add("reinforced_stone", Kind.STRUCTURE, 5.0f, 1);
+        add("reinforced_stone", Kind.STRUCTURE, 80.0f, 2);
         add("iron_furnace", Kind.STRUCTURE, 3.5f, 1);
         add("burning_box", Kind.STRUCTURE, 3.5f, 1);
         add("lathe", Kind.STRUCTURE, 3.5f, 1);

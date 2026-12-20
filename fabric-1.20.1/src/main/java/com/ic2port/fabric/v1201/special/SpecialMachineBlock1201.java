@@ -84,8 +84,7 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         if (held.getItem() instanceof WrenchItem1201) {
             if (machine.isSafe() || machine.isTrade() || machine.isWirelessTrade()) {
                 boolean isElectric = held.getItem() instanceof ElectricWrenchItem1201;
-                boolean lossless = isElectric && ElectricWrenchItem1201.isLossless(held);
-                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, lossless)) {
+                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, false)) {
                     return ActionResult.PASS;
                 }
                 if (player.isSneaking() && (machine.ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
@@ -109,10 +108,8 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                 }
                 world.playSound(null, pos, ModSounds1201.WRENCH,
                         SoundCategory.BLOCKS, 0.7f, 1.0f);
-                if (!player.isCreative()) {
-                    if (isElectric) ElectricWrenchItem1201.consumeUse(held, lossless);
-                    else held.damage(1, player, p -> p.sendToolBreakStatus(hand));
-                }
+                if (isElectric) ElectricWrenchItem1201.consumeUse(held, false);
+                else if (!player.isCreative()) held.damage(1, player, p -> p.sendToolBreakStatus(hand));
                 return ActionResult.CONSUME;
             }
             return WrenchItem1201.wrench(world, pos, player, held, hit != null ? hit.getSide() : null);

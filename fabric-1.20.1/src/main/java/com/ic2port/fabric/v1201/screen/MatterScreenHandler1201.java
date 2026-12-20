@@ -23,7 +23,7 @@ public final class MatterScreenHandler1201 extends ScreenHandler
     private final PropertyDelegate properties;
 
     public MatterScreenHandler1201(int syncId, PlayerInventory playerInventory) {
-        this(syncId, playerInventory, new SimpleInventory(7), new ArrayPropertyDelegate(11));
+        this(syncId, playerInventory, new SimpleInventory(7), new ArrayPropertyDelegate(12));
     }
 
     public MatterScreenHandler1201(int syncId, PlayerInventory playerInventory,
@@ -39,6 +39,9 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         for (int i = 0; i < 3; i++) {
             addSlot(new Slot(inventory, i, slotX[i], slotY[i]) {
                 @Override public boolean canInsert(ItemStack stack) {
+                    if ((getIndex() == 2 && machineKind() != 2) || (getIndex() == 1 && machineKind() == 2)) {
+                        return false;
+                    }
                     return inventory.isValid(getIndex(), stack);
                 }
             });
@@ -47,7 +50,7 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         for (int i = 0; i < 4; i++) {
             int slotIdx = inventory.size() >= 7 ? (3 + i) : i;
             addSlot(new Slot(upgradeInv, slotIdx, 152, 8 + i * 18) {
-                @Override public boolean isEnabled() { return machineKind() == 0; }
+                @Override public boolean isEnabled() { return machineKind() == 0 || machineKind() == 2; }
                 @Override public int getMaxItemCount() { return 16; }
                 @Override public boolean canInsert(ItemStack stack) {
                     if (!isEnabled() || stack.isEmpty()) return false;
@@ -79,7 +82,10 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         return properties.size() > 5 ? (properties.get(5) & 0xffff) : 0;
     }
     public int machineKind() { return properties.size() > 6 ? properties.get(6) : 0; }
-    public int selectedItemRawId() { return properties.size() > 10 ? properties.get(10) : 0; }
+    public int selectedItemRawId() {
+        if (properties.size() > 11) return (int) EnergyProperties1201.read32(properties, 10, 11);
+        return properties.size() > 10 ? (properties.get(10) & 0xFFFF) : 0;
+    }
 
     @Override
     public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {
@@ -97,7 +103,7 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         ItemStack original = moving.copy();
         if (index < 7) {
             if (!insertItem(moving, 7, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (machineKind() == 0 && slots.get(3).canInsert(moving)) {
+        } else if ((machineKind() == 0 || machineKind() == 2) && slots.get(3).canInsert(moving)) {
             if (!insertItem(moving, 3, 7, false)) return ItemStack.EMPTY;
         } else if (slots.get(0).canInsert(moving)) {
             if (!insertItem(moving, 0, 1, false)) return ItemStack.EMPTY;

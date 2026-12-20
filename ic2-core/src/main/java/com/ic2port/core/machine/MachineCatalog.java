@@ -16,21 +16,21 @@ public final class MachineCatalog {
     private static final Map<String, MachineSpec> MACHINES = new LinkedHashMap<String, MachineSpec>();
 
     static {
-        add(new MachineSpec("macerator", VoltageTier.LV, 800, "macerator"));
-        add(new MachineSpec("compressor", VoltageTier.LV, 800, "compressor"));
-        add(new MachineSpec("extractor", VoltageTier.LV, 800, "extractor"));
-        add(new MachineSpec("electric_furnace", VoltageTier.LV, 800, "electric_furnace"));
+        add(new MachineSpec("macerator", VoltageTier.LV, 1_200, "macerator"));
+        add(new MachineSpec("compressor", VoltageTier.LV, 1_200, "compressor"));
+        add(new MachineSpec("extractor", VoltageTier.LV, 1_200, "extractor"));
+        add(new MachineSpec("electric_furnace", VoltageTier.LV, 1_200, "electric_furnace"));
         add(new MachineSpec("ore_washer", VoltageTier.LV, 1_600, "ore_washer"));
         add(new MachineSpec("thermal_centrifuge", VoltageTier.MV, 24_000, "thermal_centrifuge"));
-        add(new MachineSpec("metal_former", VoltageTier.LV, 1_600, "metal_former"));
-        add(new MachineSpec("recycler", VoltageTier.LV, 800, "recycler"));
-        add(new MachineSpec("canner", VoltageTier.LV, 800, "canner"));
+        add(new MachineSpec("metal_former", VoltageTier.LV, 4_000, "metal_former"));
+        add(new MachineSpec("recycler", VoltageTier.LV, 1_200, "recycler"));
+        add(new MachineSpec("canner", VoltageTier.LV, 1_200, "canner"));
         add(new MachineSpec("blast_furnace", VoltageTier.LV, 1_600, "blast_furnace"));
         add(new MachineSpec("block_cutter", VoltageTier.MV, 24_000, "block_cutter"));
         add(new MachineSpec("centrifuge", VoltageTier.MV, 4_000, "centrifuge"));
         add(new MachineSpec("mass_fabricator", VoltageTier.EV, 1_000_000, "mass_fabricator"));
         add(new MachineSpec("matter_generator", VoltageTier.HV, 1_000_000, "matter_generator"));
-        add(new MachineSpec("replicator", VoltageTier.HV, 1_000_000, "replicator"));
+        add(new MachineSpec("replicator", VoltageTier.EV, 2_000_000, "replicator"));
         add(new MachineSpec("ore_processor", VoltageTier.LV, 4_000, "ore_processor"));
         add(new MachineSpec("induction_furnace", VoltageTier.MV, 10_000, "electric_furnace"));
         add(new MachineSpec("batch_crafter", VoltageTier.LV, 800, null));
@@ -53,7 +53,7 @@ public final class MachineCatalog {
         add(new MachineSpec("liquid_heat_exchanger", VoltageTier.LV, 1_600, null));
         add(new MachineSpec("miner", VoltageTier.LV, 800, null));
         add(new MachineSpec("pump", VoltageTier.LV, 800, null));
-        add(new MachineSpec("scanner", VoltageTier.MV, 100_000, null));
+        add(new MachineSpec("scanner", VoltageTier.HV, 512_000, null));
         add(new MachineSpec("pattern_storage", VoltageTier.LV, 800, null));
         add(new MachineSpec("solid_canner", VoltageTier.LV, 800, null));
         add(new MachineSpec("trade_o_mat", VoltageTier.LV, 800, null));

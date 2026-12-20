@@ -53,7 +53,7 @@ public final class Ic2FluidType1201 extends FlowableFluid {
 
     @Override protected boolean canBeReplacedWith(FluidState state, BlockView world, BlockPos pos,
             Fluid fluid, Direction direction) {
-        return fluid != this && direction == Direction.DOWN;
+        return !matchesType(fluid) && direction == Direction.DOWN;
     }
 
     @Override public int getTickRate(WorldView world) { return Math.max(2, viscosity / 50); }

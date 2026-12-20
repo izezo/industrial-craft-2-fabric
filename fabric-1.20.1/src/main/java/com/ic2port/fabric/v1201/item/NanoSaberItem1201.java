@@ -65,7 +65,7 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
             boolean wasActive = isActive(stack);
             long stored = charge(stack);
 
-            if (!wasActive && stored < TOGGLE_COST) {
+            if (!wasActive && stored < ENERGY_PER_HIT) {
                 user.sendMessage(Text.translatable("message.ic2port.saber_low_charge"), true);
                 return TypedActionResult.fail(stack);
             }
@@ -107,7 +107,6 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     @Override
     public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
         if (world.isClient || !isActive(stack) || !(entity instanceof PlayerEntity player)) return;
-        if (player.getAbilities().creativeMode) return;
         boolean inHotbar = (slot >= 0 && slot < 9) || player.getOffHandStack() == stack;
         int period = inHotbar ? 16 : 64;
         if (world.getTime() % period != 0L) return;
@@ -132,8 +131,7 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     @Override
     public boolean postMine(ItemStack stack, World world, BlockState state,
             BlockPos pos, LivingEntity miner) {
-        if (!world.isClient && isActive(stack) && state.getHardness(world, pos) != 0.0f
-                && !(miner instanceof PlayerEntity p && p.getAbilities().creativeMode)) {
+        if (!world.isClient && isActive(stack) && state.getHardness(world, pos) != 0.0f) {
             long stored = charge(stack);
             if (stored >= ENERGY_PER_BLOCK) setCharge(stack, stored - ENERGY_PER_BLOCK);
             else {
@@ -166,11 +164,8 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
         if (attacker.getWorld().isClient || !isActive(stack)) return true;
 
         long stored = charge(stack);
-        boolean creativeAttacker = attacker instanceof PlayerEntity p && p.getAbilities().creativeMode;
-        if (creativeAttacker || stored >= ENERGY_PER_HIT) {
-            if (!creativeAttacker) {
-                setCharge(stack, stored - ENERGY_PER_HIT);
-            }
+        if (stored >= ENERGY_PER_HIT) {
+            setCharge(stack, stored - ENERGY_PER_HIT);
             boolean creativeTarget = target instanceof PlayerEntity tp && tp.getAbilities().creativeMode;
             boolean strongHit = !(attacker instanceof PlayerEntity ap) || ap.getAttackCooldownProgress(0.5f) >= 0.8f;
             if (!creativeTarget && strongHit) {
@@ -205,6 +200,11 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
 
     public float getActiveAttackDamage() {
         return 20.0f;  // High damage when active
+    }
+
+    @Override
+    public boolean isSuitableFor(BlockState state) {
+        return state.isOf(Blocks.COBWEB);
     }
 
     @Override

@@ -72,7 +72,7 @@ public final class Ic2Keybinds1201 {
                     if (client.options.jumpKey.isPressed() && player.getY() < ceiling) {
                         Vec3d vel = player.getVelocity();
                         boolean boosting = boostKey.isPressed();
-                        boolean isAdv = chestId.contains("nano") || chestId.contains("quantum") || chestId.contains("advanced");
+                        boolean isAdv = chestId.contains("quantum") || chestId.contains("advanced");
                         double thrustScale = isAdv ? 1.0 : 0.78;
                         double maxYVel = hover ? 0.22 : ((boosting ? 0.65 : 0.45) * thrustScale);
                         double accel = hover ? 0.08 : ((boosting ? 0.19 : 0.14) * thrustScale);
@@ -90,7 +90,8 @@ public final class Ic2Keybinds1201 {
                         }
                         player.setVelocity(nextVel);
                         player.fallDistance = 0;
-                    } else if (hover && !player.isOnGround()) {
+                    } else if (hover && !player.isOnGround() && !player.isTouchingWater()
+                            && !player.isInLava() && !player.isClimbing()) {
                         Vec3d vel = player.getVelocity();
                         if (player.isSneaking()) {
                             double descY = Math.max(-0.20, Math.min(-0.10, vel.y));
@@ -108,6 +109,7 @@ public final class Ic2Keybinds1201 {
                 ItemStack legs = player.getEquippedStack(EquipmentSlot.LEGS);
                 if (legs.getItem() instanceof ElectricArmorItem1201 lArmor
                         && lArmor.spec().hasEffect(ArmorCatalog.Effect.SPEED)
+                        && ElectricArmorItem1201.isModeActive(legs)
                         && ElectricArmorItem1201.charge(legs) >= 50L
                         && player.isTouchingWater()) {
                     Vec3d look = player.getRotationVec(1.0f);
@@ -117,6 +119,12 @@ public final class Ic2Keybinds1201 {
                     if (player.input != null && player.input.movementForward > 0.0f) {
                         vx += look.x * 0.1f;
                         vz += look.z * 0.1f;
+                        double hSq = vx * vx + vz * vz;
+                        if (hSq > 0.65 * 0.65) {
+                            double scale = 0.65 / Math.sqrt(hSq);
+                            vx *= scale;
+                            vz *= scale;
+                        }
                     }
                     if (client.options.jumpKey.isPressed()) {
                         vy = Math.min(0.4, vy + 0.1);

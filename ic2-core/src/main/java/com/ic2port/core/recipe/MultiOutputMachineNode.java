@@ -53,10 +53,13 @@ public final class MultiOutputMachineNode implements EnergyNode {
     }
 
     @Override public VoltageTier tier() { return tier; }
-    @Override public long packetLimit() {
+    public VoltageTier effectiveTier() {
         VoltageTier[] tiers = VoltageTier.values();
         int index = Math.min(tiers.length - 1, tier.ordinal() + tierBonus);
-        return tiers[index].packetLimit();
+        return tiers[index];
+    }
+    @Override public long packetLimit() {
+        return effectiveTier().packetLimit();
     }
     @Override public long offer(long requested) { return energy.extract(Math.min(requested, packetLimit())); }
     @Override public long accept(long offered) { return energy.insert(Math.min(offered, packetLimit())); }
@@ -96,7 +99,9 @@ public final class MultiOutputMachineNode implements EnergyNode {
         }
         MultiOutputRecipe recipe = recipes.find(input);
         if (recipe == null || savedProgress < 0) {
-            throw new IllegalArgumentException("invalid active recipe state");
+            activeRecipe = null;
+            progress = 0;
+            return;
         }
         int dur = ProcessingMachineNode.effectiveDuration(recipe.duration(), overclockLevel);
         activeRecipe = recipe;

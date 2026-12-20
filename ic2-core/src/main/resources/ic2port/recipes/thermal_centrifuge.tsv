@@ -23,6 +23,6 @@ ic2port:purified_silver	1	ic2port:small_lead_dust*1,ic2port:silver_dust*1	24000	
 ic2port:crushed_copper	1	ic2port:small_tin_dust*1,ic2port:copper_dust*1,ic2port:stone_dust*1	24000	500	500	0	0
 ic2port:crushed_silver	1	ic2port:silver_dust*1,ic2port:stone_dust*1	24000	500	2000	0	0
 ic2port:purified_copper	1	ic2port:small_tin_dust*1,ic2port:copper_dust*1	24000	500	500	0	0
-ic2port:uranium_fuel_ingot	10	ic2port:uranium_238*56,ic2port:uranium_235*4	24000	500	4000	0	0
+ic2port:uranium_fuel_ingot	10	ic2port:uranium_238*56,ic2port:uranium_235*3	24000	500	4000	0	0
 ic2port:iridium_ore	1	ic2port:iridium_shard*9,ic2port:stone_dust*1	24000	500	4000	0	0
 ic2port:deepslate_iridium_ore	1	ic2port:iridium_shard*9,ic2port:stone_dust*1	24000	500	4000	0	0

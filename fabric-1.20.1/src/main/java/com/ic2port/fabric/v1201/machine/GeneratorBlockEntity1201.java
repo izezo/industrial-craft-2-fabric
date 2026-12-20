@@ -52,6 +52,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
+import net.minecraft.world.biome.Biome;
 import java.util.Arrays;
 import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
@@ -121,6 +122,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     private long prevMarkOutFluid = -1;
     private boolean exploded;
     private double waterEuAccum;
+    private double stirlingCoolantAccum;
     public float clientRotorAngle;
     private double lastClientRenderTick = Double.NaN;
 
@@ -149,12 +151,35 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
                 case 18 -> boiler.calcification() * 100 / SteamBoilerState.MAX_CALCIFICATION;
                 case 19 -> fluidTank.isResourceBlank() ? 0 : Registries.FLUID.getRawId(fluidTank.getResource().getFluid());
                 case 20 -> fluidOutputTank.isResourceBlank() ? 0 : Registries.FLUID.getRawId(fluidOutputTank.getResource().getFluid());
+                case 21 -> slotMask();
                 default -> 0;
             };
         }
         @Override public void set(int index, int value) { }
-        @Override public int size() { return 21; }
+        @Override public int size() { return 22; }
     };
+
+    public int slotMask() {
+        return switch (generatorId) {
+            case "geothermal_generator", "semifluid_generator", "water_generator" -> 7;
+            case "solid_heat_generator", "fluid_heat_generator" -> 3;
+            case "solar_generator", "wind_generator", "stirling_generator", "kinetic_generator", "creative_generator" -> 4;
+            case "generator", "rt_generator", "electric_heat_generator", "electric_kinetic_generator" -> 5;
+            case "rt_heat_generator", "wind_kinetic_generator", "water_kinetic_generator", "steam_kinetic_generator" -> 1;
+            case "steam_generator", "stirling_kinetic_generator", "steam_repressurizer", "manual_kinetic_generator", "steam_engine" -> 0;
+            default -> 7;
+        };
+    }
+
+    private int ratedKineticPerTick() {
+        return switch (generatorId) {
+            case "manual_kinetic_generator" -> 100;
+            case "steam_kinetic_generator", "stirling_kinetic_generator" -> 200;
+            case "electric_kinetic_generator" -> Math.max(100, Math.min(10, countItem("electric_motor")) * 100);
+            case "wind_kinetic_generator", "water_kinetic_generator" -> Math.max(100, kineticOutputRate);
+            default -> 200;
+        };
+    }
 
     @Override
     public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
@@ -299,7 +324,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             sideOk = onSideOfSource == facing();
         }
         if (!sideOk) return 0;
-        int taken = kineticNode.extractKinetic(maxKu);
+        int taken = kineticNode.extractKinetic(Math.min(maxKu, ratedKineticPerTick()));
         if (taken > 0) markDirty();
         return taken;
     }
@@ -455,8 +480,10 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickSolarGenerator(World world, BlockPos pos) {
+        boolean precipBlocked = world.isRaining()
+                && world.getBiome(pos).value().getPrecipitation(pos.up()) != Biome.Precipitation.NONE;
         boolean producing = world.getDimension().hasSkyLight()
-                && world.isDay() && !world.hasRain(pos.up()) && !world.isThundering() && world.isSkyVisible(pos.up());
+                && world.isDay() && !precipBlocked && world.isSkyVisible(pos.up());
         node.setProductionMultiplier(scalePercent(
                 Ic2Config1201.get().solarFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
         node.tick(producing);
@@ -490,7 +517,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (burnTicks > 0) {
             burnTicks--;
             node.setProductionMultiplier(scalePercent(
-                    Ic2Config1201.get().waterFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
+                    2.0 * Ic2Config1201.get().waterFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
             node.tick(true);
             return true;
         }
@@ -513,19 +540,21 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickWindGenerator(World world, BlockPos pos) {
-        if (!world.getDimension().hasSkyLight() || pos.getY() <= 64) {
+        if (!world.getDimension().hasSkyLight() || pos.getY() <= 64 || !world.isSkyVisible(pos.up())) {
             windStrengthInt = 0;
             node.tick(false);
             return false;
         }
         int obstructions = countWindObstructions(world, pos);
         double clearFactor = Math.max(0.0, 1.0 - (obstructions / 150.0));
-        boolean producing = clearFactor > 0.0;
-        int mult = GeneratorCatalog.windProductionMultiplier(pos.getY(), world.isSkyVisible(pos.up()));
-        double scaledMult = mult * clearFactor;
+        int mult = GeneratorCatalog.windProductionMultiplier(pos.getY(), true);
+        double weatherBonus = world.isThundering() ? 1.5 : (world.isRaining() ? 1.2 : 1.0);
+        double scaledMult = mult * clearFactor * weatherBonus;
         windStrengthInt = (int) Math.round(scaledMult);
-        node.setProductionMultiplier((int) Math.round(
-                scaledMult * Ic2Config1201.get().windFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
+        int pct = (int) Math.round(
+                scaledMult * Ic2Config1201.get().windFactor() * Ic2Config1201.get().globalEuGenerationFactor());
+        boolean producing = pct >= 50;
+        node.setProductionMultiplier(pct);
         node.tick(producing);
         return producing;
     }
@@ -550,7 +579,12 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             node.tick(false);
             return false;
         }
-        int hu = HeatSourceProvider1201.pullFromSide(world, pos, facing(), 100);
+        int reqHu = (int) Math.min(100L, Math.max(0L, (spec.buffer() - node.available()) * 2L));
+        if (reqHu <= 0) {
+            node.tick(false);
+            return false;
+        }
+        int hu = HeatSourceProvider1201.pullFromSide(world, pos, facing(), reqHu);
         if (hu <= 0) {
             node.tick(false);
             return false;
@@ -568,7 +602,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             node.tick(false);
             return false;
         }
-        int needKu = (int) Math.min(800L, Math.max(4L, (spec.buffer() - node.available()) * 4L));
+        int needKu = (int) Math.min(1000L, Math.max(4L, (spec.buffer() - node.available()) * 4L));
         int ku = KineticSourceProvider1201.pullFromSide(world, pos, facing(), needKu);
         if (ku <= 0) {
             if (node.available() <= 32L) node.setPacketLimitOverride(32L);
@@ -584,7 +618,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     private boolean tickSolidHeatGenerator() {
-        if (burnTicks <= 0 && heatNode.buffer() < heatNode.capacity()) {
+        if (burnTicks <= 0 && heatNode.buffer() < heatNode.capacity() && canStoreAshes()) {
             int before = burnTicks;
             startFuel();
             if (burnTicks > before && burnTicks > 0) {
@@ -603,6 +637,13 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             }
         }
         return producing;
+    }
+
+    private boolean canStoreAshes() {
+        ItemStack cont = slots[CONTAINER_SLOT];
+        if (cont.isEmpty()) return true;
+        Item ashes = ModItems1201.byId("ashes");
+        return ashes != null && cont.isOf(ashes) && cont.getCount() < cont.getMaxCount();
     }
 
     private boolean tickFluidHeatGenerator() {
@@ -658,28 +699,20 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         return true;
     }
 
-    private boolean tickWindKineticGenerator(World world, BlockPos pos) {
-        kineticOutputRate = 0;
-        windStrengthInt = 0;
-        requiredWindInt = 0;
-        RotorSpec rotor = findRotor(RotorSpec.Kind.WIND);
-        if (rotor == null) {
-            kineticStatusCode = 1;
-            return false;
+    public record WindReading(boolean openSky, boolean frontBlocked, int frontSolid, double clearance, double wind) { }
+
+    public static WindReading measureKineticWind(World world, BlockPos pos, Direction front) {
+        if (world == null || pos == null || front == null) {
+            return new WindReading(false, true, 0, 0.25, 0.0);
         }
-        requiredWindInt = (int) Math.ceil(rotor.minWind());
-        Direction front = facing();
         boolean openSky = world.getDimension().hasSkyLight()
                 && (world.isSkyVisible(pos.up()) || world.isSkyVisible(pos.offset(front)));
         if (!openSky) {
-            kineticStatusCode = 2;
-            return false;
+            return new WindReading(false, false, 0, 0.25, 0.0);
         }
         BlockPos hubFront = pos.offset(front);
-        if (world.isChunkLoaded(hubFront) && world.getBlockState(hubFront).isOpaqueFullCube(world, hubFront)) {
-            kineticStatusCode = 3;
-            return false;
-        }
+        boolean frontBlocked = world.isChunkLoaded(hubFront)
+                && world.getBlockState(hubFront).isOpaqueFullCube(world, hubFront);
         int frontSolid = 0;
         Direction perp = front.rotateYClockwise();
         for (int dy = 0; dy <= 1; dy++) {
@@ -695,6 +728,29 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         double weather = world.isThundering() ? 1.5 : (world.isRaining() ? 1.25 : 1.0);
         double heightAboveSea = Math.max(0.0, pos.getY() - 60);
         double wind = (14.0 + Math.min(66.0, heightAboveSea * 0.6)) * weather * clearance;
+        return new WindReading(true, frontBlocked, frontSolid, clearance, wind);
+    }
+
+    private boolean tickWindKineticGenerator(World world, BlockPos pos) {
+        kineticOutputRate = 0;
+        windStrengthInt = 0;
+        requiredWindInt = 0;
+        RotorSpec rotor = findRotor(RotorSpec.Kind.WIND);
+        if (rotor == null) {
+            kineticStatusCode = 1;
+            return false;
+        }
+        requiredWindInt = (int) Math.ceil(rotor.minWind());
+        WindReading reading = measureKineticWind(world, pos, facing());
+        if (!reading.openSky()) {
+            kineticStatusCode = 2;
+            return false;
+        }
+        if (reading.frontBlocked()) {
+            kineticStatusCode = 3;
+            return false;
+        }
+        double wind = reading.wind();
         windStrengthInt = (int) Math.round(wind);
         if (wind < rotor.minWind()) {
             kineticStatusCode = 4;
@@ -753,6 +809,11 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         FluidVariant exhaust = FluidVariant.of(Registries.FLUID.get(new Identifier("ic2port",
                 superheated ? "steam" : "distilled_water")));
         long exhaustDrops = (superheated ? 100L : 1L) * DROPLETS_PER_MB;
+        if (!fluidOutputTank.isResourceBlank() && !fluidOutputTank.getResource().equals(exhaust)
+                && fluidOutputTank.getAmount() < FluidConstants.BUCKET) {
+            fluidOutputTank.amount = 0L;
+            fluidOutputTank.variant = FluidVariant.blank();
+        }
         try (Transaction tx = Transaction.openOuter()) {
             long extracted = fluidTank.extract(fluidTank.getResource(), steamPerTick, tx);
             long exhaustInserted = fluidOutputTank.insert(exhaust, exhaustDrops, tx);
@@ -799,19 +860,24 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (freeHotMb < 1L || (!fluidOutputTank.isResourceBlank() && !fluidOutputTank.getResource().equals(hotVariant))) {
             return false;
         }
-        int hu = HeatSourceProvider1201.pullFromSide(world, pos, facing(), 50);
-        if (hu < 2) return false;
-        long moveMb = Math.min(fluidTank.getAmount() / DROPLETS_PER_MB, Math.min(freeHotMb, (long) hu / 20L));
-        long moveDrops = moveMb * DROPLETS_PER_MB;
-        if (moveDrops > 0L) {
-            try (Transaction tx = Transaction.openOuter()) {
-                if (fluidTank.extract(fluidTank.getResource(), moveDrops, tx) == moveDrops
-                        && fluidOutputTank.insert(hotVariant, moveDrops, tx) == moveDrops) {
-                    tx.commit();
+        int hu = HeatSourceProvider1201.pullFromSide(world, pos, facing(), 100);
+        if (hu < 1) return false;
+        stirlingCoolantAccum += hu / 20.0;
+        long wantMb = (long) stirlingCoolantAccum;
+        if (wantMb > 0L) {
+            long moveMb = Math.min(fluidTank.getAmount() / DROPLETS_PER_MB, Math.min(freeHotMb, wantMb));
+            long moveDrops = moveMb * DROPLETS_PER_MB;
+            if (moveDrops > 0L) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (fluidTank.extract(fluidTank.getResource(), moveDrops, tx) == moveDrops
+                            && fluidOutputTank.insert(hotVariant, moveDrops, tx) == moveDrops) {
+                        tx.commit();
+                        stirlingCoolantAccum -= moveMb;
+                    }
                 }
             }
         }
-        kineticNode.addKinetic(hu / 2);
+        kineticNode.addKinetic(hu * 2);
         return true;
     }
 
@@ -836,12 +902,17 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         long waterAvailMb = isWater ? Math.min(fluidTank.getAmount() / DROPLETS_PER_MB, freeOutMb / 100L) : 0L;
         if (!fluidOutputTank.isResourceBlank()) {
             String outPath = Registries.FLUID.getId(fluidOutputTank.getResource().getFluid()).getPath();
-            boolean willSuperheat = boiler.pressureSetting() >= 220 && boiler.temperature() + 5.0 >= 374.0;
-            if ((willSuperheat && !"superheated_steam".equals(outPath))
-                    || (!willSuperheat && !"steam".equals(outPath))) {
-                lastSteamHeatInput = 0;
-                boiler.tick(0, waterAvailMb, distilled);
-                return false;
+            boolean wantSuperheated = boiler.pressureSetting() >= 220;
+            if ((wantSuperheated && !"superheated_steam".equals(outPath))
+                    || (!wantSuperheated && !"steam".equals(outPath))) {
+                if (fluidOutputTank.getAmount() < FluidConstants.BUCKET) {
+                    fluidOutputTank.amount = 0L;
+                    fluidOutputTank.variant = FluidVariant.blank();
+                } else {
+                    lastSteamHeatInput = 0;
+                    boiler.tick(0, waterAvailMb, distilled);
+                    return false;
+                }
             }
         }
         int hu = HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1200);
@@ -928,6 +999,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         for (int s : new int[]{CONTAINER_SLOT, EXTRA_SLOT_START}) {
             ItemStack st = slots[s];
             if (st.isEmpty() || ChargeableItem1201.capacityOf(st) <= 0) continue;
+            if (ChargeableItem1201.tierOf(st).level() > node.tier().level()) continue;
             long maxSend = Math.min(avail, node.packetLimit());
             long offered = node.offer(maxSend);
             if (offered > 0) {
@@ -1121,7 +1193,10 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         for (int i : new int[]{FUEL_SLOT, EXTRA_SLOT_START}) {
             if (slots[i].isEmpty()) continue;
             String id = Registries.ITEM.getId(slots[i].getItem()).getPath();
-            if ("water_kinetic_generator".equals(generatorId) && "rotor_wood".equals(id)) continue;
+            if ("water_kinetic_generator".equals(generatorId) && "rotor_wood".equals(id)) {
+                RotorSpec wr = RotorSpec.find(id);
+                if (wr != null) return wr;
+            }
             RotorSpec r = RotorSpec.find(id);
             if (r != null && (r.kind() == kind || (kind == RotorSpec.Kind.WATER && r.kind() == RotorSpec.Kind.WIND))) {
                 return r;
@@ -1281,7 +1356,6 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
                 yield rotor != null && rotor.kind() == RotorSpec.Kind.WIND;
             }
             case "water_kinetic_generator" -> {
-                if ("rotor_wood".equals(path)) yield false;
                 RotorSpec rotor = RotorSpec.find(path);
                 yield rotor != null && (rotor.kind() == RotorSpec.Kind.WATER || rotor.kind() == RotorSpec.Kind.WIND);
             }
@@ -1313,11 +1387,11 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
                 || "electric_motor".equals(path) || "steam_turbine".equals(path)) {
             int maxStack = "steam_turbine".equals(path) ? 1
                     : ("radioisotope_heat_generator_pellet".equals(path) ? 6 : 10);
-            ItemStack cur = slots[EXTRA_SLOT_START];
+            ItemStack cur = slots[FUEL_SLOT];
             if (cur.isEmpty()) {
                 int add = Math.min(maxStack, Math.min(stack.getMaxCount(), stack.getCount()));
                 if (add > 0) {
-                    slots[EXTRA_SLOT_START] = stack.copyWithCount(add);
+                    slots[FUEL_SLOT] = stack.copyWithCount(add);
                     markDirty();
                 }
                 return add;
@@ -1412,6 +1486,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         nbt.putInt("boilerPressure", boiler.pressureSetting());
         nbt.putInt("boilerRate", boiler.inputRateMb());
         nbt.putInt("boilerCalc", boiler.calcification());
+        nbt.putDouble("boilerHeatBuffer", boiler.heatBuffer());
+        nbt.putBoolean("boilerWasDry", boiler.wasDry());
         if (!slots[FUEL_SLOT].isEmpty()) nbt.put("fuel", slots[FUEL_SLOT].writeNbt(new NbtCompound()));
         if (!slots[CONTAINER_SLOT].isEmpty()) nbt.put("container", slots[CONTAINER_SLOT].writeNbt(new NbtCompound()));
         NbtList extras = new NbtList();
@@ -1445,7 +1521,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         kineticOutputRate = Math.max(0, nbt.getInt("kineticOutputRate"));
         if (nbt.contains("boilerTemp")) {
             boiler.restore(nbt.getDouble("boilerTemp"), nbt.getInt("boilerPressure"),
-                    Math.max(1, nbt.getInt("boilerRate")), nbt.getInt("boilerCalc"));
+                    Math.max(1, nbt.getInt("boilerRate")), nbt.getInt("boilerCalc"),
+                    nbt.getDouble("boilerHeatBuffer"), nbt.getBoolean("boilerWasDry"));
         }
         slots[FUEL_SLOT] = nbt.contains("fuel") ? ItemStack.fromNbt(nbt.getCompound("fuel")) : ItemStack.EMPTY;
         slots[CONTAINER_SLOT] = nbt.contains("container") ? ItemStack.fromNbt(nbt.getCompound("container")) : ItemStack.EMPTY;
@@ -1465,8 +1542,12 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     }
 
     public GeneratorNode node() { return node; }
-    public long storedEnergy() { return isEuConsumer() ? consumerNode.buffer().stored() : node.available(); }
-    public long energyCapacity() { return isEuConsumer() ? consumerNode.buffer().capacity() : spec.buffer(); }
+    public long storedEnergy() {
+        return isNonEuBlock() ? 0L : (isEuConsumer() ? consumerNode.buffer().stored() : node.available());
+    }
+    public long energyCapacity() {
+        return isNonEuBlock() ? 0L : (isEuConsumer() ? consumerNode.buffer().capacity() : spec.buffer());
+    }
     public EnergyNode activeEnergyNode() { return isEuConsumer() ? consumerNode : node; }
     public PropertyDelegate properties() { return properties; }
 
@@ -1538,24 +1619,15 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
+        int mask = slotMask();
         if (slot == FUEL_SLOT) {
-            return !"steam_turbine".equals(path) && acceptsFuel(stack);
+            return (mask & 1) != 0 && acceptsFuel(stack);
         }
         if (slot == EXTRA_SLOT_START) {
-            return switch (generatorId) {
-                case "rt_generator", "rt_heat_generator" ->
-                        "radioisotope_heat_generator_pellet".equals(path) || ChargeableItem1201.capacityOf(stack) > 0;
-                case "electric_heat_generator" ->
-                        "coil".equals(path) || ChargeableItem1201.capacityOf(stack) > 0;
-                case "electric_kinetic_generator" ->
-                        "electric_motor".equals(path) || ChargeableItem1201.capacityOf(stack) > 0;
-                case "wind_kinetic_generator", "water_kinetic_generator" -> acceptsFuel(stack);
-                case "steam_kinetic_generator" -> {
-                    RotorSpec r = RotorSpec.find(path);
-                    yield r != null && r.kind() == RotorSpec.Kind.STEAM;
-                }
-                default -> !isNonEuBlock() && ChargeableItem1201.capacityOf(stack) > 0;
-            };
+            if ((mask & 4) == 0) return false;
+            if (isEuConsumer()) return ChargeableItem1201.isDischargeable(stack);
+            return ChargeableItem1201.capacityOf(stack) > 0
+                    && ChargeableItem1201.tierOf(stack).level() <= node.tier().level();
         }
         return false;
     }

@@ -1,3 +1,6 @@
 {
-  "parent": "ic2port:block/iridium_ore"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ic2port:item/ic2/resource/iridium_ore"
+  }
 }

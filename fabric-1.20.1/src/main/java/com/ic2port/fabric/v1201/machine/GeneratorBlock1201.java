@@ -2,6 +2,14 @@ package com.ic2port.fabric.v1201.machine;
 
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v1201.item.ChainsawItem1201;
+import com.ic2port.fabric.v1201.item.ElectricHoeItem1201;
+import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
+import com.ic2port.fabric.v1201.item.ElectricWrenchItem1201;
+import com.ic2port.fabric.v1201.item.MiningLaserItem1201;
+import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
+import com.ic2port.fabric.v1201.item.TreetapItem1201;
+import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 import com.ic2port.fabric.v1201.item.WrenchItem1201;
 import com.ic2port.fabric.v1201.screen.GeneratorScreenHandler1201;
 import net.minecraft.block.Block;
@@ -91,10 +99,15 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
+        ItemStack held = player.getStackInHand(hand);
+        if (world.isClient) {
+            boolean allowClient = "manual_kinetic_generator".equals(generatorId)
+                    || !player.isSneaking()
+                    || (!held.isEmpty() && held.getItem() instanceof WrenchItem1201);
+            return allowClient ? ActionResult.SUCCESS : ActionResult.PASS;
+        }
         if (!(world.getBlockEntity(pos) instanceof GeneratorBlockEntity1201)) return ActionResult.PASS;
         GeneratorBlockEntity1201 generator = (GeneratorBlockEntity1201) world.getBlockEntity(pos);
-        ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
@@ -113,7 +126,15 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
                     generator.kineticNode().buffer()), true);
             return ActionResult.CONSUME;
         }
-        if (!player.isSneaking()) {
+        boolean heldIsTool = held.getItem() instanceof ElectricToolItem1201
+                || held.getItem() instanceof MiningLaserItem1201
+                || held.getItem() instanceof NanoSaberItem1201
+                || held.getItem() instanceof ChainsawItem1201
+                || held.getItem() instanceof ElectricHoeItem1201
+                || held.getItem() instanceof ElectricWrenchItem1201
+                || held.getItem() instanceof TreetapItem1201
+                || held.getItem() instanceof UtilityToolItem1201;
+        if (!player.isSneaking() && !heldIsTool) {
             int insertedFuel = generator.insertFuelAmount(held);
             if (insertedFuel > 0) {
                 if (!player.getAbilities().creativeMode) held.decrement(insertedFuel);
@@ -140,6 +161,6 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
         Direction next = player.isSneaking()
                 ? state.get(FACING).rotateYCounterclockwise()
                 : state.get(FACING).rotateYClockwise();
-        world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_LISTENERS);
+        world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_ALL);
     }
 }

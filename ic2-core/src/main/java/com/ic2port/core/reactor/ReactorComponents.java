@@ -79,11 +79,11 @@ public final class ReactorComponents {
         add(new Component("overclocked_heat_vent", Kind.VENT, 0, 0, 20, 0, 0, 0, 1000, 0));
         add(new Component("component_heat_vent", Kind.VENT, 0, 0, 4, 0, 0, 0, 0, 0));
 
-        // Heat exchangers: redistribute heat between components and reactor
-        add(new Component("heat_exchanger", Kind.EXCHANGER, 0, 0, 4, 0, 0, 0, 2500, 0));
-        add(new Component("advanced_heat_exchanger", Kind.EXCHANGER, 0, 0, 8, 0, 0, 0, 10000, 0));
-        add(new Component("reactor_heat_exchanger", Kind.EXCHANGER, 0, 0, 8, 0, 0, 0, 5000, 0));
-        add(new Component("component_heat_exchanger", Kind.EXCHANGER, 0, 0, 4, 0, 0, 0, 5000, 0));
+        // Heat exchangers: redistribute heat between components and reactor (0 passive dissipation)
+        add(new Component("heat_exchanger", Kind.EXCHANGER, 0, 0, 0, 0, 0, 0, 2500, 0));
+        add(new Component("advanced_heat_exchanger", Kind.EXCHANGER, 0, 0, 0, 0, 0, 0, 10000, 0));
+        add(new Component("reactor_heat_exchanger", Kind.EXCHANGER, 0, 0, 0, 0, 0, 0, 5000, 0));
+        add(new Component("component_heat_exchanger", Kind.EXCHANGER, 0, 0, 0, 0, 0, 0, 5000, 0));
 
         // Plating: increases max heat capacity
         add(new Component("reactor_plating", Kind.PLATING, 0, 0, 0, 1000, 0, 0, 0, 0));
@@ -94,11 +94,11 @@ public final class ReactorComponents {
         add(new Component("containment_reactor_plating", Kind.PLATING, 0, 0, 0, 500, 0, 0, 0, 0));
         add(new Component("heatpack", Kind.COOLANT, 0, 0, 0, 0, 0, 0, 1000, 0));
 
-        // Reflectors: multiply adjacent fuel rod output
-        add(new Component("neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 30000, 2));
-        add(new Component("thick_neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 120000, 2));
-        add(new Component("iridium_neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 0, 2));
-        add(new Component("iridium_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 0, 2));
+        // Reflectors: multiply adjacent fuel rod output (+1 pulse per adjacent reflector)
+        add(new Component("neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 30000, 1));
+        add(new Component("thick_neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 120000, 1));
+        add(new Component("iridium_neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 0, 1));
+        add(new Component("iridium_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 0, 1));
 
         // Plating aliases
         add(new Component("containment_plating", Kind.PLATING, 0, 0, 0, 500, 0, 0, 0, 0));

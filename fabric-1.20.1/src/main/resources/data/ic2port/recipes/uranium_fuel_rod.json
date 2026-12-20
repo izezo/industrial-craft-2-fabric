@@ -4,14 +4,9 @@
     {
       "item": "ic2port:fuel_rod"
     },
-    [
-      {
-        "item": "ic2port:uranium_fuel_ingot"
-      },
-      {
-        "item": "ic2port:enriched_uranium_nuclear_fuel"
-      }
-    ]
+    {
+      "item": "ic2port:uranium_fuel_ingot"
+    }
   ],
   "result": {
     "item": "ic2port:uranium_fuel_rod",

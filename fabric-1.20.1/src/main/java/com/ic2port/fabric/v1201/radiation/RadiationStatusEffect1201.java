@@ -40,7 +40,7 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         if (!entity.getWorld().isClient && !hasHazmatProtection(entity)) {
             entity.damage(Ic2DamageTypes1201.source(entity.getWorld(),
                     Ic2DamageTypes1201.RADIATION, entity.getDamageSources().magic()),
-                    2.0f * (amplifier + 1));
+                    1.0f * (amplifier + 1));
         }
     }
 
@@ -83,10 +83,10 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
     public static int[] radiationProfile(ItemStack stack) {
         if (stack.isEmpty()) return null;
         if (stack.getItem() instanceof ContainmentBoxItem1201) return null;
+        if (!"ic2port".equals(net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getNamespace())) return null;
         String path = itemPath(stack);
         return switch (path) {
             case "rtg_pellet", "radioisotope_heat_generator_pellet" -> new int[]{40, 0};
-            case "uranium_238", "small_uranium_238", "tiny_uranium_238", "small_uranium_238_dust" -> new int[]{200, 0};
             case "uranium_fuel_rod", "dual_uranium_fuel_rod", "quad_uranium_fuel_rod",
                     "mox_fuel_rod", "dual_mox_fuel_rod", "quad_mox_fuel_rod",
                     "dual_uranium", "quad_uranium", "dual_mox", "quad_mox" -> new int[]{200, 1};

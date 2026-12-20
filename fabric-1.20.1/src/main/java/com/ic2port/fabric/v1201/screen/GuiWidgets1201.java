@@ -85,6 +85,9 @@ public final class GuiWidgets1201 {
             return;
         }
         if ("pump".equals(machineKey)) {
+            context.setShaderColor(0.35f, 0.35f, 0.35f, 1.0f);
+            context.drawTexture(PUMP_ARROW, x, y, 0, 0.0f, 0.0f, 36, 13, 36, 13);
+            context.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
             int w = (int) Math.round(clamped * 36.0);
             if (w > 0) context.drawTexture(PUMP_ARROW, x, y, 0, 0.0f, 0.0f, w, 13, 36, 13);
             return;

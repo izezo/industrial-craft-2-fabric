@@ -196,15 +196,15 @@ public final class ItemCatalog {
         add("electric_motor");
         add("coil");
         add("power_unit");
-        add("heat_vent");
-        add("advanced_heat_vent");
-        add("reactor_heat_vent");
-        add("overclocked_heat_vent");
-        add("component_heat_vent");
-        add("heat_exchanger");
-        add("advanced_heat_exchanger");
-        add("reactor_heat_exchanger");
-        add("component_heat_exchanger");
+        add("heat_vent", 1);
+        add("advanced_heat_vent", 1);
+        add("reactor_heat_vent", 1);
+        add("overclocked_heat_vent", 1);
+        add("component_heat_vent", 1);
+        add("heat_exchanger", 1);
+        add("advanced_heat_exchanger", 1);
+        add("reactor_heat_exchanger", 1);
+        add("component_heat_exchanger", 1);
         add("heat_conductor");
         add("heat_plating");
         add("plating");
@@ -212,15 +212,15 @@ public final class ItemCatalog {
         add("component_reactor_plating");
         add("component_containment_plating");
         add("containment_reactor_plating");
-        add("heat_storage");
-        add("hex_heat_storage");
-        add("tri_heat_storage");
-        add("quad_heat_storage");
-        add("rssh_condensator");
-        add("rsh_condensator");
-        add("lzh_condensator");
-        add("neutron_reflector");
-        add("thick_neutron_reflector");
+        add("heat_storage", 1);
+        add("hex_heat_storage", 1);
+        add("tri_heat_storage", 1);
+        add("quad_heat_storage", 1);
+        add("rssh_condensator", 1);
+        add("rsh_condensator", 1);
+        add("lzh_condensator", 1);
+        add("neutron_reflector", 1);
+        add("thick_neutron_reflector", 1);
         add("iridium_reflector");
         add("iridium_neutron_reflector");
         add("electronic_circuit");
@@ -251,16 +251,16 @@ public final class ItemCatalog {
         add("mox_pellet");
         add("fuel_rod");
         add("empty_fuel_rod");
-        add("uranium_fuel_rod");
-        add("dual_uranium_fuel_rod");
-        add("dual_uranium");
-        add("quad_uranium_fuel_rod");
-        add("quad_uranium");
-        add("mox_fuel_rod");
-        add("dual_mox_fuel_rod");
-        add("dual_mox");
-        add("quad_mox_fuel_rod");
-        add("quad_mox");
+        add("uranium_fuel_rod", 1);
+        add("dual_uranium_fuel_rod", 1);
+        add("dual_uranium", 1);
+        add("quad_uranium_fuel_rod", 1);
+        add("quad_uranium", 1);
+        add("mox_fuel_rod", 1);
+        add("dual_mox_fuel_rod", 1);
+        add("dual_mox", 1);
+        add("quad_mox_fuel_rod", 1);
+        add("quad_mox", 1);
         add("depleted_uranium_fuel_rod");
         add("depleted_uranium");
         add("depleted_dual_uranium_fuel_rod");
@@ -276,9 +276,9 @@ public final class ItemCatalog {
         add("near_depleted_uranium_fuel_rod");
         add("near_depleted_mox_fuel_rod");
         add("re_enriched_uranium_fuel_rod");
-        add("thorium_fuel_rod");
-        add("dual_thorium_fuel_rod");
-        add("quad_thorium_fuel_rod");
+        add("thorium_fuel_rod", 1);
+        add("dual_thorium_fuel_rod", 1);
+        add("quad_thorium_fuel_rod", 1);
         add("depleted_thorium_fuel_rod");
         add("depleted_dual_thorium_fuel_rod");
         add("depleted_quad_thorium_fuel_rod");
@@ -507,7 +507,7 @@ public final class ItemCatalog {
         add("carbon_boat", 1);
 
         // Advanced batteries and crystals.
-        add("single_use_battery", 64);
+        add("single_use_battery", 16);
 
         // Reactor heat management and fuel processing.
         add("heat_pack", 1);
@@ -1024,9 +1024,9 @@ public final class ItemCatalog {
         add("tritium_fuel_rod", 1);
         add("near_depleted_uranium");
         add("re_enriched_uranium");
-        add("heatpack");
+        add("heatpack", 1);
         add("milk_wart");
-        add("uu_matter_cell", 1);
+        add("uu_matter_cell", 64);
         for (String metal : new String[]{"bronze", "steel"}) {
             for (String size : new String[]{"tiny", "small", "medium", "large"}) {
                 add(metal + "_pipe_" + size);
