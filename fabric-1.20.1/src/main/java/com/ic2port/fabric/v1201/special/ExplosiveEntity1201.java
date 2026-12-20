@@ -308,6 +308,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
             var be = world.getBlockEntity(p);
             if (st.getBlock() instanceof ExplosiveBlock1201 exp) {
                 if (st.getBlock() instanceof NukeBlock1201) {
+                    if (!Ic2Config1201.get().enableNuke()) continue;
                     NukeBlock1201.prepareChainDetonation(world, p);
                 }
                 world.setBlockState(p, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);

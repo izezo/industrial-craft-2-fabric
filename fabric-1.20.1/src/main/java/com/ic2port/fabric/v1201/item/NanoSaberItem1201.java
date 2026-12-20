@@ -29,6 +29,7 @@ import java.util.List;
  */
 public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.ModeSwitchableItem {
     public static final long CAPACITY = 160_000;
+    public static final ThreadLocal<Float> PRE_ATTACK_COOLDOWN = new ThreadLocal<>();
     private static final long ENERGY_PER_HIT = 400;
     private static final long ENERGY_PER_BLOCK = 80;
     private static final long DRAIN_HOTBAR_CHUNK = 64;
@@ -92,7 +93,7 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     @Override
     public void toggleItemMode(ServerPlayerEntity player, ItemStack stack) {
         boolean next = !isActive(stack);
-        if (next && charge(stack) < TOGGLE_COST) {
+        if (next && charge(stack) < ENERGY_PER_HIT) {
             player.sendMessage(Text.translatable("message.ic2port.saber_low_charge"), true);
             return;
         }
@@ -167,7 +168,9 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
         if (stored >= ENERGY_PER_HIT) {
             setCharge(stack, stored - ENERGY_PER_HIT);
             boolean creativeTarget = target instanceof PlayerEntity tp && tp.getAbilities().creativeMode;
-            boolean strongHit = !(attacker instanceof PlayerEntity ap) || ap.getAttackCooldownProgress(0.5f) >= 0.8f;
+            Float preCooldown = PRE_ATTACK_COOLDOWN.get();
+            boolean strongHit = !(attacker instanceof PlayerEntity ap)
+                    || (preCooldown != null ? preCooldown : ap.getAttackCooldownProgress(0.5f)) >= 0.8f;
             if (!creativeTarget && strongHit) {
                 // Drain charged Nano (48k EU) and Quantum (300k EU) armor pieces on active full-strength saber hit
                 for (EquipmentSlot eq : new EquipmentSlot[]{

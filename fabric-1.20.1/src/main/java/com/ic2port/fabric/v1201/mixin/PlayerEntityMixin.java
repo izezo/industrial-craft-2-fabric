@@ -1,14 +1,17 @@
 package com.ic2port.fabric.v1201.mixin;
 
 import com.ic2port.fabric.v1201.item.ElectricToolItem1201;
+import com.ic2port.fabric.v1201.item.NanoSaberItem1201;
 import net.minecraft.block.BlockState;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.FluidTags;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Compensates for vanilla's 5x underwater/airborne mining speed penalty on charged IC2 Electric Drills. */
@@ -29,5 +32,16 @@ public abstract class PlayerEntityMixin {
             }
             cir.setReturnValue(speed);
         }
+    }
+
+    @Inject(method = "attack", at = @At("HEAD"))
+    private void ic2port$capturePreAttackCooldown(Entity target, CallbackInfo ci) {
+        PlayerEntity self = (PlayerEntity) (Object) this;
+        NanoSaberItem1201.PRE_ATTACK_COOLDOWN.set(self.getAttackCooldownProgress(0.5f));
+    }
+
+    @Inject(method = "attack", at = @At("RETURN"))
+    private void ic2port$clearPreAttackCooldown(Entity target, CallbackInfo ci) {
+        NanoSaberItem1201.PRE_ATTACK_COOLDOWN.remove();
     }
 }

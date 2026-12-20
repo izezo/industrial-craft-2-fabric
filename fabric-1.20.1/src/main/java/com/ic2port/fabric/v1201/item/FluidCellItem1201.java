@@ -43,10 +43,27 @@ import net.minecraft.util.Identifier;
 /** Single-use/universal 1,000 mB cell that transfers fluids transactionally with tanks. */
 public final class FluidCellItem1201 extends Item {
     private static final String FLUID_KEY = "fluidId";
+    private static final String AMOUNT_KEY = "fluidMb";
+    private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L;
 
     public FluidCellItem1201() { this(64); }
 
     public FluidCellItem1201(int maxCount) { super(new Item.Settings().maxCount(maxCount)); }
+
+    public static boolean isUniversalCell(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        return stack.isOf(ModItems1201.byId("universal_fluid_cell"))
+                || stack.isOf(ModItems1201.byId("fluid_cell"));
+    }
+
+    public static int amountMb(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || fluid(stack).isBlank()) return 0;
+        NbtCompound nbt = stack.getNbt();
+        if (nbt != null && nbt.contains(AMOUNT_KEY)) {
+            return Math.max(1, Math.min(1000, nbt.getInt(AMOUNT_KEY)));
+        }
+        return 1000;
+    }
 
     public static Storage<FluidVariant> storageFor(ItemStack stack, ContainerItemContext context) {
         return new CellFluidStorage(stack, context);
@@ -64,35 +81,57 @@ public final class FluidCellItem1201 extends Item {
         }
 
         @Override public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            if (resource == null || resource.isBlank() || maxAmount < FluidConstants.BUCKET || context.getAmount() < 1) {
+            if (resource == null || resource.isBlank() || context.getAmount() < 1) {
                 return 0;
             }
-            if (!isFillableEmptyCell(currentStack())) return 0;
+            ItemStack cur = currentStack();
+            if (isUniversalCell(cur)) {
+                FluidVariant curFluid = fluid(cur);
+                int curMb = amountMb(cur);
+                if (!curFluid.isBlank() && !curFluid.equals(resource)) return 0;
+                int roomMb = 1000 - curMb;
+                long addMb = Math.min(roomMb, maxAmount / DROPLETS_PER_MB);
+                if (addMb <= 0) return 0;
+                ItemStack filled = new ItemStack(cur.getItem());
+                setFluid(filled, resource, curMb + (int) addMb);
+                return context.exchange(ItemVariant.of(filled), 1, transaction) == 1
+                        ? addMb * DROPLETS_PER_MB : 0;
+            }
+            if (maxAmount < FluidConstants.BUCKET || !isFillableEmptyCell(cur)) {
+                return 0;
+            }
             ItemStack filled = filledCell(resource);
             if (filled.isEmpty()) return 0;
-            if (context.getItemVariant().getItem() == ModItems1201.byId("universal_fluid_cell")) {
-                filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
-                setFluid(filled, resource);
-            }
             return context.exchange(ItemVariant.of(filled), 1, transaction) == 1 ? FluidConstants.BUCKET : 0;
         }
 
         @Override public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
             FluidVariant cur = getResource();
-            if (cur.isBlank() || !cur.equals(resource) || maxAmount < FluidConstants.BUCKET || context.getAmount() < 1) {
+            if (cur.isBlank() || !cur.equals(resource) || context.getAmount() < 1) {
+                return 0;
+            }
+            ItemStack curStack = currentStack();
+            if (isUniversalCell(curStack)) {
+                int curMb = amountMb(curStack);
+                long takeMb = Math.min(curMb, maxAmount / DROPLETS_PER_MB);
+                if (takeMb <= 0) return 0;
+                ItemStack nextStack = new ItemStack(curStack.getItem());
+                setFluid(nextStack, cur, curMb - (int) takeMb);
+                return context.exchange(ItemVariant.of(nextStack), 1, transaction) == 1
+                        ? takeMb * DROPLETS_PER_MB : 0;
+            }
+            if (maxAmount < FluidConstants.BUCKET) {
                 return 0;
             }
             Item empty = ModItems1201.byId("empty_cell");
             Item curItem = context.getItemVariant().getItem();
-            ItemVariant next = (curItem == ModItems1201.byId("universal_fluid_cell") || empty == null)
-                    ? ItemVariant.of(curItem)
-                    : ItemVariant.of(empty);
+            ItemVariant next = empty == null ? ItemVariant.of(curItem) : ItemVariant.of(empty);
             return context.exchange(next, 1, transaction) == 1 ? FluidConstants.BUCKET : 0;
         }
 
         @Override public boolean isResourceBlank() { return getResource().isBlank(); }
         @Override public FluidVariant getResource() { return fluid(currentStack()); }
-        @Override public long getAmount() { return isResourceBlank() ? 0 : FluidConstants.BUCKET; }
+        @Override public long getAmount() { return isResourceBlank() ? 0 : amountMb(currentStack()) * DROPLETS_PER_MB; }
         @Override public long getCapacity() { return FluidConstants.BUCKET; }
     }
 
@@ -119,19 +158,36 @@ public final class FluidCellItem1201 extends Item {
     public static void setFluid(ItemStack stack, FluidVariant variant) {
         if (variant.isBlank()) {
             // Explicitly empty overrides a named filled cell's initial contents.
-            stack.getOrCreateNbt().putString(FLUID_KEY, "");
+            NbtCompound nbt = stack.getOrCreateNbt();
+            nbt.putString(FLUID_KEY, "");
+            nbt.remove(AMOUNT_KEY);
             return;
         }
         NbtCompound nbt = stack.getOrCreateNbt();
         nbt.putString(FLUID_KEY, Registries.FLUID.getId(variant.getFluid()).toString());
+        nbt.remove(AMOUNT_KEY);
+    }
+
+    public static void setFluid(ItemStack stack, FluidVariant variant, int mb) {
+        if (variant == null || variant.isBlank() || mb <= 0) {
+            clearFluid(stack);
+            return;
+        }
+        int clamped = Math.max(1, Math.min(1000, mb));
+        NbtCompound nbt = stack.getOrCreateNbt();
+        nbt.putString(FLUID_KEY, Registries.FLUID.getId(variant.getFluid()).toString());
+        if (clamped < 1000) {
+            nbt.putInt(AMOUNT_KEY, clamped);
+        } else {
+            nbt.remove(AMOUNT_KEY);
+        }
     }
 
     public static void clearFluid(ItemStack stack) {
         if (stack.isEmpty()) return;
-        Item univ = ModItems1201.byId("universal_fluid_cell");
-        Item generic = ModItems1201.byId("fluid_cell");
-        if (stack.isOf(univ) || stack.isOf(generic)) {
+        if (isUniversalCell(stack)) {
             stack.removeSubNbt(FLUID_KEY);
+            stack.removeSubNbt(AMOUNT_KEY);
             if (stack.getNbt() != null && stack.getNbt().isEmpty()) {
                 stack.setNbt(null);
             }
@@ -169,7 +225,12 @@ public final class FluidCellItem1201 extends Item {
         FluidVariant variant = fluid(stack);
         if (!variant.isBlank()) {
             Text fluidName = variant.getFluid().getDefaultState().getBlockState().getBlock().getName();
-            tooltip.add(Text.translatable("tooltip.ic2port.fluid_cell_mb", fluidName));
+            int mb = amountMb(stack);
+            if (mb < 1000) {
+                tooltip.add(Text.translatable("tooltip.ic2port.fluid_cell_amount", fluidName, mb));
+            } else {
+                tooltip.add(Text.translatable("tooltip.ic2port.fluid_cell_mb", fluidName));
+            }
         }
     }
 
@@ -205,8 +266,10 @@ public final class FluidCellItem1201 extends Item {
                 && "ic2port:biogas".equals(Registries.FLUID.getId(cellFluid.getFluid()).toString())) {
             ItemStack jetpackTarget = resolveFuelJetpackTarget(user, hand);
             if (!jetpackTarget.isEmpty()) {
+                int mb = amountMb(stack);
+                if (mb <= 0) return TypedActionResult.pass(stack);
                 if (!world.isClient) {
-                    ElectricArmorItem1201.addFuel(jetpackTarget, 1000);
+                    ElectricArmorItem1201.addFuel(jetpackTarget, mb);
                     if (!playerIsCreative(user)) {
                         if (stack.isOf(ModItems1201.byId("universal_fluid_cell"))) {
                             if (stack.getCount() == 1) clearFluid(stack);
@@ -326,7 +389,7 @@ public final class FluidCellItem1201 extends Item {
         }
 
         BlockPos placePos = state.isReplaceable() ? pos : pos.offset(context.getSide());
-        if (!heldFluid.isBlank() && world.getBlockState(placePos).isReplaceable()
+        if (!heldFluid.isBlank() && amountMb(stack) >= 1000 && world.getBlockState(placePos).isReplaceable()
                 && (player == null || (player.canModifyBlocks() && world.canPlayerModifyAt(player, placePos)))) {
             String fPath = Registries.FLUID.getId(heldFluid.getFluid()).getPath();
             if ("air".equals(fPath) || "steam".equals(fPath) || "superheated_steam".equals(fPath)
@@ -352,30 +415,58 @@ public final class FluidCellItem1201 extends Item {
 
     private boolean transfer(ItemStack stack, Storage<FluidVariant> storage, PlayerEntity player, Hand hand) {
         FluidVariant current = fluid(stack);
+        boolean universal = isUniversalCell(stack);
         try (Transaction transaction = Transaction.openOuter()) {
             if (current.isBlank()) {
                 if (!isFillableEmptyCell(stack)) return false;
                 for (StorageView<FluidVariant> view : storage) {
                     if (view.isResourceBlank()) continue;
                     FluidVariant candidate = view.getResource();
-                    if (storage.extract(candidate, FluidConstants.BUCKET, transaction) == FluidConstants.BUCKET) {
-                        transaction.commit();
-                        if (stack.getCount() == 1 && stack.isOf(ModItems1201.byId("universal_fluid_cell"))) {
-                            setFluid(stack, candidate);
-                        } else if (player != null) {
-                            boolean keepUniv = stack.isOf(ModItems1201.byId("universal_fluid_cell"));
-                            ItemStack filled;
-                            if (keepUniv) {
-                                filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
-                                setFluid(filled, candidate);
-                            } else {
-                                filled = filledCell(candidate);
+                    if (universal) {
+                        long availMb = Math.min(1000L, view.getAmount() / DROPLETS_PER_MB);
+                        if (availMb <= 0) continue;
+                        long extracted = storage.extract(candidate, availMb * DROPLETS_PER_MB, transaction);
+                        int extractedMb = (int) (extracted / DROPLETS_PER_MB);
+                        if (extractedMb > 0) {
+                            transaction.commit();
+                            if (stack.getCount() == 1) {
+                                setFluid(stack, candidate, extractedMb);
+                            } else if (player != null) {
+                                ItemStack filled = new ItemStack(stack.getItem());
+                                setFluid(filled, candidate, extractedMb);
+                                if (!playerIsCreative(player)) stack.decrement(1);
+                                player.getInventory().offerOrDrop(filled);
                             }
+                            return true;
+                        }
+                    } else if (storage.extract(candidate, FluidConstants.BUCKET, transaction) == FluidConstants.BUCKET) {
+                        transaction.commit();
+                        if (player != null) {
+                            ItemStack filled = filledCell(candidate);
                             if (!playerIsCreative(player)) stack.decrement(1);
                             player.getInventory().offerOrDrop(filled);
                         }
                         return true;
                     }
+                }
+            } else if (universal) {
+                int curMb = amountMb(stack);
+                long inserted = storage.insert(current, curMb * DROPLETS_PER_MB, transaction);
+                int insertedMb = (int) (inserted / DROPLETS_PER_MB);
+                if (insertedMb > 0) {
+                    transaction.commit();
+                    if (!playerIsCreative(player)) {
+                        int remaining = curMb - insertedMb;
+                        if (stack.getCount() == 1) {
+                            setFluid(stack, current, remaining);
+                        } else if (player != null) {
+                            ItemStack updated = new ItemStack(stack.getItem());
+                            setFluid(updated, current, remaining);
+                            stack.decrement(1);
+                            player.getInventory().offerOrDrop(updated);
+                        }
+                    }
+                    return true;
                 }
             } else if (storage.insert(current, FluidConstants.BUCKET, transaction) == FluidConstants.BUCKET) {
                 transaction.commit();

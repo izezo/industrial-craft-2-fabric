@@ -110,7 +110,7 @@ public final class ReactorState {
 
     public long addHeat(long amount) {
         if (amount < 0) throw new IllegalArgumentException("amount must not be negative");
-        long added = Math.min(amount, maxHeat() - heat);
+        long added = Math.min(amount, Math.max(0L, maxHeat() - heat));
         heat += added;
         return added;
     }

@@ -43,24 +43,24 @@ public final class LatheScreen1201 extends HandledScreen<LatheScreenHandler1201>
     protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
-        OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        // Draw 5 carved lathe blank segments
+        OriginalGui1201.drawMachine(context, TEXTURE, x, y, backgroundWidth, backgroundHeight);
+        // Dark viewport framing the 5 carved lathe blank segments
+        context.fill(x + 41, y + 23, x + 135, y + 40, 0xFF20242A);
         for (int i = 0; i < 5; i++) {
             int val = handler.profileSegment(i);
             int barH = Math.max(2, val * 3);
-            int barY = y + 30 - barH / 2;
+            int barY = y + 31 - barH / 2;
             int bx = x + 45 + i * 18;
-            context.fill(bx, barY, bx + 14, barY + barH, 0xFF9EA6B0);
+            context.fill(bx, barY, bx + 14, barY + barH, 0xFFB0B8C4);
         }
     }
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 34, 5, 134, 0x404040);
         String tgt = handler.targetRecipe() == 0 ? "5-4-3-4-5" : "4-3-2-3-4";
-        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.literal(handler.kineticBuffer() + " kU | " + tgt), 44, 15, 118, 0x404040);
-        context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.literal(handler.kineticBuffer() + " kU | " + tgt), 44, 14, 118, 0x404040);
+        context.drawText(textRenderer, playerInventoryTitle, 32, 72, 0x404040, false);
     }
 
     @Override

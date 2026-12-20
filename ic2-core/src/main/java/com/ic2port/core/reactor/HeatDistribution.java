@@ -26,6 +26,8 @@ public final class HeatDistribution {
                 String id = layout.get(slot);
                 ReactorComponents.Component component = ReactorComponents.find(id);
                 if (component == null || component.kind() != ReactorComponents.Kind.FUEL) continue;
+                ComponentState rodState = layout.getState(slot);
+                if (rodState != null && rodState.broken()) continue;
 
                 int p = layout.pulseCount(slot, component);
                 long moxFactor = (moxOverheated && id.contains("mox_fuel_rod")) ? 2L : 1L;

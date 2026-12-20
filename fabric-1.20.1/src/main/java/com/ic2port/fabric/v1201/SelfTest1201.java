@@ -383,6 +383,8 @@ public final class SelfTest1201 {
         SpecialSelfTest1201.run(world, origin.add(30, 0, 0));
         checkRound2SurvivalRegressions(world, origin.add(0, 0, 340));
         checkRound3SurvivalRegressions(world, origin.add(0, 0, 380));
+        UniversalParitySelfTest1201.run(world, origin.add(0, 0, 420));
+        SurvivalChainsSelfTest1201.run(world, origin.add(0, 0, 500));
     }
 
     private static void check(boolean condition, String message) {
@@ -4749,7 +4751,7 @@ public final class SelfTest1201 {
         placeClean(world, genPos, ModBlocks1201.GENERATOR.getDefaultState());
         BlockPos cropPos = base.east(8);
         placeClean(world, cropPos.down(), Blocks.FARMLAND.getDefaultState());
-        placeClean(world, cropPos, Registries.BLOCK.get(new Identifier("ic2port:crop_block")).getDefaultState());
+        placeClean(world, cropPos, ModBlocks1201.CROP.getDefaultState());
         if (world.getBlockEntity(cropPos) instanceof CropBlockEntity1201 cbe) {
             cbe.setState(new CropState("wheat", 1, 1, 1));
         }
@@ -4916,6 +4918,90 @@ public final class SelfTest1201 {
         var rumBarrel = (BarrelBlockEntity1201) world.getBlockEntity(rumBarrelPos);
         check(rumBarrel.addSugarCane() && !rumBarrel.addWater(1000),
                 "wave9: barrel rejects water when brewing rum");
+
+        // 4. Mass Fabricator partial universal_fluid_cell fill, top-up, Replicator partial drain & bucket support
+        BlockPos mfTestPos = base.add(32, 0, 0);
+        placeClean(world, mfTestPos, Registries.BLOCK.get(new Identifier("ic2port:mass_fabricator")).getDefaultState());
+        var mfTest = (MassFabricatorBlockEntity1201) world.getBlockEntity(mfTestPos);
+        var uuFluid = Registries.FLUID.get(new Identifier("ic2port:uu_matter"));
+        long mbDroplet = FluidConstants.BUCKET / 1000L;
+        try (var tx = Transaction.openOuter()) {
+            mfTest.uuTank().insert(FluidVariant.of(uuFluid), 50L * mbDroplet, tx);
+            tx.commit();
+        }
+        mfTest.setStack(MassFabricatorBlockEntity1201.CELL_INPUT_SLOT,
+                new ItemStack(ModItems1201.byId("universal_fluid_cell")));
+        MassFabricatorBlockEntity1201.tick(world, mfTestPos, world.getBlockState(mfTestPos), mfTest);
+        ItemStack partialOut = mfTest.getStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT);
+        check(FluidCellItem1201.isUniversalCell(partialOut)
+                        && FluidCellItem1201.fluid(partialOut).isOf(uuFluid)
+                        && FluidCellItem1201.amountMb(partialOut) == 50
+                        && mfTest.uuTank().getAmount() == 0L
+                        && !mfTest.canExtract(MassFabricatorBlockEntity1201.OUTPUT_SLOT, partialOut, Direction.DOWN),
+                "wave9: mass_fabricator immediately fills partial universal_fluid_cell (50 mB) and blocks hopper extract");
+
+        // Partial 50 mB cell cannot place a full source block in the world
+        BlockPos airTarget = base.add(34, 0, 0);
+        placeClean(world, airTarget, Blocks.AIR.getDefaultState());
+        placeClean(world, airTarget.down(), Blocks.STONE.getDefaultState());
+        creative.setStackInHand(Hand.MAIN_HAND, partialOut.copy());
+        partialOut.getItem().useOnBlock(new ItemUsageContext(
+                creative, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(airTarget.down()), Direction.UP, airTarget.down(), false)));
+        check(world.isAir(airTarget),
+                "wave9: partial 50 mB universal_fluid_cell cannot place a full fluid source block");
+
+        // Moving 50 mB universal cell into Replicator drains exact 50 mB and leaves clean stackable cell
+        BlockPos repTestPos = base.add(36, 0, 0);
+        placeClean(world, repTestPos, Registries.BLOCK.get(new Identifier("ic2port:replicator")).getDefaultState());
+        var repTest = (ReplicatorBlockEntity1201) world.getBlockEntity(repTestPos);
+        repTest.setStack(ReplicatorBlockEntity1201.MATTER_SLOT, partialOut.copy());
+        ReplicatorBlockEntity1201.tick(world, repTestPos, world.getBlockState(repTestPos), repTest);
+        ItemStack drainedUniv = repTest.getStack(ReplicatorBlockEntity1201.MATTER_SLOT);
+        check(repTest.uuTank().getAmount() == 50L * mbDroplet
+                        && FluidCellItem1201.fluid(drainedUniv).isBlank()
+                        && drainedUniv.getNbt() == null,
+                "wave9: replicator drains exact 50 mB from partial universal_fluid_cell leaving clean stackable cell");
+
+        // Stack of 4 universal cells: 50 mB fills 1 into OUTPUT_SLOT, then +950 mB tops up SAME cell to 1000 mB
+        mfTest.setStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT, ItemStack.EMPTY);
+        mfTest.setStack(MassFabricatorBlockEntity1201.CELL_INPUT_SLOT,
+                new ItemStack(ModItems1201.byId("universal_fluid_cell"), 4));
+        try (var tx = Transaction.openOuter()) {
+            mfTest.uuTank().insert(FluidVariant.of(uuFluid), 50L * mbDroplet, tx);
+            tx.commit();
+        }
+        MassFabricatorBlockEntity1201.tick(world, mfTestPos, world.getBlockState(mfTestPos), mfTest);
+        try (var tx = Transaction.openOuter()) {
+            mfTest.uuTank().insert(FluidVariant.of(uuFluid), 950L * mbDroplet, tx);
+            tx.commit();
+        }
+        MassFabricatorBlockEntity1201.tick(world, mfTestPos, world.getBlockState(mfTestPos), mfTest);
+        ItemStack toppedOut = mfTest.getStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT);
+        check(FluidCellItem1201.amountMb(toppedOut) == 1000
+                        && mfTest.getStack(MassFabricatorBlockEntity1201.CELL_INPUT_SLOT).getCount() == 3
+                        && mfTest.canExtract(MassFabricatorBlockEntity1201.OUTPUT_SLOT, toppedOut, Direction.DOWN),
+                "wave9: mass_fabricator tops up existing partial cell in OUTPUT_SLOT to 1000 mB");
+
+        // Full 1000 mB fills empty_cell -> uu_matter_cell and Items.BUCKET -> uu_matter_bucket
+        mfTest.setStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT, ItemStack.EMPTY);
+        mfTest.setStack(MassFabricatorBlockEntity1201.CELL_INPUT_SLOT, new ItemStack(ModItems1201.byId("empty_cell")));
+        try (var tx = Transaction.openOuter()) {
+            mfTest.uuTank().insert(FluidVariant.of(uuFluid), FluidConstants.BUCKET, tx);
+            tx.commit();
+        }
+        MassFabricatorBlockEntity1201.tick(world, mfTestPos, world.getBlockState(mfTestPos), mfTest);
+        check(mfTest.getStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT).isOf(ModItems1201.byId("uu_matter_cell")),
+                "wave9: mass_fabricator fills empty_cell into uu_matter_cell at 1000 mB");
+
+        mfTest.setStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT, ItemStack.EMPTY);
+        mfTest.setStack(MassFabricatorBlockEntity1201.CELL_INPUT_SLOT, new ItemStack(Items.BUCKET));
+        try (var tx = Transaction.openOuter()) {
+            mfTest.uuTank().insert(FluidVariant.of(uuFluid), FluidConstants.BUCKET, tx);
+            tx.commit();
+        }
+        MassFabricatorBlockEntity1201.tick(world, mfTestPos, world.getBlockState(mfTestPos), mfTest);
+        check(mfTest.getStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT).isOf(ModItems1201.byId("uu_matter_bucket")),
+                "wave9: mass_fabricator fills vanilla bucket into uu_matter_bucket at 1000 mB");
 
         LOGGER.info("ic2port selftest: wave 9 creative 0-EU & regression checks PASS");
     }

@@ -6,27 +6,42 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
+import com.ic2port.fabric.v1201.screen.GuiWidgets1201;
 import com.ic2port.fabric.v1201.screen.OriginalGui1201;
 import net.minecraft.client.gui.widget.ButtonWidget;
 
 public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1201> {
+    private static final Identifier TRADE_OPEN_TEX = OriginalGui1201.texture("guitradeomatopen.png");
+
     public SpecialScreen1201(SpecialScreenHandler1201 handler, PlayerInventory inventory, Text title) {
-        super(handler, inventory, title); backgroundWidth = 176; backgroundHeight = 227; playerInventoryTitleY = 118;
+        super(handler, inventory, title);
+        backgroundWidth = 176;
+        backgroundHeight = handler.panelHeight();
+        playerInventoryTitleY = backgroundHeight - 94;
     }
+
     @Override protected void init() {
         super.init();
         ButtonWidget buy = ButtonWidget.builder(Text.translatable("screen.ic2port.buy"), button -> {
             if (client != null && client.interactionManager != null) client.interactionManager.clickButton(handler.syncId, 0);
-        }).dimensions(x + 38, y + 92, 100, 20).build();
+        }).dimensions(x + 104, y + 34, 62, 20).build();
         buy.visible = handler.isCustomer();
         addDrawableChild(buy);
     }
+
     @Override protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
-        OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        if (handler.isTrade()) {
-            drawSlotRing(context, x + 7, y + 35, 0xFF3A7CE8);
-            drawSlotRing(context, x + 25, y + 35, 0xFF3AC85A);
+        if (handler.isCustomer()) {
+            context.drawTexture(TRADE_OPEN_TEX, x, y, 0, 0.0f, 0.0f, backgroundWidth, backgroundHeight, 256, 256);
+        } else {
+            OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
+            OriginalGui1201.drawSlotFrames(context, x, y, handler);
+            if (handler.isTrade()) {
+                drawSlotRing(context, x + 7, y + 29, 0xFF3A7CE8);
+                drawSlotRing(context, x + 25, y + 29, 0xFF3AC85A);
+            } else if (!handler.isSafe()) {
+                GuiWidgets1201.drawEnergyBolt(context, x + 52, y + 36,
+                        Math.max(0.0, Math.min(1.0, (double) handler.energy() / 100_000.0)));
+            }
         }
     }
 
@@ -38,21 +53,24 @@ public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1
     }
 
     @Override protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
-        Text help = handler.isCustomer()
-                ? Text.translatable("screen.ic2port.trade_customer")
-                : handler.isTrade() ? Text.translatable("screen.ic2port.trade_help")
-                : handler.isSafe() ? Text.translatable("screen.ic2port.safe_help")
-                : Text.translatable("screen.ic2port.terraform_help");
-        OriginalGui1201.drawFittedTitle(context, textRenderer, help, 8, 22, 160, 0x404040);
-        if (!handler.isTrade() && !handler.isSafe()) {
+        OriginalGui1201.drawCenteredTitle(context, textRenderer, title, backgroundWidth, 6, 0x404040);
+        if (handler.isTrade() && !handler.isCustomer()) {
+            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.trade_help"), 8, 17, 160, 0x404040);
+        } else if (!handler.isTrade() && !handler.isSafe()) {
             OriginalGui1201.drawFittedTitle(context, textRenderer,
-                    Text.literal(handler.energy() + " / 100000 EU"), 36, 40, 132, 0x404040);
+                    Text.literal(handler.energy() + " / 100000 EU"), 8, 58, 160, 0x404040);
         }
-        context.drawText(textRenderer, playerInventoryTitle, 8, 118, 0x404040, false);
+        context.drawText(textRenderer, playerInventoryTitle, 8, playerInventoryTitleY, 0x404040, false);
     }
+
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         for (var child : children()) if (child instanceof ButtonWidget button) button.visible = handler.isCustomer();
-        renderBackground(context); super.render(context, mouseX, mouseY, delta); drawMouseoverTooltip(context, mouseX, mouseY);
+        renderBackground(context);
+        super.render(context, mouseX, mouseY, delta);
+        if (!handler.isTrade() && !handler.isSafe() && GuiWidgets1201.inRect(mouseX, mouseY, x + 52, y + 36, 16, 16)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), 100_000L), mouseX, mouseY);
+        } else {
+            drawMouseoverTooltip(context, mouseX, mouseY);
+        }
     }
 }

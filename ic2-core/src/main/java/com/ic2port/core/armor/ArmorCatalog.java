@@ -71,7 +71,7 @@ public final class ArmorCatalog {
         public long energyCapacity() { return energyCapacity; }
         public long energyPerHit() { return energyPerHit; }
         public VoltageTier tier() { return tier; }
-        public EnumSet<Effect> effects() { return effects; }
+        public EnumSet<Effect> effects() { return EnumSet.copyOf(effects); }
 
         public boolean hasEffect(Effect effect) { return effects.contains(effect); }
         public boolean isElectric() { return energyCapacity > 0; }

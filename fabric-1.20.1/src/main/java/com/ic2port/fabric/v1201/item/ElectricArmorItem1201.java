@@ -460,10 +460,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         } else if (hover && !player.isOnGround()) {
             player.fallDistance = 0;
             activeFlight = true;
-            if (!player.isSneaking()) {
-                if (electricUse) consume(stack, 7L);
-                else addFuel(stack, -1);
-            }
+            if (electricUse) consume(stack, 7L);
+            else addFuel(stack, -1);
         }
         if (activeFlight && player instanceof ServerPlayerEntity sp && sp.networkHandler != null) {
             ((ServerPlayNetworkHandlerAccessor) sp.networkHandler).ic2port$setFloatingTicks(0);
@@ -780,7 +778,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             long cap = capacity(stack);
             return (int) Math.min(13, charge(stack) * 13 / Math.max(1, cap));
         }
-        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)) {
+        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || (isJetpackAttached(stack) && !isAttachedElectricJetpack(stack))) {
             return Math.min(13, getFuel(stack) * 13 / 30_000);
         }
         if (spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) {
@@ -793,7 +792,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     public int getItemBarColor(ItemStack stack) {
         if (spec.isElectric() || isAttachedElectricJetpack(stack)) return 0x4AA3FF;
         if (spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)) return 0xB8C0C8;
-        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)) return 0xFF9922;
+        if (spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || (isJetpackAttached(stack) && !isAttachedElectricJetpack(stack))) return 0xFF9922;
         return super.getItemBarColor(stack);
     }
 

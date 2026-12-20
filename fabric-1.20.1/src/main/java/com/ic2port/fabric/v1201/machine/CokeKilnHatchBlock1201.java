@@ -10,6 +10,10 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
@@ -34,9 +38,15 @@ public final class CokeKilnHatchBlock1201 extends Block {
                     if (!world.isChunkLoaded(p)) continue;
                     if (world.getBlockEntity(p) instanceof ProcessingMachineBlockEntity1201 machine
                             && "coke_kiln".equals(machine.machineId())) {
-                        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                                (syncId, inv, ignored) -> new OreProcessorScreenHandler1201(syncId, inv, machine, machine.properties()),
-                                controller.getName()));
+                        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                                buf.writeString("coke_kiln");
+                            }
+                            @Override public net.minecraft.text.Text getDisplayName() { return controller.getName(); }
+                            @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inv, PlayerEntity ignored) {
+                                return new OreProcessorScreenHandler1201(syncId, inv, machine, machine.properties(), "coke_kiln");
+                            }
+                        });
                         return ActionResult.CONSUME;
                     }
                 }

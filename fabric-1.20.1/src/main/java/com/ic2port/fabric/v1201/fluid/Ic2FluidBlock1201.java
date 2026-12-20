@@ -54,10 +54,16 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
     @Override
     public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
         super.onEntityCollision(state, world, pos, entity);
+        switch (fluidId) {
+            case "pahoehoe_lava" -> entity.slowMovement(state, new Vec3d(0.5, 0.5, 0.5));
+            case "construction_foam" -> entity.slowMovement(state, new Vec3d(0.25, 0.25, 0.25));
+            case "creosote", "biomass" -> entity.slowMovement(state, new Vec3d(0.6, 0.6, 0.6));
+            case "heavy_water" -> entity.slowMovement(state, new Vec3d(0.75, 0.75, 0.75));
+            default -> { }
+        }
         if (world.isClient) return;
         switch (fluidId) {
             case "pahoehoe_lava" -> {
-                entity.slowMovement(state, new Vec3d(0.5, 0.5, 0.5));
                 entity.setOnFireFor(5);
                 entity.damage(world.getDamageSources().lava(), 4.0f);
             }
@@ -92,9 +98,8 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
                     living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, true, false));
                 }
             }
-            case "construction_foam" -> entity.slowMovement(state, new Vec3d(0.25, 0.25, 0.25));
+            case "construction_foam" -> { }
             case "creosote", "biomass" -> {
-                entity.slowMovement(state, new Vec3d(0.6, 0.6, 0.6));
                 if ("creosote".equals(fluidId) && entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
                     living.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 0, true, false));
                 }
@@ -128,7 +133,6 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
                 }
             }
             case "heavy_water" -> {
-                entity.slowMovement(state, new Vec3d(0.75, 0.75, 0.75));
                 if (entity instanceof LivingEntity living && world.getTime() % 20 == 0) {
                     living.addStatusEffect(new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 60, 0, true, false));
                 }

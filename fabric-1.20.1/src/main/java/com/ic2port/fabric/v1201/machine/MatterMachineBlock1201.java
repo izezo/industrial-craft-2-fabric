@@ -14,9 +14,13 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.screen.PropertyDelegate;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.ItemScatterer;
@@ -97,13 +101,23 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
             }
         }
         PropertyDelegate properties;
-        if (entity instanceof MassFabricatorBlockEntity1201 machine) properties = machine.properties();
-        else if (entity instanceof ScannerBlockEntity1201 machine) properties = machine.properties();
-        else if (entity instanceof ReplicatorBlockEntity1201 machine) properties = machine.properties();
+        int kind;
+        if (entity instanceof MassFabricatorBlockEntity1201 machine) { properties = machine.properties(); kind = 0; }
+        else if (entity instanceof ScannerBlockEntity1201 machine) { properties = machine.properties(); kind = 1; }
+        else if (entity instanceof ReplicatorBlockEntity1201 machine) { properties = machine.properties(); kind = 2; }
         else return ActionResult.PASS;
-        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, playerInventory, ignored) -> new MatterScreenHandler1201(
-                        syncId, playerInventory, inventory, properties), state.getBlock().getName()));
+        final int fKind = kind;
+        final PropertyDelegate fProps = properties;
+        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                buf.writeVarInt(fKind);
+            }
+            @Override public Text getDisplayName() { return state.getBlock().getName(); }
+            @Override public net.minecraft.screen.ScreenHandler createMenu(int syncId,
+                    net.minecraft.entity.player.PlayerInventory playerInventory, PlayerEntity ignored) {
+                return new MatterScreenHandler1201(syncId, playerInventory, inventory, fProps, fKind);
+            }
+        });
         return ActionResult.CONSUME;
     }
 

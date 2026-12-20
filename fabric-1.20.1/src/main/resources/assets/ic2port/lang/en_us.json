@@ -1290,6 +1290,7 @@
   "tooltip.ic2port.jade_output_eu": "Output: %s EU/t",
   "tooltip.ic2port.jade_output_hu": "Output: %s hU/t",
   "tooltip.ic2port.fluid_cell_mb": "%s - 1000 mB",
+  "tooltip.ic2port.fluid_cell_amount": "%s - %s / 1000 mB",
   "screen.ic2port.crop_eu": "EU: %s",
   "screen.ic2port.crop_eu_water": "EU: %s | H2O: %s mB",
   "screen.ic2port.miner_y_mode": "Y:%s (%s)",

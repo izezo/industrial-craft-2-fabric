@@ -26,6 +26,10 @@ import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
 import com.ic2port.fabric.v1201.screen.IndustrialWorkbenchScreenHandler1201;
 import com.ic2port.fabric.v1201.screen.LogisticsScreenHandler1201;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.registry.Registries;
@@ -151,7 +155,8 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
             player.sendMessage(Text.translatable("message.ic2port.energy_o_mat", entity.creditedEu()), true);
             return ActionResult.CONSUME;
         }
-        if ("industrial_workbench".equals(machineId) && !player.isSneaking()) {
+        if ("industrial_workbench".equals(machineId)) {
+            if (player.isSneaking()) return ActionResult.PASS;
             player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                     (syncId, inv, p) -> new IndustrialWorkbenchScreenHandler1201(syncId, inv, entity, entity),
                     state.getBlock().getName()));
@@ -190,9 +195,15 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
             @Override public void set(int i, int v) { }
             @Override public int size() { return 13; }
         };
-        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new LogisticsScreenHandler1201(syncId, inv, entity, props, entity),
-                state.getBlock().getName()));
+        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                buf.writeString(machineId);
+            }
+            @Override public Text getDisplayName() { return state.getBlock().getName(); }
+            @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inv, PlayerEntity p) {
+                return new LogisticsScreenHandler1201(syncId, inv, entity, props, entity, machineId);
+            }
+        });
         return ActionResult.CONSUME;
     }
 }

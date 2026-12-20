@@ -14,22 +14,27 @@ import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
-/** Processing machine GUI with authentic IC2 bolt, flame, gear/arrow sprites, fluid bars, and tooltips. */
+/** Processing machine GUI backed by MachineGuiLayout1201 & original IC2 XML/PNG specs. */
 public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler1201> extends HandledScreen<T> {
-    private static final Identifier SOLAR_SUN = OriginalGui1201.texture("overlay/solar_sun.png");
+    private static final Identifier COMMON = OriginalGui1201.texture("common.png");
+    private static final Identifier IND_IN = OriginalGui1201.texture("overlay/induction_furnace_input.png");
+    private static final Identifier IND_OUT = OriginalGui1201.texture("overlay/induction_furnace_output.png");
     private ButtonWidget modeBtn;
 
     public OreProcessorScreen1201(T handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
-        backgroundWidth = 176;
-        backgroundHeight = 166;
+        MachineGuiLayout1201.Layout l = handler.layout();
+        backgroundWidth = l.width();
+        backgroundHeight = l.height();
     }
 
     public String machineKey() {
+        String id = handler.machineId();
+        if (id != null && !id.isEmpty()) return id;
         if (title.getContent() instanceof TranslatableTextContent tr && tr.getKey().startsWith("block.ic2port.")) {
             return tr.getKey().substring("block.ic2port.".length());
         }
-        return "";
+        return "macerator";
     }
 
     private Text currentModeLabel(String id) {
@@ -48,87 +53,174 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
     @Override protected void init() {
         super.init();
         String id = machineKey();
-        if (id.equals("metal_former") || id.equals("canner") || id.equals("fluid_bottler")) {
-            int x = (width - backgroundWidth) / 2;
-            int y = (height - backgroundHeight) / 2;
+        int x = (width - backgroundWidth) / 2;
+        int y = (height - backgroundHeight) / 2;
+        if (id.equals("metal_former")) {
             modeBtn = addDrawableChild(ButtonWidget.builder(currentModeLabel(id), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, -1))
-                    .dimensions(x + 74, y + 54, 60, 14).build());
+                    .dimensions(x + 49, y + 56, 52, 14).build());
+        } else if (id.equals("canner")) {
+            modeBtn = addDrawableChild(ButtonWidget.builder(currentModeLabel(id), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, -1))
+                    .dimensions(x + 61, y + 80, 54, 16).build());
+        } else if (id.equals("fluid_bottler")) {
+            modeBtn = addDrawableChild(ButtonWidget.builder(currentModeLabel(id), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, -1))
+                    .dimensions(x + 50, y + 17, 62, 14).build());
         }
     }
 
     @Override protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
+        MachineGuiLayout1201.Layout l = handler.layout();
         String key = machineKey();
-        OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(context, x, y, handler);
+
+        switch (l.mode()) {
+            case FULL_PNG -> context.drawTexture(l.texture(), x, y, 0, 0.0f, 0.0f, l.width(), l.height(), 256, 256);
+            case ORE_WASHER_PARTIAL -> {
+                OriginalGui1201.drawDefault(context, x, y, l.width(), l.height());
+                context.drawTexture(l.texture(), x + 37, y + 16, 0, 37.0f, 16.0f, 87, 63, 256, 256);
+                OriginalGui1201.drawSlotFrames(context, x, y, handler);
+            }
+            case CENTRIFUGE_PARTIAL -> {
+                OriginalGui1201.drawDefault(context, x, y, l.width(), l.height());
+                context.drawTexture(l.texture(), x + 40, y + 18, 0, 40.0f, 18.0f, 80, 60, 256, 256);
+                OriginalGui1201.drawSlotFrames(context, x, y, handler);
+            }
+            case INDUCTION_OVERLAY -> {
+                OriginalGui1201.drawDefault(context, x, y, l.width(), l.height());
+                OriginalGui1201.drawSlotFrames(context, x, y, handler);
+                context.drawTexture(IND_IN, x + 42, y + 16, 0, 0.0f, 0.0f, 34, 18, 34, 18);
+                context.drawTexture(IND_OUT, x + 110, y + 30, 0, 0.0f, 0.0f, 38, 26, 38, 26);
+            }
+            case DEFAULT_XML -> {
+                OriginalGui1201.drawDefault(context, x, y, l.width(), l.height());
+                OriginalGui1201.drawSlotFrames(context, x, y, handler);
+                if (l.bigOutput()) {
+                    OriginalGui1201.drawBigSlotFrame(context, x + l.outputs()[0].x() - 5, y + l.outputs()[0].y() - 5);
+                }
+            }
+        }
+
+        // Electrolyzer doesn't bake its dynamic input/output slots onto the PNG
+        if ("electrolyzer".equals(key)) {
+            OriginalGui1201.drawSlotFrame(context, x + l.input().x() - 1, y + l.input().y() - 1);
+            OriginalGui1201.drawSlotFrame(context, x + l.outputs()[0].x() - 1, y + l.outputs()[0].y() - 1);
+        } else if ("blast_furnace".equals(key) || "solar_distiller".equals(key)) {
+            // Frame extra upgrade slots cleanly so they match MachineGuiLayout1201
+            OriginalGui1201.drawSlotFrame(context, x + 133, y + 7);
+            OriginalGui1201.drawSlotFrame(context, x + 133, y + 25);
+        }
 
         int duration = Math.max(1, handler.duration());
-        double progressRatio = (double) Math.max(0, handler.progress()) / (double) duration;
-        GuiWidgets1201.drawProgressArrow(context, x + 80, y + 35, progressRatio, key);
+        double progressRatio = Math.min(1.0, (double) Math.max(0, handler.progress()) / (double) duration);
+        double energyRatio = Math.min(1.0, Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
+        double heatRatio = Math.min(1.0, Math.max(0.0, (double) handler.heat() / (double) Math.max(1, handler.maxHeat())));
 
-        double energyRatio = Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity());
-        if (!isNonEuKey(key)) {
-            GuiWidgets1201.drawEnergyBolt(context, x + 56, y + 36, energyRatio);
-        } else if ("solar_distiller".equals(key)) {
-            boolean sunLit = handler.progress() > 0;
-            context.drawTexture(SOLAR_SUN, x + 57, y + 37, 0, sunLit ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
+        if (l.bolt() != null && !isNonEuKey(key)) {
+            GuiWidgets1201.drawEnergyBolt(context, x + l.bolt().x(), y + l.bolt().y(), energyRatio);
         }
 
-        int maxHeat = Math.max(1, handler.maxHeat());
-        if (hasHeatBar(key)) {
-            GuiWidgets1201.drawHeatFlame(context, x + heatGaugeX(key), y + 36, Math.max(0.0, (double) handler.heat() / (double) maxHeat));
+        // Draw authentic progress gauges
+        switch (key) {
+            case "ore_washer" -> {
+                int h = (int) Math.round(progressRatio * 18.0);
+                if (h > 0) context.drawTexture(l.texture(), x + 103, y + 39 + (18 - h), 0, 177.0f, 118.0f + (18 - h), 18, h, 256, 256);
+            }
+            case "thermal_centrifuge" -> {
+                context.drawTexture(COMMON, x + 84, y + 25, 0, 246.0f, 32.0f, 5, 30, 256, 256);
+                int ph = (int) Math.round(progressRatio * 28.0);
+                if (ph > 0) context.drawTexture(COMMON, x + 85, y + 26 + (28 - ph), 0, 252.0f, 33.0f + (28 - ph), 3, ph, 256, 256);
+                context.drawTexture(COMMON, x + 68, y + 67, 0, 224.0f, 47.0f, 22, 6, 256, 256);
+                int hw = (int) Math.round(heatRatio * 20.0);
+                if (hw > 0) context.drawTexture(COMMON, x + 69, y + 68, 0, 225.0f, 54.0f, hw, 4, 256, 256);
+            }
+            case "metal_former" -> {
+                context.drawTexture(COMMON, x + 44, y + 40 - 3, 0, 192.0f, 0.0f, 64, 16, 256, 256);
+                int pw = (int) Math.round(progressRatio * 46.0);
+                if (pw > 0) context.drawTexture(COMMON, x + 52, y + 40, 0, 200.0f, 19.0f, pw, 9, 256, 256);
+            }
+            case "block_cutter" -> {
+                int pw = (int) Math.round(progressRatio * 46.0);
+                if (pw > 0) context.drawTexture(l.texture(), x + 55, y + 33, 0, 176.0f, 15.0f, pw, 17, 256, 256);
+            }
+            case "blast_furnace" -> {
+                int hw = (int) Math.round(heatRatio * 20.0);
+                if (hw > 0) context.drawTexture(l.texture(), x + 71, y + 71, 0, 177.0f, 2.0f, hw, 4, 256, 256);
+                if (progressRatio > 0.0) context.drawTexture(l.texture(), x + 71, y + 30, 0, 176.0f, 23.0f, 27, 27, 256, 256);
+            }
+            case "canner" -> {
+                int pw = (int) Math.round(progressRatio * 23.0);
+                if (pw > 0) context.drawTexture(l.texture(), x + 74, y + 22, 0, 233.0f, 0.0f, pw, 15, 256, 256);
+            }
+            case "fluid_bottler" -> {
+                int pw = (int) Math.round(progressRatio * 17.0);
+                if (pw > 0) context.drawTexture(l.texture(), x + 99, y + 56, 0, 198.0f, 0.0f, pw, 13, 256, 256);
+            }
+            case "electrolyzer" -> {
+                int pw = (int) Math.round(progressRatio * 24.0);
+                if (pw > 0) context.drawTexture(l.texture(), x + 74, y + 22, 0, 176.0f, 18.0f, pw, 9, 256, 256);
+            }
+            case "fermenter" -> {
+                int pw = (int) Math.round(progressRatio * 40.0);
+                if (pw > 0) context.drawTexture(l.texture(), x + 42, y + 41, 0, 177.0f, 1.0f, pw, 7, 256, 256);
+                int hw = (int) Math.round(heatRatio * 40.0);
+                if (hw > 0) context.drawTexture(l.texture(), x + 38, y + 88, 0, 177.0f, 10.0f, hw, 3, 256, 256);
+            }
+            case "condenser" -> {
+                int pw = (int) Math.round(progressRatio * 82.0);
+                if (pw > 0) context.drawTexture(l.texture(), x + 47, y + 63, 0, 1.0f, 185.0f, pw, 7, 256, 256);
+            }
+            case "coke_kiln", "burning_box", "crucible" -> {
+                GuiWidgets1201.drawHeatFlame(context, x + l.progress().x(), y + l.progress().y(), progressRatio);
+            }
+            case "solar_distiller", "liquid_heat_exchanger", "steam_repressurizer" -> { }
+            default -> GuiWidgets1201.drawProgressArrow(context, x + l.progress().x(), y + l.progress().y(), progressRatio, key);
         }
-        if (handler.inputFluidMb() > 0 || "ore_washer".equals(key) || "fermenter".equals(key)
-                || "electrolyzer".equals(key) || "condenser".equals(key) || "canner".equals(key)
-                || "fluid_bottler".equals(key) || "liquid_heat_exchanger".equals(key)
-                || "solar_distiller".equals(key) || "blast_furnace".equals(key)
-                || "uu_assembly_bench".equals(key)) {
-            int maxMb = handler.outputCount() == 3 ? 8000 : 4000;
+
+        // Draw fluid tanks inside authentic IC2 wells or common.png TankGauge
+        if (l.inTank() != null && !"electrolyzer".equals(key)) {
             Fluid inFluid = resolveInputFluid(key, handler.inputFluidRawId());
-            GuiWidgets1201.drawFluidBar(context, x + 10, y + 17, 12, 50, inFluid,
-                    (double) Math.max(0, handler.inputFluidMb()) / (double) maxMb);
+            double r = Math.min(1.0, (double) Math.max(0, handler.inputFluidMb()) / (double) l.fluidCapMb());
+            if ("ore_washer".equals(key) || "uu_assembly_bench".equals(key) || "canner".equals(key)) {
+                GuiWidgets1201.drawFluidTank(context, x + l.inTank().x(), y + l.inTank().y(), inFluid, r);
+            } else {
+                GuiWidgets1201.drawFluidSpriteFill(context, x + l.inTank().x(), y + l.inTank().y(),
+                        l.inTank().w(), l.inTank().h(), inFluid, r);
+                if ("fluid_bottler".equals(key)) {
+                    context.drawTexture(l.texture(), x + 76, y + 34, 0, 177.0f, 15.0f, 19, 54, 256, 256);
+                }
+            }
+        }
+        if (l.outTank() != null && !"electrolyzer".equals(key)) {
+            Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
+            double r = Math.min(1.0, (double) Math.max(0, handler.outputFluidMb()) / (double) l.fluidCapMb());
+            if ("coke_kiln".equals(key) || "crucible".equals(key) || "canner".equals(key)) {
+                GuiWidgets1201.drawFluidTank(context, x + l.outTank().x(), y + l.outTank().y(), outFluid, r);
+            } else {
+                GuiWidgets1201.drawFluidSpriteFill(context, x + l.outTank().x(), y + l.outTank().y(),
+                        l.outTank().w(), l.outTank().h(), outFluid, r);
+                if ("fermenter".equals(key)) {
+                    context.drawTexture(l.texture(), x + 126, y + 23, 0, 177.0f, 16.0f, 19, 54, 256, 256);
+                }
+            }
         }
         if ("electrolyzer".equals(key)) {
+            Fluid inFluid = resolveInputFluid(key, handler.inputFluidRawId());
+            double ir = Math.min(1.0, (double) Math.max(0, handler.inputFluidMb()) / (double) l.fluidCapMb());
+            GuiWidgets1201.drawFluidTank(context, x + 28, y + 18, inFluid, ir);
             Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
-            GuiWidgets1201.drawFluidBar(context, x + 135, y + 17, 7, 50, outFluid,
-                    (double) Math.max(0, handler.outputFluidMb()) / 4000.0);
-            Fluid byFluid = resolveByproductFluid(handler.byproductFluidRawId());
-            GuiWidgets1201.drawFluidBar(context, x + 143, y + 17, 7, 50, byFluid,
-                    (double) Math.max(0, handler.byproductFluidMb()) / 4000.0);
-        } else if (handler.outputFluidMb() > 0 || "coke_kiln".equals(key) || "fermenter".equals(key)
-                || "solar_distiller".equals(key) || "liquid_heat_exchanger".equals(key)
-                || "condenser".equals(key) || "canner".equals(key)
-                || "fluid_bottler".equals(key)) {
-            Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
-            GuiWidgets1201.drawFluidBar(context, x + outputTankX(key), y + 17, outputTankW(key), 50, outFluid,
-                    (double) Math.max(0, handler.outputFluidMb()) / 4000.0);
+            double or = Math.min(1.0, (double) Math.max(0, handler.outputFluidMb()) / (double) l.fluidCapMb());
+            GuiWidgets1201.drawFluidTank(context, x + 130, y + 18, outFluid, or);
         }
     }
 
     private static boolean isNonEuKey(String key) {
         return "blast_furnace".equals(key) || "fermenter".equals(key) || "coke_kiln".equals(key)
                 || "crucible".equals(key) || "burning_box".equals(key)
-                || "liquid_heat_exchanger".equals(key) || "solar_distiller".equals(key);
-    }
-
-    private static int heatGaugeX(String key) {
-        return isNonEuKey(key) ? 56 : 34;
-    }
-
-    private static int outputTankX(String key) {
-        return isNonEuKey(key) ? 142 : 136;
-    }
-
-    private static int outputTankW(String key) {
-        return isNonEuKey(key) ? 14 : 10;
-    }
-
-    private boolean hasHeatBar(String key) {
-        return handler.heat() > 0 || "induction_furnace".equals(key) || "blast_furnace".equals(key)
-                || "thermal_centrifuge".equals(key) || "coke_kiln".equals(key) || "crucible".equals(key)
-                || "burning_box".equals(key) || "fermenter".equals(key) || "liquid_heat_exchanger".equals(key);
+                || "liquid_heat_exchanger".equals(key) || "solar_distiller".equals(key)
+                || "steam_repressurizer".equals(key);
     }
 
     private static Fluid resolveInputFluid(String key, int rawId) {
@@ -144,14 +236,6 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         if ("uu_assembly_bench".equals(key)) return fluidOrWater("uu_matter");
         if ("steam_repressurizer".equals(key)) return fluidOrWater("steam");
         return Fluids.WATER;
-    }
-
-    private static Fluid resolveByproductFluid(int rawId) {
-        if (rawId > 0) {
-            Fluid f = Registries.FLUID.get(rawId);
-            if (f != Fluids.EMPTY) return f;
-        }
-        return fluidOrWater("oxygen");
     }
 
     private static Fluid resolveOutputFluid(String key, int rawId) {
@@ -173,15 +257,28 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
     }
 
     @Override protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 142, 0x404040);
-        String id = machineKey();
-        if (hasHeatBar(id)) {
+        MachineGuiLayout1201.Layout l = handler.layout();
+        String key = machineKey();
+        int titleMaxW = "metal_former".equals(key) || "ore_washer".equals(key) || "solar_distiller".equals(key)
+                ? 122 : backgroundWidth - 16;
+        int titleY = "fluid_bottler".equals(key) ? 5 : 6;
+        int tw = textRenderer.getWidth(title);
+        int tx = tw >= titleMaxW ? 8 : (titleMaxW == 122 ? 8 + (titleMaxW - tw) / 2 : (backgroundWidth - tw) / 2);
+        OriginalGui1201.drawFittedTitle(context, textRenderer, title, tx, titleY, titleMaxW, 0x404040);
+        if ("induction_furnace".equals(key)) {
             int heatPct = Math.min(100, Math.max(0, handler.heat() * 100 / Math.max(1, handler.maxHeat())));
-            int hx = isNonEuKey(id) ? 52 : 30;
             OriginalGui1201.drawFittedTitle(context, textRenderer,
-                    Text.literal(heatPct + "%"), hx, 56, 24, heatPct >= 50 ? 0xA03010 : 0x404040);
+                    Text.literal(heatPct + "%"), 10, 36, 30, heatPct >= 50 ? 0xA03010 : 0x404040);
+        } else if ("liquid_heat_exchanger".equals(key)) {
+            OriginalGui1201.drawFittedTitle(context, textRenderer,
+                    Text.translatable("screen.ic2port.hu_rate", handler.heat()), 20, 31, 136, 0x60FF60);
         }
-        context.drawText(textRenderer, playerInventoryTitle, 8, backgroundHeight - 94, 0x404040, false);
+        boolean omitInvTitle = "canner".equals(key) || "solid_canner".equals(key) || "blast_furnace".equals(key)
+                || "fermenter".equals(key) || "liquid_heat_exchanger".equals(key)
+                || "electrolyzer".equals(key) || "ore_washer".equals(key);
+        if (!omitInvTitle) {
+            context.drawText(textRenderer, playerInventoryTitle, 8, l.invY() - 12, 0x404040, false);
+        }
     }
 
     private static boolean hasRecipeViewerOverlay() {
@@ -207,35 +304,21 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
         String key = machineKey();
-        if (!isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 56, y + 36, 16, 16)) {
+        MachineGuiLayout1201.Layout l = handler.layout();
+        if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + l.bolt().x(), y + l.bolt().y(), 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
-                && GuiWidgets1201.inRect(mouseX, mouseY, x + 80, y + 35, 24, 17)) {
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + l.progress().x(), y + l.progress().y(), l.progress().w(), l.progress().h())) {
             int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if (hasHeatBar(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + heatGaugeX(key), y + 36, 16, 16)) {
+        } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), 22, 10)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
-        } else if ((handler.inputFluidMb() > 0 || "ore_washer".equals(key) || "fermenter".equals(key)
-                || "liquid_heat_exchanger".equals(key) || "solar_distiller".equals(key)
-                || "condenser".equals(key) || "electrolyzer".equals(key)
-                || "canner".equals(key) || "fluid_bottler".equals(key)
-                || "blast_furnace".equals(key) || "uu_assembly_bench".equals(key))
-                && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 17, 12, 50)) {
-            int maxMb = handler.outputCount() == 3 ? 8000 : 4000;
+        } else if (l.inTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.inTank().x(), y + l.inTank().y(), l.inTank().w(), l.inTank().h())) {
             Fluid inFluid = resolveInputFluid(key, handler.inputFluidRawId());
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(inFluid, handler.inputFluidMb(), maxMb), mouseX, mouseY);
-        } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 135, y + 17, 7, 50)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(inFluid, handler.inputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+        } else if (l.outTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.outTank().x(), y + l.outTank().y(), l.outTank().w(), l.outTank().h())) {
             Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(outFluid, handler.outputFluidMb(), 4000), mouseX, mouseY);
-        } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 143, y + 17, 7, 50)) {
-            Fluid byFluid = resolveByproductFluid(handler.byproductFluidRawId());
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(byFluid, handler.byproductFluidMb(), 4000), mouseX, mouseY);
-        } else if (!"electrolyzer".equals(key) && (handler.outputFluidMb() > 0 || "coke_kiln".equals(key) || "fermenter".equals(key)
-                || "solar_distiller".equals(key) || "liquid_heat_exchanger".equals(key)
-                || "condenser".equals(key) || "canner".equals(key) || "fluid_bottler".equals(key))
-                && GuiWidgets1201.inRect(mouseX, mouseY, x + outputTankX(key), y + 17, outputTankW(key), 50)) {
-            Fluid outFluid = resolveOutputFluid(key, handler.outputFluidRawId());
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(outFluid, handler.outputFluidMb(), 4000), mouseX, mouseY);
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(outFluid, handler.outputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

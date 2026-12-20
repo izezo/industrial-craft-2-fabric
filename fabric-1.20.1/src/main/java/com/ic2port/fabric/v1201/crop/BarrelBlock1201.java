@@ -71,9 +71,12 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         Item waterCell = ModItems1201.byId("water_cell");
         Item uniCell = ModItems1201.byId("universal_fluid_cell");
         boolean isUniWater = uniCell != null && held.isOf(uniCell)
-                && TagRecipeResolver1201.isWater(
-                        FluidCellItem1201.fluid(held));
-        if (((waterCell != null && held.isOf(waterCell)) || isUniWater) && barrel.addWater(1000)) {
+                && TagRecipeResolver1201.isWater(FluidCellItem1201.fluid(held))
+                && FluidCellItem1201.amountMb(held) > 0;
+        boolean isFixedWater = waterCell != null && held.isOf(waterCell)
+                && TagRecipeResolver1201.isWater(FluidCellItem1201.fluid(held));
+        int cellWaterMb = isUniWater ? FluidCellItem1201.amountMb(held) : 1000;
+        if ((isFixedWater || isUniWater) && barrel.addWater(cellWaterMb)) {
             if (!player.isCreative()) {
                 held.decrement(1);
                 Item retItem = isUniWater ? uniCell : ModItems1201.byId("empty_cell");
@@ -145,12 +148,12 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !world.isClient
                 && world.getBlockEntity(pos) instanceof BarrelBlockEntity1201 barrel) {
-            if (barrel.wheatCount() > 0) {
+            if (!barrel.isTapped() && barrel.wheatCount() > 0) {
                 ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                         new ItemStack(Items.WHEAT, barrel.wheatCount()));
             }
             Item hops = ModItems1201.byId("hops");
-            if (hops != null && barrel.hopsCount() > 0) {
+            if (!barrel.isTapped() && hops != null && barrel.hopsCount() > 0) {
                 ItemScatterer.spawn(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                         new ItemStack(hops, barrel.hopsCount()));
             }

@@ -57,6 +57,117 @@ public final class GuiWidgets1201 {
         }
     }
 
+    /** Draws the 32x32 IC2 horizontal energy bar (Bar style: bg at offset -4,-11; fg 24x9 filling left-to-right). */
+    public static void drawEnergyBar(DrawContext context, int x, int y, double ratio) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        context.drawTexture(COMMON, x - 4, y - 11, 0, 128.0f, 0.0f, 32, 32, 256, 256);
+        int w = (int) Math.round(clamped * 24.0);
+        if (w > 0) {
+            context.drawTexture(COMMON, x, y, 0, 132.0f, 43.0f, w, 9, 256, 256);
+        }
+    }
+
+    /** Draws the IC2 ProgressDrop gauge (bg 32x16 at offset -5,0; fg 22x15 filling left-to-right). */
+    public static void drawProgressDrop(DrawContext context, int x, int y, double ratio) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        context.drawTexture(COMMON, x - 5, y, 0, 160.0f, 96.0f, 32, 16, 256, 256);
+        int w = (int) Math.round(clamped * 22.0);
+        if (w > 0) {
+            context.drawTexture(COMMON, x, y, 0, 165.0f, 112.0f, w, 15, 256, 256);
+        }
+    }
+
+    /** Draws the IC2 Water Mill bucket gauge (14x16 filling bottom-to-top). */
+    public static void drawWaterBucket(DrawContext context, int x, int y, double ratio) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        context.drawTexture(COMMON, x, y, 0, 96.0f, 111.0f, 14, 16, 256, 256);
+        int filled = (int) Math.round(clamped * 16.0);
+        if (filled > 0) {
+            int srcOff = 16 - filled;
+            context.drawTexture(COMMON, x, y + srcOff, 0, 110.0f, 111.0f + srcOff, 14, filled, 256, 256);
+        }
+    }
+
+    /** Draws the IC2 Wind Mill gauge (13x13 filling bottom-to-top). */
+    public static void drawWindGauge(DrawContext context, int x, int y, double ratio) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        context.drawTexture(COMMON, x, y, 0, 242.0f, 63.0f, 13, 13, 256, 256);
+        int filled = (int) Math.round(clamped * 13.0);
+        if (filled > 0) {
+            int srcOff = 13 - filled;
+            context.drawTexture(COMMON, x, y + srcOff, 0, 242.0f, 91.0f + srcOff, 13, filled, 256, 256);
+        }
+    }
+
+    /** Draws the full-brightness static IC2 pump arrow pipe connector (36x13). */
+    public static void drawPumpArrowOverlay(DrawContext context, int x, int y) {
+        context.drawTexture(PUMP_ARROW, x, y, 0, 0.0f, 0.0f, 36, 13, 36, 13);
+    }
+
+    /**
+     * Draws the authentic IC2 TankGauge (Normal 20x55 from common.png).
+     * Fluid sits inside (x+4, y+4, 12x47) behind the graduation scale overlay.
+     */
+    public static void drawFluidTank(DrawContext context, int x, int y, Fluid fluid, double ratio) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        if (clamped <= 0.0 || fluid == null || fluid == Fluids.EMPTY) {
+            context.drawTexture(COMMON, x, y, 0, 70.0f, 100.0f, 20, 55, 256, 256);
+            return;
+        }
+        context.drawTexture(COMMON, x, y, 0, 6.0f, 100.0f, 20, 55, 256, 256);
+        drawFluidSpriteFill(context, x + 4, y + 4, 12, 47, fluid, clamped);
+        context.drawTexture(COMMON, x, y, 0, 38.0f, 100.0f, 20, 55, 256, 256);
+    }
+
+    /** Draws only the tiled stitched fluid sprite inside a pre-existing bevelled tank well. */
+    public static void drawFluidSpriteFill(DrawContext context, int x, int y, int w, int h, Fluid fluid, double ratio) {
+        double clamped = Math.max(0.0, Math.min(1.0, ratio));
+        boolean horizontal = w > h * 2;
+        int fillSize = (int) Math.round(clamped * (horizontal ? w : h));
+        if (fillSize <= 0) return;
+        Fluid targetFluid = fluid == null || fluid == Fluids.EMPTY ? Fluids.WATER : fluid;
+        FluidRenderHandler handler = FluidRenderHandlerRegistry.INSTANCE.get(targetFluid);
+        Sprite[] sprites = handler != null ? handler.getFluidSprites(null, null, targetFluid.getDefaultState()) : null;
+        Sprite sprite = (sprites != null && sprites.length > 0 && sprites[0] != null)
+                ? sprites[0]
+                : MinecraftClient.getInstance().getSpriteAtlas(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE)
+                        .apply(new Identifier("minecraft", "block/water_still"));
+        int rgb;
+        if (targetFluid == Fluids.LAVA) {
+            rgb = 0xFFFFFF;
+        } else if (targetFluid == Fluids.WATER) {
+            rgb = 0x3F76E4;
+        } else if (handler != null) {
+            int c = handler.getFluidColor(null, null, targetFluid.getDefaultState());
+            rgb = (c == -1) ? 0xFFFFFF : (c & 0xFFFFFF);
+        } else {
+            rgb = (targetFluid instanceof Ic2FluidType1201 t) ? t.getColor() : 0xFFFFFF;
+        }
+        float r = ((rgb >>> 16) & 0xFF) / 255.0f;
+        float g = ((rgb >>> 8) & 0xFF) / 255.0f;
+        float b = (rgb & 0xFF) / 255.0f;
+
+        if (horizontal) {
+            int remaining = fillSize;
+            int curX = x;
+            while (remaining > 0) {
+                int step = Math.min(16, remaining);
+                context.drawSprite(curX, y, 0, step, h, sprite, r, g, b, 1.0f);
+                curX += step;
+                remaining -= step;
+            }
+        } else {
+            int bottom = y + h;
+            int remaining = fillSize;
+            while (remaining > 0) {
+                int step = Math.min(16, remaining);
+                int tileY = bottom - remaining;
+                context.drawSprite(x, tileY, 0, w, step, sprite, r, g, b, 1.0f);
+                remaining -= step;
+            }
+        }
+    }
+
     /** Draws machine-appropriate progress icon/arrow left-to-right. */
     public static void drawProgressArrow(DrawContext context, int x, int y, double ratio, String machineKey) {
         double clamped = Math.max(0.0, Math.min(1.0, ratio));
@@ -66,10 +177,8 @@ public final class GuiWidgets1201 {
             if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 48.0f, w, 16, 256, 256);
             return;
         }
-        if ("extractor".equals(machineKey)) {
-            context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 96.0f, 22, 16, 256, 256);
-            int w = (int) Math.round(clamped * 22.0);
-            if (w > 0) context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 112.0f, w, 16, 256, 256);
+        if ("extractor".equals(machineKey) || "drop".equals(machineKey)) {
+            drawProgressDrop(context, x, y, clamped);
             return;
         }
         if ("recycler".equals(machineKey)) {
@@ -85,11 +194,7 @@ public final class GuiWidgets1201 {
             return;
         }
         if ("pump".equals(machineKey)) {
-            context.setShaderColor(0.35f, 0.35f, 0.35f, 1.0f);
-            context.drawTexture(PUMP_ARROW, x, y, 0, 0.0f, 0.0f, 36, 13, 36, 13);
-            context.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            int w = (int) Math.round(clamped * 36.0);
-            if (w > 0) context.drawTexture(PUMP_ARROW, x, y, 0, 0.0f, 0.0f, w, 13, 36, 13);
+            drawPumpArrowOverlay(context, x, y);
             return;
         }
         context.drawTexture(COMMON, x + 1, y, 0, 165.0f, 0.0f, 22, 16, 256, 256);

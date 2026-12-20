@@ -322,13 +322,19 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                 if (!rem.isEmpty()) {
                     if (slots[i].isEmpty()) {
                         slots[i] = rem.copy();
-                    } else if (!player.getInventory().insertStack(rem.copy())) {
-                        ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), rem.copy());
+                    } else {
+                        ItemStack remCopy = rem.copy();
+                        player.getInventory().insertStack(remCopy);
+                        if (!remCopy.isEmpty()) {
+                            ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), remCopy);
+                        }
                     }
                 }
             }
-            if (!player.getInventory().insertStack(out.copy())) {
-                ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), out.copy());
+            ItemStack toGive = out.copy();
+            player.getInventory().insertStack(toGive);
+            if (!toGive.isEmpty()) {
+                ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), toGive);
                 if (craftAll) break;
             }
         }
@@ -678,23 +684,39 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     }
 
     public void releaseForcedChunks() {
-        if (chunksForced && world instanceof ServerWorld serverWorld) {
-            var refs = FORCED_CHUNK_REFS.get(serverWorld);
-            for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
-                for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
-                    int cx = forcedChunkX + dx;
-                    int cz = forcedChunkZ + dz;
-                    long key = ChunkPos.toLong(cx, cz);
-                    int next = refs == null ? 0 : Math.max(0, refs.getOrDefault(key, 1) - 1);
-                    if (next == 0) {
-                        if (refs != null) refs.remove(key);
-                        serverWorld.setChunkForced(cx, cz, false);
-                    } else {
-                        refs.put(key, next);
+        if (world instanceof ServerWorld serverWorld) {
+            if (pendingForcedCleanup) {
+                pendingForcedCleanup = false;
+                var refs = FORCED_CHUNK_REFS.get(serverWorld);
+                for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
+                    for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
+                        int cx = forcedChunkX + dx;
+                        int cz = forcedChunkZ + dz;
+                        long key = ChunkPos.toLong(cx, cz);
+                        if (refs == null || refs.getOrDefault(key, 0) <= 0) {
+                            serverWorld.setChunkForced(cx, cz, false);
+                        }
                     }
                 }
             }
-            chunksForced = false;
+            if (chunksForced) {
+                var refs = FORCED_CHUNK_REFS.get(serverWorld);
+                for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
+                    for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
+                        int cx = forcedChunkX + dx;
+                        int cz = forcedChunkZ + dz;
+                        long key = ChunkPos.toLong(cx, cz);
+                        int next = refs == null ? 0 : Math.max(0, refs.getOrDefault(key, 1) - 1);
+                        if (next == 0) {
+                            if (refs != null) refs.remove(key);
+                            serverWorld.setChunkForced(cx, cz, false);
+                        } else {
+                            refs.put(key, next);
+                        }
+                    }
+                }
+                chunksForced = false;
+            }
         }
     }
 
@@ -774,8 +796,27 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             if (side == Direction.DOWN) return new int[]{18};
             return new int[]{9, 10, 11, 12, 13, 14, 15, 16, 17};
         }
-        if ("energy_o_mat".equals(machineId)) {
+        if ("energy_o_mat".equals(machineId)
+                || "fluid_regulator".equals(machineId)
+                || "fluid_distributor".equals(machineId)
+                || "weighted_fluid_distributor".equals(machineId)
+                || "chunk_loader".equals(machineId)) {
             return new int[0];
+        }
+        if ("industrial_workbench".equals(machineId)) {
+            int[] buf = new int[18];
+            for (int i = 0; i < 18; i++) buf[i] = 9 + i;
+            return buf;
+        }
+        if ("item_buffer".equals(machineId)) {
+            int[] buf = new int[27];
+            for (int i = 0; i < 27; i++) buf[i] = i;
+            return buf;
+        }
+        if ("weighted_item_distributor".equals(machineId)) {
+            int[] buf = new int[9];
+            for (int i = 0; i < 9; i++) buf[i] = i;
+            return buf;
         }
         int[] all = new int[SIZE];
         for (int i = 0; i < SIZE; i++) all[i] = i;
@@ -783,16 +824,27 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
         if ("batch_crafter".equals(machineId)) return slot >= 9 && slot < 18;
-        if ("energy_o_mat".equals(machineId)) return false;
+        if ("energy_o_mat".equals(machineId)
+                || "fluid_regulator".equals(machineId)
+                || "fluid_distributor".equals(machineId)
+                || "weighted_fluid_distributor".equals(machineId)
+                || "chunk_loader".equals(machineId)) return false;
         if ("industrial_workbench".equals(machineId)) return slot >= 9 && slot < 27;
-        if ("sorting_machine".equals(machineId) || "weighted_item_distributor".equals(machineId)) return slot < 9;
+        if ("item_buffer".equals(machineId)) return slot >= 0 && slot < 27;
+        if ("sorting_machine".equals(machineId) || "weighted_item_distributor".equals(machineId)) return slot >= 0 && slot < 9;
         return slot >= 0 && slot < SIZE;
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
         if ("batch_crafter".equals(machineId)) return slot == 18;
-        if ("energy_o_mat".equals(machineId)) return false;
+        if ("energy_o_mat".equals(machineId)
+                || "fluid_regulator".equals(machineId)
+                || "fluid_distributor".equals(machineId)
+                || "weighted_fluid_distributor".equals(machineId)
+                || "chunk_loader".equals(machineId)) return false;
         if ("sorting_machine".equals(machineId)) return false;
         if ("industrial_workbench".equals(machineId)) return slot >= 9 && slot < 27;
+        if ("item_buffer".equals(machineId)) return slot >= 0 && slot < 27;
+        if ("weighted_item_distributor".equals(machineId)) return slot >= 0 && slot < 9;
         return slot >= 0 && slot < SIZE;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {

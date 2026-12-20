@@ -14,8 +14,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
-/** Client GUI for Pattern Storage with Prev/Next and Import/Export crystal buttons. */
+/** Client GUI for Pattern Storage using authentic guipatternstorage.png (176x166). */
 public final class PatternStorageScreen1201 extends HandledScreen<PatternStorageScreenHandler1201> {
+    private static final Identifier TEXTURE = OriginalGui1201.texture("guipatternstorage.png");
+
     public PatternStorageScreen1201(PatternStorageScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
         backgroundWidth = 176;
@@ -29,51 +31,50 @@ public final class PatternStorageScreen1201 extends HandledScreen<PatternStorage
         int y = (height - backgroundHeight) / 2;
         addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.pattern_prev"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, PatternStorageBlockEntity1201.ACTION_PREV, 0))
-                .dimensions(x + 8, y + 24, 18, 16).build());
+                .dimensions(x + 38, y + 20, 14, 16).build());
         addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.pattern_next"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, PatternStorageBlockEntity1201.ACTION_NEXT, 0))
-                .dimensions(x + 28, y + 24, 18, 16).build());
-        addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.pattern_import"), btn ->
+                .dimensions(x + 53, y + 20, 14, 16).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("<<"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, PatternStorageBlockEntity1201.ACTION_IMPORT, 0))
-                .dimensions(x + 48, y + 24, 48, 16).build());
-        addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.pattern_export"), btn ->
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.pattern_import")))
+                .dimensions(x + 69, y + 20, 39, 16).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal(">>"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, PatternStorageBlockEntity1201.ACTION_EXPORT, 0))
-                .dimensions(x + 98, y + 24, 48, 16).build());
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.pattern_export")))
+                .dimensions(x + 110, y + 20, 39, 16).build());
     }
 
     @Override
     protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
-        OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        // Clean LCD display frame strictly above player inventory title (y=72)
-        context.fill(x + 8, y + 43, x + 146, y + 69, 0xFF1A1E24);
+        OriginalGui1201.drawMachine(context, TEXTURE, x, y, backgroundWidth, backgroundHeight);
+        OriginalGui1201.drawSlotFrame(context, x + 151, y + 19);
     }
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
+        OriginalGui1201.drawCenteredTitle(context, textRenderer, title, backgroundWidth, 6, 0x404040);
         int idx = handler.patternCount() == 0 ? 0 : handler.selectedIndex() + 1;
         int rawId = handler.selectedItemRawId();
         Item selItem = rawId > 0 ? Registries.ITEM.get(rawId) : Items.AIR;
-        if (selItem != Items.AIR) {
-            context.drawItem(new ItemStack(selItem), 11, 48);
+        if (selItem != null && selItem != Items.AIR) {
+            context.drawItem(new ItemStack(selItem), 12, 51);
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.literal(selItem.getName().getString() + " (" + idx + "/" + handler.patternCount() + ")"),
-                    30, 46, 112, 0x55FF88);
+                    32, 48, 132, 0x55FF88);
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.translatable("screen.ic2port.pattern_cost", handler.selectedUuMb(), handler.selectedEuK()),
-                    30, 56, 112, 0x55DDFF);
+                    32, 60, 132, 0x55DDFF);
         } else {
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.translatable("screen.ic2port.pattern_index", idx, handler.patternCount()),
-                    12, 46, 130, 0x55FF88);
+                    12, 48, 152, 0x55FF88);
             OriginalGui1201.drawFittedTitle(context, textRenderer,
                     Text.translatable("screen.ic2port.pattern_cost", handler.selectedUuMb(), handler.selectedEuK()),
-                    12, 57, 130, 0x55DDFF);
+                    12, 60, 152, 0x55DDFF);
         }
-        context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
     }
 
     @Override

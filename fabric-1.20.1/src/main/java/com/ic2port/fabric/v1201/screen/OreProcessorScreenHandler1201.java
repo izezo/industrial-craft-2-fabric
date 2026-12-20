@@ -17,6 +17,7 @@ import com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -31,22 +32,46 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     private final PropertyDelegate properties;
     private final int machineSlots;
     private final int outputCount;
+    private final String machineId;
+    private final MachineGuiLayout1201.Layout layout;
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory) {
         this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS),
-                new ArrayPropertyDelegate(17));
+                new ArrayPropertyDelegate(17), "macerator");
+    }
+
+    public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory, PacketByteBuf buf) {
+        this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS),
+                new ArrayPropertyDelegate(17), buf.readString(64));
     }
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory,
             Inventory inventory, PropertyDelegate properties) {
-        this(ModBlocks1201.ORE_PROCESSOR_SCREEN, syncId, playerInventory, inventory, properties, 1);
+        this(syncId, playerInventory, inventory, properties,
+                inventory instanceof ProcessingMachineBlockEntity1201 p ? p.machineId() : "macerator");
+    }
+
+    public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory,
+            Inventory inventory, PropertyDelegate properties, String machineId) {
+        this(ModBlocks1201.ORE_PROCESSOR_SCREEN, syncId, playerInventory, inventory, properties, 1, machineId);
     }
 
     protected OreProcessorScreenHandler1201(ScreenHandlerType<?> type,
             int syncId, PlayerInventory playerInventory, Inventory inventory,
             PropertyDelegate properties, int outputCount) {
+        this(type, syncId, playerInventory, inventory, properties, outputCount,
+                inventory instanceof MultiOutputMachineBlockEntity1201 m ? m.machineId()
+                        : (inventory instanceof ProcessingMachineBlockEntity1201 p ? p.machineId()
+                        : (outputCount == 3 ? "ore_washer" : "macerator")));
+    }
+
+    protected OreProcessorScreenHandler1201(ScreenHandlerType<?> type,
+            int syncId, PlayerInventory playerInventory, Inventory inventory,
+            PropertyDelegate properties, int outputCount, String machineId) {
         super(type, syncId);
         this.outputCount = outputCount;
+        this.machineId = machineId == null || machineId.isEmpty() ? (outputCount == 3 ? "ore_washer" : "macerator") : machineId;
+        this.layout = MachineGuiLayout1201.forId(this.machineId);
         this.machineSlots = outputCount == 1 ? MACHINE_SLOTS : (1 + outputCount + 4 + 1);
         int minInv = outputCount == 1 ? 10 : 9;
         checkSize(inventory, minInv);
@@ -54,38 +79,47 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         this.inventory = inventory;
         this.properties = properties;
         inventory.onOpen(playerInventory.player);
-        addSlot(new InputSlot(inventory, 0, 56, 17, () -> outputCount != 1 || (auxSlotFlags() & 32) == 0));
+        boolean hideLegacyIo = "blast_furnace".equals(this.machineId) || "fermenter".equals(this.machineId)
+                || "coke_kiln".equals(this.machineId) || "crucible".equals(this.machineId)
+                || "burning_box".equals(this.machineId) || "liquid_heat_exchanger".equals(this.machineId)
+                || "solar_distiller".equals(this.machineId) || "steam_repressurizer".equals(this.machineId);
+        boolean isSimple = inventory instanceof SimpleInventory;
+        addSlot(new InputSlot(inventory, 0, layout.input().x(), layout.input().y(),
+                () -> outputCount != 1 || ((auxSlotFlags() & 32) == 0 && !(isSimple && hideLegacyIo))));
         for (int i = 0; i < outputCount; i++) {
-            int ox = 116;
-            int oy = outputCount == 3 ? (17 + i * 18) : 35;
-            addSlot(new OutputSlot(inventory, 1 + i, ox, oy, () -> outputCount != 1 || (auxSlotFlags() & 32) == 0));
+            MachineGuiLayout1201.Pos op = i < layout.outputs().length ? layout.outputs()[i] : new MachineGuiLayout1201.Pos(116, 17 + i * 18);
+            addSlot(new OutputSlot(inventory, 1 + i, op.x(), op.y(),
+                    () -> outputCount != 1 || ((auxSlotFlags() & 32) == 0 && !(isSimple && hideLegacyIo))));
         }
         for (int i = 0; i < 4; i++) {
-            addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, 152, 8 + i * 18,
-                    () -> outputCount != 1 || (auxSlotFlags() & 16) == 0));
+            MachineGuiLayout1201.Pos up = layout.upgrades()[i];
+            addSlot(new UpgradeSlot(inventory, 1 + outputCount + i, up.x(), up.y(),
+                    () -> outputCount != 1 || ((auxSlotFlags() & 16) == 0 && !(isSimple && hideLegacyIo))));
         }
         int dischargeIdx = outputCount == 1
                 ? ProcessingMachineBlockEntity1201.DISCHARGE_SLOT
                 : MultiOutputMachineBlockEntity1201.DISCHARGE_SLOT;
-        addSlot(new DischargeSlot(inventory, dischargeIdx, 56, 53,
-                () -> outputCount != 1 || (auxSlotFlags() & 8) == 0));
+        addSlot(new DischargeSlot(inventory, dischargeIdx, layout.discharge().x(), layout.discharge().y(),
+                () -> outputCount != 1 || ((auxSlotFlags() & 8) == 0 && !(isSimple && hideLegacyIo))));
         if (outputCount == 1) {
             addSlot(new ConditionalInputSlot(inventory,
                     ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
-                    35, 17, () -> (auxSlotFlags() & 1) != 0));
+                    layout.auxInput().x(), layout.auxInput().y(), () -> (auxSlotFlags() & 1) != 0));
             addSlot(new ConditionalInputSlot(inventory,
                     ProcessingMachineBlockEntity1201.TOOL_SLOT,
-                    35, 53, () -> (auxSlotFlags() & 4) != 0));
+                    layout.tool().x(), layout.tool().y(), () -> (auxSlotFlags() & 4) != 0));
             addSlot(new ConditionalOutputSlot(inventory,
                     ProcessingMachineBlockEntity1201.AUX_OUTPUT_SLOT,
-                    116, 53, () -> (auxSlotFlags() & 2) != 0));
+                    layout.auxOutput().x(), layout.auxOutput().y(), () -> (auxSlotFlags() & 2) != 0));
         }
         addProperties(properties);
-        addPlayerInventory(playerInventory);
+        addPlayerInventory(playerInventory, layout.invY());
     }
 
-    private void addPlayerInventory(PlayerInventory inv) {
-        int inventoryY = 84;
+    public String machineId() { return machineId; }
+    public MachineGuiLayout1201.Layout layout() { return layout; }
+
+    private void addPlayerInventory(PlayerInventory inv, int inventoryY) {
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
             addSlot(new Slot(inv, col + row * 9 + 9, 8 + col * 18, inventoryY + row * 18));
         for (int col = 0; col < 9; col++) addSlot(new Slot(inv, col, 8 + col * 18, inventoryY + 58));
@@ -233,7 +267,11 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
             this.enabled = enabled;
         }
         @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
-        @Override public boolean canInsert(ItemStack stack) { return isEnabled() && inventory.isValid(getIndex(), stack); }
+        @Override public boolean canInsert(ItemStack stack) {
+            if (!isEnabled()) return false;
+            if (inventory instanceof SimpleInventory) return !stack.isEmpty();
+            return inventory.isValid(getIndex(), stack);
+        }
     }
 
     private static final class UpgradeSlot extends Slot {
@@ -249,14 +287,43 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         @Override public int getMaxItemCount() { return 16; }
     }
 
-    private static final class ConditionalInputSlot extends Slot {
+    private final class ConditionalInputSlot extends Slot {
         private final BooleanSupplier enabled;
         ConditionalInputSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
             super(inventory, index, x, y);
             this.enabled = enabled;
         }
         @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
-        @Override public boolean canInsert(ItemStack stack) { return isEnabled() && inventory.isValid(getIndex(), stack); }
+        @Override public boolean canInsert(ItemStack stack) {
+            if (!isEnabled() || stack.isEmpty()) return false;
+            if (inventory instanceof SimpleInventory) {
+                int idx = getIndex();
+                if (idx == ProcessingMachineBlockEntity1201.TOOL_SLOT) {
+                    if ("block_cutter".equals(machineId)) {
+                        return ProcessingMachineBlockEntity1201.cuttingBladeHardness(stack) > 0;
+                    }
+                    if ("liquid_heat_exchanger".equals(machineId)) {
+                        return stack.isOf(ModItems1201.byId("heat_conductor"));
+                    }
+                    if ("condenser".equals(machineId)) {
+                        return stack.isOf(ModItems1201.byId("heat_vent"));
+                    }
+                    return false;
+                }
+                if (idx == ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT) {
+                    if ("blast_furnace".equals(machineId)) {
+                        return stack.isOf(ModItems1201.byId("air_cell"))
+                                || stack.isOf(ModItems1201.byId("compressed_air_cell"));
+                    }
+                    if ("uu_assembly_bench".equals(machineId)) {
+                        return stack.isOf(ModItems1201.MEMORY_CRYSTAL)
+                                || stack.isOf(ModItems1201.PATTERN_STORAGE);
+                    }
+                    return true;
+                }
+            }
+            return inventory.isValid(getIndex(), stack);
+        }
         @Override public int getMaxItemCount(ItemStack stack) {
             if (getIndex() == ProcessingMachineBlockEntity1201.TOOL_SLOT) {
                 if (stack.isOf(ModItems1201.byId("heat_conductor"))) return 10;

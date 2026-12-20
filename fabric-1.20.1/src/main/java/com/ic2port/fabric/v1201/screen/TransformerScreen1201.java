@@ -22,21 +22,24 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
     public TransformerScreen1201(TransformerScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
         backgroundWidth = 176;
-        backgroundHeight = 166;
+        backgroundHeight = 219;
     }
 
     @Override
     protected void init() {
         super.init();
-        redstoneBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.transformer_redstone"), btn ->
+        redstoneBtn = addDrawableChild(ButtonWidget.builder(Text.literal("RS"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, 0))
-                .dimensions(x + 108, y + 18, 60, 16).build());
-        stepDownBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.transformer_step_down"), btn ->
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.transformer_redstone")))
+                .dimensions(x + 8, y + 66, 52, 16).build());
+        stepDownBtn = addDrawableChild(ButtonWidget.builder(Text.literal("\u2193"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, 1))
-                .dimensions(x + 108, y + 36, 60, 16).build());
-        stepUpBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.transformer_step_up"), btn ->
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.transformer_step_down")))
+                .dimensions(x + 62, y + 66, 52, 16).build());
+        stepUpBtn = addDrawableChild(ButtonWidget.builder(Text.literal("\u2191"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, 1, 2))
-                .dimensions(x + 108, y + 54, 60, 16).build());
+                .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("screen.ic2port.transformer_step_up")))
+                .dimensions(x + 116, y + 66, 52, 16).build());
         syncButtonState();
     }
 
@@ -49,14 +52,13 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
 
     @Override
     protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
-        OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        GuiWidgets1201.drawEnergyBolt(context, x + 12, y + 28,
+        OriginalGui1201.drawMachine(context, TEXTURE, x, y, backgroundWidth, backgroundHeight);
+        GuiWidgets1201.drawEnergyBolt(context, x + 16, y + 32,
                 (double) handler.energy() / (double) Math.max(1L, handler.capacity()));
         int activeIdx = Math.max(0, Math.min(2, handler.modeOrdinal()));
-        int bx = x + 107;
-        int by = y + 17 + activeIdx * 18;
-        int bw = 62;
+        int bx = x + 7 + activeIdx * 54;
+        int by = y + 65;
+        int bw = 54;
         int bh = 18;
         int highlight = 0xff2db84d;
         context.fill(bx, by, bx + bw, by + 1, highlight);
@@ -67,19 +69,23 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
+        OriginalGui1201.drawCenteredTitle(context, textRenderer, title, backgroundWidth, 6, 0x404040);
+        long inPacket = handler.stepUp() ? handler.lowPacket() : handler.highPacket();
+        long outPacket = handler.stepUp() ? handler.highPacket() : handler.lowPacket();
+        OriginalGui1201.drawFittedTitle(context, textRenderer,
+                Text.literal(inPacket + " -> " + outPacket + " EU/t"), 50, 29, 90, 0x55FF88);
+        OriginalGui1201.drawFittedTitle(context, textRenderer,
+                Text.literal(handler.energy() + " / " + handler.capacity() + " EU"), 50, 45, 90, 0x55DDFF);
         String key = switch (handler.modeOrdinal()) {
             case 1 -> "screen.ic2port.transformer_step_down";
             case 2 -> "screen.ic2port.transformer_step_up";
             default -> "screen.ic2port.transformer_redstone";
         };
-        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 34, 24, 70, 0x204080);
-        long inPacket = handler.stepUp() ? handler.lowPacket() : handler.highPacket();
-        long outPacket = handler.stepUp() ? handler.highPacket() : handler.lowPacket();
+        OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(key), 8, 92, 160, 0x204080);
         OriginalGui1201.drawFittedTitle(context, textRenderer,
                 Text.translatable("screen.ic2port.transformer_flow", inPacket, outPacket),
-                8, 54, 96, 0x205828);
-        context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+                8, 106, 160, 0x205828);
+        context.drawText(textRenderer, playerInventoryTitle, 8, 125, 0x404040, false);
     }
 
     @Override
@@ -87,18 +93,18 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
         syncButtonState();
         renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
-        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 12, y + 28, 16, 16)) {
+        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 16, y + 32, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.capacity()),
                     mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 108, y + 18, 60, 16)) {
+        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 66, 52, 16)) {
             context.drawTooltip(textRenderer, List.of(
                     Text.translatable("screen.ic2port.transformer_mode_full.0"),
                     Text.translatable("tooltip.ic2port.transformer_redstone_desc").formatted(Formatting.GRAY)),
                     mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 108, y + 36, 60, 16)) {
+        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 62, y + 66, 52, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("screen.ic2port.transformer_mode_full.1"), mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 108, y + 54, 60, 16)) {
+        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 116, y + 66, 52, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("screen.ic2port.transformer_mode_full.2"), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);

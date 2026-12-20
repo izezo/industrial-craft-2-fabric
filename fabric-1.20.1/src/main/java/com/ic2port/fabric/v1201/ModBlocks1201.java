@@ -38,6 +38,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -283,7 +284,7 @@ public final class ModBlocks1201 {
                         .trackRangeChunks(10)
                         .build());
         SPECIAL_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("special_machine"),
-                new ScreenHandlerType<>(SpecialScreenHandler1201::new, FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(SpecialScreenHandler1201::new));
 
         PROCESSING_ENTITY = registerEntityType("processing_machine",
                 ProcessingMachineBlockEntity1201::new, new ArrayList<Block>(MACHINE_IDS.keySet()));
@@ -361,35 +362,30 @@ public final class ModBlocks1201 {
                         .build());
 
         ORE_PROCESSOR_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("machine"),
-                new ScreenHandlerType<>(OreProcessorScreenHandler1201::new, FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(OreProcessorScreenHandler1201::new));
         MULTI_OUTPUT_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("multi_output_machine"),
-                new ScreenHandlerType<>(MultiOutputScreenHandler1201::new,
-                        FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(MultiOutputScreenHandler1201::new));
         MATTER_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("matter_machine"),
-                new ScreenHandlerType<>(MatterScreenHandler1201::new,
-                        FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(MatterScreenHandler1201::new));
         STORAGE_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("storage"),
                 new ScreenHandlerType<>(StorageScreenHandler1201::new, FeatureFlags.VANILLA_FEATURES));
         GENERATOR_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("generator"),
-                new ScreenHandlerType<>(GeneratorScreenHandler1201::new, FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(GeneratorScreenHandler1201::new));
         REACTOR_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("nuclear_reactor"),
                 new ScreenHandlerType<>(ReactorScreenHandler1201::new,
                         FeatureFlags.VANILLA_FEATURES));
         MINER_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("miner"),
-                new ScreenHandlerType<>(MinerScreenHandler1201::new,
-                        FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(MinerScreenHandler1201::new));
         PUMP_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("pump"),
                 new ScreenHandlerType<>(PumpScreenHandler1201::new,
                         FeatureFlags.VANILLA_FEATURES));
         CROP_MACHINE_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("crop_machine"),
-                new ScreenHandlerType<>(CropMachineScreenHandler1201::new,
-                        FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(CropMachineScreenHandler1201::new));
         PATTERN_STORAGE_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("pattern_storage"),
                 new ScreenHandlerType<>(PatternStorageScreenHandler1201::new,
                         FeatureFlags.VANILLA_FEATURES));
         LOGISTICS_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("logistics"),
-                new ScreenHandlerType<>(LogisticsScreenHandler1201::new,
-                        FeatureFlags.VANILLA_FEATURES));
+                new ExtendedScreenHandlerType<>(LogisticsScreenHandler1201::new));
         INDUSTRIAL_WORKBENCH_SCREEN = Registry.register(Registries.SCREEN_HANDLER, id("industrial_workbench"),
                 new ScreenHandlerType<>(IndustrialWorkbenchScreenHandler1201::new,
                         FeatureFlags.VANILLA_FEATURES));

@@ -14,7 +14,9 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.block.BlockState;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
@@ -106,23 +108,89 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     }
 
     private void fillCellFromTank() {
-        ItemStack cellIn = inventory[CELL_INPUT_SLOT];
-        if (cellIn.isEmpty()) return;
-        boolean isEmptyCell = cellIn.isOf(ModItems1201.byId("empty_cell"));
-        boolean isBlankUniversal = !isEmptyCell && (cellIn.isOf(ModItems1201.byId("universal_fluid_cell"))
-                || cellIn.isOf(ModItems1201.byId("fluid_cell")))
-                && FluidCellItem1201.fluid(cellIn).isBlank();
-        if (!isEmptyCell && !isBlankUniversal) return;
-        if (uuTank.isResourceBlank() || uuTank.getAmount() < FluidConstants.BUCKET) return;
+        if (uuTank.isResourceBlank()) return;
         FluidVariant res = uuTank.getResource();
-        ItemStack filled;
-        if (isBlankUniversal) {
-            filled = new ItemStack(cellIn.getItem());
-            FluidCellItem1201.setFluid(filled, res);
-        } else {
-            filled = FluidCellItem1201.filledCell(res);
-        }
+        long availMb = uuTank.getAmount() / DROPLETS_PER_MB;
+        if (availMb <= 0) return;
+
+        // 1. Top up a partially filled universal cell already sitting in OUTPUT_SLOT
         ItemStack out = inventory[OUTPUT_SLOT];
+        if (!out.isEmpty() && out.getCount() == 1 && FluidCellItem1201.isUniversalCell(out)
+                && res.equals(FluidCellItem1201.fluid(out))) {
+            int curMb = FluidCellItem1201.amountMb(out);
+            int roomMb = 1000 - curMb;
+            if (roomMb > 0) {
+                int takeMb = (int) Math.min(roomMb, availMb);
+                long takeDroplets = takeMb * DROPLETS_PER_MB;
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (uuTank.extract(res, takeDroplets, tx) == takeDroplets) {
+                        tx.commit();
+                        FluidCellItem1201.setFluid(out, res, curMb + takeMb);
+                        markDirty();
+                        availMb -= takeMb;
+                    }
+                }
+            }
+        }
+
+        // 2. Process CELL_INPUT_SLOT (partial universal cell, empty_cell, or vanilla bucket)
+        ItemStack cellIn = inventory[CELL_INPUT_SLOT];
+        if (cellIn.isEmpty() || availMb <= 0) return;
+        out = inventory[OUTPUT_SLOT];
+
+        if (FluidCellItem1201.isUniversalCell(cellIn)) {
+            FluidVariant cellFluid = FluidCellItem1201.fluid(cellIn);
+            if (!cellFluid.isBlank() && !res.equals(cellFluid)) return;
+            int curMb = cellFluid.isBlank() ? 0 : FluidCellItem1201.amountMb(cellIn);
+            int roomMb = 1000 - curMb;
+            if (roomMb <= 0) return;
+            int takeMb = (int) Math.min(roomMb, availMb);
+            long takeDroplets = takeMb * DROPLETS_PER_MB;
+            ItemStack filled = new ItemStack(cellIn.getItem());
+            FluidCellItem1201.setFluid(filled, res, curMb + takeMb);
+            boolean outCanAccept = out.isEmpty()
+                    || (ItemStack.canCombine(out, filled) && out.getCount() < out.getMaxCount());
+            if (outCanAccept) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (uuTank.extract(res, takeDroplets, tx) == takeDroplets) {
+                        tx.commit();
+                        cellIn.decrement(1);
+                        if (cellIn.isEmpty()) inventory[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                        if (out.isEmpty()) inventory[OUTPUT_SLOT] = filled;
+                        else out.increment(1);
+                        markDirty();
+                    }
+                }
+            } else if (cellIn.getCount() == 1) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (uuTank.extract(res, takeDroplets, tx) == takeDroplets) {
+                        tx.commit();
+                        FluidCellItem1201.setFluid(cellIn, res, curMb + takeMb);
+                        markDirty();
+                    }
+                }
+            }
+            return;
+        }
+
+        if (availMb < 1000) return;
+        if (cellIn.isOf(Items.BUCKET)) {
+            Item uuBucket = ModItems1201.byId("uu_matter_bucket");
+            if (uuBucket == null || !out.isEmpty()) return;
+            try (Transaction tx = Transaction.openOuter()) {
+                if (uuTank.extract(res, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                    tx.commit();
+                    cellIn.decrement(1);
+                    if (cellIn.isEmpty()) inventory[CELL_INPUT_SLOT] = ItemStack.EMPTY;
+                    inventory[OUTPUT_SLOT] = new ItemStack(uuBucket);
+                    markDirty();
+                }
+            }
+            return;
+        }
+
+        if (!cellIn.isOf(ModItems1201.byId("empty_cell"))) return;
+        ItemStack filled = FluidCellItem1201.filledCell(res);
         if (!out.isEmpty() && (!ItemStack.canCombine(out, filled) || out.getCount() >= out.getMaxCount())) return;
         try (Transaction tx = Transaction.openOuter()) {
             if (uuTank.extract(res, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
@@ -131,6 +199,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
                 if (cellIn.isEmpty()) inventory[CELL_INPUT_SLOT] = ItemStack.EMPTY;
                 if (out.isEmpty()) inventory[OUTPUT_SLOT] = filled;
                 else out.increment(1);
+                markDirty();
             }
         }
     }
@@ -173,13 +242,23 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
                     || spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR);
         }
         if (slot == CELL_INPUT_SLOT) {
-            return stack.isOf(ModItems1201.byId("empty_cell"))
-                    || ((stack.isOf(ModItems1201.byId("universal_fluid_cell")) || stack.isOf(ModItems1201.byId("fluid_cell")))
-                            && FluidCellItem1201.fluid(stack).isBlank());
+            if (stack.isOf(ModItems1201.byId("empty_cell")) || stack.isOf(Items.BUCKET)) return true;
+            if (FluidCellItem1201.isUniversalCell(stack)) {
+                var fv = FluidCellItem1201.fluid(stack);
+                if (fv.isBlank()) return true;
+                return "ic2port:uu_matter".equals(Registries.FLUID.getId(fv.getFluid()).toString())
+                        && FluidCellItem1201.amountMb(stack) < 1000;
+            }
+            return false;
         }
         if (slot != SCRAP_SLOT) return false;
         String id = Registries.ITEM.getId(stack.getItem()).getPath();
         return id.equals("scrap") || id.equals("scrap_box");
+    }
+
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
+        return side != null && slot == OUTPUT_SLOT
+                && !(FluidCellItem1201.isUniversalCell(stack) && FluidCellItem1201.amountMb(stack) < 1000);
     }
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);

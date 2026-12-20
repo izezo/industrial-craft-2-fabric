@@ -151,7 +151,10 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         server.getChunk(target);
         if (!(world.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201 destination)
                 || !destination.kind().equals("teleporter")
-                || !pos.equals(destination.target())) return false;
+                || !pos.equals(destination.target())) {
+            cooldown = 19;
+            return false;
+        }
         Vec3d landing = Vec3d.ofBottomCenter(target.up());
         Box box = entity.getBoundingBox().offset(landing.subtract(entity.getPos()));
         if (box.maxY > world.getTopY() || !world.isSpaceEmpty(entity, box)

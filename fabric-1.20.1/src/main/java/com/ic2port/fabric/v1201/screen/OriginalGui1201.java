@@ -62,18 +62,31 @@ public final class OriginalGui1201 {
         context.fill(x + width - 3, y + 2, x + width - 1, y + height - 1, 0xFF555555);
     }
 
+    /** Draws an authentic IC2 18x18 normal slot frame from common.png (u=103, v=7). */
+    public static void drawSlotFrame(DrawContext context, int x, int y) {
+        part(context, x, y, 18, 18, 103, 7);
+    }
+
+    /** Draws an authentic IC2 26x26 large output slot frame from common.png (u=99, v=35). */
+    public static void drawBigSlotFrame(DrawContext context, int x, int y) {
+        part(context, x, y, 26, 26, 99, 35);
+    }
+
     /** Renders recessed 18x18 Minecraft inventory slot frames behind every enabled Slot. */
     public static void drawSlotFrames(DrawContext context, int x, int y, ScreenHandler handler) {
         for (Slot slot : handler.slots) {
             if (!slot.isEnabled()) continue;
-            int sx = x + slot.x - 1;
-            int sy = y + slot.y - 1;
-            context.fill(sx, sy, sx + 18, sy + 18, 0xFF8B8B8B);
-            context.fill(sx, sy, sx + 17, sy + 1, 0xFF373737);
-            context.fill(sx, sy, sx + 1, sy + 17, 0xFF373737);
-            context.fill(sx + 1, sy + 17, sx + 18, sy + 18, 0xFFFFFFFF);
-            context.fill(sx + 17, sy + 1, sx + 18, sy + 18, 0xFFFFFFFF);
+            drawSlotFrame(context, x + slot.x - 1, y + slot.y - 1);
         }
+    }
+
+    /** Draws a title horizontally centered within {@code backgroundWidth}, scaling down cleanly if needed. */
+    public static void drawCenteredTitle(DrawContext context, TextRenderer tr,
+            Text text, int backgroundWidth, int y, int color) {
+        int maxW = Math.max(24, backgroundWidth - 16);
+        int w = tr.getWidth(text);
+        int drawX = w >= maxW ? 8 : (backgroundWidth - w) / 2;
+        drawFittedTitle(context, tr, text, drawX, y, maxW, color);
     }
 
     public static void drawMachine(DrawContext context, Identifier texture, int x, int y,
@@ -94,21 +107,38 @@ public final class OriginalGui1201 {
         return tr.trimToWidth(s, maxWidth - dotsW) + "...";
     }
 
+    @FunctionalInterface
+    public interface FittedTextObserver {
+        void onDraw(String raw, String fitted, int x, int y, int width, int height, boolean truncated);
+    }
+
+    /** Optional hook used by ClientSelfTest1201 to detect text truncation and slot/button overlaps. */
+    public static volatile FittedTextObserver FITTED_TEXT_OBSERVER;
+
     /** Draws a screen/status title scaled down cleanly to fit {@code maxWidth} without ellipsis when slightly wider. */
     public static void drawFittedTitle(DrawContext context, TextRenderer tr,
             Text text, int x, int y, int maxWidth, int color) {
         int w = tr.getWidth(text);
         if (w <= maxWidth || w <= 0) {
             context.drawText(tr, text, x, y, color, false);
+            FittedTextObserver obs = FITTED_TEXT_OBSERVER;
+            if (obs != null) obs.onDraw(text.getString(), text.getString(), x, y, w, 8, false);
             return;
         }
         float scale = Math.max(0.68f, (float) maxWidth / (float) w);
         context.getMatrices().push();
         context.getMatrices().translate(x, y + (8.0f * (1.0f - scale)) * 0.5f, 0.0f);
         context.getMatrices().scale(scale, scale, 1.0f);
+        String raw = text.getString();
         String fitted = trimTitle(tr, text, Math.max(16, (int) Math.floor(maxWidth / scale)));
         context.drawText(tr, fitted, 0, 0, color, false);
         context.getMatrices().pop();
+        FittedTextObserver obs = FITTED_TEXT_OBSERVER;
+        if (obs != null) {
+            boolean truncated = !fitted.equals(raw) && fitted.endsWith("...");
+            int renderedW = Math.min(maxWidth, Math.round(tr.getWidth(fitted) * scale));
+            obs.onDraw(raw, fitted, x, y, renderedW, Math.max(6, Math.round(8 * scale)), truncated);
+        }
     }
 
     private static void part(DrawContext context, int x, int y, int width, int height, int u, int v) {

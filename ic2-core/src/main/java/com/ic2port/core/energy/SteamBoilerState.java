@@ -78,6 +78,21 @@ public final class SteamBoilerState {
      */
     public StepResult tick(int heatInputHu, long waterAvailableMb, boolean distilledWater) {
         if (calcification >= MAX_CALCIFICATION) {
+            if (waterAvailableMb <= 0) {
+                wasDry = true;
+                if (heatInputHu > 0) {
+                    temperature += heatInputHu * 0.0005;
+                } else {
+                    temperature = Math.max(20.0, temperature - 0.1);
+                }
+                boolean explode = heatInputHu > 0 && temperature > MAX_TEMP;
+                return new StepResult(0, 0, false, explode);
+            }
+            if (wasDry && temperature >= 150.0) {
+                wasDry = false;
+                return new StepResult(0, 0, false, true);
+            }
+            wasDry = false;
             if (heatInputHu <= 0) {
                 temperature = Math.max(20.0, temperature - 0.1);
             }
@@ -101,7 +116,7 @@ public final class SteamBoilerState {
         wasDry = false;
 
         if (heatInputHu > 0) {
-            double targetMax = Math.min(MAX_TEMP - 10.0, Math.max(boilingPoint() + 10.0, 385.0));
+            double targetMax = Math.min(MAX_TEMP - 10.0, boilingPoint() + 10.0);
             temperature = Math.min(targetMax, temperature + heatInputHu * 0.05);
         } else {
             temperature = Math.max(20.0, temperature - 0.1);
@@ -123,9 +138,6 @@ public final class SteamBoilerState {
         heatBuffer = Math.max(0.0, heatBuffer - consumed * huPerMb);
         if (!distilledWater) {
             calcification = (int) Math.min(MAX_CALCIFICATION, calcification + consumed);
-            if (calcification >= MAX_CALCIFICATION) {
-                return new StepResult(consumed, 0, false, false);
-            }
         }
         boolean superheated = isSuperheated();
         long steam = consumed * 100L;

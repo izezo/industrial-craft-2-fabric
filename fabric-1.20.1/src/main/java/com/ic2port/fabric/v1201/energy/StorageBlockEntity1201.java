@@ -60,6 +60,8 @@ public final class StorageBlockEntity1201 extends BlockEntity
     private RedstoneMode redstoneMode = RedstoneMode.NOTHING;
     private int lastRedstoneOutput;
     private boolean lastRedstoneAllowedOutput = true;
+    private long lastStoredEnergy = -1L;
+    private int lastComparatorOutput = -1;
     private final PropertyDelegate properties;
 
     public StorageBlockEntity1201(BlockPos pos, BlockState state) {
@@ -228,6 +230,16 @@ public final class StorageBlockEntity1201 extends BlockEntity
         if (rsOut != storage.lastRedstoneOutput) {
             storage.lastRedstoneOutput = rsOut;
             world.updateNeighborsAlways(pos, state.getBlock());
+            changed = true;
+        }
+        long currentStored = storage.node.buffer().stored();
+        if (currentStored != storage.lastStoredEnergy) {
+            storage.lastStoredEnergy = currentStored;
+            storage.markDirty();
+        }
+        int comparator = state.getComparatorOutput(world, pos);
+        if (comparator != storage.lastComparatorOutput) {
+            storage.lastComparatorOutput = comparator;
             changed = true;
         }
         if (changed) {

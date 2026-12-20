@@ -171,6 +171,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         if (exploded) return;
         boolean cooled;
         if (fluidReactor) {
+            lastCycleEuPerTick = 0L;
             Fluid hotCoolant = Registries.FLUID.get(new Identifier("ic2port:hot_coolant"));
             long freeHot = (hotCoolantTank.getResource().isBlank() || hotCoolantTank.getResource().isOf(hotCoolant))
                     ? Math.max(0L, hotCoolantTank.getCapacity() - hotCoolantTank.getAmount()) : 0L;
@@ -248,8 +249,13 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             }
         }
         if (ratio >= 0.70) {
-            BlockPos melt = pos.add(world.random.nextInt(5) - 2,
-                    world.random.nextInt(4) - 2, world.random.nextInt(5) - 2);
+            int dx = world.random.nextInt(5) - 2;
+            int dy = world.random.nextInt(4) - 2;
+            int dz = world.random.nextInt(5) - 2;
+            if (fluidReactor && Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && Math.abs(dz) <= 1) {
+                return;
+            }
+            BlockPos melt = pos.add(dx, dy, dz);
             if (world.isChunkLoaded(melt)) {
                 BlockState s = world.getBlockState(melt);
                 BlockEntity meltBe = world.getBlockEntity(melt);

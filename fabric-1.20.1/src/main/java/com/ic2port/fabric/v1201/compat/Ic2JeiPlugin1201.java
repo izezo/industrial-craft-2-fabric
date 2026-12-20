@@ -677,7 +677,8 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                         var h = screen.getScreenHandler();
                         int pct = h.duration() <= 0 ? 0
                                 : Math.min(100, h.progress() * 100 / Math.max(1, h.duration()));
-                        return List.of(clickableAreaWithInfo(80, 35, 24, 17,
+                        var p = screen.getScreenHandler().layout().progress();
+                        return List.of(clickableAreaWithInfo(p.x(), p.y(), p.w(), p.h(),
                                 Text.translatable("tooltip.ic2port.progress", pct),
                                 types.toArray(RecipeType<?>[]::new)));
                     }
@@ -693,10 +694,10 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                         if (uuFluid == Fluids.EMPTY) uuFluid = Fluids.WATER;
                         int mb = screen.getScreenHandler().matter();
                         if (screen.isReplicator()) {
-                            return List.of(clickableAreaWithInfo(98, 20, 12, 50,
+                            return List.of(clickableAreaWithInfo(28, 26, 20, 55,
                                     GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 16000), REPLICATOR));
                         }
-                        return List.of(clickableAreaWithInfo(99, 21, 12, 47,
+                        return List.of(clickableAreaWithInfo(100, 26, 12, 47,
                                 GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 8000), MASS_FABRICATOR));
                     }
                 });

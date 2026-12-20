@@ -33,8 +33,11 @@ import com.ic2port.fabric.v1201.item.FluidCellItem1201;
 import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 import com.ic2port.fabric.v1201.screen.CropMachineScreenHandler1201;
 import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.screen.PropertyDelegate;
-import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.Direction;
 
 /**
@@ -122,11 +125,17 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
         Item waterCell = ModItems1201.byId("water_cell");
         Item uniCell = ModItems1201.byId("universal_fluid_cell");
         boolean isUniWater = uniCell != null && held.isOf(uniCell)
+                && FluidCellItem1201.fluid(held).isOf(Fluids.WATER)
+                && FluidCellItem1201.amountMb(held) > 0;
+        boolean isFixedWater = waterCell != null && held.isOf(waterCell)
                 && FluidCellItem1201.fluid(held).isOf(Fluids.WATER);
-        if (machine.isCropMatron() && ((waterCell != null && held.isOf(waterCell)) || isUniWater)) {
+        if (machine.isCropMatron() && (isFixedWater || isUniWater)) {
+            long addDrops = isUniWater
+                    ? (long) FluidCellItem1201.amountMb(held) * (FluidConstants.BUCKET / 1000L)
+                    : FluidConstants.BUCKET;
             try (Transaction tx = Transaction.openOuter()) {
-                long inserted = machine.waterTank().insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET, tx);
-                if (inserted == FluidConstants.BUCKET) {
+                long inserted = machine.waterTank().insert(FluidVariant.of(Fluids.WATER), addDrops, tx);
+                if (inserted == addDrops) {
                     tx.commit();
                     if (!player.isCreative()) {
                         held.decrement(1);
@@ -172,9 +181,16 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
             @Override public void set(int i, int v) { }
             @Override public int size() { return 7; }
         };
-        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new CropMachineScreenHandler1201(syncId, inv, machine, props),
-                state.getBlock().getName()));
+        final boolean fMatron = machine.isCropMatron();
+        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                buf.writeBoolean(fMatron);
+            }
+            @Override public Text getDisplayName() { return state.getBlock().getName(); }
+            @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inv, PlayerEntity p) {
+                return new CropMachineScreenHandler1201(syncId, inv, machine, props, fMatron);
+            }
+        });
         return ActionResult.CONSUME;
     }
 }

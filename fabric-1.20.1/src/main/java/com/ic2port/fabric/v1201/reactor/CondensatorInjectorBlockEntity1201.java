@@ -57,10 +57,12 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
             if (index == 0) return EnergyProperties1201.low16(repairedTotal);
             if (index == 1) return "rci_lzh".equals(injectorId) ? 1 : 0;
             if (index == 2) return EnergyProperties1201.high16(repairedTotal);
+            if (index == 3) return EnergyProperties1201.low16(energy.buffer().stored());
+            if (index == 4) return EnergyProperties1201.high16(energy.buffer().stored());
             return 0;
         }
         @Override public void set(int index, int value) { }
-        @Override public int size() { return 3; }
+        @Override public int size() { return 5; }
     };
 
     public CondensatorInjectorBlockEntity1201(BlockPos pos, BlockState state) {
@@ -257,7 +259,12 @@ public final class CondensatorInjectorBlockEntity1201 extends BlockEntity
     @Override public int[] getAvailableSlots(Direction side) { return ALL_SLOTS; }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty() || slot < 0 || slot >= SIZE) return false;
-        if ("rci_lzh".equals(injectorId)) {
+        return isRepairItem("rci_lzh".equals(injectorId), stack);
+    }
+
+    public static boolean isRepairItem(boolean isLzh, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (isLzh) {
             return stack.isOf(Items.LAPIS_BLOCK)
                     || stack.isIn(TagRecipeResolver1201.ITEM_LAPIS_BLOCK)
                     || stack.isOf(Items.LAPIS_LAZULI)

@@ -81,12 +81,17 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
             PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (!player.isSneaking() && held.getItem() instanceof BlockItem bi && bi.getBlock() == state.getBlock()) {
             BlockPos scan = pos.up();
             while (scan.getY() < world.getTopY() && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
                 scan = scan.up();
             }
-            if (scan.getY() < world.getTopY() && world.getBlockState(scan).isAir()) {
+            if (scan.getY() < world.getTopY() && !world.canPlayerModifyAt(player, scan)) {
+                return ActionResult.FAIL;
+            }
+            BlockState scanState = world.getBlockState(scan);
+            if (scan.getY() < world.getTopY() && (scanState.isAir() || scanState.isOf(Blocks.WATER))) {
                 if (!world.isClient) {
                     boolean water = world.getFluidState(scan).getFluid() == Fluids.WATER;
                     world.setBlockState(scan, state.getBlock().getDefaultState().with(WATERLOGGED, water), Block.NOTIFY_ALL);

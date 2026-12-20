@@ -24,6 +24,7 @@ import net.minecraft.world.WorldAccess;
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
 import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import com.ic2port.fabric.v1201.item.WrenchItem1201;
 
 /** Powered light block supporting LV 0.25 EU/t draw, click toggle, redstone off, and 6-way flat placement. */
 public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Waterloggable {
@@ -104,7 +105,8 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
 
     @Override
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))
+                || player.getStackInHand(hand).getItem() instanceof WrenchItem1201) {
             return ActionResult.PASS;
         }
         if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;

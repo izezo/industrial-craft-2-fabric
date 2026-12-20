@@ -198,7 +198,7 @@ public final class CFSprayerItem1201 extends Item {
             boolean univCf = false;
             if (inv.isOf(ModItems1201.byId("universal_fluid_cell"))) {
                 var fv = FluidCellItem1201.fluid(inv);
-                univCf = !fv.isBlank() && "ic2port:construction_foam".equals(
+                univCf = !fv.isBlank() && FluidCellItem1201.amountMb(inv) >= 1000 && "ic2port:construction_foam".equals(
                         Registries.FLUID.getId(fv.getFluid()).toString());
             }
             if (fixedCf || univCf) {

@@ -473,10 +473,12 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
 
         registry.registerClickArea(OreProcessorScreen1201.class, context -> {
             OreProcessorScreen1201<?> screen = context.getScreen();
-            int guiX = (screen.width - 176) / 2;
-            int guiY = (screen.height - 166) / 2;
+            var layout = screen.getScreenHandler().layout();
+            var pr = layout.progress();
+            int guiX = (screen.width - layout.width()) / 2;
+            int guiY = (screen.height - layout.height()) / 2;
             Point mouse = context.getMousePosition();
-            if (mouse.x < guiX + 80 || mouse.x >= guiX + 104 || mouse.y < guiY + 35 || mouse.y >= guiY + 52) {
+            if (mouse.x < guiX + pr.x() || mouse.x >= guiX + pr.x() + pr.w() || mouse.y < guiY + pr.y() || mouse.y >= guiY + pr.y() + pr.h()) {
                 return ClickArea.Result.fail();
             }
             List<CategoryIdentifier<?>> cats = machineMap.get(screen.machineKey());
@@ -499,14 +501,15 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
             if (uuFluid == Fluids.EMPTY) uuFluid = Fluids.WATER;
             int mb = screen.getScreenHandler().matter();
             if (screen.isReplicator()) {
-                if (mouse.x >= guiX + 98 && mouse.x < guiX + 110 && mouse.y >= guiY + 20 && mouse.y < guiY + 70) {
+                int repY = (screen.height - 184) / 2;
+                if (mouse.x >= guiX + 28 && mouse.x < guiX + 48 && mouse.y >= repY + 26 && mouse.y < repY + 81) {
                     Text line = GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 16000);
                     return ClickArea.Result.success().category(cat("replicator")).tooltip(() -> new Text[]{
                             line, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY)
                     });
                 }
             } else {
-                if (mouse.x >= guiX + 99 && mouse.x < guiX + 111 && mouse.y >= guiY + 21 && mouse.y < guiY + 68) {
+                if (mouse.x >= guiX + 100 && mouse.x < guiX + 112 && mouse.y >= guiY + 26 && mouse.y < guiY + 73) {
                     Text line = GuiWidgets1201.fluidAmountTooltip(uuFluid, mb, 8000);
                     return ClickArea.Result.success().category(cat("mass_fabricator")).tooltip(() -> new Text[]{
                             line, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY)

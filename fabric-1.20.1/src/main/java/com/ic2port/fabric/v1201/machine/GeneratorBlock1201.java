@@ -30,6 +30,10 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
@@ -135,6 +139,17 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
                 || held.getItem() instanceof TreetapItem1201
                 || held.getItem() instanceof UtilityToolItem1201;
         if (!player.isSneaking() && !heldIsTool) {
+            if ((generator.slotMask() & 2) == 0 && generator.usesFluids() && !held.isEmpty()) {
+                ItemStack directResult = generator.interactFluidDirect(held);
+                if (!directResult.isEmpty()) {
+                    if (!player.getAbilities().creativeMode) {
+                        held.decrement(1);
+                        if (held.isEmpty()) player.setStackInHand(hand, directResult);
+                        else if (!player.getInventory().insertStack(directResult)) player.dropItem(directResult, false);
+                    }
+                    return ActionResult.CONSUME;
+                }
+            }
             int insertedFuel = generator.insertFuelAmount(held);
             if (insertedFuel > 0) {
                 if (!player.getAbilities().creativeMode) held.decrement(insertedFuel);
@@ -145,11 +160,16 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
                 ? player.isSneaking()
                 : !player.isSneaking();
         if (openGui) {
-            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                    (syncId, inventory, ignored) -> new GeneratorScreenHandler1201(
-                            syncId, inventory, generator, generator.properties(),
-                            ScreenHandlerContext.create(world, pos)),
-                    state.getBlock().getName()));
+            player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                    buf.writeString(generatorId);
+                }
+                @Override public Text getDisplayName() { return state.getBlock().getName(); }
+                @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inventory, PlayerEntity ignored) {
+                    return new GeneratorScreenHandler1201(syncId, inventory, generator, generator.properties(),
+                            ScreenHandlerContext.create(world, pos), generatorId);
+                }
+            });
             return ActionResult.CONSUME;
         }
         return ActionResult.PASS;

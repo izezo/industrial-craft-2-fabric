@@ -76,7 +76,8 @@ public final class ReactorLayout {
             int nextColumn = column + offset[0];
             int nextRow = row + offset[1];
             if (nextColumn < 0 || nextColumn >= activeColumns || nextRow < 0 || nextRow >= ROWS) continue;
-            if (isReflector(components[nextRow * COLUMNS + nextColumn])) count++;
+            if (isReflector(components[nextRow * COLUMNS + nextColumn])
+                    && (states[nextRow * COLUMNS + nextColumn] == null || !states[nextRow * COLUMNS + nextColumn].broken())) count++;
         }
         return count;
     }
@@ -103,6 +104,7 @@ public final class ReactorLayout {
             if (!isSlotActive(slot)) continue;
             ReactorComponents.Component component = ReactorComponents.find(components[slot]);
             if (component == null || component.kind() != ReactorComponents.Kind.FUEL) continue;
+            if (states[slot] != null && states[slot].broken()) continue;
             int pulses = pulseCount(slot, component);
             double moxMult = component.id().contains("mox_fuel_rod")
                     ? 1.0 + 4.0 * Math.min(1.0, maxHeat <= 0 ? 0.0 : (double) heat / (double) maxHeat)
@@ -125,6 +127,7 @@ public final class ReactorLayout {
             if (!isSlotActive(slot)) continue;
             ReactorComponents.Component component = ReactorComponents.find(components[slot]);
             if (component == null || component.kind() != ReactorComponents.Kind.FUEL) continue;
+            if (states[slot] != null && states[slot].broken()) continue;
             int pulses = pulseCount(slot, component);
             long moxHeatFactor = (moxOverheated && component.id().contains("mox_fuel_rod")) ? 2L : 1L;
             total += 2L * component.cells() * pulses * (pulses + 1L) * moxHeatFactor;
@@ -149,8 +152,11 @@ public final class ReactorLayout {
                     int nc = col + off[0];
                     int nr = row + off[1];
                     if (nc < 0 || nc >= activeColumns || nr < 0 || nr >= ROWS) continue;
-                    ComponentState adjSt = states[nr * COLUMNS + nc];
-                    if (adjSt != null && !adjSt.broken() && adjSt.maxStoredHeat() > 0) adjCool++;
+                    int adjSlot = nr * COLUMNS + nc;
+                    ReactorComponents.Component adjComp = ReactorComponents.find(components[adjSlot]);
+                    ComponentState adjSt = states[adjSlot];
+                    if (adjComp != null && adjComp.kind() != ReactorComponents.Kind.CONDENSATOR
+                            && adjSt != null && !adjSt.broken() && adjSt.maxStoredHeat() > 0) adjCool++;
                 }
                 total += adjCool * 4L;
                 continue;
@@ -174,7 +180,7 @@ public final class ReactorLayout {
     public int fuelRodCount() {
         int count = 0;
         for (int slot = 0; slot < SLOTS; slot++) {
-            if (isSlotActive(slot) && isFuel(components[slot])) count++;
+            if (isSlotActive(slot) && isFuel(components[slot]) && (states[slot] == null || !states[slot].broken())) count++;
         }
         return count;
     }

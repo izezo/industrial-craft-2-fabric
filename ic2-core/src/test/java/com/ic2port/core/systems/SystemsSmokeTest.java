@@ -251,6 +251,75 @@ public final class SystemsSmokeTest {
                 new ReactorState(new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 1000, 3)));
         check(condLayout.getState(0).storedHeat() == 500, "component_heat_vent does not cool RSH condensator");
 
+        // Code audit regression checks
+        com.ic2port.core.energy.EnergyGridSolver solver = new com.ic2port.core.energy.EnergyGridSolver();
+        java.util.Map<String, java.util.List<com.ic2port.core.energy.EnergyGridSolver.Edge>> dirAdj =
+                new java.util.HashMap<String, java.util.List<com.ic2port.core.energy.EnergyGridSolver.Edge>>();
+        dirAdj.put("src", java.util.Collections.singletonList(
+                new com.ic2port.core.energy.EnergyGridSolver.Edge("mid", 1000L, true)));
+        dirAdj.put("mid", java.util.Arrays.asList(
+                new com.ic2port.core.energy.EnergyGridSolver.Edge("s1", 1000L, false),
+                new com.ic2port.core.energy.EnergyGridSolver.Edge("s2", 1000L, false)));
+        java.util.Map<String, Double> dirWeights = solver.sinkWeights(1L, "src",
+                java.util.Arrays.asList("src", "mid", "s1", "s2"), dirAdj, java.util.Arrays.asList("s1", "s2"));
+        check(dirWeights.get("s1") > 0.49 && dirWeights.get("s2") > 0.49, "EnergyGridSolver directed edge weights balanced");
+
+        com.ic2port.core.energy.SteamBoilerState zeroBar = new com.ic2port.core.energy.SteamBoilerState();
+        zeroBar.setPressureSetting(0);
+        for (int t = 0; t < 200; t++) zeroBar.tick(50, 1000, true);
+        check(zeroBar.temperature() < 150.0, "0-bar wet boiler stays below 150C");
+
+        com.ic2port.core.energy.SteamBoilerState finalCalc = new com.ic2port.core.energy.SteamBoilerState();
+        finalCalc.restore(110.0, 0, 1, com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION - 1, 200.0, false);
+        com.ic2port.core.energy.SteamBoilerState.StepResult lastRes = finalCalc.tick(100, 100, false);
+        check(lastRes.waterConsumed() == 1 && lastRes.steamProduced() == 100,
+                "final calcification tick still yields steam");
+
+        com.ic2port.core.energy.SteamBoilerState dryCalc = new com.ic2port.core.energy.SteamBoilerState();
+        dryCalc.restore(499.9, 0, 10, com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION, 0.0, true);
+        com.ic2port.core.energy.SteamBoilerState.StepResult dryCalcBoom = dryCalc.tick(1200, 0, false);
+        check(dryCalcBoom.explosion(), "calcified dry boiler still explodes above MAX_TEMP");
+
+        ReactorState overheatedState = new ReactorState(
+                new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 1000, 3),
+                new com.ic2port.core.reactor.ReactorLayout());
+        overheatedState.layout().set(0, "reactor_plating");
+        overheatedState.restore(1500, 0, false);
+        overheatedState.layout().clear(0);
+        long addedOver = overheatedState.addHeat(100);
+        check(addedOver == 0L && overheatedState.heat() == 1500L, "addHeat never cools when heat > maxHeat");
+
+        com.ic2port.core.reactor.ReactorLayout ventCondLayout = new com.ic2port.core.reactor.ReactorLayout();
+        ventCondLayout.set(0, "rsh_condensator");
+        ventCondLayout.set(1, "component_heat_vent");
+        check(ventCondLayout.coolingPerTick() == 0L, "component_heat_vent coolingPerTick excludes condensator");
+
+        com.ic2port.core.reactor.ReactorLayout brokenLayout = new com.ic2port.core.reactor.ReactorLayout();
+        brokenLayout.set(0, "uranium_fuel_rod");
+        brokenLayout.set(1, "neutron_reflector");
+        brokenLayout.getState(0).restore(com.ic2port.core.reactor.ReactorComponents.find("uranium_fuel_rod").durability(), 0);
+        brokenLayout.getState(1).restore(com.ic2port.core.reactor.ReactorComponents.find("neutron_reflector").maxDamage(), 0);
+        check(brokenLayout.fuelRodCount() == 0 && brokenLayout.euPerTick() == 0L
+                        && brokenLayout.heatPerTick() == 0L && brokenLayout.adjacentReflectors(0) == 0,
+                "broken fuel rods and reflectors ignored by ReactorLayout");
+
+        com.ic2port.core.recipe.ProcessingMachineNode ocNode = new com.ic2port.core.recipe.ProcessingMachineNode(
+                VoltageTier.LV, 100_000L, com.ic2port.core.machine.RecipeBooks.book("macerator"));
+        ocNode.setCapacityBonus(Long.MAX_VALUE);
+        check(ocNode.energyCapacity() == Long.MAX_VALUE, "setCapacityBonus saturates without overflow");
+        ocNode.setOverclockLevel(4);
+        ocNode.restoreEnergy(2L);
+        check(!ocNode.canStart("minecraft:cobblestone"), "canStart checks overclock-scaled EU cost");
+
+        PortConfig nanCfg = PortConfig.parseIni(Arrays.asList(
+                "globalEuGenerationFactor = NaN",
+                "cableLossFactor = Infinity",
+                "explosionPowerLimit = NaN"));
+        check(Double.isFinite(nanCfg.globalEuGenerationFactor())
+                        && Double.isFinite(nanCfg.cableLossFactor())
+                        && Float.isFinite(nanCfg.explosionPowerLimit()),
+                "PortConfig rejects NaN/Infinity values");
+
         System.out.println("SystemsSmokeTest: OK");
     }
 

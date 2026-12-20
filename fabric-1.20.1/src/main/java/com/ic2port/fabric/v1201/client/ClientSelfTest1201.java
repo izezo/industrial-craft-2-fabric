@@ -434,9 +434,10 @@ public final class ClientSelfTest1201 {
         // Matter machines
         var mfInv = new SimpleInventory(7);
         mfInv.setStack(0, item("scrap", 32));
-        var mfProps = new ArrayPropertyDelegate(9);
+        var mfProps = new ArrayPropertyDelegate(12);
         EnergyProperties1201.write32(mfProps, 0, 1, 640_000L);
         mfProps.set(2, 3200); mfProps.set(3, 5000); mfProps.set(4, 3200);
+        EnergyProperties1201.write32(mfProps, 5, 9, 45_000L);
         EnergyProperties1201.write32(mfProps, 7, 8, 1_000_000L);
         list.add(new ScreenCase("mass_fabricator", new MatterScreen1201(
                 new MatterScreenHandler1201(7, pInv, mfInv, mfProps), pInv, Text.translatable("block.ic2port.mass_fabricator")),
@@ -451,8 +452,8 @@ public final class ClientSelfTest1201 {
         EnergyProperties1201.write32(repProps, 7, 8, 200_000L);
         repProps.set(10, Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
         list.add(new ScreenCase("replicator", new MatterScreen1201(
-                new MatterScreenHandler1201(8, pInv, repInv, repProps), pInv, Text.translatable("block.ic2port.replicator")),
-                176, 166, 102, 35));
+                new MatterScreenHandler1201(8, pInv, repInv, repProps, 2), pInv, Text.translatable("block.ic2port.replicator")),
+                176, 184, 38, 46));
 
         var scanInv = new SimpleInventory(3);
         scanInv.setStack(0, item("iridium_ore", 1));
@@ -463,7 +464,7 @@ public final class ClientSelfTest1201 {
         EnergyProperties1201.write32(scanProps, 7, 8, 512_000L);
         scanProps.set(10, Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
         list.add(new ScreenCase("scanner", new MatterScreen1201(
-                new MatterScreenHandler1201(22, pInv, scanInv, scanProps), pInv, Text.translatable("block.ic2port.scanner")),
+                new MatterScreenHandler1201(22, pInv, scanInv, scanProps, 1), pInv, Text.translatable("block.ic2port.scanner")),
                 176, 166, 102, 35));
 
         // Miner & Advanced Miner
@@ -477,8 +478,8 @@ public final class ClientSelfTest1201 {
         minerProps.set(1, 42); minerProps.set(2, 1); minerProps.set(4, 0);
         EnergyProperties1201.write32(minerProps, 6, 7, 800L);
         list.add(new ScreenCase("miner", new MinerScreen1201(
-                new MinerScreenHandler1201(9, pInv, minerInv, minerProps, null), pInv, Text.translatable("block.ic2port.miner")),
-                176, 205, 96, 64));
+                new MinerScreenHandler1201(9, pInv, minerInv, minerProps, null, false), pInv, Text.translatable("block.ic2port.miner")),
+                176, 166, 158, 46));
 
         var advMinerInv = new SimpleInventory(MinerBlockEntity1201.SIZE);
         advMinerInv.setStack(0, chargedItem("iridium_drill", 100000L));
@@ -489,8 +490,8 @@ public final class ClientSelfTest1201 {
         advMinerProps.set(1, 18); advMinerProps.set(2, 1); advMinerProps.set(3, 1); advMinerProps.set(4, 1);
         EnergyProperties1201.write32(advMinerProps, 6, 7, 4_000_000L);
         list.add(new ScreenCase("advanced_miner", new MinerScreen1201(
-                new MinerScreenHandler1201(23, pInv, advMinerInv, advMinerProps, null), pInv, Text.translatable("block.ic2port.advanced_miner")),
-                176, 205, 96, 64));
+                new MinerScreenHandler1201(23, pInv, advMinerInv, advMinerProps, null, true), pInv, Text.translatable("block.ic2port.advanced_miner")),
+                176, 203, 14, 58));
 
         // Pump
         var pumpInv = new SimpleInventory(PumpScreenHandler1201.SLOTS);
@@ -514,8 +515,8 @@ public final class ClientSelfTest1201 {
         cropProps.set(1, 3200); cropProps.set(2, 4000); cropProps.set(3, 1);
         EnergyProperties1201.write32(cropProps, 5, 6, 4000L);
         list.add(new ScreenCase("cropmatron", new CropMachineScreen1201(
-                new CropMachineScreenHandler1201(11, pInv, cropInv, cropProps), pInv, Text.translatable("block.ic2port.cropmatron")),
-                176, 166, 158, 10));
+                new CropMachineScreenHandler1201(11, pInv, cropInv, cropProps, true), pInv, Text.translatable("block.ic2port.cropmatron")),
+                176, 192, 142, 88));
 
         var harvInv = new SimpleInventory(CropMachineScreenHandler1201.SLOTS);
         harvInv.setStack(0, new ItemStack(Items.WHEAT, 24));
@@ -525,15 +526,16 @@ public final class ClientSelfTest1201 {
         harvProps.set(1, 0); harvProps.set(2, 4000); harvProps.set(3, 0);
         EnergyProperties1201.write32(harvProps, 5, 6, 4000L);
         list.add(new ScreenCase("crop_harvester", new CropMachineScreen1201(
-                new CropMachineScreenHandler1201(24, pInv, harvInv, harvProps), pInv, Text.translatable("block.ic2port.crop_harvester")),
-                176, 166, 158, 10));
+                new CropMachineScreenHandler1201(24, pInv, harvInv, harvProps, false), pInv, Text.translatable("block.ic2port.crop_harvester")),
+                176, 166, 22, 42));
 
         // Pattern Storage
         var psInv = new SimpleInventory(2);
         psInv.setStack(0, item("crystal_memory", 1));
-        var psProps = new ArrayPropertyDelegate(5);
+        var psProps = new ArrayPropertyDelegate(6);
         psProps.set(0, 5); psProps.set(1, 2); psProps.set(2, 1200); psProps.set(3, 48);
-        psProps.set(4, Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
+        EnergyProperties1201.write32(psProps, 4, 5,
+                Registries.ITEM.getRawId(Registries.ITEM.get(new Identifier("ic2port:iridium_ore"))));
         list.add(new ScreenCase("pattern_storage", new PatternStorageScreen1201(
                 new PatternStorageScreenHandler1201(12, pInv, psInv, psProps, null), pInv, Text.translatable("block.ic2port.pattern_storage")),
                 176, 166, 10, 10));
@@ -562,9 +564,10 @@ public final class ClientSelfTest1201 {
             };
             logProps.set(9, kind);
             logProps.set(10, 2); logProps.set(11, 0); logProps.set(12, 10);
+            var logHandler = new LogisticsScreenHandler1201(13, pInv, logInv, logProps, null, logId);
             list.add(new ScreenCase(logId, new LogisticsScreen1201(
-                    new LogisticsScreenHandler1201(13, pInv, logInv, logProps, null), pInv, Text.translatable("block.ic2port." + logId)),
-                    176, 186, 140, 80));
+                    logHandler, pInv, Text.translatable("block.ic2port." + logId)),
+                    logHandler.panelWidth(), logHandler.panelHeight(), 10, 10));
         }
 
         // Industrial Workbench
@@ -575,7 +578,7 @@ public final class ClientSelfTest1201 {
         wbInv.setStack(28, item("cutter", 1));
         list.add(new ScreenCase("industrial_workbench", new IndustrialWorkbenchScreen1201(
                 new IndustrialWorkbenchScreenHandler1201(25, pInv, wbInv, null), pInv, Text.translatable("block.ic2port.industrial_workbench")),
-                176, 202, 114, 35));
+                194, 228, 124, 61));
 
         // Cropnalyzer
         var caInv = new SimpleInventory(2);
@@ -603,33 +606,33 @@ public final class ClientSelfTest1201 {
         safeProps.set(0, 3);
         list.add(new ScreenCase("personal_safe", new SpecialScreen1201(
                 new SpecialScreenHandler1201(15, pInv, safeInv, safeProps), pInv, Text.translatable("block.ic2port.personal_safe")),
-                176, 227, 10, 10));
+                176, 166, 10, 10));
 
         var tradeOwnerProps = new ArrayPropertyDelegate(3);
         tradeOwnerProps.set(0, 1);
         list.add(new ScreenCase("trade_o_mat_owner", new SpecialScreen1201(
                 new SpecialScreenHandler1201(25, pInv, safeInv, tradeOwnerProps), pInv, Text.translatable("block.ic2port.trade_o_mat")),
-                176, 227, 10, 10));
+                176, 192, 10, 10));
 
         var tradeCustProps = new ArrayPropertyDelegate(3);
         tradeCustProps.set(0, 2);
         list.add(new ScreenCase("trade_o_mat_customer", new SpecialScreen1201(
                 new SpecialScreenHandler1201(26, pInv, safeInv, tradeCustProps), pInv, Text.translatable("block.ic2port.trade_o_mat")),
-                176, 227, 10, 10));
+                176, 166, 10, 10));
 
         var terraProps = new ArrayPropertyDelegate(3);
         terraProps.set(0, 0);
         terraProps.set(1, 5000);
         list.add(new ScreenCase("terraformer", new SpecialScreen1201(
                 new SpecialScreenHandler1201(27, pInv, safeInv, terraProps), pInv, Text.translatable("block.ic2port.terraformer")),
-                176, 227, 10, 10));
+                176, 166, 58, 42));
 
         // Lathe
         var latheInv = new SimpleInventory(3);
         latheInv.setStack(0, item("iron_turning_blank", 1));
         latheInv.setStack(1, item("lathing_tool", 1));
         var latheProps = new ArrayPropertyDelegate(7);
-        latheProps.set(0, 5); latheProps.set(1, 4); latheProps.set(2, 3); latheProps.set(3, 4); latheProps.set(4, 5); latheProps.set(6, 240);
+        latheProps.set(0, 5); latheProps.set(1, 4); latheProps.set(2, 3); latheProps.set(3, 4); latheProps.set(4, 5); latheProps.set(5, 240);
         list.add(new ScreenCase("lathe", new LatheScreen1201(
                 new LatheScreenHandler1201(16, pInv, latheInv, latheProps, null), pInv, Text.translatable("block.ic2port.lathe")),
                 176, 166, 10, 10));
@@ -701,12 +704,39 @@ public final class ClientSelfTest1201 {
                     new TransformerScreenHandler1201(Integer.parseInt(trSpec[7]), pInv, trProps,
                             ScreenHandlerContext.EMPTY, null, TransformerCatalog.find(trSpec[0])),
                     pInv, Text.translatable("block.ic2port." + trSpec[0])),
-                    176, 166, 18, 34));
+                    176, 219, 20, 38));
         }
         list.add(procCase("crucible", pInv, 19, 1800, 110, 200, 2900, 0, 0, 0, new ItemStack(Items.RAW_IRON, 8), item("steel_ingot", 2), 56, 36));
         list.add(genCase("creative_generator", pInv, 100, 200, 10000, 0, 0, 25, 0, 0, ItemStack.EMPTY, 140, 50));
 
+        // Idle-state verification cases (catch inverted idle-arrow regressions)
+        list.add(new ScreenCase("macerator_idle", new OreProcessorScreen1201<>(
+                new OreProcessorScreenHandler1201(391, pInv, new SimpleInventory(OreProcessorScreenHandler1201.MACHINE_SLOTS),
+                        idleProcProps(1200L, 0), "macerator"), pInv,
+                Text.translatable("block.ic2port.macerator")), 176, 166, 80, 38));
+        var pumpIdleProps = new ArrayPropertyDelegate(8);
+        EnergyProperties1201.write32(pumpIdleProps, 0, 3, 0L);
+        pumpIdleProps.set(1, 0); pumpIdleProps.set(2, 8000);
+        EnergyProperties1201.write32(pumpIdleProps, 4, 5, 800L);
+        pumpIdleProps.set(6, 0); pumpIdleProps.set(7, -1);
+        list.add(new ScreenCase("pump_idle", new PumpScreen1201(
+                new PumpScreenHandler1201(392, pInv, new SimpleInventory(PumpScreenHandler1201.SLOTS), pumpIdleProps),
+                pInv, Text.translatable("block.ic2port.pump")), 176, 166, 80, 35));
+        list.add(new ScreenCase("coke_kiln_idle", new OreProcessorScreen1201<>(
+                new OreProcessorScreenHandler1201(393, pInv, new SimpleInventory(OreProcessorScreenHandler1201.MACHINE_SLOTS),
+                        idleProcProps(0L, 24), "coke_kiln"), pInv,
+                Text.translatable("block.ic2port.coke_kiln")), 176, 166, 71, 36));
         return list;
+    }
+
+    private static ArrayPropertyDelegate idleProcProps(long cap, int auxFlags) {
+        var props = new ArrayPropertyDelegate(13);
+        EnergyProperties1201.write32(props, 0, 8, 0L);
+        props.set(1, 0); props.set(2, 200);
+        EnergyProperties1201.write32(props, 9, 10, cap);
+        props.set(11, auxFlags);
+        props.set(12, 4000);
+        return props;
     }
 
     private static ScreenCase procCase(String id, PlayerInventory pInv, int idxOffset,
@@ -741,9 +771,10 @@ public final class ClientSelfTest1201 {
         props.set(12, "induction_furnace".equals(id) ? 10000
                 : ("fermenter".equals(id) || "coke_kiln".equals(id) || "crucible".equals(id)) ? 4000
                 : ("burning_box".equals(id) ? 2000 : 5000));
+        var ph = new OreProcessorScreenHandler1201(100 + idxOffset, pInv, inv, props, id);
         return new ScreenCase(id, new OreProcessorScreen1201<>(
-                new OreProcessorScreenHandler1201(100 + idxOffset, pInv, inv, props), pInv,
-                Text.translatable("block.ic2port." + id)), 176, 166, hx, hy);
+                ph, pInv,
+                Text.translatable("block.ic2port." + id)), ph.layout().width(), ph.layout().height(), hx, hy);
     }
 
     private static ScreenCase multiCase(String id, PlayerInventory pInv, int energy, int prog, int dur, int waterMb,
@@ -759,9 +790,10 @@ public final class ClientSelfTest1201 {
         props.set(1, prog); props.set(2, dur); props.set(6, waterMb);
         EnergyProperties1201.write32(props, 9, 10, cap);
         props.set(12, 2000);
+        var mh = new MultiOutputScreenHandler1201(200, pInv, inv, props, id);
         return new ScreenCase(id, new OreProcessorScreen1201<>(
-                new MultiOutputScreenHandler1201(200, pInv, inv, props), pInv,
-                Text.translatable("block.ic2port." + id)), 176, 166, hx, hy);
+                mh, pInv,
+                Text.translatable("block.ic2port." + id)), mh.layout().width(), mh.layout().height(), hx, hy);
     }
 
     private static int generatorSlotMask(String id) {
@@ -796,18 +828,31 @@ public final class ClientSelfTest1201 {
         props.set(15, ("wind_kinetic_generator".equals(id) || "wind_generator".equals(id)) ? 18 : 0);
         props.set(18, "steam_generator".equals(id) ? 12 : 0);
         props.set(21, mask);
+        var genHandler = new GeneratorScreenHandler1201(300, pInv, inv, props, ScreenHandlerContext.EMPTY, id);
         return new ScreenCase(id, new GeneratorStatusScreen1201(
-                new GeneratorScreenHandler1201(300, pInv, inv, props, ScreenHandlerContext.EMPTY), pInv,
-                Text.translatable("block.ic2port." + id)), 176, 166, hx, hy);
+                genHandler, pInv,
+                Text.translatable("block.ic2port." + id)), genHandler.panelWidth(), genHandler.panelHeight(), hx, hy);
     }
 
     private static void verifyAllItemTooltips(MinecraftClient client, String lang, List<String> warnings) {
         int checked = 0;
+        Set<String> seen = new HashSet<>();
+        for (Block block : ModBlocks1201.ALL_BLOCKS) {
+            Identifier id = Registries.BLOCK.getId(block);
+            if (!"ic2port".equals(id.getNamespace()) || CreativeTabFilter1201.isHiddenBlock(id.getPath())) continue;
+            if (!seen.add(id.getPath())) continue;
+            ItemStack st = new ItemStack(block);
+            if (!st.isEmpty()) {
+                checkSingleTooltip("block:" + id.getPath(), st, lang, warnings);
+                checked++;
+            }
+        }
         for (Item item : ModItems1201.ALL_ITEMS) {
             Identifier id = Registries.ITEM.getId(item);
             if (!"ic2port".equals(id.getNamespace()) || CreativeTabFilter1201.isHiddenItem(id.getPath())) {
                 continue;
             }
+            seen.add(id.getPath());
             ItemStack emptyStack = new ItemStack(item);
             checkSingleTooltip(id.getPath() + "[empty]", emptyStack, lang, warnings);
             checked++;
@@ -819,24 +864,33 @@ public final class ClientSelfTest1201 {
                 checked++;
             }
         }
-        LOGGER.info("ic2port client selftest [{}]: verified {} item tooltips cleanly", lang, checked);
+        LOGGER.info("ic2port client selftest [{}]: verified {} item/block tooltips cleanly", lang, checked);
     }
 
     private static void checkSingleTooltip(String label, ItemStack stack, String lang, List<String> warnings) {
         List<Text> lines = stack.getTooltip(null, net.minecraft.client.item.TooltipContext.Default.BASIC);
-        String lastNonEmpty = "";
+        List<String> trimmed = new ArrayList<>(lines.size());
         for (Text t : lines) {
             String s = t.getString().trim();
+            trimmed.add(s);
             if (s.isEmpty()) continue;
             if (s.contains("item.ic2port.") || s.contains("block.ic2port.")
                     || s.contains("tooltip.ic2port.") || s.contains("screen.ic2port.")
-                    || s.contains("message.ic2port.")) {
+                    || s.contains("message.ic2port.") || s.contains("crop.ic2port.")
+                    || s.contains("laser_mode.ic2port.") || s.contains("jei.ic2port.")) {
                 warnings.add("[" + lang + "] untranslated tooltip on " + label + ": " + s);
             }
-            lastNonEmpty = s;
+            if (s.contains("%s") || s.contains("%d") || s.contains("%1$s")) {
+                warnings.add("[" + lang + "] unresolved format placeholder on " + label + ": " + s);
+            }
         }
-        if (lastNonEmpty.endsWith(":")) {
-            warnings.add("[" + lang + "] empty trailing tooltip header on " + label + ": " + lastNonEmpty);
+        for (int i = 0; i < trimmed.size(); i++) {
+            String s = trimmed.get(i);
+            if (s.isEmpty() || !s.endsWith(":")) continue;
+            int next = i + 1;
+            if (next >= trimmed.size() || trimmed.get(next).isEmpty() || trimmed.get(next).endsWith(":")) {
+                warnings.add("[" + lang + "] empty tooltip header on " + label + ": " + s);
+            }
         }
     }
 
@@ -918,8 +972,35 @@ public final class ClientSelfTest1201 {
         RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
 
         DrawContext ctx = new DrawContext(client, client.getBufferBuilders().getEntityVertexConsumers());
-        screen.render(ctx, panelX + sc.hoverRelX(), panelY + sc.hoverRelY(), 0.0f);
-        ctx.draw();
+        List<ClickableWidget> visibleButtons = new ArrayList<>();
+        for (var child : screen.children()) {
+            if (child instanceof ClickableWidget widget && widget.visible) visibleButtons.add(widget);
+        }
+        OriginalGui1201.FITTED_TEXT_OBSERVER = (raw, fitted, tx, ty, tw, th, truncated) -> {
+            if (truncated && looksLikeNumericReadout(raw)) {
+                layoutWarnings.add(sc.id() + "[" + lang + "] truncated numeric/status text: '" + raw + "' -> '" + fitted + "'");
+            }
+            for (Slot s : enabledSlots) {
+                if (tx < s.x + 16 && tx + tw > s.x && ty < s.y + 16 && ty + th > s.y) {
+                    layoutWarnings.add(sc.id() + "[" + lang + "] text '" + raw + "' (" + tx + "," + ty + "," + tw + "x" + th
+                            + ") overlaps slot (" + s.x + "," + s.y + ")");
+                }
+            }
+            for (ClickableWidget bw : visibleButtons) {
+                int bx = bw.getX() - panelX;
+                int by = bw.getY() - panelY;
+                if (tx < bx + bw.getWidth() && tx + tw > bx && ty < by + bw.getHeight() && ty + th > by) {
+                    layoutWarnings.add(sc.id() + "[" + lang + "] text '" + raw + "' (" + tx + "," + ty + "," + tw + "x" + th
+                            + ") overlaps button '" + bw.getMessage().getString() + "'");
+                }
+            }
+        };
+        try {
+            screen.render(ctx, panelX + sc.hoverRelX(), panelY + sc.hoverRelY(), 0.0f);
+            ctx.draw();
+        } finally {
+            OriginalGui1201.FITTED_TEXT_OBSERVER = null;
+        }
 
         try (NativeImage img = ScreenshotRecorder.takeScreenshot(fb)) {
             int distinct = countSampleColors(img);
@@ -932,6 +1013,18 @@ public final class ClientSelfTest1201 {
             RenderSystem.applyModelViewMatrix();
             RenderSystem.restoreProjectionMatrix();
         }
+    }
+
+    private static boolean looksLikeNumericReadout(String s) {
+        if (s == null || s.isEmpty()) return false;
+        boolean hasDigit = false;
+        for (int i = 0; i < s.length(); i++) {
+            if (Character.isDigit(s.charAt(i))) { hasDigit = true; break; }
+        }
+        return hasDigit && (s.contains("EU") || s.contains("mB") || s.contains("мБ")
+                || s.contains("hU") || s.contains("kU") || s.contains("%")
+                || s.contains("Amp") || s.contains("Усил") || s.contains("Y:")
+                || s.contains("/") || s.contains("°"));
     }
 
     private static void warnIfRawKeys(String label, String text, List<String> layoutWarnings) {
@@ -1658,13 +1751,41 @@ public final class ClientSelfTest1201 {
         Path outDir = Path.of("screenshots", "special_states");
         Files.createDirectories(outDir);
         try (NativeImage img = ScreenshotRecorder.takeScreenshot(sheetFb)) {
-            // Verify tank fluid bay center contains rendered fluid colors
+            // Verify tank fluid bay center contains rendered, bright, distinct fluid colors
+            Set<Integer> fluidSignatures = new HashSet<>();
             for (int t = 12; t <= 16; t++) {
                 int cx = startX + (t % cols) * cellW;
                 int cy = startY + (t / cols) * cellH;
-                if (countRectColors(img, (cx + 38) * 2, (cy + 26) * 2, 56, 56) < 2) {
+                int x0 = (cx + 38) * 2, y0 = (cy + 26) * 2;
+                if (countRectColors(img, x0, y0, 56, 56) < 2) {
                     layoutWarnings.add("special_states missing visible fluid inside tank #" + (t - 12));
                 }
+                int maxLum = 0;
+                long rSum = 0, gSum = 0, bSum = 0;
+                int samples = 0;
+                for (int dy = 0; dy < 56; dy += 4) {
+                    for (int dx = 0; dx < 56; dx += 4) {
+                        int abgr = img.getColor(Math.min(img.getWidth() - 1, x0 + dx),
+                                Math.min(img.getHeight() - 1, y0 + dy));
+                        int r = abgr & 0xFF, g = (abgr >> 8) & 0xFF, b = (abgr >> 16) & 0xFF;
+                        int lum = (r * 3 + g * 6 + b) / 10;
+                        if (lum > maxLum) maxLum = lum;
+                        rSum += r; gSum += g; bSum += b;
+                        samples++;
+                    }
+                }
+                if (maxLum <= 55) {
+                    layoutWarnings.add("special_states dark/black fluid inside tank #" + (t - 12) + " (maxLum=" + maxLum + ")");
+                }
+                if (samples > 0) {
+                    int qr = (int) (rSum / samples / 16);
+                    int qg = (int) (gSum / samples / 16);
+                    int qb = (int) (bSum / samples / 16);
+                    fluidSignatures.add((qr << 16) | (qg << 8) | qb);
+                }
+            }
+            if (fluidSignatures.size() < 3) {
+                layoutWarnings.add("special_states open-tank fluids look identical (" + fluidSignatures.size() + " distinct avg colors)");
             }
             img.writeTo(outDir.resolve("special_states_sheet.png"));
         } finally {

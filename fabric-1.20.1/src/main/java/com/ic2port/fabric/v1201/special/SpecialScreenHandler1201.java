@@ -4,6 +4,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import net.minecraft.entity.player.*;
 import net.minecraft.inventory.*;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.screen.*;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
@@ -13,7 +14,22 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
     private final Inventory inventory;
     private final Inventory distanceAnchor;
     private final PropertyDelegate properties;
-    public SpecialScreenHandler1201(int id, PlayerInventory player) { this(id, player, new SimpleInventory(27), new ArrayPropertyDelegate(3)); }
+    private final int initialMode;
+
+    public SpecialScreenHandler1201(int id, PlayerInventory player) {
+        this(id, player, new SimpleInventory(27), null, defaultProps(0));
+    }
+
+    public SpecialScreenHandler1201(int id, PlayerInventory player, PacketByteBuf buf) {
+        this(id, player, new SimpleInventory(27), null, defaultProps(buf.readVarInt()));
+    }
+
+    private static PropertyDelegate defaultProps(int mode) {
+        var props = new ArrayPropertyDelegate(3);
+        props.set(0, mode);
+        return props;
+    }
+
     public SpecialScreenHandler1201(int id, PlayerInventory player, SpecialMachineBlockEntity1201 machine) {
         this(id, player, machine, (Inventory) null);
     }
@@ -35,19 +51,42 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
         this(id, player, inventory, null, properties);
     }
     private SpecialScreenHandler1201(int id, PlayerInventory player, Inventory inventory, Inventory distanceAnchor, PropertyDelegate properties) {
-        super(ModBlocks1201.SPECIAL_SCREEN, id); this.inventory = inventory; this.distanceAnchor = distanceAnchor; this.properties = properties;
+        super(ModBlocks1201.SPECIAL_SCREEN, id);
+        this.inventory = inventory;
+        this.distanceAnchor = distanceAnchor;
+        this.properties = properties;
+        this.initialMode = properties.get(0);
         inventory.onOpen(player.player);
-        for (int i = 0; i < 27; i++) { final int slot = i;
-            addSlot(new Slot(inventory, i, 8 + i % 9 * 18, 36 + i / 9 * 18) {
+        int invY = initialMode == 1 ? 110 : 84;
+        for (int i = 0; i < 27; i++) {
+            final int slot = i;
+            int sx;
+            int sy;
+            if (initialMode == 0) {
+                sx = slot == 0 ? 80 : 8 + (i % 9) * 18;
+                sy = slot == 0 ? 35 : 18 + (i / 9) * 18;
+            } else if (initialMode == 2) {
+                sx = slot == 0 ? 50 : (slot == 1 ? 80 : 8 + (i % 9) * 18);
+                sy = (slot < 2) ? 19 : 18 + (i / 9) * 18;
+            } else if (initialMode == 1) {
+                sx = 8 + (i % 9) * 18;
+                sy = 30 + (i / 9) * 18;
+            } else {
+                sx = 8 + (i % 9) * 18;
+                sy = 18 + (i / 9) * 18;
+            }
+            addSlot(new Slot(inventory, i, sx, sy) {
                 @Override public boolean isEnabled() { return isCustomer() ? slot < 2 : (isTrade() || isSafe() || slot == 0); }
                 @Override public boolean canInsert(ItemStack stack) { return !isCustomer() && isEnabled() && inventory.isValid(slot, stack); }
                 @Override public boolean canTakeItems(PlayerEntity player) { return !isCustomer(); }
             });
         }
-        for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) addSlot(new Slot(player, col + row * 9 + 9, 8 + col * 18, 130 + row * 18));
-        for (int col = 0; col < 9; col++) addSlot(new Slot(player, col, 8 + col * 18, 188));
+        for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) addSlot(new Slot(player, col + row * 9 + 9, 8 + col * 18, invY + row * 18));
+        for (int col = 0; col < 9; col++) addSlot(new Slot(player, col, 8 + col * 18, invY + 58));
         addProperties(properties);
     }
+    public int mode() { return properties.get(0); }
+    public int panelHeight() { return initialMode == 1 ? 192 : 166; }
     public boolean isTrade() { return properties.get(0) == 1 || properties.get(0) == 2; }
     public boolean isCustomer() { return properties.get(0) == 2; }
     public boolean isSafe() { return properties.get(0) == 3; }
@@ -56,6 +95,10 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
         if (distanceAnchor == null) return inventory.canPlayerUse(player);
         if (!distanceAnchor.canPlayerUse(player)) return false;
         if (inventory instanceof SpecialMachineBlockEntity1201 remote) {
+            if (distanceAnchor instanceof SpecialMachineBlockEntity1201 relay
+                    && (relay.isRemoved() || !remote.getPos().equals(relay.target()))) {
+                return false;
+            }
             return !remote.isRemoved() && remote.getWorld() != null
                     && remote.getWorld().isChunkLoaded(remote.getPos())
                     && remote.getWorld().getBlockEntity(remote.getPos()) == remote;

@@ -35,13 +35,22 @@ public final class LatheScreenHandler1201 extends ScreenHandler implements Ic2Pa
         this.lathe = lathe;
         inventory.onOpen(playerInv.player);
 
-        addSlot(new Slot(inventory, TurningTableBlockEntity1201.BLANK_SLOT, 15, 22) {
-            @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(TurningTableBlockEntity1201.BLANK_SLOT, stack); }
+        // Exact guilathe.png slots: [9,11], [9,29], [9,56]
+        addSlot(new Slot(inventory, TurningTableBlockEntity1201.BLANK_SLOT, 10, 12) {
+            @Override public boolean canInsert(ItemStack stack) {
+                return inventory instanceof SimpleInventory
+                        ? TurningTableBlockEntity1201.isBlankItem(stack)
+                        : inventory.isValid(TurningTableBlockEntity1201.BLANK_SLOT, stack);
+            }
         });
-        addSlot(new Slot(inventory, TurningTableBlockEntity1201.TOOL_SLOT, 15, 50) {
-            @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(TurningTableBlockEntity1201.TOOL_SLOT, stack); }
+        addSlot(new Slot(inventory, TurningTableBlockEntity1201.TOOL_SLOT, 10, 57) {
+            @Override public boolean canInsert(ItemStack stack) {
+                return inventory instanceof SimpleInventory
+                        ? TurningTableBlockEntity1201.isLatheTool(stack)
+                        : inventory.isValid(TurningTableBlockEntity1201.TOOL_SLOT, stack);
+            }
         });
-        addSlot(new Slot(inventory, TurningTableBlockEntity1201.OUTPUT_SLOT, 144, 36) {
+        addSlot(new Slot(inventory, TurningTableBlockEntity1201.OUTPUT_SLOT, 10, 30) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
         });
 

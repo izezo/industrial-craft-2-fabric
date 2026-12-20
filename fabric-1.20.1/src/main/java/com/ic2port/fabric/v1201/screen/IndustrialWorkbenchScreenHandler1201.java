@@ -48,11 +48,11 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
         this.world = playerInv.player != null ? playerInv.player.getWorld() : null;
         inventory.onOpen(playerInv.player);
 
-        // 3x3 crafting grid (0..8)
+        // 3x3 crafting grid (0..8) matching guiindustrialworkbench.png
         for (int r = 0; r < 3; r++) {
             for (int c = 0; c < 3; c++) {
                 int idx = r * 3 + c;
-                addSlot(new Slot(inventory, idx, 20 + c * 18, 17 + r * 18) {
+                addSlot(new Slot(inventory, idx, 30 + c * 18, 43 + r * 18) {
                     @Override public void markDirty() {
                         super.markDirty();
                         updateResultPreview();
@@ -64,32 +64,38 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
         for (int r = 0; r < 2; r++) {
             for (int c = 0; c < 9; c++) {
                 int idx = BUFFER_START + r * 9 + c;
-                addSlot(new Slot(inventory, idx, 8 + c * 18, 75 + r * 18));
+                addSlot(new Slot(inventory, idx, 8 + c * 18, 106 + r * 18));
             }
         }
         // Hammer (27) & Cutters (28) tool slots
-        addSlot(new Slot(inventory, HAMMER_SLOT, 82, 17) {
+        addSlot(new Slot(inventory, HAMMER_SLOT, 7, 17) {
             @Override public int getMaxItemCount() { return 1; }
             @Override public boolean canInsert(ItemStack stack) {
                 return !stack.isEmpty() && stack.isOf(ModItems1201.byId("forge_hammer"));
             }
         });
-        addSlot(new Slot(inventory, CUTTER_SLOT, 82, 53) {
+        addSlot(new Slot(inventory, CUTTER_SLOT, 91, 17) {
             @Override public int getMaxItemCount() { return 1; }
             @Override public boolean canInsert(ItemStack stack) {
                 return !stack.isEmpty() && stack.isOf(ModItems1201.byId("cutter"));
             }
         });
-        // Result preview slot (handler index 29)
-        addSlot(new Slot(resultInv, 0, 114, 35) {
+        // Result preview slot (handler index 29) centered inside 26x26 large well (119,56)
+        addSlot(new Slot(resultInv, 0, 124, 61) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
             @Override public boolean canTakeItems(PlayerEntity player) {
                 updateResultPreview();
                 return !resultInv.getStack(0).isEmpty();
             }
+            @Override public ItemStack takeStack(int amount) {
+                ItemStack cur = resultInv.getStack(0);
+                if (cur.isEmpty()) return ItemStack.EMPTY;
+                return super.takeStack(cur.getCount());
+            }
             @Override public void onTakeItem(PlayerEntity player, ItemStack stack) {
                 if (player instanceof ServerPlayerEntity && entity != null) {
                     if (!entity.consumeWorkbenchGridOnce()) {
+                        stack.setCount(0);
                         updateResultPreview();
                         return;
                     }
@@ -102,11 +108,11 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
         // Player inventory (handler indices 30..65)
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 120 + row * 18));
+                addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 146 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInv, col, 8 + col * 18, 178));
+            addSlot(new Slot(playerInv, col, 8 + col * 18, 204));
         }
         updateResultPreview();
     }

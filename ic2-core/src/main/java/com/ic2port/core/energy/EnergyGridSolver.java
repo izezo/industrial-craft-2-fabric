@@ -166,7 +166,7 @@ public final class EnergyGridSolver {
         for (int u = 0; u < n; u++) {
             double vu = voltage[u];
             if (vu <= 0.0) continue;
-            List<Edge> edges = adjacency.get(componentIds.get(u));
+            List<Edge> edges = symAdj.get(u);
             if (edges == null) continue;
             for (int e = 0; e < edges.size(); e++) {
                 Edge edge = edges.get(e);
@@ -212,6 +212,7 @@ public final class EnergyGridSolver {
             if (orig == null) continue;
             for (int e = 0; e < orig.size(); e++) {
                 Edge edge = orig.get(e);
+                if (edge.directed()) continue;
                 Integer vObj = indexOf.get(edge.to);
                 if (vObj == null) continue;
                 int v = vObj.intValue();

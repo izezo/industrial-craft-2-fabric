@@ -101,13 +101,13 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         }
     }
 
-    private static boolean isBlankItem(ItemStack stack) {
+    public static boolean isBlankItem(ItemStack stack) {
         if (stack.isEmpty()) return false;
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
         return "turning_blank".equals(path) || "iron_turning_blank".equals(path);
     }
 
-    private static boolean isLatheTool(ItemStack stack) {
+    public static boolean isLatheTool(ItemStack stack) {
         if (stack.isEmpty()) return false;
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
         return "lathing_tool".equals(path) || "lathe_tool".equals(path)

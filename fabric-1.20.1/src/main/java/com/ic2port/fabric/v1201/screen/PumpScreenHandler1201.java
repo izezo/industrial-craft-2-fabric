@@ -34,20 +34,33 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
         this.properties = properties;
         inventory.onOpen(playerInv.player);
 
-        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_INPUT_SLOT, 56, 17) {
-            @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(PumpBlockEntity1201.CELL_INPUT_SLOT, stack); }
+        // Exact pump.xml layout (176x166): tank (70,16), input (98,16), output (131,33), discharge (7,43), upgrades (151,7)
+        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_INPUT_SLOT, 99, 17) {
+            @Override public boolean canInsert(ItemStack stack) {
+                return inventory instanceof SimpleInventory
+                        ? PumpBlockEntity1201.isSlotValid(PumpBlockEntity1201.CELL_INPUT_SLOT, stack)
+                        : inventory.isValid(PumpBlockEntity1201.CELL_INPUT_SLOT, stack);
+            }
         });
-        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_OUTPUT_SLOT, 56, 53) {
+        addSlot(new Slot(inventory, PumpBlockEntity1201.CELL_OUTPUT_SLOT, 132, 34) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
         });
         for (int i = 0; i < PumpBlockEntity1201.UPGRADE_SLOTS; i++) {
             int slotIndex = PumpBlockEntity1201.UPGRADE_START + i;
             addSlot(new Slot(inventory, slotIndex, 152, 8 + i * 18) {
-                @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(slotIndex, stack); }
+                @Override public boolean canInsert(ItemStack stack) {
+                    return inventory instanceof SimpleInventory
+                            ? PumpBlockEntity1201.isSlotValid(slotIndex, stack)
+                            : inventory.isValid(slotIndex, stack);
+                }
             });
         }
         addSlot(new Slot(inventory, PumpBlockEntity1201.DISCHARGE_SLOT, 8, 44) {
-            @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(PumpBlockEntity1201.DISCHARGE_SLOT, stack); }
+            @Override public boolean canInsert(ItemStack stack) {
+                return inventory instanceof SimpleInventory
+                        ? PumpBlockEntity1201.isSlotValid(PumpBlockEntity1201.DISCHARGE_SLOT, stack)
+                        : inventory.isValid(PumpBlockEntity1201.DISCHARGE_SLOT, stack);
+            }
         });
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {

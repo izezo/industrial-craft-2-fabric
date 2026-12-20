@@ -15,21 +15,37 @@ import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
-/** Client GUI for IC2 EU, hU, kU, Solar, Geothermal, and Steam generators with IC2 sprites & tooltips. */
+/** Client GUI for all IC2 EU, hU, kU, Solar, Geothermal, and Steam generators backed by original IC2 assets. */
 public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScreenHandler1201> {
     private static final Identifier SOLAR_SUN = OriginalGui1201.texture("overlay/solar_sun.png");
+    private static final Identifier FLUID_GEN_TEX = OriginalGui1201.texture("guifluidgenerator.png");
+    private static final Identifier SOLID_HEAT_TEX = OriginalGui1201.texture("guisolidheatgenerator.png");
+    private static final Identifier FLUID_HEAT_TEX = OriginalGui1201.texture("guifluidheatgenerator.png");
+    private static final Identifier ELECTRIC_HEAT_TEX = OriginalGui1201.texture("guielectricheatgenerator.png");
+    private static final Identifier RT_HEAT_TEX = OriginalGui1201.texture("guirtheatgenerator.png");
+    private static final Identifier STIRLING_TEX = OriginalGui1201.texture("guistirlinggenerator.png");
+    private static final Identifier KINETIC_TEX = OriginalGui1201.texture("guikineticgenerator.png");
+    private static final Identifier ELECTRIC_KINETIC_TEX = OriginalGui1201.texture("guielectrickineticgenerator.png");
+    private static final Identifier WIND_KINETIC_TEX = OriginalGui1201.texture("guiwindkineticgenerator.png");
+    private static final Identifier WATER_KINETIC_TEX = OriginalGui1201.texture("guiwaterkineticgenerator.png");
+    private static final Identifier STEAM_KINETIC_TEX = OriginalGui1201.texture("guisteamkineticgenerator.png");
+    private static final Identifier STIRLING_KINETIC_TEX = OriginalGui1201.texture("guistirlingkineticgenerator.png");
+    private static final Identifier STEAM_GEN_TEX = OriginalGui1201.texture("guisteamgenerator.png");
+    private static final Identifier STEAM_REPRESS_TEX = OriginalGui1201.texture("guisteamrepressurizer.png");
 
     public GeneratorStatusScreen1201(GeneratorScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
-        backgroundWidth = 176;
-        backgroundHeight = 166;
+        backgroundWidth = handler.panelWidth();
+        backgroundHeight = handler.panelHeight();
     }
 
     private String generatorKey() {
+        String id = handler.generatorId();
+        if (id != null && !id.isEmpty()) return id;
         if (title.getContent() instanceof TranslatableTextContent tr && tr.getKey().startsWith("block.ic2port.")) {
             return tr.getKey().substring("block.ic2port.".length());
         }
-        return "";
+        return "generator";
     }
 
     @Override
@@ -37,23 +53,43 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         super.init();
         if ("steam_generator".equals(generatorKey())) {
             int x = (width - backgroundWidth) / 2, y = (height - backgroundHeight) / 2;
-            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_p_down"), btn ->
-                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_DOWN, hasShiftDown() ? 5 : 1))
-                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_down")))
-                    .dimensions(x + 30, y + 40, 18, 11).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_p_up"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_UP, hasShiftDown() ? 5 : 1))
                     .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_up")))
-                    .dimensions(x + 50, y + 40, 18, 11).build());
-            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_r_down"), btn ->
-                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_DOWN, hasShiftDown() ? 10 : 1))
-                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_down")))
-                    .dimensions(x + 30, y + 53, 18, 11).build());
+                    .dimensions(x + 21, y + 20, 34, 13).build());
+            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_p_down"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_PRESSURE_DOWN, hasShiftDown() ? 5 : 1))
+                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_pressure_down")))
+                    .dimensions(x + 21, y + 48, 34, 13).build());
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_r_up"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_UP, hasShiftDown() ? 10 : 1))
                     .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_up")))
-                    .dimensions(x + 50, y + 53, 18, 11).build());
+                    .dimensions(x + 90, y + 158, 44, 13).build());
+            addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.steam_btn_r_down"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, GeneratorBlockEntity1201.ACTION_RATE_DOWN, hasShiftDown() ? 10 : 1))
+                    .tooltip(Tooltip.of(Text.translatable("tooltip.ic2port.steam_rate_down")))
+                    .dimensions(x + 90, y + 185, 44, 13).build());
         }
+    }
+
+    private Identifier panelTexture(String key) {
+        return switch (key) {
+            case "semifluid_generator" -> FLUID_GEN_TEX;
+            case "solid_heat_generator" -> SOLID_HEAT_TEX;
+            case "fluid_heat_generator" -> FLUID_HEAT_TEX;
+            case "electric_heat_generator" -> ELECTRIC_HEAT_TEX;
+            case "rt_heat_generator" -> RT_HEAT_TEX;
+            case "stirling_generator" -> STIRLING_TEX;
+            case "kinetic_generator" -> KINETIC_TEX;
+            case "electric_kinetic_generator" -> ELECTRIC_KINETIC_TEX;
+            case "wind_kinetic_generator" -> WIND_KINETIC_TEX;
+            case "water_kinetic_generator" -> WATER_KINETIC_TEX;
+            case "steam_kinetic_generator" -> STEAM_KINETIC_TEX;
+            case "stirling_kinetic_generator" -> STIRLING_KINETIC_TEX;
+            case "steam_generator" -> STEAM_GEN_TEX;
+            case "steam_repressurizer" -> STEAM_REPRESS_TEX;
+            default -> null;
+        };
     }
 
     private static boolean isRotorKinetic(String key) {
@@ -70,16 +106,6 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         };
     }
 
-    private static boolean hasContainerArrow(String key) {
-        return switch (key) {
-            case "generator", "geothermal_generator", "semifluid_generator", "solid_heat_generator",
-                    "fluid_heat_generator", "steam_generator", "steam_kinetic_generator",
-                    "steam_engine", "steam_repressurizer", "stirling_kinetic_generator",
-                    "water_generator" -> true;
-            default -> false;
-        };
-    }
-
     private static boolean usesComponentSlot(String key) {
         return key.equals("electric_heat_generator") || key.equals("electric_kinetic_generator")
                 || key.equals("rt_generator") || key.equals("rt_heat_generator");
@@ -87,26 +113,6 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
 
     private static boolean isEuConsumerKey(String key) {
         return key.equals("electric_heat_generator") || key.equals("electric_kinetic_generator");
-    }
-
-    private boolean hasFlameGauge(String key) {
-        return key.equals("generator") || key.equals("geothermal_generator")
-                || key.equals("semifluid_generator")
-                || key.equals("solid_heat_generator") || key.equals("fluid_heat_generator");
-    }
-
-    private boolean hasFluidInput(String key) {
-        return handler.fluidInMb() > 0 || key.equals("geothermal_generator")
-                || key.equals("semifluid_generator") || key.equals("fluid_heat_generator")
-                || key.equals("steam_generator") || key.equals("steam_kinetic_generator")
-                || key.equals("steam_engine") || key.equals("steam_repressurizer")
-                || key.equals("stirling_kinetic_generator");
-    }
-
-    private boolean hasFluidOutput(String key) {
-        return handler.fluidOutMb() > 0 || key.equals("steam_generator")
-                || key.equals("steam_kinetic_generator") || key.equals("steam_repressurizer")
-                || key.equals("stirling_kinetic_generator");
     }
 
     private Fluid resolveInputFluid(String key) {
@@ -141,112 +147,199 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         return Registries.FLUID.containsId(id) ? Registries.FLUID.get(id) : fallback;
     }
 
+    private double energyRatio() {
+        return Math.min(1.0, Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
+    }
+
+    private double burnRatio() {
+        return handler.totalBurnTicks() == 0 ? 0.0
+                : Math.min(1.0, (double) handler.burnTicks() / (double) handler.totalBurnTicks());
+    }
+
     @Override
     protected void drawBackground(DrawContext c, float delta, int mouseX, int mouseY) {
         int x = (width - backgroundWidth) / 2, y = (height - backgroundHeight) / 2;
         String key = generatorKey();
-        OriginalGui1201.drawDefault(c, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(c, x, y, handler);
-        boolean nonEu = isNonEuGenerator(key);
-        if ((handler.slotMask() & 3) == 3 && hasContainerArrow(key)) {
-            // Subtle arrow from FUEL_SLOT (x+80) to CONTAINER_SLOT (x+112) showing empty container/byproduct output.
-            c.fill(x + 100, y + 51, x + 108, y + 53, 0xFF7A7A7A);
-            c.fill(x + 105, y + 49, x + 106, y + 55, 0xFF7A7A7A);
-            c.fill(x + 106, y + 50, x + 107, y + 54, 0xFF7A7A7A);
-            c.fill(x + 107, y + 51, x + 109, y + 53, 0xFF7A7A7A);
+        Identifier tex = panelTexture(key);
+        if (tex != null) {
+            c.drawTexture(tex, x, y, 0, 0.0f, 0.0f, backgroundWidth, backgroundHeight, 256, 256);
+        } else {
+            OriginalGui1201.drawDefault(c, x, y, backgroundWidth, backgroundHeight);
+            OriginalGui1201.drawSlotFrames(c, x, y, handler);
         }
 
-        if (hasFlameGauge(key)) {
-            double burnRatio = handler.totalBurnTicks() == 0 ? 0.0
-                    : Math.min(1.0, (double) handler.burnTicks() / (double) handler.totalBurnTicks());
-            GuiWidgets1201.drawHeatFlame(c, x + 56, y + 44, burnRatio);
-        } else if ("solar_generator".equals(key)) {
-            boolean sunLit = handler.isLit();
-            c.drawTexture(SOLAR_SUN, x + 81, y + 45, 0, sunLit ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
-        }
-        if (!nonEu) {
-            GuiWidgets1201.drawEnergyBolt(c, x + 134, y + 44,
-                    Math.min(1.0, Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity())));
-        }
-
-        int fluidCapMb = "stirling_kinetic_generator".equals(key) ? 2000 : 8000;
-        if (hasFluidInput(key)) {
-            GuiWidgets1201.drawFluidBar(c, x + 14, y + 18, 12, 48, resolveInputFluid(key),
-                    Math.min(1.0, (double) handler.fluidInMb() / (double) fluidCapMb));
-        }
-        if (hasFluidOutput(key)) {
-            GuiWidgets1201.drawFluidBar(c, x + 152, y + 18, 12, 48, resolveOutputFluid(key),
-                    Math.min(1.0, (double) handler.fluidOutMb() / (double) fluidCapMb));
+        double eRatio = energyRatio();
+        double bRatio = burnRatio();
+        switch (key) {
+            case "generator" -> {
+                GuiWidgets1201.drawHeatFlame(c, x + 57, y + 36, bRatio);
+                GuiWidgets1201.drawEnergyBar(c, x + 100, y + 39, eRatio);
+            }
+            case "geothermal_generator" -> {
+                GuiWidgets1201.drawFluidTank(c, x + 56, y + 16, resolveInputFluid(key),
+                        Math.min(1.0, handler.fluidInMb() / 8000.0));
+                GuiWidgets1201.drawEnergyBar(c, x + 110, y + 30, eRatio);
+            }
+            case "semifluid_generator" -> {
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 74, y + 24, 12, 47, resolveInputFluid(key),
+                        Math.min(1.0, handler.fluidInMb() / 8000.0));
+                c.drawTexture(FLUID_GEN_TEX, x + 70, y + 20, 0, 176.0f, 17.0f, 20, 55, 256, 256);
+                GuiWidgets1201.drawEnergyBar(c, x + 112, y + 29, eRatio);
+            }
+            case "solar_generator" -> c.drawTexture(SOLAR_SUN, x + 81, y + 45, 0, handler.isLit() ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
+            case "wind_generator" -> GuiWidgets1201.drawWindGauge(c, x + 82, y + 45,
+                    Math.min(1.0, handler.windStrength() / 30.0));
+            case "water_generator" -> GuiWidgets1201.drawWaterBucket(c, x + 82, y + 36,
+                    Math.min(1.0, Math.max(bRatio, handler.fluidInMb() / 2000.0)));
+            case "rt_generator", "creative_generator" -> GuiWidgets1201.drawEnergyBar(c, x + ("rt_generator".equals(key) ? 115 : 110), y + 39, eRatio);
+            case "solid_heat_generator" -> {
+                int fh = (int) Math.round(bRatio * 14.0);
+                if (fh > 0) c.drawTexture(SOLID_HEAT_TEX, x + 81, y + 29 + (14 - fh), 0, 176.0f, 14.0f - fh, 14, fh, 256, 256);
+            }
+            case "fluid_heat_generator" -> {
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 74, y + 24, 12, 47, resolveInputFluid(key),
+                        Math.min(1.0, handler.fluidInMb() / 8000.0));
+                c.drawTexture(FLUID_HEAT_TEX, x + 70, y + 20, 0, 176.0f, 17.0f, 20, 55, 256, 256);
+            }
+            case "electric_heat_generator", "electric_kinetic_generator" -> GuiWidgets1201.drawEnergyBolt(c, x + 8, y + 43, eRatio);
+            case "stirling_generator" -> {
+                OriginalGui1201.drawSlotFrame(c, x + 151, y + 34);
+                int w = (int) Math.round(eRatio * 58.0);
+                if (w > 0) c.drawTexture(STIRLING_TEX, x + 59, y + 33, 0, 176.0f, 15.0f, w, 14, 256, 256);
+            }
+            case "kinetic_generator" -> {
+                OriginalGui1201.drawSlotFrame(c, x + 151, y + 34);
+                c.drawTexture(KINETIC_TEX, x + 59, y + 33, 0, 176.0f, 30.0f, 58, 14, 256, 256);
+                int w = (int) Math.round(eRatio * 58.0);
+                if (w > 0) c.drawTexture(KINETIC_TEX, x + 59, y + 33, 0, 176.0f, 15.0f, w, 14, 256, 256);
+            }
+            case "wind_kinetic_generator" -> {
+                if (handler.kineticStatus() != 0) {
+                    c.drawTexture(WIND_KINETIC_TEX, x + 132, y + 20, 0, 176.0f, 0.0f, 30, 26, 256, 256);
+                }
+            }
+            case "stirling_kinetic_generator" -> {
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 19, y + 48, 12, 42, resolveInputFluid(key),
+                        Math.min(1.0, handler.fluidInMb() / 2000.0));
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 145, y + 48, 12, 42, resolveOutputFluid(key),
+                        Math.min(1.0, handler.fluidOutMb() / 2000.0));
+            }
+            case "steam_generator" -> {
+                // Paint over baked legacy micro-button pixels directly above/below the pressure LCD strip
+                c.fill(x + 21, y + 20, x + 55, y + 34, 0xFFC6C6C6);
+                c.fill(x + 21, y + 48, x + 55, y + 61, 0xFFC6C6C6);
+                c.fill(x + 90, y + 158, x + 134, y + 171, 0xFFC6C6C6);
+                c.fill(x + 90, y + 185, x + 134, y + 198, 0xFFC6C6C6);
+                int th = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerTemp() / 500.0)) * 70.0);
+                if (th > 0) c.drawTexture(STEAM_GEN_TEX, x + 13, y + 70 + (70 - th), 0, 176.0f, 70.0f - th, 7, th, 256, 256);
+                int ch = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerCalcificationPct() / 100.0)) * 58.0);
+                if (ch > 0) c.drawTexture(STEAM_GEN_TEX, x + 155, y + 61 + (58 - ch), 0, 186.0f, 58.0f - ch, 7, ch, 256, 256);
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 10, y + 155, 75, 47, resolveInputFluid(key),
+                        Math.min(1.0, handler.fluidInMb() / 8000.0));
+            }
+            case "steam_repressurizer" -> {
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 15, y + 19, 38, 47, resolveInputFluid(key),
+                        Math.min(1.0, handler.fluidInMb() / 8000.0));
+                GuiWidgets1201.drawFluidSpriteFill(c, x + 123, y + 19, 38, 47, resolveOutputFluid(key),
+                        Math.min(1.0, handler.fluidOutMb() / 8000.0));
+            }
+            default -> {
+                // manual_kinetic_generator & steam_engine fallback on OriginalGui1201.drawDefault
+                if ("steam_engine".equals(key)) {
+                    GuiWidgets1201.drawFluidTank(c, x + 16, y + 16, resolveInputFluid(key),
+                            Math.min(1.0, handler.fluidInMb() / 8000.0));
+                }
+            }
         }
     }
 
     @Override
     protected void drawForeground(DrawContext c, int mx, int my) {
         String key = generatorKey();
-        OriginalGui1201.drawFittedTitle(c, textRenderer, title, 8, 6, 160, 0x404040);
-        boolean rotorKinetic = isRotorKinetic(key);
-        boolean nonEu = isNonEuGenerator(key);
-        if (handler.energy() > 0 && !nonEu) {
-            OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.energy() + " EU"), 102, 22, 66, 0x404040);
+        OriginalGui1201.drawCenteredTitle(c, textRenderer, title, backgroundWidth, 6, 0x404040);
+        switch (key) {
+            case "solid_heat_generator", "rt_heat_generator" ->
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.hu_rate", handler.heat()), 51, 69, 75, 0x60FF60);
+            case "fluid_heat_generator" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.hu_rate", handler.heat()), 97, 33, 69, 0x60FF60);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.fluidInMb() + " mB"), 97, 52, 69, 0x60FF60);
+            }
+            case "electric_heat_generator" ->
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.hu_rate", handler.heat()), 37, 69, 102, 0x60FF60);
+            case "electric_kinetic_generator" ->
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.kinetic() + " kU"), 32, 69, 113, 0x60FF60);
+            case "stirling_generator" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.energy() + " EU | " + handler.heat() + " hU"), 44, 52, 90, 0x60FF60);
+                c.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+            }
+            case "kinetic_generator" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.energy() + " EU | " + handler.kinetic() + " kU"), 44, 52, 90, 0x60FF60);
+                c.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+            }
+            case "wind_kinetic_generator", "water_kinetic_generator" -> {
+                Text line1 = "wind_kinetic_generator".equals(key)
+                        ? Text.translatable("screen.ic2port.wind_val", handler.windStrength())
+                                .append(Text.literal(" | " + handler.kineticRate() + " kU/t"))
+                        : Text.literal(handler.kineticRate() + " kU/t | " + handler.kinetic() + " kU");
+                OriginalGui1201.drawFittedTitle(c, textRenderer, line1, 20, 51, 137, 0x60FF60);
+                int statusCode = handler.kineticStatus();
+                Text statusText = switch (statusCode) {
+                    case 1 -> Text.translatable("screen.ic2port.wind_no_rotor");
+                    case 2 -> Text.translatable("screen.ic2port.wind_no_sky");
+                    case 3 -> Text.translatable("screen.ic2port.wind_obstructed");
+                    case 4 -> Text.translatable("screen.ic2port.wind_too_weak", handler.windStrength(), handler.requiredWind());
+                    case 5 -> Text.translatable("screen.ic2port.water_no_water");
+                    default -> Text.translatable("screen.ic2port.kinetic_active");
+                };
+                OriginalGui1201.drawFittedTitle(c, textRenderer, statusText, 20, 69, 137, statusCode == 0 ? 0x60FF60 : 0xFF6060);
+            }
+            case "steam_kinetic_generator" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.kineticRate() + " kU/t | " + handler.kinetic() + " kU"), 11, 54, 154, 0x60FF60);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.fluidInMb() + " -> " + handler.fluidOutMb() + " mB"), 11, 71, 154, 0x60FF60);
+            }
+            case "steam_generator" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.pressure_val", handler.pressureSetting()), 24, 36, 40, 0x60FF60);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.boilerTemp() + "\u00B0C"), 69, 28, 75, 0x60FF60);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.hu_rate", handler.heat()), 69, 48, 94, 0x60FF60);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.steam_calcification", handler.boilerCalcificationPct()), 34, 136, 105,
+                        handler.boilerCalcificationPct() >= 80 ? 0xFF6060 : 0x60FF60);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.rate_val", handler.waterRateMb()), 94, 175, 55, 0x60FF60);
+            }
+            case "stirling_kinetic_generator" ->
+                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.kinetic() + " kU"), 42, 60, 92, 0x404040);
+            case "wind_generator" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.translatable("screen.ic2port.wind_val", handler.windStrength()), 8, 36, 68, 0x404040);
+                OriginalGui1201.drawFittedTitle(c, textRenderer,
+                        Text.literal(handler.energy() + " EU"), 102, 36, 66, 0x404040);
+                c.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+            }
+            case "manual_kinetic_generator", "steam_engine" -> {
+                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.kinetic() + " kU"), 44, 30, 120, 0x404040);
+                c.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+            }
+            default -> {
+                if (handler.energy() > 0 && !isNonEuGenerator(key)) {
+                    int ey = "geothermal_generator".equals(key) || "semifluid_generator".equals(key) ? 16 : 20;
+                    OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.energy() + " EU"), 102, ey, 66, 0x404040);
+                }
+                c.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
+            }
         }
-        if (rotorKinetic) {
-            if ("wind_kinetic_generator".equals(key)) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        Text.translatable("screen.ic2port.wind_val", handler.windStrength()), 8, 20, 68, 0x404040);
-            }
-            Text rateText = Text.literal(handler.kineticRate() + " kU/t");
-            OriginalGui1201.drawFittedTitle(c, textRenderer, rateText, 8, 32, 68, 0x404040);
-
-            int statusCode = handler.kineticStatus();
-            Text statusText = switch (statusCode) {
-                case 1 -> Text.translatable("screen.ic2port.wind_no_rotor");
-                case 2 -> Text.translatable("screen.ic2port.wind_no_sky");
-                case 3 -> Text.translatable("screen.ic2port.wind_obstructed");
-                case 4 -> Text.translatable("screen.ic2port.wind_too_weak", handler.windStrength(), handler.requiredWind());
-                case 5 -> Text.translatable("screen.ic2port.water_no_water");
-                default -> (handler.isLit() || handler.kineticRate() > 0 || handler.kinetic() > 0)
-                        ? Text.translatable("screen.ic2port.kinetic_active")
-                        : null;
-            };
-            if (statusText != null) {
-                int color = statusCode == 0 ? 0x1F6B1F : 0xA02020;
-                OriginalGui1201.drawFittedTitle(c, textRenderer, statusText, 8, 46, 68, color);
-            }
-            if (handler.kinetic() > 0) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.kinetic() + " kU"), 102, 22, 66, 0x404040);
-            }
-        } else if ("steam_generator".equals(key)) {
-            OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, 18, 47, 0x404040);
-            if (handler.heat() > 0) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.hu_rate", handler.heat()), 30, 28, 47, 0x404040);
-            }
-            if (handler.boilerCalcificationPct() > 0) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        Text.translatable("screen.ic2port.steam_calcification", handler.boilerCalcificationPct()),
-                        74, 46, 72, handler.boilerCalcificationPct() >= 80 ? 0xA02020 : 0x404040);
-            }
-            OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.pressure_val", handler.pressureSetting()),
-                    100, 18, 49, 0x404040);
-            OriginalGui1201.drawFittedTitle(c, textRenderer, Text.translatable("screen.ic2port.rate_val", handler.waterRateMb()),
-                    100, 28, 49, 0x404040);
-        } else {
-            if ("wind_generator".equals(key)) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        Text.translatable("screen.ic2port.wind_val", handler.windStrength()), 8, 22, 68, 0x404040);
-            }
-            StringBuilder leftStatus = new StringBuilder();
-            if (handler.heat() > 0) leftStatus.append(handler.heat()).append(" hU ");
-            if (handler.kinetic() > 0) leftStatus.append(handler.kinetic()).append(" kU ");
-            String leftLine = leftStatus.toString().trim();
-            if (!leftLine.isEmpty()) {
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(leftLine), 30, 22, 47, 0x404040);
-            }
-            if (handler.boilerTemp() > 25) {
-                int ty = leftLine.isEmpty() ? 22 : 32;
-                OriginalGui1201.drawFittedTitle(c, textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C"), 30, ty, 47, 0x404040);
-            }
-        }
-        c.drawText(textRenderer, playerInventoryTitle, 8, backgroundHeight - 94, 0x404040, false);
     }
 
     @Override
@@ -255,24 +348,49 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         super.render(context, mouseX, mouseY, delta);
         String key = generatorKey();
         boolean rotorKinetic = isRotorKinetic(key);
-        boolean nonEu = isNonEuGenerator(key);
         int fluidCapMb = "stirling_kinetic_generator".equals(key) ? 2000 : 8000;
-        if (!nonEu && GuiWidgets1201.inRect(mouseX, mouseY, x + 134, y + 44, 16, 16)) {
+        if ("generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 100, y + 39, 24, 9)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if (hasFluidInput(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 14, y + 18, 12, 48)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
-                    resolveInputFluid(key), handler.fluidInMb(), fluidCapMb), mouseX, mouseY);
-        } else if (hasFluidOutput(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 152, y + 18, 12, 48)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
-                    resolveOutputFluid(key), handler.fluidOutMb(), fluidCapMb), mouseX, mouseY);
-        } else if (hasFlameGauge(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 56, y + 44, 16, 16)) {
-            int pct = handler.totalBurnTicks() == 0 ? 0
-                    : Math.min(100, handler.burnTicks() * 100 / Math.max(1, handler.totalBurnTicks()));
+        } else if ("generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 57, y + 36, 16, 16)) {
+            int pct = handler.totalBurnTicks() == 0 ? 0 : Math.min(100, handler.burnTicks() * 100 / Math.max(1, handler.totalBurnTicks()));
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.burn_time", pct), mouseX, mouseY);
+        } else if (("geothermal_generator".equals(key) || "semifluid_generator".equals(key))
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + (key.equals("geothermal_generator") ? 56 : 70), y + (key.equals("geothermal_generator") ? 16 : 20), 20, 55)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), 8000), mouseX, mouseY);
+        } else if (("geothermal_generator".equals(key) || "semifluid_generator".equals(key))
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + (key.equals("geothermal_generator") ? 110 : 112), y + (key.equals("geothermal_generator") ? 30 : 29), 24, 9)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if (("electric_heat_generator".equals(key) || "electric_kinetic_generator".equals(key))
+                && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 43, 16, 16)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if ("fluid_heat_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 70, y + 20, 20, 55)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), 8000), mouseX, mouseY);
+        } else if ("solid_heat_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 81, y + 29, 14, 14)) {
+            int pct = handler.totalBurnTicks() == 0 ? 0 : Math.min(100, handler.burnTicks() * 100 / Math.max(1, handler.totalBurnTicks()));
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.burn_time", pct), mouseX, mouseY);
         } else if ("solar_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 81, y + 45, 14, 14)) {
             context.drawTooltip(textRenderer, Text.translatable(
-                    handler.isLit() ? "tooltip.ic2port.solar_active" : "tooltip.ic2port.solar_inactive"),
-                    mouseX, mouseY);
+                    handler.isLit() ? "tooltip.ic2port.solar_active" : "tooltip.ic2port.solar_inactive"), mouseX, mouseY);
+        } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 155, 75, 47)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), 8000), mouseX, mouseY);
+        } else if ("steam_repressurizer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 15, y + 19, 38, 47)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), 8000), mouseX, mouseY);
+        } else if ("steam_repressurizer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 123, y + 19, 38, 47)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveOutputFluid(key), handler.fluidOutMb(), 8000), mouseX, mouseY);
+        } else if ("stirling_kinetic_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 19, y + 48, 12, 42)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), fluidCapMb), mouseX, mouseY);
+        } else if ("stirling_kinetic_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 145, y + 48, 12, 42)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveOutputFluid(key), handler.fluidOutMb(), fluidCapMb), mouseX, mouseY);
+        } else if ("stirling_generator".equals(key) || "kinetic_generator".equals(key)) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 33, 58, 14)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(context, mouseX, mouseY);
+            }
+        } else if ("rt_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 115, y + 39, 24, 9)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if ("creative_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 110, y + 39, 24, 9)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (focusedSlot != null && focusedSlot.isEnabled() && !focusedSlot.hasStack() && focusedSlot.id >= 0 && focusedSlot.id < 3) {
             String slotKey = switch (focusedSlot.id) {
                 case 0 -> (rotorKinetic || "steam_kinetic_generator".equals(key)) ? "tooltip.ic2port.gen_slot_rotor"

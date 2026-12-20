@@ -27,7 +27,9 @@ import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
 import com.ic2port.fabric.v1201.screen.EnergyProperties1201;
 import com.ic2port.fabric.v1201.screen.MinerScreenHandler1201;
 import net.minecraft.screen.PropertyDelegate;
-import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.network.ServerPlayerEntity;
 
 /** Mining machine block for standard Miner and Advanced Miner. */
 public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
@@ -124,9 +126,17 @@ public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
             @Override public void set(int i, int v) { }
             @Override public int size() { return 8; }
         };
-        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, inv, p) -> new MinerScreenHandler1201(syncId, inv, miner, props, miner),
-                state.getBlock().getName()));
+        final boolean fAdv = "advanced_miner".equals(machineId);
+        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                buf.writeBoolean(fAdv);
+            }
+            @Override public Text getDisplayName() { return state.getBlock().getName(); }
+            @Override public net.minecraft.screen.ScreenHandler createMenu(int syncId,
+                    net.minecraft.entity.player.PlayerInventory inv, PlayerEntity p) {
+                return new MinerScreenHandler1201(syncId, inv, miner, props, miner, fAdv);
+            }
+        });
         return ActionResult.CONSUME;
     }
 }

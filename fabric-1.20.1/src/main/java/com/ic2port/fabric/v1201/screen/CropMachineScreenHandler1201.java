@@ -7,6 +7,7 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.screen.ArrayPropertyDelegate;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
@@ -17,41 +18,90 @@ public final class CropMachineScreenHandler1201 extends ScreenHandler {
     public static final int SLOTS = CropMachineBlockEntity1201.INVENTORY_SIZE;
     private final Inventory inventory;
     private final PropertyDelegate properties;
+    private final boolean matron;
 
     public CropMachineScreenHandler1201(int syncId, PlayerInventory playerInv) {
-        this(syncId, playerInv, new SimpleInventory(SLOTS), new ArrayPropertyDelegate(7));
+        this(syncId, playerInv, new SimpleInventory(SLOTS), new ArrayPropertyDelegate(7), false);
+    }
+
+    public CropMachineScreenHandler1201(int syncId, PlayerInventory playerInv, PacketByteBuf buf) {
+        this(syncId, playerInv, new SimpleInventory(SLOTS), defaultProps(buf.readBoolean()), false, true);
     }
 
     public CropMachineScreenHandler1201(int syncId, PlayerInventory playerInv,
             Inventory inventory, PropertyDelegate properties) {
+        this(syncId, playerInv, inventory, properties, properties.get(3) != 0);
+    }
+
+    public CropMachineScreenHandler1201(int syncId, PlayerInventory playerInv,
+            Inventory inventory, PropertyDelegate properties, boolean matron) {
+        this(syncId, playerInv, inventory, properties, matron, false);
+    }
+
+    private static PropertyDelegate defaultProps(boolean isMatron) {
+        var props = new ArrayPropertyDelegate(7);
+        props.set(3, isMatron ? 1 : 0);
+        return props;
+    }
+
+    private CropMachineScreenHandler1201(int syncId, PlayerInventory playerInv,
+            Inventory inventory, PropertyDelegate properties, boolean matron, boolean fromBuf) {
         super(ModBlocks1201.CROP_MACHINE_SCREEN, syncId);
         checkSize(inventory, SLOTS);
         checkDataCount(properties, 4);
         this.inventory = inventory;
         this.properties = properties;
+        this.matron = fromBuf ? (properties.get(3) != 0) : matron;
         inventory.onOpen(playerInv.player);
 
-        for (int r = 0; r < 2; r++) {
-            for (int c = 0; c < 8; c++) {
-                int idx = r * 8 + c;
-                addSlot(new Slot(inventory, idx, 16 + c * 18, 28 + r * 18) {
+        if (this.matron) {
+            // Exact guicropmatron.png layout (176x192): 7 supply row + 4 cell + 4 right col + 1 top-right
+            int[][] matronCoords = {
+                    {8, 80}, {26, 80}, {44, 80}, {62, 80}, {80, 80}, {98, 80}, {116, 80},
+                    {49, 27}, {67, 27}, {57, 56}, {75, 56},
+                    {152, 26}, {152, 44}, {152, 62}, {152, 80},
+                    {152, 8}
+            };
+            for (int idx = 0; idx < SLOTS; idx++) {
+                final int slotIdx = idx;
+                addSlot(new Slot(inventory, slotIdx, matronCoords[idx][0], matronCoords[idx][1]) {
                     @Override public boolean canInsert(ItemStack stack) {
-                        if (!isMatron()) return false;
                         if (inventory instanceof SimpleInventory) {
                             return CropMachineBlockEntity1201.isSupplyItem(stack);
                         }
-                        return inventory.isValid(idx, stack);
+                        return inventory.isValid(slotIdx, stack);
                     }
                 });
             }
-        }
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 9; col++) {
+                    addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 110 + row * 18));
+                }
             }
-        }
-        for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInv, col, 8 + col * 18, 142));
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInv, col, 8 + col * 18, 168));
+            }
+        } else {
+            // Exact guicropharvester.png layout (176x166): 5x3 output grid + slot 15 at (16,53)
+            for (int idx = 0; idx < 15; idx++) {
+                final int slotIdx = idx;
+                int c = idx % 5;
+                int r = idx / 5;
+                addSlot(new Slot(inventory, slotIdx, 48 + c * 18, 17 + r * 18) {
+                    @Override public boolean canInsert(ItemStack stack) { return false; }
+                });
+            }
+            addSlot(new Slot(inventory, 15, 16, 53) {
+                @Override public boolean canInsert(ItemStack stack) { return false; }
+            });
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 9; col++) {
+                    addSlot(new Slot(playerInv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                }
+            }
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInv, col, 8 + col * 18, 142));
+            }
         }
         addProperties(properties);
     }
@@ -68,7 +118,7 @@ public final class CropMachineScreenHandler1201 extends ScreenHandler {
     }
     public int waterMb() { return properties.get(1); }
     public int waterCapMb() { return Math.max(1, properties.get(2)); }
-    public boolean isMatron() { return properties.get(3) != 0; }
+    public boolean isMatron() { return matron || properties.get(3) != 0; }
 
     @Override
     public ItemStack quickMove(PlayerEntity player, int index) {

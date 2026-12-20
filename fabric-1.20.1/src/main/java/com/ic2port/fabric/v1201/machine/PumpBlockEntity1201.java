@@ -344,6 +344,10 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
+        return isSlotValid(slot, stack);
+    }
+
+    public static boolean isSlotValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (slot == CELL_INPUT_SLOT) {
             return stack.isOf(ModItems1201.byId("empty_cell"))

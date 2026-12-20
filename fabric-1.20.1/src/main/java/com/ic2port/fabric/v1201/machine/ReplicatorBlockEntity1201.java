@@ -133,20 +133,39 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                     }
                 }
             }
+        } else if (matterStack.isOf(ModItems1201.byId("uu_matter_bucket"))) {
+            if (matterStack.getCount() == 1 && uuTank.getCapacity() - uuTank.getAmount() >= FluidConstants.BUCKET) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (uuTank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                        tx.commit();
+                        inventory[MATTER_SLOT] = new ItemStack(Items.BUCKET);
+                        markDirty();
+                    }
+                }
+            }
         } else if (matterStack.getItem() instanceof FluidCellItem1201) {
             FluidVariant cellFluid = FluidCellItem1201.fluid(matterStack);
-            if (!cellFluid.isBlank() && cellFluid.isOf(uuFluid)
-                    && uuTank.getCapacity() - uuTank.getAmount() >= FluidConstants.BUCKET) {
-                boolean wasUniversal = matterStack.isOf(ModItems1201.byId("universal_fluid_cell"));
-                ItemStack emptyCell = new ItemStack(ModItems1201.byId(
-                        wasUniversal ? "universal_fluid_cell" : "empty_cell"));
-                if (matterStack.getCount() > 1) {
-                    return;
+            if (cellFluid.isBlank() || !cellFluid.isOf(uuFluid) || matterStack.getCount() > 1) return;
+            if (FluidCellItem1201.isUniversalCell(matterStack)) {
+                int cellMb = FluidCellItem1201.amountMb(matterStack);
+                long freeMb = (uuTank.getCapacity() - uuTank.getAmount()) / DROPLETS_PER_MB;
+                int takeMb = (int) Math.min(cellMb, freeMb);
+                if (takeMb <= 0) return;
+                long takeDroplets = takeMb * DROPLETS_PER_MB;
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (uuTank.insert(variant, takeDroplets, tx) == takeDroplets) {
+                        tx.commit();
+                        FluidCellItem1201.setFluid(matterStack, variant, cellMb - takeMb);
+                        markDirty();
+                    }
                 }
+            } else if (uuTank.getCapacity() - uuTank.getAmount() >= FluidConstants.BUCKET) {
+                ItemStack emptyCell = new ItemStack(ModItems1201.byId("empty_cell"));
                 try (Transaction tx = Transaction.openOuter()) {
                     if (uuTank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
                         inventory[MATTER_SLOT] = emptyCell;
+                        markDirty();
                     }
                 }
             }
@@ -250,7 +269,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                     || spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER);
         }
         if (slot == MATTER_SLOT) {
-            if (stack.isOf(ModItems1201.UU_MATTER)) return true;
+            if (stack.isOf(ModItems1201.UU_MATTER) || stack.isOf(ModItems1201.byId("uu_matter_bucket"))) return true;
             if (stack.getItem() instanceof FluidCellItem1201) {
                 FluidVariant fv = FluidCellItem1201.fluid(stack);
                 return !fv.isBlank() && Registries.FLUID.getId(fv.getFluid()).toString().equals("ic2port:uu_matter");
@@ -267,8 +286,9 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
 
     @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
         return side != null && (slot == OUTPUT_SLOT
-                || (slot == MATTER_SLOT && (stack.isOf(ModItems1201.byId("empty_cell"))
-                || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank()))));
+                || (slot == MATTER_SLOT && (stack.isOf(Items.BUCKET)
+                || stack.isOf(ModItems1201.byId("empty_cell"))
+                || (FluidCellItem1201.isUniversalCell(stack) && FluidCellItem1201.fluid(stack).isBlank()))));
     }
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);

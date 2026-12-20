@@ -129,7 +129,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                     powered = dataTracker.get(POWERED);
                 } else {
                     if (moving) {
-                        if (rider.isCreative() || drainPlayerEu(rider, 4)) {
+                        if (drainPlayerEu(rider, 4)) {
                             poweredGraceTicks = 4;
                             powered = true;
                         } else {
@@ -179,6 +179,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
             ItemStack armor = player.getInventory().armor.get(i);
             if (armor.getItem() instanceof ElectricArmorItem1201 e
                     && e.spec().hasEffect(ArmorCatalog.Effect.PACK_CHARGE)
+                    && ChargeableItem1201.charge(armor) >= amount
                     && ChargeableItem1201.extract(armor, amount) >= amount) {
                 return true;
             }
@@ -190,7 +191,8 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
             if (st.getItem() instanceof TreetapItem1201) continue;
             if (st.getItem() instanceof UtilityToolItem1201 u
                     && u.kind() != UtilityToolItem1201.Kind.TOOLBOX) continue;
-            if (ChargeableItem1201.extract(st, amount) >= amount) return true;
+            if (ChargeableItem1201.charge(st) >= amount
+                    && ChargeableItem1201.extract(st, amount) >= amount) return true;
         }
         return false;
     }

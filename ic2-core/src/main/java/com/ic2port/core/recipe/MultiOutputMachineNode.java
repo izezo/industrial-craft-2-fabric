@@ -41,7 +41,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
     public boolean canStart(String input) {
         MultiOutputRecipe recipe = recipes.find(input);
         if (activeRecipe != null || recipe == null) return false;
-        return energy.stored() >= scaledEnergy(energyForTick(recipe, 0));
+        return energy.stored() >= scaledEnergy(energyForTick(recipe, 0, overclockLevel));
     }
 
     /** Consumes internal stored EU without packetLimit clamping. */
@@ -83,7 +83,8 @@ public final class MultiOutputMachineNode implements EnergyNode {
     public void setCapacityBonus(long bonus) {
         if (bonus < 0) throw new IllegalArgumentException("capacity bonus must not be negative");
         capacityBonus = bonus;
-        energy.setCapacity(baseCapacity + bonus);
+        long cap = bonus > Long.MAX_VALUE - baseCapacity ? Long.MAX_VALUE : baseCapacity + bonus;
+        energy.setCapacity(cap);
     }
 
     public void restoreEnergy(long amount) {

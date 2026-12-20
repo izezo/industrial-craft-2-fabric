@@ -49,10 +49,10 @@ public final class ReactorScreen1201 extends HandledScreen<ReactorScreenHandler1
         int heatW = (int) Math.min(97L, (long) Math.max(0, handler.heat()) * 97L / (long) max);
         if (heatW > 0) context.fill(x + 8, y + 137, x + 8 + heatW, y + 147, 0xffd24b3a);
         if (handler.fluidMode()) {
-            GuiWidgets1201.drawFluidBar(context, x + 10, y + 54, 10, 46,
+            GuiWidgets1201.drawFluidBar(context, x + 10, y + 54, 12, 47,
                     fluidOrDefault("coolant", Fluids.WATER),
                     (double) Math.max(0, handler.coolantMb()) / 10000.0);
-            GuiWidgets1201.drawFluidBar(context, x + 191, y + 54, 10, 46,
+            GuiWidgets1201.drawFluidBar(context, x + 190, y + 54, 12, 47,
                     fluidOrDefault("hot_coolant", Fluids.LAVA),
                     (double) Math.max(0, handler.hotCoolantMb()) / 10000.0);
         }
@@ -88,10 +88,10 @@ public final class ReactorScreen1201 extends HandledScreen<ReactorScreenHandler1
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
                     mouseX, mouseY);
-        } else if (handler.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 54, 10, 46)) {
+        } else if (handler.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 54, 12, 47)) {
             context.drawTooltip(textRenderer,
                     GuiWidgets1201.fluidAmountTooltip(fluidOrDefault("coolant", Fluids.WATER), handler.coolantMb(), 10000), mouseX, mouseY);
-        } else if (handler.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, x + 191, y + 54, 10, 46)) {
+        } else if (handler.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, x + 190, y + 54, 12, 47)) {
             context.drawTooltip(textRenderer,
                     GuiWidgets1201.fluidAmountTooltip(fluidOrDefault("hot_coolant", Fluids.LAVA), handler.hotCoolantMb(), 10000), mouseX, mouseY);
         } else {

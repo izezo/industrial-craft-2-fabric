@@ -215,7 +215,7 @@ public final class ChainsawItem1201 extends SwordItem
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
                     BlockPos neighbor = start.add(dx, dy, dz);
-                    if (world.getBlockState(neighbor).isIn(BlockTags.LOGS)) {
+                    if (world.isChunkLoaded(neighbor) && world.getBlockState(neighbor).isIn(BlockTags.LOGS)) {
                         visited.add(neighbor);
                         queue.add(neighbor);
                     }
@@ -234,7 +234,7 @@ public final class ChainsawItem1201 extends SwordItem
                             BlockPos neighbor = current.add(dx, dy, dz);
                             if (!visited.contains(neighbor)) {
                                 visited.add(neighbor);
-                                if (world.getBlockState(neighbor).isIn(BlockTags.LOGS)) {
+                                if (world.isChunkLoaded(neighbor) && world.getBlockState(neighbor).isIn(BlockTags.LOGS)) {
                                     queue.add(neighbor);
                                 }
                             }

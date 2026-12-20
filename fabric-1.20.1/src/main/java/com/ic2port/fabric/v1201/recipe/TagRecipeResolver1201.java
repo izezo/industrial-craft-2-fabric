@@ -165,7 +165,9 @@ public final class TagRecipeResolver1201 {
         String exact = Registries.ITEM.getId(stack.getItem()).toString();
         if ("ic2port:universal_fluid_cell".equals(exact) || "ic2port:fluid_cell".equals(exact)) {
             var fv = com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(stack);
+            int mb = com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(stack);
             if (!fv.isBlank()) {
+                if (mb < 1000) return null;
                 String fPath = Registries.FLUID.getId(fv.getFluid()).getPath();
                 String cellId = "ic2port:" + fPath + "_cell";
                 return book.find(cellId) != null ? cellId : null;
@@ -189,7 +191,9 @@ public final class TagRecipeResolver1201 {
         String exact = Registries.ITEM.getId(stack.getItem()).toString();
         if ("ic2port:universal_fluid_cell".equals(exact) || "ic2port:fluid_cell".equals(exact)) {
             var fv = com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(stack);
+            int mb = com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(stack);
             if (!fv.isBlank()) {
+                if (mb < 1000) return null;
                 String fPath = Registries.FLUID.getId(fv.getFluid()).getPath();
                 String cellId = "ic2port:" + fPath + "_cell";
                 return book.find(cellId) != null ? cellId : null;

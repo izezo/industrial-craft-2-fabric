@@ -69,8 +69,9 @@ public final class PortConfig {
         if (builder.uuEnergyCost <= 0 || builder.recyclerChanceDenominator <= 0) {
             throw new IllegalArgumentException("UU / recycler configuration value outside bounds");
         }
-        if (builder.explosionPowerLimit < 0.0f || builder.nukeExplosionPowerLimit < 0.0f) {
-            throw new IllegalArgumentException("explosion power limit must not be negative");
+        if (!Float.isFinite(builder.explosionPowerLimit) || builder.explosionPowerLimit < 0.0f
+                || !Float.isFinite(builder.nukeExplosionPowerLimit) || builder.nukeExplosionPowerLimit < 0.0f) {
+            throw new IllegalArgumentException("explosion power limit must be finite and not negative");
         }
         this.networkNodeLimit = builder.networkNodeLimit;
         this.cableLossPerBlock = builder.cableLossPerBlock;
@@ -365,11 +366,17 @@ public final class PortConfig {
     }
 
     private static float parseFloat(String v, float fallback) {
-        try { return Float.parseFloat(v); } catch (NumberFormatException e) { return fallback; }
+        try {
+            float parsed = Float.parseFloat(v);
+            return Float.isFinite(parsed) ? parsed : fallback;
+        } catch (NumberFormatException e) { return fallback; }
     }
 
     private static double parseDouble(String v, double fallback) {
-        try { return Double.parseDouble(v); } catch (NumberFormatException e) { return fallback; }
+        try {
+            double parsed = Double.parseDouble(v);
+            return Double.isFinite(parsed) ? parsed : fallback;
+        } catch (NumberFormatException e) { return fallback; }
     }
 
     public static final class Builder {
@@ -428,31 +435,31 @@ public final class PortConfig {
         public Builder networkNodeLimit(int v) { this.networkNodeLimit = v; return this; }
         public Builder cableLossPerBlock(long v) { this.cableLossPerBlock = v; return this; }
         public Builder enableCableLoss(boolean v) { this.enableCableLoss = v; return this; }
-        public Builder cableLossFactor(double v) { this.cableLossFactor = Math.max(0.0, Math.min(5.0, v)); return this; }
+        public Builder cableLossFactor(double v) { this.cableLossFactor = Double.isFinite(v) ? Math.max(0.0, Math.min(5.0, v)) : 1.0; return this; }
         public Builder enableWorldGeneration(boolean v) { this.enableWorldGeneration = v; return this; }
         public Builder generateTinOre(boolean v) { this.generateTinOre = v; return this; }
         public Builder generateLeadOre(boolean v) { this.generateLeadOre = v; return this; }
         public Builder generateSilverOre(boolean v) { this.generateSilverOre = v; return this; }
         public Builder generateUraniumOre(boolean v) { this.generateUraniumOre = v; return this; }
         public Builder generateRubberTrees(boolean v) { this.generateRubberTrees = v; return this; }
-        public Builder rubberTreeChanceFactor(double v) { this.rubberTreeChanceFactor = Math.max(0.1, Math.min(4.0, v)); return this; }
+        public Builder rubberTreeChanceFactor(double v) { this.rubberTreeChanceFactor = Double.isFinite(v) ? Math.max(0.1, Math.min(4.0, v)) : 1.0; return this; }
         public Builder enableOvervoltageExplosions(boolean v) { this.enableOvervoltageExplosions = v; return this; }
         public Builder enableCableElectrocution(boolean v) { this.enableCableElectrocution = v; return this; }
         public Builder enableRadiation(boolean v) { this.enableRadiation = v; return this; }
         public Builder enableReactorMeltdown(boolean v) { this.enableReactorMeltdown = v; return this; }
         public Builder enableSteamBoilerExplosions(boolean v) { this.enableSteamBoilerExplosions = v; return this; }
         public Builder enableNuke(boolean v) { this.enableNuke = v; return this; }
-        public Builder globalEuGenerationFactor(double v) { this.globalEuGenerationFactor = Math.max(0.1, Math.min(10.0, v)); return this; }
-        public Builder solarFactor(double v) { this.solarFactor = Math.max(0.0, v); return this; }
-        public Builder windFactor(double v) { this.windFactor = Math.max(0.0, v); return this; }
-        public Builder waterFactor(double v) { this.waterFactor = Math.max(0.0, v); return this; }
-        public Builder coalFactor(double v) { this.coalFactor = Math.max(0.0, v); return this; }
-        public Builder geothermalFactor(double v) { this.geothermalFactor = Math.max(0.0, v); return this; }
-        public Builder nuclearFactor(double v) { this.nuclearFactor = Math.max(0.0, v); return this; }
-        public Builder rtgFactor(double v) { this.rtgFactor = Math.max(0.0, v); return this; }
-        public Builder semifluidFactor(double v) { this.semifluidFactor = Math.max(0.0, v); return this; }
-        public Builder kineticFactor(double v) { this.kineticFactor = Math.max(0.0, v); return this; }
-        public Builder stirlingFactor(double v) { this.stirlingFactor = Math.max(0.0, v); return this; }
+        public Builder globalEuGenerationFactor(double v) { this.globalEuGenerationFactor = Double.isFinite(v) ? Math.max(0.1, Math.min(10.0, v)) : 1.0; return this; }
+        public Builder solarFactor(double v) { this.solarFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder windFactor(double v) { this.windFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder waterFactor(double v) { this.waterFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder coalFactor(double v) { this.coalFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder geothermalFactor(double v) { this.geothermalFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder nuclearFactor(double v) { this.nuclearFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder rtgFactor(double v) { this.rtgFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder semifluidFactor(double v) { this.semifluidFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder kineticFactor(double v) { this.kineticFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
+        public Builder stirlingFactor(double v) { this.stirlingFactor = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
         public Builder uuEnergyCost(long v) { this.uuEnergyCost = v; return this; }
         public Builder recyclerChanceDenominator(int v) { this.recyclerChanceDenominator = v; return this; }
         public Builder recyclerBlacklist(Set<String> v) {
@@ -462,10 +469,10 @@ public final class PortConfig {
         public Builder explosionPowerLimit(float v) { this.explosionPowerLimit = v; return this; }
         public Builder nukeExplosionPowerLimit(float v) { this.nukeExplosionPowerLimit = v; return this; }
         public Builder energyRetainedInStorageBlockDrops(double v) {
-            this.energyRetainedInStorageBlockDrops = Math.max(0.0, Math.min(1.0, v));
+            this.energyRetainedInStorageBlockDrops = Double.isFinite(v) ? Math.max(0.0, Math.min(1.0, v)) : 0.8;
             return this;
         }
-        public Builder chunkLoaderEuPerChunk(double v) { this.chunkLoaderEuPerChunk = Math.max(0.0, v); return this; }
+        public Builder chunkLoaderEuPerChunk(double v) { this.chunkLoaderEuPerChunk = Double.isFinite(v) ? Math.max(0.0, v) : 1.0; return this; }
         public Builder quantumSpeedOnSprint(boolean v) { this.quantumSpeedOnSprint = v; return this; }
 
         public PortConfig build() { return new PortConfig(this); }

@@ -8,9 +8,13 @@ import net.minecraft.block.*;
 import net.minecraft.block.entity.*;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.entity.LivingEntity;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.*;
+import net.minecraft.network.PacketByteBuf;
 import net.minecraft.screen.*;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.DirectionProperty;
 import net.minecraft.state.property.Properties;
@@ -122,14 +126,26 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
             if (linkPos != null && world.isChunkLoaded(linkPos)
                     && world.getBlockEntity(linkPos) instanceof SpecialMachineBlockEntity1201 remote
                     && remote.isTrade()) {
-                player.openHandledScreen(new SimpleNamedScreenHandlerFactory((id, inv, ignored) ->
-                        new SpecialScreenHandler1201(id, inv, remote, machine), state.getBlock().getName()));
+                final int fMode = remote.ownedBy(player) ? 1 : 2;
+                player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                    @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) { buf.writeVarInt(fMode); }
+                    @Override public Text getDisplayName() { return state.getBlock().getName(); }
+                    @Override public ScreenHandler createMenu(int id, PlayerInventory inv, PlayerEntity ignored) {
+                        return new SpecialScreenHandler1201(id, inv, remote, machine);
+                    }
+                });
             } else {
                 player.sendMessage(Text.translatable("message.ic2port.wireless_unlinked"), true);
             }
         } else if (machine.isTrade() || machine.kind().equals("terraformer")) {
-            player.openHandledScreen(new SimpleNamedScreenHandlerFactory((id, inv, ignored) ->
-                    new SpecialScreenHandler1201(id, inv, machine), state.getBlock().getName()));
+            final int fMode = machine.isTrade() ? (machine.ownedBy(player) ? 1 : 2) : 0;
+            player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) { buf.writeVarInt(fMode); }
+                @Override public Text getDisplayName() { return state.getBlock().getName(); }
+                @Override public ScreenHandler createMenu(int id, PlayerInventory inv, PlayerEntity ignored) {
+                    return new SpecialScreenHandler1201(id, inv, machine);
+                }
+            });
         } else {
             player.openHandledScreen(new SimpleNamedScreenHandlerFactory((id, inv, ignored) ->
                     GenericContainerScreenHandler.createGeneric9x3(id, inv, machine), state.getBlock().getName()));

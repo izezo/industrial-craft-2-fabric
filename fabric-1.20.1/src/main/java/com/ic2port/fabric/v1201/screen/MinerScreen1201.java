@@ -10,8 +10,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
-/** Client GUI for standard Miner and Advanced Miner. */
+/** Client GUI for standard Miner (guiminer.png) and Advanced Miner (guiadvminer.png). */
 public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201> {
+    private static final Identifier MINER_TEX = OriginalGui1201.texture("guiminer.png");
+    private static final Identifier ADV_MINER_TEX = OriginalGui1201.texture("guiadvminer.png");
     private ButtonWidget silkBtn;
     private ButtonWidget resetBtn;
     private ButtonWidget filterBtn;
@@ -19,7 +21,7 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
     public MinerScreen1201(MinerScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
         backgroundWidth = 176;
-        backgroundHeight = 205;
+        backgroundHeight = handler.isAdvanced() ? 203 : 166;
     }
 
     @Override
@@ -29,13 +31,13 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         int y = (height - backgroundHeight) / 2;
         silkBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.miner_silk"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_TOGGLE_SILK, -1))
-                .dimensions(x + 48, y + 21, 66, 14).build());
-        resetBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.lathe_reset"), btn ->
-                Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_RESET, 0))
-                .dimensions(x + 48, y + 55, 38, 14).build());
+                .dimensions(x + 126, y + 46, 22, 16).build());
         filterBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.miner_filter"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_TOGGLE_BLACKLIST, -1))
-                .dimensions(x + 48, y + 38, 66, 14).build());
+                .dimensions(x + 126, y + 26, 22, 16).build());
+        resetBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.lathe_reset"), btn ->
+                Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_RESET, 0))
+                .dimensions(x + 126, y + 66, 22, 16).build());
         updateModeButtons();
     }
 
@@ -43,14 +45,15 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         boolean adv = handler.isAdvanced();
         if (silkBtn != null) {
             silkBtn.visible = adv;
-            silkBtn.setMessage(Text.translatable(handler.silkTouch()
-                    ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm"));
+            silkBtn.setMessage(Text.literal(handler.silkTouch() ? "S" : "N"));
         }
-        if (resetBtn != null) resetBtn.visible = adv;
+        if (resetBtn != null) {
+            resetBtn.visible = adv;
+            resetBtn.setMessage(Text.literal("R"));
+        }
         if (filterBtn != null) {
             filterBtn.visible = adv;
-            filterBtn.setMessage(Text.translatable(handler.blacklist()
-                    ? "screen.ic2port.blacklist_short" : "screen.ic2port.whitelist_short"));
+            filterBtn.setMessage(Text.literal(handler.blacklist() ? "B" : "W"));
         }
     }
 
@@ -58,29 +61,35 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
     protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
         int x = (width - backgroundWidth) / 2;
         int y = (height - backgroundHeight) / 2;
-        OriginalGui1201.drawDefault(context, x, y, backgroundWidth, backgroundHeight);
-        OriginalGui1201.drawSlotFrames(context, x, y, handler);
-        GuiWidgets1201.drawEnergyBolt(context, x + 88, y + 57,
-                Math.max(0.0, (double) handler.energy() / (double) handler.energyCapacity()));
+        if (handler.isAdvanced()) {
+            OriginalGui1201.drawMachine(context, ADV_MINER_TEX, x, y, backgroundWidth, backgroundHeight);
+            for (int i = 0; i < 5; i++) {
+                OriginalGui1201.drawSlotFrame(context, x + 7 + i * 18, y + 99);
+            }
+            GuiWidgets1201.drawEnergyBolt(context, x + 8, y + 51,
+                    Math.max(0.0, (double) handler.energy() / (double) Math.max(1L, handler.energyCapacity())));
+        } else {
+            OriginalGui1201.drawMachine(context, MINER_TEX, x, y, backgroundWidth, backgroundHeight);
+            GuiWidgets1201.drawEnergyBolt(context, x + 152, y + 40,
+                    Math.max(0.0, (double) handler.energy() / (double) Math.max(1L, handler.energyCapacity())));
+        }
     }
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        OriginalGui1201.drawFittedTitle(context, textRenderer, title, 8, 6, 160, 0x404040);
         if (handler.isAdvanced()) {
+            OriginalGui1201.drawCenteredTitle(context, textRenderer, title, backgroundWidth, 6, 0x404040);
             String filterKey = handler.blacklist() ? "screen.ic2port.blacklist_short" : "screen.ic2port.whitelist_short";
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.literal("Y:" + handler.currentY()),
-                    8, 41, 38, 0x404040);
             OriginalGui1201.drawFittedTitle(context, textRenderer,
-                    Text.translatable(handler.silkTouch() ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm"),
-                    8, 51, 38, 0x404040);
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(filterKey), 8, 61, 38, 0x404040);
+                    Text.literal("Y:" + handler.currentY() + " | ")
+                            .append(Text.translatable(handler.silkTouch() ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm")),
+                    39, 30, 80, 0x55FF88);
+            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable(filterKey), 100, 105, 66, 0x55DDFF);
         } else {
-            OriginalGui1201.drawFittedTitle(context, textRenderer, Text.translatable("screen.ic2port.miner_y_mode",
-                    handler.currentY(), Text.translatable("screen.ic2port.miner_norm")),
-                    8, 44, 102, 0x404040);
+            OriginalGui1201.drawCenteredTitle(context, textRenderer,
+                    title.copy().append(Text.literal(" (Y:" + handler.currentY() + ")")),
+                    backgroundWidth, 6, 0x404040);
         }
-        context.drawText(textRenderer, playerInventoryTitle, 8, 112, 0x404040, false);
     }
 
     @Override
@@ -88,7 +97,9 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         updateModeButtons();
         renderBackground(context);
         super.render(context, mouseX, mouseY, delta);
-        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 88, y + 57, 16, 16)) {
+        int boltX = handler.isAdvanced() ? x + 8 : x + 152;
+        int boltY = handler.isAdvanced() ? y + 51 : y + 40;
+        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else {

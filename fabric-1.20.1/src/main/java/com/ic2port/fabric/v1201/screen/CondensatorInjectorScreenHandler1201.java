@@ -19,7 +19,7 @@ public final class CondensatorInjectorScreenHandler1201 extends ScreenHandler {
 
     public CondensatorInjectorScreenHandler1201(int syncId, PlayerInventory playerInv) {
         this(syncId, playerInv, new SimpleInventory(CondensatorInjectorBlockEntity1201.SIZE),
-                new ArrayPropertyDelegate(3));
+                new ArrayPropertyDelegate(5));
     }
 
     public CondensatorInjectorScreenHandler1201(int syncId, PlayerInventory playerInv,
@@ -35,7 +35,11 @@ public final class CondensatorInjectorScreenHandler1201 extends ScreenHandler {
             for (int col = 0; col < 3; col++) {
                 final int slotIdx = row * 3 + col;
                 addSlot(new Slot(inventory, slotIdx, 62 + col * 18, 17 + row * 18) {
-                    @Override public boolean canInsert(ItemStack stack) { return inventory.isValid(slotIdx, stack); }
+                    @Override public boolean canInsert(ItemStack stack) {
+                        return inventory instanceof SimpleInventory
+                                ? CondensatorInjectorBlockEntity1201.isRepairItem(isLzh(), stack)
+                                : inventory.isValid(slotIdx, stack);
+                    }
                 });
             }
         }
@@ -56,6 +60,10 @@ public final class CondensatorInjectorScreenHandler1201 extends ScreenHandler {
                 : (properties.get(0) & 0xFFFF);
     }
     public boolean isLzh() { return properties.get(1) != 0; }
+    public long energy() {
+        return properties.size() > 4 ? EnergyProperties1201.read32(properties, 3, 4) : 0L;
+    }
+    public long energyCapacity() { return CondensatorInjectorBlockEntity1201.EU_CAPACITY; }
 
     @Override
     public ItemStack quickMove(PlayerEntity player, int index) {

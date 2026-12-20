@@ -22,6 +22,11 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
@@ -108,17 +113,20 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
         }
         boolean isUniversalWater = !held.isEmpty()
                 && held.isOf(ModItems1201.byId("universal_fluid_cell"))
-                && FluidCellItem1201.fluid(held).isOf(Fluids.WATER);
+                && FluidCellItem1201.fluid(held).isOf(Fluids.WATER)
+                && FluidCellItem1201.amountMb(held) > 0;
         if (!held.isEmpty() && "ore_washer".equals(machineId)
                 && (held.isOf(Items.WATER_BUCKET)
                 || held.isOf(ModItems1201.byId("water_cell"))
                 || isUniversalWater)) {
             try (var tx = Transaction.openOuter()) {
-                long bucket = FluidConstants.BUCKET;
+                long addDrops = isUniversalWater
+                        ? (long) FluidCellItem1201.amountMb(held) * (FluidConstants.BUCKET / 1000L)
+                        : FluidConstants.BUCKET;
                 long inserted = machine.waterTank().insert(
                         FluidVariant.of(Fluids.WATER),
-                        bucket, tx);
-                if (inserted == bucket) {
+                        addDrops, tx);
+                if (inserted == addDrops) {
                     tx.commit();
                     if (!player.getAbilities().creativeMode) {
                         ItemStack replacement = held.isOf(Items.WATER_BUCKET)
@@ -135,10 +143,15 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
             }
         }
         if (held.isEmpty() && !player.isSneaking()) {
-            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                    (syncId, inventory, ignored) -> new MultiOutputScreenHandler1201(
-                            syncId, inventory, machine, machine.properties()),
-                    state.getBlock().getName()));
+            player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                    buf.writeString(machineId);
+                }
+                @Override public Text getDisplayName() { return state.getBlock().getName(); }
+                @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inventory, PlayerEntity ignored) {
+                    return new MultiOutputScreenHandler1201(syncId, inventory, machine, machine.properties(), machineId);
+                }
+            });
             return ActionResult.CONSUME;
         }
         if (!held.isEmpty() && machine.isValid(MultiOutputMachineBlockEntity1201.INPUT_SLOT, held)) {
@@ -183,10 +196,15 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
             }
             return ActionResult.PASS;
         }
-        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, inventory, ignored) -> new MultiOutputScreenHandler1201(
-                        syncId, inventory, machine, machine.properties()),
-                state.getBlock().getName()));
+        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                buf.writeString(machineId);
+            }
+            @Override public Text getDisplayName() { return state.getBlock().getName(); }
+            @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inventory, PlayerEntity ignored) {
+                return new MultiOutputScreenHandler1201(syncId, inventory, machine, machine.properties(), machineId);
+            }
+        });
         return ActionResult.CONSUME;
     }
 

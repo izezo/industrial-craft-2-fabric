@@ -22,6 +22,11 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
@@ -118,10 +123,15 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.CONSUME;
         }
         if (held.isEmpty() && !player.isSneaking()) {
-            player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                    (syncId, inventory, ignored) -> new OreProcessorScreenHandler1201(
-                            syncId, inventory, machine, machine.properties()),
-                    state.getBlock().getName()));
+            player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                    buf.writeString(machineId);
+                }
+                @Override public Text getDisplayName() { return state.getBlock().getName(); }
+                @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inventory, PlayerEntity ignored) {
+                    return new OreProcessorScreenHandler1201(syncId, inventory, machine, machine.properties(), machineId);
+                }
+            });
             return ActionResult.CONSUME;
         }
         if (!held.isEmpty() && machine.isValid(ProcessingMachineBlockEntity1201.INPUT_SLOT, held)) {
@@ -176,10 +186,15 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
             }
             return ActionResult.PASS;
         }
-        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
-                (syncId, inventory, ignored) -> new OreProcessorScreenHandler1201(
-                        syncId, inventory, machine, machine.properties()),
-                state.getBlock().getName()));
+        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                buf.writeString(machineId);
+            }
+            @Override public Text getDisplayName() { return state.getBlock().getName(); }
+            @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inventory, PlayerEntity ignored) {
+                return new OreProcessorScreenHandler1201(syncId, inventory, machine, machine.properties(), machineId);
+            }
+        });
         return ActionResult.CONSUME;
     }
 

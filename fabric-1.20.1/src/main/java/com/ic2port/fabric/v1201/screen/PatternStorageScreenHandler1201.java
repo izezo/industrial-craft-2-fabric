@@ -36,12 +36,13 @@ public final class PatternStorageScreenHandler1201 extends ScreenHandler impleme
         this.storage = storage;
         inventory.onOpen(playerInv.player);
 
-        addSlot(new Slot(inventory, 0, 152, 29) {
+        // Exact guipatternstorage.png crystal slot [17,19] + secondary export slot [152,19]
+        addSlot(new Slot(inventory, 0, 18, 20) {
             @Override public boolean canInsert(ItemStack stack) {
                 return !stack.isEmpty() && stack.isOf(ModItems1201.MEMORY_CRYSTAL);
             }
         });
-        addSlot(new Slot(inventory, 1, 152, 57) {
+        addSlot(new Slot(inventory, 1, 152, 20) {
             @Override public boolean canInsert(ItemStack stack) { return false; }
         });
         for (int row = 0; row < 3; row++) {

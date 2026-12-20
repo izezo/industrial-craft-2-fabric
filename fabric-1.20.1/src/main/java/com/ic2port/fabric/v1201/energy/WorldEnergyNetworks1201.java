@@ -157,9 +157,13 @@ public final class WorldEnergyNetworks1201 {
             builtByNetwork.put(built.network, built);
             for (BlockPos position : built.positions) byPosition.put(position, built.network);
         } else {
+            for (BlockPos position : built.positions) {
+                EnergyNetwork prev = byPosition.get(position);
+                if (prev != null && prev != built.network) drop(prev);
+            }
             builtByNetwork.put(built.network, built);
             for (BlockPos position : built.positions) {
-                byPosition.putIfAbsent(position, built.network);
+                byPosition.put(position, built.network);
             }
         }
         return built.network;

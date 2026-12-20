@@ -46,6 +46,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
 
     public static void prepareChainDetonation(World world, BlockPos pos) {
         if (world == null || world.isClient || pos == null) return;
+        if (!com.ic2port.fabric.v1201.config.Ic2Config1201.get().enableNuke()) return;
         if (world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
             float power = nuke.computeBlastPower();
             if (power >= 0.0f) {

@@ -266,14 +266,25 @@ public final class Ic2ConfigScreen1201 extends Screen {
         return super.mouseScrolled(mouseX, mouseY, amount);
     }
 
+    private boolean isRowControl(Object child) {
+        for (OptionRow row : rows) {
+            if (row.control() == child) return true;
+        }
+        return false;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        for (OptionRow row : rows) {
-            if (row.control().visible && (mouseY < listTop || mouseY > listBottom) && row.control().isMouseOver(mouseX, mouseY)) {
-                return false;
+        boolean inList = mouseY >= listTop && mouseY < listBottom;
+        for (var child : children()) {
+            if (!inList && isRowControl(child)) continue;
+            if (child.mouseClicked(mouseX, mouseY, button)) {
+                setFocused(child);
+                if (button == 0) setDragging(true);
+                return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
     }
 
     @Override
