@@ -22,7 +22,7 @@
 A faithful port of **IndustrialCraft 2 Experimental (`2.8.222-ex112`, Minecraft 1.12.2)** to **Minecraft 1.20.1 (Fabric)**, modernized for 1.20.1 gameplay (vanilla Copper integration, Raw Ores with Fortune & 1.20.1-style textures, custom Advancements tab, and a visual in-game Engineer's Manual).
 
 > [!NOTE]
-> **Beta Status (`v0.5.0-beta`):** This port is still in active development. Bugs, edge cases, and minor discrepancies in mechanics, recipes, or balance compared to the original IndustrialCraft 2 Experimental (1.12.2) may still occur — especially in multiplayer, long survival sessions, or alongside other mods. If you spot an issue, please open an Issue in this repository.
+> **Beta Status (`v0.7.0-beta`):** This port is still in active development. Bugs, edge cases, and minor discrepancies in mechanics, recipes, or balance compared to the original IndustrialCraft 2 Experimental (1.12.2) may still occur — especially in multiplayer, long survival sessions, or alongside other mods. If you spot an issue, please open an Issue in this repository.
 
 ### Key Features
 
