@@ -422,9 +422,9 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
             List<ItemStack> outs = fertilizer != Items.AIR ? List.of(new ItemStack(fertilizer)) : Collections.emptyList();
             reg.addRecipes(FERMENTER, List.of(new JeiMachineRecipe(
                     Collections.emptyList(),
-                    List.of(new FluidSpec(biomass, 500L * FluidConstants.BUCKET / 1000L)),
+                    List.of(new FluidSpec(biomass, 20L * FluidConstants.BUCKET / 1000L)),
                     outs,
-                    List.of(new FluidSpec(biogas, 10L * FluidConstants.BUCKET)),
+                    List.of(new FluidSpec(biogas, 400L * FluidConstants.BUCKET / 1000L)),
                     Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200))));
         }
 
@@ -489,7 +489,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(hotCoolant, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(coolant, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 200, 20)));
+                    Text.translatable("jei.ic2port.info_heat_ticks", 10000, 100)));
         }
         if (pahoehoe != Fluids.EMPTY) {
             lhxList.add(new JeiMachineRecipe(
@@ -497,7 +497,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(Fluids.LAVA, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(pahoehoe, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 20)));
+                    Text.translatable("jei.ic2port.info_heat_ticks", 10000, 100)));
         }
         if (!lhxList.isEmpty()) reg.addRecipes(LIQUID_HEAT_EXCHANGER, lhxList);
 

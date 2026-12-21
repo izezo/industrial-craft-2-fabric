@@ -12,6 +12,8 @@ import net.minecraft.entity.vehicle.BoatEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import com.ic2port.core.armor.ArmorCatalog;
 import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
@@ -77,19 +79,25 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
 
     @Override
     protected void fall(double heightDifference, boolean onGround, net.minecraft.block.BlockState state, net.minecraft.util.math.BlockPos landedPosition) {
+        if (isTouchingWater() || isInLava()) {
+            fallDistance = 0.0f;
+            if (onGround) onLanding();
+            return;
+        }
         if (!onGround && heightDifference < 0.0) {
             fallDistance = (float) (fallDistance - heightDifference);
         }
         if (onGround && fallDistance > 3.0f && !getWorld().isClient && !isRemoved()) {
-            String kind = boatKind();
-            if (KIND_RUBBER.equals(kind)) {
-                Item broken = ModItems1201.byId("broken_rubber_boat");
-                if (broken != null) dropItem(broken);
-                discard();
-            } else {
-                dropItem(asItem());
-                discard();
+            if (getWorld().getGameRules().getBoolean(GameRules.DO_ENTITY_DROPS)) {
+                String kind = boatKind();
+                if (KIND_RUBBER.equals(kind)) {
+                    Item broken = ModItems1201.byId("broken_rubber_boat");
+                    if (broken != null) dropItem(broken);
+                } else {
+                    dropItem(asItem());
+                }
             }
+            discard();
         }
         if (onGround) onLanding();
     }
@@ -111,8 +119,10 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
         if (KIND_ELECTRIC.equals(kind)) {
             if (isOnFire()) extinguish();
             if (isInLava()) fallDistance = 0.0f;
-            for (Entity passenger : getPassengerList()) {
-                if (passenger.isOnFire()) passenger.extinguish();
+            if (isInLava() && !isSubmergedIn(FluidTags.LAVA) && !isSubmergedInWater()) {
+                for (Entity passenger : getPassengerList()) {
+                    if (passenger.isOnFire()) passenger.extinguish();
+                }
             }
         }
         if (hasPassengers() && getControllingPassenger() instanceof PlayerEntity rider) {
@@ -129,8 +139,10 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                 }
             } else if (KIND_ELECTRIC.equals(kind)) {
                 boolean onLiquid = isTouchingWater() || isInLava();
-                boolean riderInput = Math.abs(rider.forwardSpeed) > 0.01f
-                        || Math.abs(rider.sidewaysSpeed) > 0.01f;
+                boolean riderInput = isPaddleMoving(0) || isPaddleMoving(1)
+                        || Math.abs(rider.forwardSpeed) > 0.01f
+                        || Math.abs(rider.sidewaysSpeed) > 0.01f
+                        || stepSpeed > 0.02;
                 boolean moving = riderInput && (onLiquid || getVelocity().horizontalLengthSquared() > 0.00001);
                 boolean powered;
                 if (world.isClient) {
@@ -163,9 +175,14 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                         }
                         setVelocity(v);
                     } else if (moving) {
-                        // Unpowered electric boat accelerates at 0.25x normal speed
+                        // Unpowered electric boat moves slowly (cap speed instead of collapsing to 0 each tick)
                         var v = getVelocity();
-                        setVelocity(v.x * 0.25, v.y, v.z * 0.25);
+                        double maxUnpoweredSq = 0.12 * 0.12;
+                        double hSq = v.x * v.x + v.z * v.z;
+                        if (hSq > maxUnpoweredSq) {
+                            double scale = Math.sqrt(maxUnpoweredSq / hSq);
+                            setVelocity(v.x * scale, v.y, v.z * scale);
+                        }
                     }
                 } else {
                     var v = getVelocity();

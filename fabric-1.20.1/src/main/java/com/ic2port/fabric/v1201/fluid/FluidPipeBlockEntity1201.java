@@ -34,6 +34,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
     private String installedPipeId = "";
     private int pipeRateMb = 250;
     private int recentPipeInputMask;
+    private int receivedFromPipeTicks;
 
     public FluidPipeBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.FLUID_PIPE_ENTITY, pos, state);
@@ -155,6 +156,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         for (int i = 0; i < 6; i++) {
             if (pipe.pushCooldown[i] > 0) pipe.pushCooldown[i]--;
         }
+        if (pipe.receivedFromPipeTicks > 0) pipe.receivedFromPipeTicks--;
 
         long stepAmount = (long) pipe.pipeRateMb * FluidConstants.BUCKET / 1000L;
         int pulledMask = 0;
@@ -174,7 +176,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
 
         // Pass 1: pull from the fullest non-pipe neighbor that wasn't recently pushed to
         // Skip passive auto-pull when any pump cover is installed on the pipe (covers explicitly control extraction).
-        if (!pipe.hasAnyPumpCover() && pipe.buffer.getAmount() < pipe.buffer.getCapacity()) {
+        if (!pipe.hasAnyPumpCover() && pipe.receivedFromPipeTicks <= 0 && pipe.buffer.getAmount() < pipe.buffer.getCapacity()) {
             Direction bestDir = null;
             Storage<FluidVariant> bestStorage = null;
             long bestAmount = 0L;
@@ -219,6 +221,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                     long moved = StorageUtil.move(pipe.buffer, otherPipe.buffer, fv -> true, clamped, null);
                     if (moved > 0) {
                         otherPipe.recentPipeInputMask |= (1 << dir.getOpposite().ordinal());
+                        otherPipe.receivedFromPipeTicks = 20;
                         if (diff <= PIPE_HYSTERESIS) {
                             otherPipe.pushCooldown[dir.getOpposite().ordinal()] = 4;
                         }

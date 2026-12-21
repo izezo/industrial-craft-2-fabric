@@ -15,6 +15,7 @@ import net.minecraft.recipe.CraftingRecipe;
 import net.minecraft.recipe.RecipeType;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.World;
 
@@ -120,6 +121,34 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
     @Override
     public boolean canInsertIntoSlot(ItemStack stack, Slot slot) {
         return slot.inventory != this.resultInv && super.canInsertIntoSlot(stack, slot);
+    }
+
+    @Override
+    public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
+        if (slotIndex == MACHINE_SLOTS && actionType == SlotActionType.PICKUP_ALL) {
+            return;
+        }
+        if (slotIndex == MACHINE_SLOTS && actionType == SlotActionType.PICKUP) {
+            updateResultPreview();
+            ItemStack cursor = getCursorStack();
+            ItemStack preview = resultInv.getStack(0);
+            if (!cursor.isEmpty()) {
+                if (preview.isEmpty() || !ItemStack.canCombine(cursor, preview)
+                        || cursor.getCount() + preview.getCount() > cursor.getMaxCount()) {
+                    return;
+                }
+                if (player instanceof ServerPlayerEntity && entity != null) {
+                    if (!entity.consumeWorkbenchGridOnce()) {
+                        updateResultPreview();
+                        return;
+                    }
+                    cursor.increment(preview.getCount());
+                    updateResultPreview();
+                }
+                return;
+            }
+        }
+        super.onSlotClick(slotIndex, button, actionType, player);
     }
 
     public void updateResultPreview() {

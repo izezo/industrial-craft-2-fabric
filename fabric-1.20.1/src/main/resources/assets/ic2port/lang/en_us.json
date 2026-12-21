@@ -275,6 +275,7 @@
   "tooltip.ic2port.upgrade.ADVANCED_PULLING": "Advanced Pulling Upgrade",
   "block.ic2port.personal_safe": "Personal Safe",
   "entity.ic2port.primed_explosive": "Primed Industrial Explosive",
+  "entity.ic2port.ic2_boat": "IC2 Boat",
   "message.ic2port.locked": "This safe belongs to another player.",
   "message.ic2port.teleporter_status": "Energy: %s EU; destination: %s",
   "message.ic2port.link_clear": "Transmitter selection cleared.",

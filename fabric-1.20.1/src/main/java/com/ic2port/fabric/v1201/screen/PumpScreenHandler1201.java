@@ -58,7 +58,7 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
         addSlot(new Slot(inventory, PumpBlockEntity1201.DISCHARGE_SLOT, 8, 44) {
             @Override public boolean canInsert(ItemStack stack) {
                 return inventory instanceof SimpleInventory
-                        ? PumpBlockEntity1201.isSlotValid(PumpBlockEntity1201.DISCHARGE_SLOT, stack)
+                        ? ChargeableItem1201.isDischargeable(stack)
                         : inventory.isValid(PumpBlockEntity1201.DISCHARGE_SLOT, stack);
             }
         });

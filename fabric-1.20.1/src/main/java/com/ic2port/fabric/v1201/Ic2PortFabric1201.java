@@ -295,11 +295,14 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                 double z = pointer.getZ() + (double) dir.getOffsetZ() * (1.125 + d);
                 BlockPos targetPos = pointer.getPos().offset(dir);
                 double yOffset;
-                if (world.getFluidState(targetPos).isIn(FluidTags.WATER)) {
+                boolean allowLiquid = "electric".equals(kind);
+                if (world.getFluidState(targetPos).isIn(FluidTags.WATER)
+                        || (allowLiquid && world.getFluidState(targetPos).isIn(FluidTags.LAVA))) {
                     yOffset = 1.0;
                 } else {
-                    if (!world.getBlockState(targetPos).isAir()
-                            || !world.getFluidState(targetPos.down()).isIn(FluidTags.WATER)) {
+                    boolean belowLiquid = world.getFluidState(targetPos.down()).isIn(FluidTags.WATER)
+                            || (allowLiquid && world.getFluidState(targetPos.down()).isIn(FluidTags.LAVA));
+                    if (!world.getBlockState(targetPos).isAir() || !belowLiquid) {
                         return fallback.dispense(pointer, stack);
                     }
                     yOffset = 0.0;

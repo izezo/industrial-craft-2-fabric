@@ -307,10 +307,10 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         Item fertilizer = findItem("ic2port:fertilizer");
         if (biomass != Fluids.EMPTY && biogas != Fluids.EMPTY) {
             List<EntryIngredient> outs = new ArrayList<>();
-            outs.add(EntryIngredients.of(biogas, 10L * FluidConstants.BUCKET));
+            outs.add(EntryIngredients.of(biogas, 400L * FluidConstants.BUCKET / 1000L));
             if (fertilizer != Items.AIR) outs.add(EntryIngredients.of(new ItemStack(fertilizer)));
             registry.add(new Ic2MachineDisplay(cat("fermenter"),
-                    List.of(EntryIngredients.of(biomass, 500L * FluidConstants.BUCKET / 1000L)),
+                    List.of(EntryIngredients.of(biomass, 20L * FluidConstants.BUCKET / 1000L)),
                     outs,
                     Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200)));
         }
@@ -356,13 +356,13 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
             registry.add(new Ic2MachineDisplay(cat("liquid_heat_exchanger"),
                     List.of(EntryIngredients.of(hotCoolant, FluidConstants.BUCKET)),
                     List.of(EntryIngredients.of(coolant, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 200, 20)));
+                    Text.translatable("jei.ic2port.info_heat_ticks", 10000, 100)));
         }
         if (pahoehoe != Fluids.EMPTY) {
             registry.add(new Ic2MachineDisplay(cat("liquid_heat_exchanger"),
                     List.of(EntryIngredients.of(Fluids.LAVA, FluidConstants.BUCKET)),
                     List.of(EntryIngredients.of(pahoehoe, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 2000, 20)));
+                    Text.translatable("jei.ic2port.info_heat_ticks", 10000, 100)));
         }
         Item coke = findItem("ic2port:coke");
         Fluid creosote = findFluid("ic2port:creosote");

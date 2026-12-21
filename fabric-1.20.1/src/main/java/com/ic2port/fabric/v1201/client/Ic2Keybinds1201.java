@@ -76,7 +76,7 @@ public final class Ic2Keybinds1201 {
                     && !player.hasVehicle() && !player.isFallFlying()) {
                 ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
                 if (ElectricArmorItem1201.canUseJetpack(chest)) {
-                    String chestId = Registries.ITEM.getId(chest.getItem()).getPath();
+                    String chestId = ElectricArmorItem1201.effectiveJetpackId(chest);
                     boolean hover = ElectricArmorItem1201.isHoverMode(chest);
                     double ceiling = ElectricArmorItem1201.jetpackCeiling(client.world, chestId);
                     if (client.options.jumpKey.isPressed() && player.getY() < ceiling) {

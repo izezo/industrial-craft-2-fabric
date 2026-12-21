@@ -17,7 +17,10 @@ import net.minecraft.util.Identifier;
 import com.ic2port.fabric.v1201.item.ContainmentBoxItem1201;
 import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
 import com.ic2port.fabric.v1201.item.UtilityToolItem1201;
+import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtList;
 
 /** IC2 Radiation status effect and server-side inventory/hazmat evaluation. */
@@ -157,6 +160,12 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
     }
 
     private static int[] profileOrToolbox(ItemStack stack) {
+        return profileRecursive(stack, 0);
+    }
+
+    private static int[] profileRecursive(ItemStack stack, int depth) {
+        if (stack == null || stack.isEmpty() || depth > 4) return null;
+        if (stack.getItem() instanceof ContainmentBoxItem1201) return null;
         int[] direct = radiationProfile(stack);
         if (direct != null) return direct;
         if (stack.getItem() instanceof UtilityToolItem1201 tool
@@ -166,25 +175,36 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
             int[] best = null;
             for (int i = 0; i < list.size(); i++) {
                 if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, radiationProfile(ItemStack.fromNbt(list.getCompound(i))));
+                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
                 }
             }
             return best;
         }
         String p = itemPath(stack);
-        if (("personal_safe".equals(p) || "personal_chest".equals(p))
-                && stack.getNbt() != null && stack.getNbt().contains("BlockEntityTag")) {
+        boolean isSafeOrShulker = "personal_safe".equals(p) || "personal_chest".equals(p)
+                || (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof ShulkerBoxBlock);
+        if (isSafeOrShulker && stack.getNbt() != null && stack.getNbt().contains("BlockEntityTag")) {
             var beTag = stack.getNbt().getCompound("BlockEntityTag");
             if (beTag.contains("Items")) {
                 NbtList list = beTag.getList("Items", 10);
                 int[] best = null;
                 for (int i = 0; i < list.size(); i++) {
                     if (!list.getCompound(i).isEmpty()) {
-                        best = strongerProfile(best, profileOrToolbox(ItemStack.fromNbt(list.getCompound(i))));
+                        best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
                     }
                 }
                 return best;
             }
+        }
+        if (stack.isOf(Items.BUNDLE) && stack.getNbt() != null && stack.getNbt().contains("Items")) {
+            NbtList list = stack.getNbt().getList("Items", 10);
+            int[] best = null;
+            for (int i = 0; i < list.size(); i++) {
+                if (!list.getCompound(i).isEmpty()) {
+                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
+                }
+            }
+            return best;
         }
         return null;
     }

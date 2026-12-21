@@ -105,25 +105,39 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             active = true;
         } else if (!rsPaused && entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
             BlockPos sourcePos = entity.findLiquidSource(world);
-            if (sourcePos != null
-                    && entity.energyNode.tryConsume(ProcessingMachineNode.scaledCost(200L, entity.overclockLevel))) {
+            if (sourcePos != null) {
+                BlockState srcState = world.getBlockState(sourcePos);
+                boolean isLiquidBlock = srcState.getBlock() instanceof FluidBlock;
+                if (!isLiquidBlock && (srcState.hasBlockEntity() || srcState.getHardness(world, sourcePos) < 0.0f)) {
+                    sourcePos = null;
+                }
+            }
+            if (sourcePos != null) {
                 Fluid fluid = world.getFluidState(sourcePos).getFluid();
                 FluidVariant variant = FluidVariant.of(fluid);
-                try (Transaction tx = Transaction.openOuter()) {
-                    if (entity.tank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
-                        tx.commit();
-                        BlockState srcState = world.getBlockState(sourcePos);
-                        if (srcState.getBlock() instanceof FluidDrainable drainable
-                                && !(srcState.getBlock() instanceof FluidBlock)) {
-                            drainable.tryDrainFluid(world, sourcePos, srcState);
-                        } else {
-                            if (!srcState.isAir() && !(srcState.getBlock() instanceof FluidBlock)) {
-                                Block.dropStacks(srcState, world, sourcePos);
+                long cost = ProcessingMachineNode.scaledCost(200L, entity.overclockLevel);
+                if (!variant.isBlank()
+                        && (entity.tank.isResourceBlank() || entity.tank.getResource().equals(variant))
+                        && entity.energyNode.stored() >= cost) {
+                    try (Transaction tx = Transaction.openOuter()) {
+                        if (entity.tank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                            BlockState srcState = world.getBlockState(sourcePos);
+                            boolean drainedOk;
+                            if (srcState.getBlock() instanceof FluidDrainable drainable
+                                    && !(srcState.getBlock() instanceof FluidBlock)) {
+                                drainedOk = !drainable.tryDrainFluid(world, sourcePos, srcState).isEmpty();
+                            } else {
+                                if (!srcState.isAir() && !(srcState.getBlock() instanceof FluidBlock)) {
+                                    Block.dropStacks(srcState, world, sourcePos);
+                                }
+                                drainedOk = world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
                             }
-                            world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+                            if (drainedOk && entity.energyNode.tryConsume(cost)) {
+                                tx.commit();
+                                entity.cooldown = Math.max(2, (int) Math.round(20.0 * Math.pow(0.7, entity.overclockLevel)));
+                                active = true;
+                            }
                         }
-                        entity.cooldown = Math.max(2, (int) Math.round(20.0 * Math.pow(0.7, entity.overclockLevel)));
-                        active = true;
                     }
                 }
             }
@@ -152,7 +166,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             }
         }
         // Adjacent Miner support: follow the mining pipe column directly below a neighboring Miner
-        for (Direction dir : Direction.Type.HORIZONTAL) {
+        for (Direction dir : Direction.values()) {
             BlockPos adj = pos.offset(dir);
             if (!world.isChunkLoaded(adj) || !(world.getBlockEntity(adj) instanceof MinerBlockEntity1201)) continue;
             BlockPos adjBelow = adj.down();
@@ -176,6 +190,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
 
     private BlockPos scanAround(World world, BlockPos center) {
         BlockPos seed = null;
+        BlockPos flowingFallback = null;
         for (int radius = 0; radius <= 3 && seed == null; radius++) {
             for (int dx = -radius; dx <= radius && seed == null; dx++) {
                 for (int dz = -radius; dz <= radius && seed == null; dz++) {
@@ -183,11 +198,16 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
                     if (!world.isInBuildLimit(p) || !world.isChunkLoaded(p)) continue;
                     FluidState fs = world.getFluidState(p);
                     if (!fs.isEmpty() && (tank.isResourceBlank() || tank.getResource().getFluid().matchesType(fs.getFluid()))) {
-                        seed = p;
+                        if (fs.isStill()) {
+                            seed = p;
+                        } else if (flowingFallback == null) {
+                            flowingFallback = p;
+                        }
                     }
                 }
             }
         }
+        if (seed == null) seed = flowingFallback;
         if (seed == null) return null;
         Fluid targetFluid = world.getFluidState(seed).getFluid();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
@@ -413,9 +433,11 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
     public static boolean isSlotValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (slot == CELL_INPUT_SLOT) {
-            return stack.isOf(ModItems1201.byId("empty_cell"))
-                    || stack.isOf(Items.BUCKET)
-                    || (stack.isOf(ModItems1201.byId("universal_fluid_cell")) && FluidCellItem1201.fluid(stack).isBlank());
+            if (stack.isOf(ModItems1201.byId("empty_cell")) || stack.isOf(Items.BUCKET)) return true;
+            if (FluidCellItem1201.isUniversalCell(stack)) {
+                return FluidCellItem1201.fluid(stack).isBlank() || FluidCellItem1201.amountMb(stack) < 1000;
+            }
+            return false;
         }
         if (slot == DISCHARGE_SLOT) {
             return ChargeableItem1201.isDischargeable(stack)

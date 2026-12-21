@@ -1431,11 +1431,10 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         int advancedFluidEjectors = 0;
         int advancedFluidPullers = 0;
         boolean inverter = false;
-        Direction fallback = automationDirection();
-        Direction ejDir = fallback;
-        Direction pullDir = fallback;
-        Direction fEjDir = fallback;
-        Direction fPullDir = fallback;
+        Direction ejDir = null;
+        Direction pullDir = null;
+        Direction fEjDir = null;
+        Direction fPullDir = null;
         for (ItemStack stack : upgrades) {
             if (stack.isEmpty()) continue;
             String id = Registries.ITEM.getId(stack.getItem()).getPath();
@@ -1500,7 +1499,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         FluidProcess recipe = FluidProcess.forMachine(machineId);
         if (recipe == null) return false;
         if ("solar_distiller".equals(machineId)) {
-            if (world == null || !world.isDay() || !world.isSkyVisible(pos.up())) return false;
+            if (world == null || !world.getDimension().hasSkyLight()
+                    || !world.isDay() || !world.isSkyVisible(pos.up())) return false;
             boolean rainingHere = world.isRaining() && world.getBiome(pos).value().hasPrecipitation();
             if (rainingHere || world.isThundering()) return false;
         }
@@ -1828,34 +1828,38 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
 
     private void pullFluids() {
         if (fluidPullingRange == 0 || world == null) return;
-        Direction direction = fluidPullDir != null ? fluidPullDir : automationDirection();
-        for (int distance = 1; distance <= fluidPullingRange; distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            Storage<FluidVariant> source =
-                    FluidStorage.SIDED.find(
-                            world, adjPos, direction.getOpposite());
-            if (source != null && transferFluid(source, filteredInputTank(),
-                    FluidConstants.BUCKET * 4)) break;
+        Direction[] dirs = fluidPullDir != null ? new Direction[]{fluidPullDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= fluidPullingRange; distance++) {
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                Storage<FluidVariant> source =
+                        FluidStorage.SIDED.find(
+                                world, adjPos, direction.getOpposite());
+                if (source != null && transferFluid(source, filteredInputTank(),
+                        FluidConstants.BUCKET * 4)) return;
+            }
         }
     }
 
     private void pushFluids() {
         if (fluidEjectorRange == 0 || world == null
                 || (fluidOutputTank.getAmount() == 0 && fluidByproductTank.getAmount() == 0)) return;
-        Direction direction = fluidEjectDir != null ? fluidEjectDir : automationDirection();
-        for (int distance = 1; distance <= fluidEjectorRange; distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            Storage<FluidVariant> target =
-                    FluidStorage.SIDED.find(
-                            world, adjPos, direction.getOpposite());
-            if (target == null) continue;
-            if (fluidOutputTank.getAmount() > 0) {
-                transferFluid(fluidOutputTank, target, fluidOutputTank.getAmount());
-            }
-            if (fluidByproductTank.getAmount() > 0) {
-                transferFluid(fluidByproductTank, target, fluidByproductTank.getAmount());
+        Direction[] dirs = fluidEjectDir != null ? new Direction[]{fluidEjectDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= fluidEjectorRange; distance++) {
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                Storage<FluidVariant> target =
+                        FluidStorage.SIDED.find(
+                                world, adjPos, direction.getOpposite());
+                if (target == null) continue;
+                if (fluidOutputTank.getAmount() > 0) {
+                    transferFluid(fluidOutputTank, target, fluidOutputTank.getAmount());
+                }
+                if (fluidByproductTank.getAmount() > 0) {
+                    transferFluid(fluidByproductTank, target, fluidByproductTank.getAmount());
+                }
             }
         }
     }

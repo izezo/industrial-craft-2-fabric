@@ -274,17 +274,19 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
 
     private void pullWater() {
         if (fluidPullingRange == 0 || world == null || !"ore_washer".equals(machineId)) return;
-        Direction direction = fluidPullDir != null ? fluidPullDir : automationDirection();
-        for (int distance = 1; distance <= fluidPullingRange; distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            var source = FluidStorage.SIDED.find(
-                    world, adjPos, direction.getOpposite());
-            if (source == null) continue;
-            if (StorageUtil.move(
-                    source, waterTank, TagRecipeResolver1201::isWater,
-                    FluidConstants.BUCKET * 4, null) > 0) {
-                break;
+        Direction[] dirs = fluidPullDir != null ? new Direction[]{fluidPullDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= fluidPullingRange; distance++) {
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                var source = FluidStorage.SIDED.find(
+                        world, adjPos, direction.getOpposite());
+                if (source == null) continue;
+                if (StorageUtil.move(
+                        source, waterTank, TagRecipeResolver1201::isWater,
+                        FluidConstants.BUCKET * 4, null) > 0) {
+                    return;
+                }
             }
         }
     }
@@ -300,10 +302,9 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         int fluidPullers = 0;
         int advancedFluidPullers = 0;
         boolean inverter = false;
-        Direction fallback = world == null ? Direction.NORTH : automationDirection();
-        Direction ejDir = fallback;
-        Direction pullDir = fallback;
-        Direction fPullDir = fallback;
+        Direction ejDir = null;
+        Direction pullDir = null;
+        Direction fPullDir = null;
         for (ItemStack stack : upgrades) {
             if (stack.isEmpty()) continue;
             String id = Registries.ITEM.getId(stack.getItem()).getPath();
@@ -364,52 +365,56 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (pullingRange == 0 || world == null) return;
         int inputMax = input.isEmpty() ? getMaxCountPerStack() : Math.min(getMaxCountPerStack(), input.getMaxCount());
         if (!input.isEmpty() && input.getCount() >= inputMax) return;
-        Direction direction = itemPullDir != null ? itemPullDir : automationDirection();
-        for (int distance = 1; distance <= pullingRange && (input.isEmpty() || input.getCount() < inputMax); distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            BlockEntity adjacent = world.getBlockEntity(adjPos);
-            if (!(adjacent instanceof Inventory)) continue;
-            Inventory source = (Inventory) adjacent;
-            Direction side = direction.getOpposite();
-            int[] slots = source instanceof SidedInventory ? ((SidedInventory) source).getAvailableSlots(side) : allSlots(source);
-            for (int slot : slots) {
-                ItemStack candidate = source.getStack(slot);
-                if (candidate.isEmpty() || !isValid(INPUT_SLOT, candidate)
-                        || (source instanceof SidedInventory && !((SidedInventory) source).canExtract(slot, candidate, side))) continue;
-                if (!input.isEmpty() && !ItemStack.canCombine(input, candidate)) continue;
-                int maxAllowed = Math.min(getMaxCountPerStack(), candidate.getMaxCount());
-                int space = maxAllowed - (input.isEmpty() ? 0 : input.getCount());
-                int amount = Math.min(candidate.getCount(), space);
-                if (amount <= 0) continue;
-                if (input.isEmpty()) input = candidate.copyWithCount(amount); else input.increment(amount);
-                source.removeStack(slot, amount);
-                markDirty();
-                inputMax = maxAllowed;
-                if (input.getCount() >= inputMax) break;
+        Direction[] dirs = itemPullDir != null ? new Direction[]{itemPullDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= pullingRange && (input.isEmpty() || input.getCount() < inputMax); distance++) {
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                BlockEntity adjacent = world.getBlockEntity(adjPos);
+                if (!(adjacent instanceof Inventory)) continue;
+                Inventory source = (Inventory) adjacent;
+                Direction side = direction.getOpposite();
+                int[] slots = source instanceof SidedInventory ? ((SidedInventory) source).getAvailableSlots(side) : allSlots(source);
+                for (int slot : slots) {
+                    ItemStack candidate = source.getStack(slot);
+                    if (candidate.isEmpty() || !isValid(INPUT_SLOT, candidate)
+                            || (source instanceof SidedInventory && !((SidedInventory) source).canExtract(slot, candidate, side))) continue;
+                    if (!input.isEmpty() && !ItemStack.canCombine(input, candidate)) continue;
+                    int maxAllowed = Math.min(getMaxCountPerStack(), candidate.getMaxCount());
+                    int space = maxAllowed - (input.isEmpty() ? 0 : input.getCount());
+                    int amount = Math.min(candidate.getCount(), space);
+                    if (amount <= 0) continue;
+                    if (input.isEmpty()) input = candidate.copyWithCount(amount); else input.increment(amount);
+                    source.removeStack(slot, amount);
+                    markDirty();
+                    inputMax = maxAllowed;
+                    if (input.getCount() >= inputMax) break;
+                }
             }
         }
     }
 
     private void pushItems() {
         if (ejectorRange == 0 || world == null) return;
-        Direction direction = itemEjectDir != null ? itemEjectDir : automationDirection();
-        for (int distance = 1; distance <= ejectorRange; distance++) {
-            BlockPos adjPos = pos.offset(direction, distance);
-            if (!world.isChunkLoaded(adjPos)) continue;
-            BlockEntity adjacent = world.getBlockEntity(adjPos);
-            if (!(adjacent instanceof Inventory)) continue;
-            Inventory target = (Inventory) adjacent;
-            Direction side = direction.getOpposite();
-            for (int outputSlot : OUTPUT_SLOTS) {
-                ItemStack source = getStack(outputSlot);
-                if (source.isEmpty()) continue;
-                ItemStack moving = source.copy();
-                int moved = insertIntoInventory(target, side, moving);
-                if (moved > 0) {
-                    source.decrement(moved);
-                    if (source.isEmpty()) setStack(outputSlot, ItemStack.EMPTY);
-                    markDirty();
+        Direction[] dirs = itemEjectDir != null ? new Direction[]{itemEjectDir} : Direction.values();
+        for (Direction direction : dirs) {
+            for (int distance = 1; distance <= ejectorRange; distance++) {
+                BlockPos adjPos = pos.offset(direction, distance);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                BlockEntity adjacent = world.getBlockEntity(adjPos);
+                if (!(adjacent instanceof Inventory)) continue;
+                Inventory target = (Inventory) adjacent;
+                Direction side = direction.getOpposite();
+                for (int outputSlot : OUTPUT_SLOTS) {
+                    ItemStack source = getStack(outputSlot);
+                    if (source.isEmpty()) continue;
+                    ItemStack moving = source.copy();
+                    int moved = insertIntoInventory(target, side, moving);
+                    if (moved > 0) {
+                        source.decrement(moved);
+                        if (source.isEmpty()) setStack(outputSlot, ItemStack.EMPTY);
+                        markDirty();
+                    }
                 }
             }
         }

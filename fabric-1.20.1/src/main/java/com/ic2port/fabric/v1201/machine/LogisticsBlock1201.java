@@ -102,10 +102,10 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
-        if (!state.isOf(newState.getBlock()) && !moved
+        if (!state.isOf(newState.getBlock())
                 && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity) {
             entity.releaseForcedChunks();
-            entity.dropInventory();
+            if (!moved) entity.dropInventory();
         }
         EnergyNetworkHooks1201.invalidate(world, pos);
         super.onStateReplaced(state, world, pos, newState, moved);

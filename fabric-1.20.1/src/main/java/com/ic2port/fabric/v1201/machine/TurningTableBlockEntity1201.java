@@ -111,7 +111,8 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         if (stack.isEmpty()) return false;
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
         return "lathing_tool".equals(path) || "lathe_tool".equals(path)
-                || "forge_hammer".equals(path) || "cutter".equals(path);
+                || "forge_hammer".equals(path) || "cutter".equals(path)
+                || "electric_cutter".equals(path);
     }
 
     public boolean carveSegment(int segment) {

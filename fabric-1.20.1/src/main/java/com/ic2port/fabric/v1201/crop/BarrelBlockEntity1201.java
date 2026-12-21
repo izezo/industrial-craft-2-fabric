@@ -208,6 +208,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
         int capturedAge = ageTicks;
         servings--;
         if ("rum".equals(brewType)) {
+            tapped = true;
             if (sugarCaneCount > 0) sugarCaneCount--;
         } else {
             tapped = true;
@@ -223,6 +224,15 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
             }
         }
         if (servings == 0) {
+            if (waterTank.getAmount() > 0L) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    FluidVariant res = waterTank.getResource();
+                    if (!res.isBlank()) {
+                        waterTank.extract(res, waterTank.getAmount(), tx);
+                        tx.commit();
+                    }
+                }
+            }
             brewType = "";
             wheatCount = 0;
             hopsCount = 0;
@@ -246,7 +256,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     public static void tick(World world, BlockPos pos, BlockState state, BarrelBlockEntity1201 entity) {
         if (world.isClient) return;
         entity.updateBrewState();
-        if (!entity.brewType.isEmpty() && ("rum".equals(entity.brewType) || entity.waterMb() >= 250)) {
+        if (!entity.tapped && !entity.brewType.isEmpty() && ("rum".equals(entity.brewType) || entity.waterMb() >= 250)) {
             entity.ageTicks++;
             entity.updateServingsFromIngredients();
             if (entity.ageTicks % 20 == 0) entity.markDirty();

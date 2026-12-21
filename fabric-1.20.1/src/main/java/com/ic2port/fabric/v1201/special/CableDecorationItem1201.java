@@ -104,6 +104,7 @@ public final class CableDecorationItem1201 extends Item {
             } else if (context.getStack().getOrCreateNbt().contains("cover")) {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
+                if (sampled.equals(wallBe.cover)) return ActionResult.PASS;
                 if (ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
                     player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                     return ActionResult.FAIL;
@@ -131,12 +132,17 @@ public final class CableDecorationItem1201 extends Item {
             } else if (context.getStack().getOrCreateNbt().contains("cover")) {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
+                if (sampled.equals(cable.cover)) return ActionResult.PASS;
                 if (ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
                     player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                     return ActionResult.FAIL;
                 }
                 ChargeableItem1201.extract(context.getStack(), OBSCURATOR_COST);
                 cable.cover = sampled;
+                if (targetState.contains(net.minecraft.state.property.Properties.WATERLOGGED)
+                        && targetState.get(net.minecraft.state.property.Properties.WATERLOGGED)) {
+                    world.setBlockState(pos, targetState.with(net.minecraft.state.property.Properties.WATERLOGGED, false), Block.NOTIFY_ALL);
+                }
             } else return ActionResult.FAIL;
             cable.update();
             if (!obscurator && !cable.foamed) {

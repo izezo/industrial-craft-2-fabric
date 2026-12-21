@@ -233,6 +233,14 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         return isJetpackAttached(stack) && (isAttachedElectricJetpack(stack) ? charge(stack) >= 7L : getFuel(stack) > 0);
     }
 
+    public static String effectiveJetpackId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "";
+        if (isJetpackAttached(stack)) {
+            return isAttachedElectricJetpack(stack) ? "electric_jetpack" : "jetpack";
+        }
+        return Registries.ITEM.getId(stack.getItem()).getPath();
+    }
+
     public static double jetpackCeiling(World world, String id) {
         int topY = world == null ? 320 : world.getTopY();
         if ("jetpack".equals(id) || "advanced_electric_jetpack".equals(id) || "jetpack_electric_advanced".equals(id)) return topY;
@@ -294,7 +302,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         if (!(entity instanceof PlayerEntity player) || amount <= 0 || player.isCreative() || player.isSpectator()) {
             return true;
         }
-        if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY) || player.blockedByShield(source)) {
             return true;
         }
 
@@ -349,7 +357,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         // Fire immunity via Electric Boat, Quantum Chestplate, or full Hazmat set (0 durability loss on Hazmat; 0 EU on Quantum extinguish)
         if (source.isIn(DamageTypeTags.IS_FIRE)) {
             if (player.getVehicle() instanceof Ic2BoatEntity1201 boat
-                    && Ic2BoatEntity1201.KIND_ELECTRIC.equals(boat.boatKind())) {
+                    && Ic2BoatEntity1201.KIND_ELECTRIC.equals(boat.boatKind())
+                    && boat.isInLava()
+                    && !boat.isSubmergedIn(net.minecraft.registry.tag.FluidTags.LAVA)
+                    && !boat.isSubmergedInWater()
+                    && (source.isOf(DamageTypes.LAVA) || source.isOf(DamageTypes.ON_FIRE) || source.isOf(DamageTypes.IN_FIRE))) {
                 player.extinguish();
                 return false;
             }
@@ -421,7 +433,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             }
         }
         if (absorption > 0.0) {
-            if (source.getAttacker() instanceof LivingEntity attacker) {
+            if (source.getSource() == source.getAttacker() && source.getAttacker() instanceof LivingEntity attacker) {
                 ItemStack weapon = attacker.getMainHandStack();
                 if (weapon.getItem() instanceof NanoSaberItem1201 saber && NanoSaberItem1201.isActive(weapon)) {
                     saber.postHit(weapon, player, attacker);
@@ -496,7 +508,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
         if (!chest.isEmpty() && !(chest.getItem() instanceof ElectricArmorItem1201) && isJetpackAttached(chest)) {
             tickJetpackServer(player.getWorld(), player, chest,
-                    Registries.ITEM.getId(chest.getItem()).getPath(),
+                    effectiveJetpackId(chest),
                     isAttachedElectricJetpack(chest));
         }
     }
@@ -530,7 +542,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 sw.spawnParticles(particle, player.getX(), player.getY() + 0.2, player.getZ(),
                         2, 0.15, 0.05, 0.15, 0.02);
             }
-        } else if (!belowCeiling && jumping) {
+        } else if (!belowCeiling && jumping && !player.isOnGround()) {
             Vec3d vel = player.getVelocity();
             player.setVelocity(vel.x, Math.min(0.0, vel.y), vel.z);
             player.velocityModified = true;
@@ -560,9 +572,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         boolean fuelCapable = spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
                 || (isJetpackAttached(stack) && !isAttachedElectricJetpack(stack));
         if (electricCapable || fuelCapable) {
-            String jetpackId = isJetpackAttached(stack)
-                    ? (isAttachedElectricJetpack(stack) ? "jetpack_electric" : "jetpack")
-                    : spec.id();
+            String jetpackId = effectiveJetpackId(stack);
             tickJetpackServer(world, player, stack, jetpackId, electricCapable);
         }
 
@@ -613,6 +623,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             long budget = transferLimit;
             for (ItemStack target : targets) {
                 if (budget <= 0 || target.isEmpty() || target == stack) continue;
+                if (target.getItem() instanceof ChargeableItem1201) continue;
                 var targetTier = ChargeableItem1201.tierOf(target);
                 if (targetTier.level() > spec.tier().level()) continue;
                 long cap = ChargeableItem1201.capacityOf(target);
@@ -703,8 +714,10 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                     boolean isUniversalAir = false;
                     if (invStack.isOf(ModItems1201.byId("universal_fluid_cell"))) {
                         var fv = FluidCellItem1201.fluid(invStack);
-                        isUniversalAir = !fv.isBlank() && "ic2port:air".equals(
-                                Registries.FLUID.getId(fv.getFluid()).toString());
+                        isUniversalAir = !fv.isBlank()
+                                && FluidCellItem1201.amountMb(invStack) >= 1000
+                                && "ic2port:air".equals(
+                                        Registries.FLUID.getId(fv.getFluid()).toString());
                     }
                     if (isLegacyAir || isAirCell || isUniversalAir) {
                         if (!player.isCreative()) {
@@ -765,8 +778,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     public static long packTransferRate(ArmorCatalog.ArmorSpec spec) {
         return switch (spec.id()) {
             case "batpack" -> 100L;
-            case "advanced_batpack", "batpack_advanced", "energy_pack", "lappack_advanced" -> 1_000L;
-            case "lappack" -> 2_500L;
+            case "advanced_batpack", "batpack_advanced", "energy_pack" -> 1_000L;
+            case "lappack", "lappack_advanced" -> 2_500L;
             default -> spec.tier().packetLimit();
         };
     }

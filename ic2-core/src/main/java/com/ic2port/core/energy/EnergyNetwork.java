@@ -410,6 +410,8 @@ public final class EnergyNetwork {
                             }
                         });
                         long initialBudget = packetBudget;
+                        Map<String, Long> deliveredToSink = new HashMap<String, Long>();
+                        Set<String> lossCharged = new HashSet<String>();
                         for (int passPhase = 0; passPhase < 2 && packetBudget > 0 && !overloaded; passPhase++) {
                             for (int i = 0; i < ordered.size() && packetBudget > 0; i++) {
                                 Member sink = ordered.get(i);
@@ -437,7 +439,11 @@ public final class EnergyNetwork {
                                         }
                                     }
                                 }
-                                long loss = cost.lossMilliEu / 1000;
+                                long baseLoss = cost.lossMilliEu / 1000;
+                                long loss = lossCharged.contains(sink.id) ? 0L : baseLoss;
+                                long alreadyDelivered = deliveredToSink.getOrDefault(sink.id, 0L);
+                                long remainingSinkLimit = sink.node.inputPacketLimit() - alreadyDelivered;
+                                if (remainingSinkLimit <= loss) continue;
                                 long phaseLimit = packetBudget;
                                 if (passPhase == 0) {
                                     double w = weightMap.get(sink.id).doubleValue();
@@ -445,7 +451,7 @@ public final class EnergyNetwork {
                                     phaseLimit = Math.min(packetBudget, allocated);
                                 }
                                 long packet = Math.min(phaseLimit,
-                                        Math.min(sink.node.inputPacketLimit(), cost.minPacket));
+                                        Math.min(remainingSinkLimit, cost.minPacket));
                                 if (packet <= loss) continue;
                                 long moved = EnergyTransfer.transfer(source.node, sink.node, packet, loss);
                                 if (moved > 0) {
@@ -454,6 +460,8 @@ public final class EnergyNetwork {
                                     anyInPass = true;
                                     activeEdges.add(new TransferEdge(source.id, sink.id, moved));
                                     lastSinkBySource.put(source.id, sink.id);
+                                    deliveredToSink.put(sink.id, alreadyDelivered + moved);
+                                    lossCharged.add(sink.id);
                                     long consumed = moved + loss;
                                     packetBudget = consumed >= packetBudget ? 0 : packetBudget - consumed;
                                 }

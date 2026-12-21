@@ -235,14 +235,22 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (p.equals(pos) || !server.isChunkLoaded(p) || !server.getWorldBorder().contains(p)
                 || !server.canSetBlock(p) || server.getBlockEntity(p) != null) return false;
         BlockState before = server.getBlockState(p), next = null;
+        BlockPos soilPos = null;
+        BlockState soilReplacement = null;
         boolean soil = before.isIn(BlockTags.DIRT) || before.isOf(Blocks.FARMLAND);
         switch (program) {
             case "tfbp_cultivation" -> {
-                if ((before.isOf(Blocks.DIRT) || before.isOf(Blocks.END_STONE)) && server.isAir(p.up())) next = Blocks.GRASS_BLOCK.getDefaultState();
-                else if (before.isOf(Blocks.GRASS_BLOCK) && p.getY() < server.getTopY() - 1
+                if ((before.isOf(Blocks.DIRT) || before.isOf(Blocks.END_STONE)) && server.isAir(p.up())) {
+                    next = Blocks.GRASS_BLOCK.getDefaultState();
+                } else if (before.isOf(Blocks.GRASS_BLOCK) && p.getY() < server.getTopY() - 1
                         && server.isAir(p.up()) && server.getLightLevel(p.up()) >= 9) {
-                    p = p.up(); next = Blocks.WHEAT.getDefaultState();
-                    server.setBlockState(p.down(), Blocks.FARMLAND.getDefaultState().with(FarmlandBlock.MOISTURE, 7));
+                    BlockPos plantPos = p.up();
+                    if (!isWithinSpawnProtection(server, p) && !isWithinSpawnProtection(server, plantPos)) {
+                        next = Blocks.WHEAT.getDefaultState();
+                        soilPos = p;
+                        soilReplacement = Blocks.FARMLAND.getDefaultState().with(FarmlandBlock.MOISTURE, 7);
+                        p = plantPos;
+                    }
                 }
             }
             case "tfbp_irrigation" -> {
@@ -269,19 +277,28 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
                         || before.isIn(BlockTags.LOGS) || before.isOf(Blocks.GRAVEL) || before.isOf(Blocks.SNOW))) {
                     next = Blocks.AIR.getDefaultState();
                 } else if (p.getY() < pos.getY() && before.isAir()
-                        && server.isSpaceEmpty(new Box(p))) {
+                        && server.getOtherEntities(null, new Box(p), e -> !e.isSpectator() && e.isAlive()).isEmpty()) {
                     next = Blocks.DIRT.getDefaultState();
                 }
             }
             case "tfbp_mushroom" -> {
                 if (soil && p.getY() < server.getTopY() - 1 && server.isAir(p.up())) {
-                    p = p.up(); next = Blocks.BROWN_MUSHROOM.getDefaultState();
-                    server.setBlockState(p.down(), Blocks.MYCELIUM.getDefaultState());
+                    BlockPos mushPos = p.up();
+                    if (!isWithinSpawnProtection(server, p) && !isWithinSpawnProtection(server, mushPos)) {
+                        next = Blocks.BROWN_MUSHROOM.getDefaultState();
+                        soilPos = p;
+                        soilReplacement = Blocks.MYCELIUM.getDefaultState();
+                        p = mushPos;
+                    }
                 }
             }
         }
         if (next == null || next.equals(server.getBlockState(p))) return false;
-        if (server.getServer().isSpawnProtected(server, p, null)) return false;
+        if (isWithinSpawnProtection(server, p)) return false;
+        if (soilPos != null && isWithinSpawnProtection(server, soilPos)) return false;
+        if (soilPos != null && soilReplacement != null) {
+            if (!server.setBlockState(soilPos, soilReplacement, Block.NOTIFY_ALL)) return false;
+        }
         if (!server.setBlockState(p, next, Block.NOTIFY_ALL)) return false;
         energy.buffer().extract(500); markDirty();
         if ("tfbp_cultivation".equals(program) && server.getRegistryKey().equals(World.END)) {
@@ -302,8 +319,20 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
                 && (!isSafe() || canAccessSafe(player))
                 && (player.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 64 || isLinkedByPlayer(player));
     }
+    public static boolean isWithinSpawnProtection(ServerWorld server, BlockPos targetPos) {
+        if (server == null || targetPos == null || server.getServer() == null) return false;
+        if (server.getRegistryKey() != World.OVERWORLD) return false;
+        if (server.getServer().getPlayerManager().getOpList().isEmpty()) return false;
+        int radius = server.getServer().getSpawnProtectionRadius();
+        if (radius <= 0) return false;
+        BlockPos spawn = server.getSpawnPos();
+        int dx = Math.abs(targetPos.getX() - spawn.getX());
+        int dz = Math.abs(targetPos.getZ() - spawn.getZ());
+        return Math.max(dx, dz) <= radius;
+    }
+
     private boolean isLinkedByPlayer(PlayerEntity player) {
-        if (!isTrade() || world == null || player == null) return false;
+        if (!isTrade() || world == null || player == null || player.getWorld() != world) return false;
         BlockPos p = player.getBlockPos();
         for (BlockPos near : BlockPos.iterate(p.add(-8, -4, -8), p.add(8, 4, 8))) {
             if (world.isChunkLoaded(near) && world.getBlockEntity(near) instanceof SpecialMachineBlockEntity1201 relay
@@ -314,6 +343,13 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return false;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
+        if (isSafe()) {
+            String path = Registries.ITEM.getId(stack.getItem()).getPath();
+            if ("personal_safe".equals(path) || "personal_chest".equals(path) || !stack.getItem().canBeNested()) {
+                return false;
+            }
+            return true;
+        }
         if (kind().equals("terraformer")) return slot == 0 && Registries.ITEM.getId(stack.getItem()).getNamespace().equals("ic2port")
                 && Registries.ITEM.getId(stack.getItem()).getPath().matches("tfbp_(cultivation|irrigation|chilling|desertification|flatification|mushroom|freezing|heating)");
         if (isTrade()) return slot >= 0 && slot < 14;

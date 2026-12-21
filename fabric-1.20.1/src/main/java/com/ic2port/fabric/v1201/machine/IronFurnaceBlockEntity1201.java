@@ -25,22 +25,24 @@ public final class IronFurnaceBlockEntity1201 extends AbstractFurnaceBlockEntity
 
     /** 1.25x smelting speed (160 ticks/item, 10 items per coal) with zero extra fuel consumption. */
     public static void tick(World world, BlockPos pos, BlockState state, IronFurnaceBlockEntity1201 entity) {
-        AbstractFurnaceBlockEntity.tick(world, pos, state, entity);
-        if (world.isClient) return;
-        int burn = entity.propertyDelegate.get(0);
-        int cook = entity.propertyDelegate.get(2);
-        int total = entity.propertyDelegate.get(3);
-        if (burn > 0 && cook > 0 && total > 1) {
-            if (++entity.speedCounter >= 4) {
-                entity.speedCounter = 0;
-                if (cook < total) {
-                    entity.propertyDelegate.set(2, Math.min(total - 1, cook + 1));
-                    entity.markDirty();
+        if (!world.isClient) {
+            int burn = entity.propertyDelegate.get(0);
+            int cook = entity.propertyDelegate.get(2);
+            int total = entity.propertyDelegate.get(3);
+            if (burn > 0 && cook > 0 && total > 1) {
+                if (++entity.speedCounter >= 4) {
+                    entity.speedCounter = 0;
+                    if (cook < total - 1) {
+                        entity.propertyDelegate.set(2, cook + 1);
+                        entity.markDirty();
+                    }
                 }
+            } else {
+                // Seed at 1 so the current cook=0 tick counts as tick 1 of the 4-tick cycle (exact 160 ticks/item).
+                entity.speedCounter = 1;
             }
-        } else {
-            entity.speedCounter = 0;
         }
+        AbstractFurnaceBlockEntity.tick(world, pos, state, entity);
     }
 
     @Override protected void writeNbt(NbtCompound nbt) {

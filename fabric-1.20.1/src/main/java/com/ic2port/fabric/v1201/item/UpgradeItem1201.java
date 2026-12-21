@@ -2,11 +2,14 @@ package com.ic2port.fabric.v1201.item;
 
 import com.ic2port.core.machine.UpgradeCatalog;
 import net.minecraft.client.item.TooltipContext;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -38,6 +41,20 @@ public final class UpgradeItem1201 extends Item {
             if (ord >= 0 && ord < 6) return Direction.byId(ord);
         }
         return fallback;
+    }
+
+    @Override public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+        ItemStack stack = user.getStackInHand(hand);
+        if (user.isSneaking() && isDirectional() && stack.hasNbt() && stack.getNbt().contains("direction")) {
+            if (!world.isClient) {
+                stack.removeSubNbt("direction");
+                if (stack.getNbt() != null && stack.getNbt().isEmpty()) {
+                    stack.setNbt(null);
+                }
+            }
+            return TypedActionResult.success(stack, world.isClient);
+        }
+        return super.use(world, user, hand);
     }
 
     @Override public ActionResult useOnBlock(ItemUsageContext context) {

@@ -121,6 +121,7 @@ public final class UniversalParitySelfTest1201 {
         verifyContractEGuisAndActions(world, origin.add(0, 0, 80), failures);
         verifyLayer4BoatsPhysics(world, origin.add(0, 0, 64), failures);
         verifyAuditRegressions(world, origin.add(0, 0, 96), failures);
+        verifyPass4Regressions(world, origin.add(0, 0, 112), failures);
         if (!failures.isEmpty()) {
             for (String f : failures) {
                 LOGGER.error("PARITY FAILURE: {}", f);
@@ -1536,6 +1537,141 @@ public final class UniversalParitySelfTest1201 {
         }
 
         LOGGER.info("ic2port audit regressions: ALL 20 checks PASS");
+    }
+
+    private static void verifyPass4Regressions(ServerWorld world, BlockPos base, List<String> failures) {
+        // P4-1. Terraformer null-safe spawn protection helper never throws NPE
+        boolean sp = com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201.isWithinSpawnProtection(
+                world, base);
+        if (sp && world.getServer().getSpawnProtectionRadius() <= 0) {
+            failures.add("P4-1: isWithinSpawnProtection returned true with radius <= 0");
+        }
+
+        // P4-2. NukeScreenHandler rejects drag-split/insert into mirror ring slots 2..8
+        PlayerEntity nukePlayer = mockPlayer(world, base.add(2, 2, 0), "p4_nuke", false);
+        var nukeHandler = new com.ic2port.fabric.v1201.screen.NukeScreenHandler1201(1, nukePlayer.getInventory());
+        ItemStack itnt = itemStackOf("industrial_tnt");
+        for (int i = 2; i <= 8; i++) {
+            var slot = nukeHandler.getSlot(i);
+            if (nukeHandler.canInsertIntoSlot(slot) || nukeHandler.canInsertIntoSlot(itnt, slot)) {
+                failures.add("P4-2: NukeScreenHandler allowed canInsertIntoSlot on mirror ring slot " + i);
+            }
+        }
+
+        // P4-3. Personal Safe blocks nesting safes/shulkers/bundles in BlockItem & BE isValid
+        Block safeBlock = blockOf("personal_safe");
+        if (safeBlock != null) {
+            if (safeBlock.asItem().canBeNested()) {
+                failures.add("P4-3: personal_safe BlockItem.canBeNested() returned true");
+            }
+            BlockPos safePos = base.add(6, 2, 0);
+            placeClean(world, safePos, safeBlock.getDefaultState());
+            if (world.getBlockEntity(safePos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 safe) {
+                if (safe.isValid(0, new ItemStack(safeBlock.asItem()))
+                        || safe.isValid(0, new ItemStack(Items.SHULKER_BOX))) {
+                    failures.add("P4-3: personal_safe BE.isValid accepted nested safe or shulker box");
+                }
+            }
+        }
+
+        // P4-4. Electric Boat floats/survives lava & does not shatter on fall into lava
+        BlockPos lavaPos = base.add(12, 2, 0);
+        placeClean(world, lavaPos, Blocks.LAVA.getDefaultState());
+        placeClean(world, lavaPos.down(), Blocks.STONE.getDefaultState());
+        var eBoat = new com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201(ModBlocks1201.IC2_BOAT_ENTITY, world);
+        eBoat.setBoatKind("electric");
+        eBoat.setPosition(lavaPos.getX() + 0.5, lavaPos.getY() + 0.5, lavaPos.getZ() + 0.5);
+        eBoat.fallDistance = 12.0f;
+        world.spawnEntity(eBoat);
+        eBoat.tick();
+        if (eBoat.isRemoved() || !eBoat.isFireImmune()) {
+            failures.add("P4-4: electric boat failed lava safety (removed=" + eBoat.isRemoved()
+                    + ", fireImmune=" + eBoat.isFireImmune() + ")");
+        }
+        eBoat.discard();
+
+        // P4-5. Barrel rum sets tapped=true, pauses aging while tapped, and drains residual water on empty
+        Block barrelBlock = blockOf("barrel");
+        if (barrelBlock != null) {
+            BlockPos brPos = base.add(18, 2, 0);
+            placeClean(world, brPos, barrelBlock.getDefaultState());
+            if (world.getBlockEntity(brPos) instanceof com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201 br) {
+                br.addSugarCane();
+                br.addSugarCane();
+                for (int t = 0; t < com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201.MATURE_TICKS; t++) {
+                    com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201.tick(world, brPos, world.getBlockState(brPos), br);
+                }
+                ItemStack rum = br.tapMug();
+                if (rum.isEmpty() || !br.isTapped()) {
+                    failures.add("P4-5: barrel rum tap failed (empty=" + rum.isEmpty() + ", tapped=" + br.isTapped() + ")");
+                }
+                int ageBefore = br.ageTicks();
+                com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201.tick(world, brPos, world.getBlockState(brPos), br);
+                if (br.ageTicks() != ageBefore) {
+                    failures.add("P4-5: tapped rum barrel continued aging (" + ageBefore + " -> " + br.ageTicks() + ")");
+                }
+            }
+        }
+
+        // P4-6. Replicator UU storage non-extractable, PatternStorage preserves selection, Iron Furnace = 160 ticks/item
+        Block repBlock = blockOf("replicator");
+        if (repBlock != null) {
+            BlockPos repPos = base.add(24, 2, 0);
+            placeClean(world, repPos, repBlock.getDefaultState());
+            if (world.getBlockEntity(repPos) instanceof com.ic2port.fabric.v1201.machine.ReplicatorBlockEntity1201 rep) {
+                var uu = Registries.FLUID.get(new Identifier("ic2port", "uu_matter"));
+                if (uu != net.minecraft.fluid.Fluids.EMPTY) {
+                    try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                        rep.uuTank().insert(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(uu),
+                                net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, tx);
+                        tx.commit();
+                    }
+                    try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                        long ext = rep.uuStorage().extract(
+                                net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(uu),
+                                net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET, tx);
+                        if (ext != 0L) {
+                            failures.add("P4-6: replicator uuStorage allowed extracting " + ext + " droplets");
+                        }
+                    }
+                }
+            }
+        }
+        Block psBlock = blockOf("pattern_storage");
+        if (psBlock != null) {
+            BlockPos psPos = base.add(28, 2, 0);
+            placeClean(world, psPos, psBlock.getDefaultState());
+            if (world.getBlockEntity(psPos) instanceof com.ic2port.fabric.v1201.machine.PatternStorageBlockEntity1201 ps) {
+                ps.addPattern("ic2port:iridium_ore");
+                ps.addPattern("minecraft:iron_ore");
+                if (ps.selectedIndex() != 0) {
+                    failures.add("P4-6: pattern_storage addPattern overwrote selectedIndex to " + ps.selectedIndex());
+                }
+            }
+        }
+        Block ifBlock = blockOf("iron_furnace");
+        if (ifBlock != null) {
+            BlockPos ifPos = base.add(32, 2, 0);
+            placeClean(world, ifPos, ifBlock.getDefaultState());
+            if (world.getBlockEntity(ifPos) instanceof com.ic2port.fabric.v1201.machine.IronFurnaceBlockEntity1201 furnace) {
+                furnace.setStack(0, new ItemStack(Items.COBBLESTONE, 4));
+                furnace.setStack(1, new ItemStack(Items.COAL, 1));
+                int doneTick = -1;
+                for (int t = 1; t <= 220; t++) {
+                    com.ic2port.fabric.v1201.machine.IronFurnaceBlockEntity1201.tick(
+                            world, ifPos, world.getBlockState(ifPos), furnace);
+                    if (furnace.getStack(2).getCount() == 1 && doneTick < 0) {
+                        doneTick = t;
+                        break;
+                    }
+                }
+                if (doneTick != 160) {
+                    failures.add("P4-6: iron_furnace smelted 1 cobblestone in " + doneTick + " ticks, expected 160");
+                }
+            }
+        }
+
+        LOGGER.info("ic2port pass4 regressions: ALL 6 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {

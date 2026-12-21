@@ -58,11 +58,21 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
             @Override protected boolean canInsert(FluidVariant resource) {
                 return Registries.FLUID.getId(resource.getFluid()).toString().equals("ic2port:uu_matter");
             }
+            @Override protected boolean canExtract(FluidVariant resource) {
+                return false;
+            }
         };
     }
 
     public int mode() { return mode; }
-    public void setMode(int mode) { this.mode = Math.max(0, Math.min(2, mode)); markDirty(); }
+    public void setMode(int mode) {
+        this.mode = Math.max(0, Math.min(2, mode));
+        if (this.mode == MODE_STOP) {
+            resetProgress();
+            activePatternId = "";
+        }
+        markDirty();
+    }
     @Override protected int extraMetric() { return mode; }
     @Override protected int machineKind() { return 2; }
     @Override protected int selectedItemRawId() {
@@ -84,6 +94,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                 if (be instanceof PatternStorageBlockEntity1201 ps && ps.patternCount() > 0) {
                     if (actionId == ACTION_PREV_PATTERN) ps.selectPrev();
                     else ps.selectNext();
+                    resetProgress();
                     break;
                 }
             }

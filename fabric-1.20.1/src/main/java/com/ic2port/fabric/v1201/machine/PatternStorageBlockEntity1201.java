@@ -44,8 +44,9 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     public boolean addPattern(String itemId) {
         if (itemId == null || itemId.isEmpty() || !ReplicationRecipes.canReplicate(itemId)) return false;
         if (!patterns.contains(itemId)) {
+            boolean wasEmpty = patterns.isEmpty();
             patterns.add(itemId);
-            selectedIndex = patterns.size() - 1;
+            if (wasEmpty) selectedIndex = 0;
         } else {
             selectedIndex = patterns.indexOf(itemId);
         }

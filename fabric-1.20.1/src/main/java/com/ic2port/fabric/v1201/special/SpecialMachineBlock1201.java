@@ -149,8 +149,45 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                 }
             });
         } else {
-            player.openHandledScreen(new SimpleNamedScreenHandlerFactory((id, inv, ignored) ->
-                    GenericContainerScreenHandler.createGeneric9x3(id, inv, machine), state.getBlock().getName()));
+            player.openHandledScreen(new SimpleNamedScreenHandlerFactory((id, inv, ignored) -> {
+                if (machine.isSafe()) {
+                    return new GenericContainerScreenHandler(ScreenHandlerType.GENERIC_9X3, id, inv, machine, 3) {
+                        @Override public boolean canInsertIntoSlot(ItemStack stack, net.minecraft.screen.slot.Slot slot) {
+                            if (slot.inventory == machine && !machine.isValid(slot.getIndex(), stack)) return false;
+                            return super.canInsertIntoSlot(stack, slot);
+                        }
+                        @Override public void onSlotClick(int slotIndex, int button, net.minecraft.screen.slot.SlotActionType actionType, PlayerEntity clicker) {
+                            if (slotIndex >= 0 && slotIndex < 27) {
+                                ItemStack incoming = ItemStack.EMPTY;
+                                if (actionType == net.minecraft.screen.slot.SlotActionType.PICKUP
+                                        || actionType == net.minecraft.screen.slot.SlotActionType.QUICK_CRAFT) {
+                                    incoming = getCursorStack();
+                                } else if (actionType == net.minecraft.screen.slot.SlotActionType.SWAP
+                                        && button >= 0 && button < 9) {
+                                    incoming = inv.getStack(button);
+                                } else if (actionType == net.minecraft.screen.slot.SlotActionType.SWAP
+                                        && button == 40) {
+                                    incoming = clicker.getOffHandStack();
+                                }
+                                if (!incoming.isEmpty() && !machine.isValid(slotIndex, incoming)) {
+                                    return;
+                                }
+                            }
+                            super.onSlotClick(slotIndex, button, actionType, clicker);
+                        }
+                        @Override public ItemStack quickMove(PlayerEntity mover, int index) {
+                            if (index >= 27 && index < slots.size()) {
+                                ItemStack moving = slots.get(index).getStack();
+                                if (!moving.isEmpty() && !machine.isValid(0, moving)) {
+                                    return ItemStack.EMPTY;
+                                }
+                            }
+                            return super.quickMove(mover, index);
+                        }
+                    };
+                }
+                return GenericContainerScreenHandler.createGeneric9x3(id, inv, machine);
+            }, state.getBlock().getName()));
         }
         return ActionResult.CONSUME;
     }

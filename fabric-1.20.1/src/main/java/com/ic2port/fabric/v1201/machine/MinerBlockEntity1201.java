@@ -153,6 +153,8 @@ public final class MinerBlockEntity1201 extends BlockEntity
                     Block fillerBlock = (!slots[FILLER_SLOT].isEmpty() && slots[FILLER_SLOT].getItem() instanceof BlockItem bi
                             && !(bi.getBlock() instanceof net.minecraft.block.BlockEntityProvider)
                             && !slots[FILLER_SLOT].hasNbt()
+                            && !bi.getBlock().equals(pipeBlock)
+                            && bi.getBlock().getDefaultState().isFullCube(world, checkPipe)
                             && bi.getBlock().getHardness() >= 0.0f)
                             ? bi.getBlock() : null;
                     BlockState replaceState = Blocks.AIR.getDefaultState();
@@ -208,6 +210,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 return true;
             }
             if (below.getHardness(world, pipeTarget) >= 0 && below.getBlock() != Blocks.SPAWNER
+                    && world.getBlockEntity(pipeTarget) == null
                     && !slots[PIPE_SLOT].isEmpty()
                     && slots[PIPE_SLOT].isOf(pipeBlock.asItem())
                     && (highTierDrill || !below.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
@@ -417,8 +420,8 @@ public final class MinerBlockEntity1201 extends BlockEntity
         for (Direction dir : Direction.values()) {
             BlockPos adjPos = pos.offset(dir);
             if (!world.isChunkLoaded(adjPos)) continue;
-            BlockEntity neighbor = world.getBlockEntity(adjPos);
-            if (!(neighbor instanceof Inventory inv)) continue;
+            Inventory inv = net.minecraft.block.entity.HopperBlockEntity.getInventoryAt(world, adjPos);
+            if (inv == null) continue;
             Direction targetSide = dir.getOpposite();
             int[] targetSlots;
             if (inv instanceof SidedInventory sided) {

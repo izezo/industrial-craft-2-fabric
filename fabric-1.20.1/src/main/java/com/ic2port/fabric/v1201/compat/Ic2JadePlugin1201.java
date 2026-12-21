@@ -127,7 +127,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 if (!gen.isNonEuBlock()) {
                     data.putLong("ic2_eu", gen.storedEnergy());
                     if (gen.energyCapacity() > 0) data.putLong("ic2_maxEu", gen.energyCapacity());
-                    data.putString("ic2_tier", gen.energyNode().tier().name());
+                    data.putString("ic2_tier", effectiveTierName(gen.energyNode()));
                 }
                 if (gen.heatNode().buffer() > 0) data.putInt("ic2_hu", gen.heatNode().buffer());
                 if (gen.kineticNode().buffer() > 0) data.putInt("ic2_ku", gen.kineticNode().buffer());
@@ -141,7 +141,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             } else if (be instanceof MatterMachineBlockEntity1201 matter) {
                 data.putLong("ic2_eu", matter.storedEnergy());
                 data.putLong("ic2_maxEu", matter.energyCapacity());
-                data.putString("ic2_tier", matter.energyNode().tier().name());
+                data.putString("ic2_tier", effectiveTierName(matter.energyNode()));
                 int dur = matter.currentDuration();
                 if (dur > 0 && matter.progress() > 0) {
                     data.putInt("ic2_prog", Math.min(100, matter.progress() * 100 / dur));
@@ -152,17 +152,17 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             } else if (be instanceof MinerBlockEntity1201 miner) {
                 data.putLong("ic2_eu", miner.energyNode().stored());
                 data.putLong("ic2_maxEu", miner.energyNode().capacity());
-                data.putString("ic2_tier", miner.energyNode().tier().name());
+                data.putString("ic2_tier", effectiveTierName(miner.energyNode()));
                 data.putInt("ic2_miner_y", miner.currentY());
             } else if (be instanceof PumpBlockEntity1201 pump) {
                 data.putLong("ic2_eu", pump.energyNode().stored());
                 data.putLong("ic2_maxEu", pump.energyNode().capacity());
-                data.putString("ic2_tier", pump.energyNode().tier().name());
+                data.putString("ic2_tier", effectiveTierName(pump.energyNode()));
                 putFluid(data, pump.tank());
             } else if (be instanceof CropMachineBlockEntity1201 cropMachine) {
                 data.putLong("ic2_eu", cropMachine.storedEnergy());
                 data.putLong("ic2_maxEu", cropMachine.energyCapacity());
-                data.putString("ic2_tier", cropMachine.energyNode().tier().name());
+                data.putString("ic2_tier", effectiveTierName(cropMachine.energyNode()));
                 if (cropMachine.isCropMatron()) {
                     putFluid(data, cropMachine.waterTank());
                 }
@@ -173,7 +173,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 if (log.usesEu()) {
                     data.putLong("ic2_eu", log.energyNode().stored());
                     data.putLong("ic2_maxEu", log.energyNode().capacity());
-                    data.putString("ic2_tier", log.energyNode().tier().name());
+                    data.putString("ic2_tier", effectiveTierName(log.energyNode()));
                 }
                 if ("energy_o_mat".equals(log.machineId())) {
                     data.putLong("ic2_eom_price", log.euPerTrade());
@@ -191,7 +191,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 if ("teleporter".equals(kind) || "terraformer".equals(kind)) {
                     data.putLong("ic2_eu", special.energy.buffer().stored());
                     data.putLong("ic2_maxEu", special.energy.buffer().capacity());
-                    data.putString("ic2_tier", special.energy.tier().name());
+                    data.putString("ic2_tier", effectiveTierName(special.energy));
                     if ("teleporter".equals(kind)) {
                         data.putBoolean("ic2_linked", special.target() != null);
                     }
@@ -204,7 +204,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 if (rci.energyNode() instanceof com.ic2port.core.energy.BufferedEnergyNode buf) {
                     data.putLong("ic2_eu", buf.buffer().stored());
                     data.putLong("ic2_maxEu", buf.buffer().capacity());
-                    data.putString("ic2_tier", buf.tier().name());
+                    data.putString("ic2_tier", effectiveTierName(buf));
                 }
                 data.putInt("ic2_rci_repaired", rci.repairedTotal());
             } else if (be instanceof TankBlockEntity1201 tank) {
@@ -242,8 +242,17 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                     data.putLong("ic2_eu", buf.buffer().stored());
                     data.putLong("ic2_maxEu", buf.buffer().capacity());
                 }
-                data.putString("ic2_tier", provider.energyNode().tier().name());
+                data.putString("ic2_tier", effectiveTierName(provider.energyNode()));
             }
+        }
+
+        private static String effectiveTierName(com.ic2port.core.energy.EnergyNode node) {
+            long limit = node.packetLimit();
+            com.ic2port.core.energy.VoltageTier[] tiers = com.ic2port.core.energy.VoltageTier.values();
+            for (int i = tiers.length - 1; i >= 0; i--) {
+                if (limit >= tiers[i].packetLimit()) return tiers[i].name();
+            }
+            return node.tier().name();
         }
 
         private static void writeReactorData(NbtCompound data, ReactorBlockEntity1201 reactor) {

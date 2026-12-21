@@ -181,7 +181,7 @@ public final class Ic2SoundLoops1201 {
         ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
         if (!ElectricArmorItem1201.canUseJetpack(chest)) return false;
         if (jumpPressed && (chest.getItem() instanceof ElectricArmorItem1201 || ElectricArmorItem1201.isJetpackAttached(chest))) {
-            String cid = Registries.ITEM.getId(chest.getItem()).getPath();
+            String cid = ElectricArmorItem1201.effectiveJetpackId(chest);
             return player.getY() < ElectricArmorItem1201.jetpackCeiling(player.getWorld(), cid);
         }
         return ElectricArmorItem1201.isHoverMode(chest)

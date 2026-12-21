@@ -3,6 +3,8 @@ package com.ic2port.fabric.v1201.item;
 import com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201;
 import net.minecraft.client.item.TooltipContext;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
@@ -43,14 +45,16 @@ public final class TerraWartItem1201 extends Item {
     }
 
     private static void applyCure(LivingEntity user) {
-        user.removeStatusEffect(StatusEffects.NAUSEA);
-        user.removeStatusEffect(StatusEffects.MINING_FATIGUE);
-        user.removeStatusEffect(StatusEffects.HUNGER);
-        user.removeStatusEffect(StatusEffects.SLOWNESS);
-        user.removeStatusEffect(StatusEffects.WEAKNESS);
-        user.removeStatusEffect(StatusEffects.BLINDNESS);
-        user.removeStatusEffect(StatusEffects.POISON);
-        user.removeStatusEffect(StatusEffects.WITHER);
+        java.util.List<StatusEffect> toRemove = new java.util.ArrayList<>();
+        for (StatusEffectInstance inst : user.getStatusEffects()) {
+            StatusEffect eff = inst.getEffectType();
+            if (eff != RadiationStatusEffect1201.RADIATION && eff.getCategory() == StatusEffectCategory.HARMFUL) {
+                toRemove.add(eff);
+            }
+        }
+        for (StatusEffect eff : toRemove) {
+            user.removeStatusEffect(eff);
+        }
         var rad = user.getStatusEffect(RadiationStatusEffect1201.RADIATION);
         if (rad != null) {
             int remaining = rad.getDuration() - 600;

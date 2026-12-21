@@ -134,8 +134,11 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
             BlockPos pos, LivingEntity miner) {
         if (!world.isClient && isActive(stack) && state.getHardness(world, pos) != 0.0f) {
             long stored = charge(stack);
-            if (stored >= ENERGY_PER_BLOCK) setCharge(stack, stored - ENERGY_PER_BLOCK);
-            else {
+            if (stored >= ENERGY_PER_BLOCK) {
+                long next = stored - ENERGY_PER_BLOCK;
+                setCharge(stack, next);
+                if (next == 0) setActive(stack, false);
+            } else {
                 setCharge(stack, 0);
                 setActive(stack, false);
             }
@@ -166,7 +169,9 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
 
         long stored = charge(stack);
         if (stored >= ENERGY_PER_HIT) {
-            setCharge(stack, stored - ENERGY_PER_HIT);
+            long next = stored - ENERGY_PER_HIT;
+            setCharge(stack, next);
+            if (next == 0) setActive(stack, false);
             boolean creativeTarget = target instanceof PlayerEntity tp && tp.getAbilities().creativeMode;
             Float preCooldown = PRE_ATTACK_COOLDOWN.get();
             boolean strongHit = !(attacker instanceof PlayerEntity ap)

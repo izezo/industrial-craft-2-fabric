@@ -44,21 +44,21 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
 
     public static ReactorBlockEntity1201 findCoreReactor(World world, BlockPos portPos) {
         if (world == null) return null;
-        ReactorBlockEntity1201 fallback = null;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     if (Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) != 2) continue;
                     BlockPos p = portPos.add(dx, dy, dz);
                     if (!world.isChunkLoaded(p)) continue;
-                    if (world.getBlockEntity(p) instanceof ReactorBlockEntity1201 reactor) {
-                        if (reactor.isFluidReactor()) return reactor;
-                        if (fallback == null) fallback = reactor;
+                    if (world.getBlockEntity(p) instanceof ReactorBlockEntity1201 reactor
+                            && (reactor.isFluidReactor()
+                                    || ReactorBlockEntity1201.isFluidReactorComplete(world, p))) {
+                        return reactor;
                     }
                 }
             }
         }
-        return fallback;
+        return null;
     }
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
@@ -81,7 +81,8 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
         ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
         if (reactor == null || !reactor.isFluidReactor()) return ActionResult.PASS;
         if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
-        if (held.getItem() instanceof com.ic2port.fabric.v1201.item.FluidCellItem1201) {
+        if ("reactor_fluid_port".equals(portId)
+                && held.getItem() instanceof com.ic2port.fabric.v1201.item.FluidCellItem1201) {
             return ActionResult.PASS;
         }
         if ("reactor_access_hatch".equals(portId)) {

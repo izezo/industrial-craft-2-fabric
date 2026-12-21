@@ -275,6 +275,7 @@
   "tooltip.ic2port.upgrade.ADVANCED_PULLING": "Улучшение «Улучшенный затягиватель»",
   "block.ic2port.personal_safe": "Личный сейф",
   "entity.ic2port.primed_explosive": "Промышленный заряд",
+  "entity.ic2port.ic2_boat": "Лодка IC2",
   "message.ic2port.locked": "Этот сейф принадлежит другому игроку.",
   "message.ic2port.teleporter_status": "Энергия: %s EU; назначение: %s",
   "message.ic2port.link_clear": "Выбор передатчика сброшен.",

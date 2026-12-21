@@ -98,12 +98,29 @@ public final class CropnalyzerItem1201 extends Item {
             player.sendMessage(Text.translatable("message.ic2port.crop.empty"), true);
             return ActionResult.SUCCESS;
         }
-        if (ChargeableItem1201.charge(stack) < PLANTED_SCAN_EU) {
-            player.sendMessage(Text.translatable("message.ic2port.cropnalyzer_needs_eu", PLANTED_SCAN_EU), true);
-            return ActionResult.FAIL;
+        long hostEu = ChargeableItem1201.charge(stack);
+        if (hostEu < PLANTED_SCAN_EU) {
+            SimpleInventory inv = readInventory(stack);
+            ItemStack bat = inv.getStack(1);
+            long batEu = !bat.isEmpty() ? ChargeableItem1201.charge(bat) : 0L;
+            if (hostEu + batEu < PLANTED_SCAN_EU) {
+                player.sendMessage(Text.translatable("message.ic2port.cropnalyzer_needs_eu", PLANTED_SCAN_EU), true);
+                return ActionResult.FAIL;
+            }
+            long need = PLANTED_SCAN_EU;
+            if (hostEu > 0) {
+                long fromHost = Math.min(hostEu, need);
+                ChargeableItem1201.extract(stack, fromHost);
+                need -= fromHost;
+            }
+            if (need > 0 && !bat.isEmpty()) {
+                ChargeableItem1201.extract(bat, need);
+                inv.setStack(1, bat);
+                writeInventory(stack, inv);
+            }
+        } else {
+            ChargeableItem1201.extract(stack, PLANTED_SCAN_EU);
         }
-
-        ChargeableItem1201.extract(stack, PLANTED_SCAN_EU);
 
         CropState state = crop.state();
         CropSpec spec = CropRegistry.find(state.cropId());

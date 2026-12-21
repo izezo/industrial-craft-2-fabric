@@ -482,10 +482,19 @@ public final class ModBlocks1201 {
 
     private static Block registerBlock(String path, Block block) {
         Registry.register(Registries.BLOCK, id(path), block);
-        Registry.register(Registries.ITEM, id(path), (path.equals("dynamite") || path.equals("fluid_dynamite"))
-                ? new DynamiteItem1201.Placeable(block) : new BlockItem(block,
-                        new Item.Settings().maxCount(ItemCatalog.find(path) == null ? 64
-                                : ItemCatalog.find(path).maxStack())));
+        Item.Settings itemSettings = new Item.Settings().maxCount(ItemCatalog.find(path) == null ? 64
+                : ItemCatalog.find(path).maxStack());
+        Item blockItem;
+        if (path.equals("dynamite") || path.equals("fluid_dynamite")) {
+            blockItem = new DynamiteItem1201.Placeable(block);
+        } else if (path.equals("personal_safe") || path.equals("personal_chest")) {
+            blockItem = new BlockItem(block, itemSettings) {
+                @Override public boolean canBeNested() { return false; }
+            };
+        } else {
+            blockItem = new BlockItem(block, itemSettings);
+        }
+        Registry.register(Registries.ITEM, id(path), blockItem);
         ALL_BLOCKS.add(block);
         return block;
     }
@@ -539,29 +548,30 @@ public final class ModBlocks1201 {
         FluidStorage.SIDED.registerForBlockEntity(
                 (entity, side) -> entity.buffer, FLUID_PIPE_ENTITY);
 
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), PROCESSING_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), MULTI_OUTPUT_PROCESSING_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), GENERATOR_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), STORAGE_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), MINER_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), PUMP_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), CROP_MACHINE_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), IRON_FURNACE_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), MASS_FABRICATOR_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), REPLICATOR_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), SCANNER_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), PATTERN_STORAGE_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), LATHE_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), RCI_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), PROCESSING_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), MULTI_OUTPUT_PROCESSING_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), GENERATOR_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), STORAGE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), MINER_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), PUMP_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), CROP_MACHINE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), IRON_FURNACE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), MASS_FABRICATOR_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), REPLICATOR_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), SCANNER_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), PATTERN_STORAGE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), LATHE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), RCI_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), STORAGE_BOX_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), NUKE_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), REACTOR_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), NUKE_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), REACTOR_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> {
+            if (side == null) return Storage.empty();
             ReactorBlockEntity1201 rx = ReactorChamberBlock1201.findAdjacentReactor(entity.getWorld(), entity.getPos());
             return rx != null ? InventoryStorage.of(rx, side) : Storage.empty();
         }, REACTOR_CHAMBER_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> {
-            if (!(entity.getCachedState().getBlock() instanceof ReactorPortBlock1201 port)
+            if (side == null || !(entity.getCachedState().getBlock() instanceof ReactorPortBlock1201 port)
                     || !"reactor_access_hatch".equals(port.portId())) {
                 return Storage.empty();
             }
@@ -569,7 +579,7 @@ public final class ModBlocks1201 {
             return rx != null ? InventoryStorage.of(rx, side) : Storage.empty();
         }, REACTOR_PORT_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity(
-                (entity, side) -> "energy_o_mat".equals(entity.machineId())
+                (entity, side) -> (side == null || "energy_o_mat".equals(entity.machineId()))
                         ? Storage.empty() : InventoryStorage.of(entity, side),
                 LOGISTICS_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity(

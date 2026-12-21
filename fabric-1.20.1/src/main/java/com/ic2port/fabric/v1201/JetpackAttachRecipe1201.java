@@ -68,18 +68,21 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
         for (int i = 0; i < inv.size(); i++) {
             ItemStack st = inv.getStack(i);
             if (st.isEmpty()) continue;
-            String path = Registries.ITEM.getId(st.getItem()).getPath();
-            if ("jetpack_attachment_plate".equals(path) || "electric_jetpack_attachment_plate".equals(path)) {
+            Identifier itemId = Registries.ITEM.getId(st.getItem());
+            boolean isIc2 = "ic2port".equals(itemId.getNamespace());
+            String path = itemId.getPath();
+            if (isIc2 && ("jetpack_attachment_plate".equals(path) || "electric_jetpack_attachment_plate".equals(path))) {
                 if (hasPlate) return null;
                 hasPlate = true;
-            } else if ("jetpack".equals(path) || "electric_jetpack".equals(path)) {
+            } else if (isIc2 && ("jetpack".equals(path) || "electric_jetpack".equals(path))) {
                 if (jetpack != null) return null;
                 jetpack = st;
                 jetpackPath = path;
             } else if (st.getItem() instanceof ArmorItem armor
                     && armor.getType() == ArmorItem.Type.CHESTPLATE
-                    && !"quantum_chestplate".equals(path)
-                    && !"hazmat_chestplate".equals(path)
+                    && !(isIc2 && ("quantum_chestplate".equals(path)
+                            || "hazmat_chestplate".equals(path)
+                            || "hazmat_suit_piece".equals(path)))
                     && !ElectricArmorItem1201.isJetpackAttached(st)) {
                 if (st.getItem() instanceof ElectricArmorItem1201 ea) {
                     ArmorCatalog.ArmorSpec sp = ea.spec();

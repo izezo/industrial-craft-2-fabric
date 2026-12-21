@@ -93,7 +93,8 @@ public final class CropBlock1201 extends BlockWithEntity {
             }
             return ActionResult.success(world.isClient);
         }
-        if (held.isOf(ModItems1201.byId("hydration_cell")) && crop.hasCrop()) {
+        if (held.isOf(ModItems1201.byId("hydration_cell")) && crop.hasCrop()
+                && !crop.state().isWeed() && !crop.state().isMature()) {
             if (!world.isClient) {
                 crop.hydrate(6000);
                 if (!player.isCreative()) {
@@ -110,7 +111,8 @@ public final class CropBlock1201 extends BlockWithEntity {
             }
             return ActionResult.success(world.isClient);
         }
-        if (held.isOf(ModItems1201.byId("super_fertilizer")) && crop.hasCrop()) {
+        if (held.isOf(ModItems1201.byId("super_fertilizer")) && crop.hasCrop()
+                && !crop.state().isWeed() && !crop.state().isMature()) {
             if (!world.isClient) {
                 crop.fertilize(60, 12000);
                 if (!player.isCreative()) held.decrement(1);
@@ -121,7 +123,8 @@ public final class CropBlock1201 extends BlockWithEntity {
             if (!world.isClient) { crop.setCrossStick(true); if (!player.getAbilities().creativeMode) held.decrement(1); }
             return ActionResult.success(world.isClient);
         }
-        if (crop.hasCrop() && (held.isOf(Items.BONE_MEAL) || held.isOf(ModItems1201.byId("fertilizer")))) {
+        if (crop.hasCrop() && !crop.state().isWeed() && !crop.state().isMature()
+                && (held.isOf(Items.BONE_MEAL) || held.isOf(ModItems1201.byId("fertilizer")))) {
             if (!world.isClient) { crop.fertilize(25, held.isOf(Items.BONE_MEAL) ? 400 : 1200); if (!player.getAbilities().creativeMode) held.decrement(1); }
             return ActionResult.success(world.isClient);
         }

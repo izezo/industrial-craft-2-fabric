@@ -88,6 +88,18 @@ public final class NukeScreenHandler1201 extends ScreenHandler {
         return copy;
     }
 
+    @Override
+    public boolean canInsertIntoSlot(ItemStack stack, Slot slot) {
+        if (slot.id > 1 && slot.id < CONTAINER_SLOTS) return false;
+        return super.canInsertIntoSlot(stack, slot);
+    }
+
+    @Override
+    public boolean canInsertIntoSlot(Slot slot) {
+        if (slot.id > 1 && slot.id < CONTAINER_SLOTS) return false;
+        return super.canInsertIntoSlot(slot);
+    }
+
     @Override public boolean canUse(PlayerEntity player) { return inventory.canPlayerUse(player); }
     @Override public void onClosed(PlayerEntity player) { super.onClosed(player); inventory.onClose(player); }
 }

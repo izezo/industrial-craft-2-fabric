@@ -228,7 +228,7 @@ public final class MiningLaserItem1201 extends Item
             BlockPos expPos = BlockPos.ofFloored(firstEntityHit);
             if (player.canModifyAt(world, expPos)) {
                 ExplosiveEntity1201.createDropRateExplosion(
-                        world, null, firstEntityHit.x, firstEntityHit.y, firstEntityHit.z, 4.0f, 0.85f, 1.0f);
+                        world, player, firstEntityHit.x, firstEntityHit.y, firstEntityHit.z, 4.0f, 0.85f, 1.0f);
             }
             return;
         }
@@ -281,7 +281,7 @@ public final class MiningLaserItem1201 extends Item
         if (mode == LaserMode.EXPLOSIVE) {
             if (player.canModifyAt(world, target)) {
                 ExplosiveEntity1201.createDropRateExplosion(
-                        world, null, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
+                        world, player, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
                         4.0f, 0.85f, 1.0f);
             }
             return;
@@ -312,12 +312,16 @@ public final class MiningLaserItem1201 extends Item
             }
             ItemStack virtualPick = new ItemStack(Items.DIAMOND_PICKAXE);
             if (mode == LaserMode.SUPER_HEAT) {
-                if (!state.isIn(BlockTags.PICKAXE_MINEABLE) && !state.isIn(BlockTags.SHOVEL_MINEABLE)
-                        && !state.isIn(BlockTags.AXE_MINEABLE)) continue;
+                boolean smeltableTool = state.isIn(BlockTags.PICKAXE_MINEABLE) || state.isIn(BlockTags.SHOVEL_MINEABLE)
+                        || state.isIn(BlockTags.AXE_MINEABLE);
                 List<ItemStack> drops = Block.getDroppedStacks(state, (ServerWorld) world, pos,
                         world.getBlockEntity(pos), player, virtualPick);
                 if (!world.breakBlock(pos, false, player)) continue;
                 for (ItemStack drop : drops) {
+                    if (!smeltableTool) {
+                        Block.dropStack(world, pos, drop);
+                        continue;
+                    }
                     SimpleInventory input = new SimpleInventory(drop.copy());
                     SmeltingRecipe recipe = world.getRecipeManager()
                             .getFirstMatch(RecipeType.SMELTING, input, world).orElse(null);

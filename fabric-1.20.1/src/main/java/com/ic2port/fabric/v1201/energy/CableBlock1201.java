@@ -149,6 +149,11 @@ public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Wa
 
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
+        if (spec == CableTypes.DETECTOR && !state.isOf(newState.getBlock()) && !world.isClient) {
+            for (Direction d : Direction.values()) {
+                world.updateNeighborsAlways(pos.offset(d), this);
+            }
+        }
         super.onStateReplaced(state, world, pos, newState, moved);
         EnergyNetworkHooks1201.invalidate(world, pos);
     }

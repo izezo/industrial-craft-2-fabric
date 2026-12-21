@@ -151,9 +151,7 @@ public final class HeatDistribution {
                             / (double) (selfCap + adjCap);
                     if (Math.abs(selfPct - adjPct) < 1e-6) continue;
 
-                    long baseCap = adjComp.kind() == ReactorComponents.Kind.EXCHANGER
-                            ? Math.min(selfCap, adjCap) : selfCap;
-                    long delta = Math.round(Math.abs(targetPct - selfPct) * baseCap);
+                    long delta = Math.round(Math.abs(targetPct - selfPct) * selfCap);
                     delta = Math.min(sideRate, delta);
                     if (delta <= 0L) continue;
                     if (adjPct > selfPct) {

@@ -9,6 +9,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import com.ic2port.fabric.v1201.item.ElectricArmorItem1201;
 import com.ic2port.fabric.v1201.special.CableAppearance1201;
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.EquipmentSlot;
@@ -100,7 +101,15 @@ public final class WorldEnergyNetworks1201 {
                 }
             }
         }
-        mgr.activeDetectors.removeIf(p -> (p.getX() >> 4) == chunkPos.x && (p.getZ() >> 4) == chunkPos.z);
+        mgr.activeDetectors.removeIf(p -> {
+            if ((p.getX() >> 4) == chunkPos.x && (p.getZ() >> 4) == chunkPos.z) {
+                if (world.isChunkLoaded(p) && world.getBlockEntity(p) instanceof CableAppearance1201 cable) {
+                    cable.poweredTicks = 0;
+                }
+                return true;
+            }
+            return false;
+        });
     }
 
     public static void invalidateChunkAndNeighbors(World world, ChunkPos chunkPos) {
@@ -239,8 +248,15 @@ public final class WorldEnergyNetworks1201 {
                 }
             }
             if (explosions && !result.overvoltageEvents().isEmpty()) {
+                Set<BlockPos> explodedSinksThisTick = new HashSet<BlockPos>();
                 for (EnergyNetwork.OvervoltageEvent event : result.overvoltageEvents()) {
-                    postTickEffects.add(() -> handleOvervoltage(world, built, event));
+                    postTickEffects.add(() -> {
+                        if (event.kind() == EnergyNetwork.OvervoltageEvent.Kind.SINK_OVERLOAD) {
+                            BlockPos sinkPos = built.posById.get(event.sinkId());
+                            if (sinkPos == null || !explodedSinksThisTick.add(sinkPos)) return;
+                        }
+                        handleOvervoltage(world, built, event);
+                    });
                 }
             }
         }
@@ -263,7 +279,13 @@ public final class WorldEnergyNetworks1201 {
                 boolean wasOff = cable.poweredTicks <= 0;
                 cable.poweredTicks = 2;
                 activeDetectors.add(pos);
-                if (wasOff) world.updateNeighborsAlways(pos, world.getBlockState(pos).getBlock());
+                if (wasOff) {
+                    Block block = world.getBlockState(pos).getBlock();
+                    world.updateNeighborsAlways(pos, block);
+                    for (Direction d : Direction.values()) {
+                        world.updateNeighborsAlways(pos.offset(d), block);
+                    }
+                }
             }
         }
         if (!activeDetectors.isEmpty()) {
@@ -278,7 +300,11 @@ public final class WorldEnergyNetworks1201 {
                         if (cable.poweredTicks <= 0) {
                             cable.poweredTicks = 0;
                             activeDetectors.remove(pos);
-                            world.updateNeighborsAlways(pos, world.getBlockState(pos).getBlock());
+                            Block block = world.getBlockState(pos).getBlock();
+                            world.updateNeighborsAlways(pos, block);
+                            for (Direction d : Direction.values()) {
+                                world.updateNeighborsAlways(pos.offset(d), block);
+                            }
                         }
                     }
                 } else {

@@ -64,8 +64,8 @@ public final class DrinkableMugItem1201 extends Item {
                 }
             } else if (path.startsWith("booze_mug_")) {
                 int prevLevel = Math.max(
-                        prevStrength != null ? prevStrength.getAmplifier() + 1 : 0,
-                        prevResist != null ? prevResist.getAmplifier() + 1 : 0);
+                        (prevStrength != null && !prevStrength.isAmbient()) ? prevStrength.getAmplifier() + 1 : 0,
+                        (prevResist != null && !prevResist.isAmbient()) ? prevResist.getAmplifier() + 1 : 0);
                 if ("booze_mug_youngster".equals(path) && prevSpeed != null
                         && !prevSpeed.isAmbient() && prevHaste == null) {
                     prevLevel = Math.max(prevLevel, prevSpeed.getAmplifier() + 1);

@@ -398,6 +398,43 @@ public final class SystemsSmokeTest {
         check(dirShares.get("dst1") > 0.4 && dirShares.get("dst2") > 0.4,
                 "EnergyGridSolver directed path computes balanced positive shares");
 
+        // 5) Pass 4 regressions:
+        //    - EnergyNetwork 2-phase weightedSplit respects sink packetLimit and charges cable loss once per pass
+        com.ic2port.core.energy.EnergyNetwork splitNet = new com.ic2port.core.energy.EnergyNetwork();
+        com.ic2port.core.energy.BufferedEnergyNode splitSrc =
+                new com.ic2port.core.energy.BufferedEnergyNode(VoltageTier.MV, 1000L);
+        splitSrc.buffer().insert(100L);
+        com.ic2port.core.energy.BufferedEnergyNode splitSink1 =
+                new com.ic2port.core.energy.BufferedEnergyNode(VoltageTier.LV, 1000L);
+        com.ic2port.core.energy.BufferedEnergyNode splitSink2 =
+                new com.ic2port.core.energy.BufferedEnergyNode(VoltageTier.LV, 1000L);
+        splitNet.register("src", splitSrc, com.ic2port.core.energy.EnergyNetwork.Role.PRODUCER);
+        splitNet.register("s1", splitSink1, com.ic2port.core.energy.EnergyNetwork.Role.CONSUMER);
+        splitNet.register("s2", splitSink2, com.ic2port.core.energy.EnergyNetwork.Role.CONSUMER);
+        splitNet.connect("src", "s1", com.ic2port.core.energy.EnergyNetwork.Link.mixed(1000L, 128L, 128L, 1));
+        splitNet.connect("src", "s2", com.ic2port.core.energy.EnergyNetwork.Link.mixed(5000L, 128L, 128L, 5));
+        splitNet.tick();
+        check(splitSink1.buffer().stored() <= 32L && splitSink2.buffer().stored() <= 32L,
+                "EnergyNetwork weightedSplit enforces per-sink packetLimit");
+        check(splitSink1.buffer().stored() > 0L && splitSink2.buffer().stored() > 0L,
+                "EnergyNetwork weightedSplit delivers to both sinks");
+        long totalDelivered = splitSink1.buffer().stored() + splitSink2.buffer().stored();
+        long totalDrawn = 100L - splitSrc.buffer().stored();
+        check(totalDrawn - totalDelivered == 6L,
+                "EnergyNetwork weightedSplit charges cable loss once per sink pass (drawn="
+                        + totalDrawn + ", delivered=" + totalDelivered + ")");
+
+        //    - HeatDistribution asymmetric exchanger equalization uses selfCap
+        com.ic2port.core.reactor.ReactorLayout asymLayout = new com.ic2port.core.reactor.ReactorLayout();
+        asymLayout.set(0, "heat_exchanger");           // maxHeat 2500
+        asymLayout.set(1, "advanced_heat_exchanger");  // maxHeat 10000
+        asymLayout.getState(0).addHeat(1250L);         // 50%
+        asymLayout.getState(1).addHeat(0L);            // 0%
+        com.ic2port.core.reactor.HeatDistribution.distribute(asymLayout,
+                new ReactorState(new ReactorSpec("test", VoltageTier.LV, 4, 3, 1, 1000, 3)));
+        check(asymLayout.getState(0).storedHeat() < 1250L && asymLayout.getState(1).storedHeat() > 0L,
+                "asymmetric heat exchangers equalize heat proportionally without stalling");
+
         System.out.println("SystemsSmokeTest: OK");
     }
 

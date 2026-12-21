@@ -1,6 +1,7 @@
 package com.ic2port.fabric.v1201.item;
 
 import com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201;
+import com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201;
 import com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201;
 import net.minecraft.block.entity.BlockEntity;
@@ -86,7 +87,8 @@ public final class DiagnosticMeterItem1201 extends Item {
                     || (be instanceof ReactorChamberBlockEntity1201 && ReactorChamberBlock1201.findAdjacentReactor(world, pos) != null)
                     || (be instanceof ReactorPortBlockEntity1201 && ReactorPortBlock1201.findCoreReactor(world, pos) != null)
                     || be instanceof GeneratorBlockEntity1201
-                    || be instanceof ProcessingMachineBlockEntity1201;
+                    || be instanceof ProcessingMachineBlockEntity1201
+                    || be instanceof MultiOutputMachineBlockEntity1201;
             return thermometerTarget ? ActionResult.SUCCESS : ActionResult.PASS;
         }
 
@@ -146,7 +148,7 @@ public final class DiagnosticMeterItem1201 extends Item {
             return ActionResult.CONSUME;
         }
         if (be instanceof GeneratorBlockEntity1201 gen) {
-            if ("steam_generator".equals(gen.spec().id()) || gen.properties().get(5) > 25) {
+            if ("steam_generator".equals(gen.spec().id())) {
                 player.sendMessage(Text.translatable("message.ic2port.thermometer_boiler",
                         gen.properties().get(5), gen.boiler().calcification() * 100 / SteamBoilerState.MAX_CALCIFICATION), true);
             } else {
@@ -157,6 +159,11 @@ public final class DiagnosticMeterItem1201 extends Item {
         if (be instanceof ProcessingMachineBlockEntity1201 machine) {
             player.sendMessage(Text.translatable("message.ic2port.thermometer_machine",
                     machine.properties().get(4)), true);
+            return ActionResult.CONSUME;
+        }
+        if (be instanceof MultiOutputMachineBlockEntity1201 multi) {
+            player.sendMessage(Text.translatable("message.ic2port.thermometer_machine",
+                    multi.heat()), true);
             return ActionResult.CONSUME;
         }
         return ActionResult.PASS;

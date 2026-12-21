@@ -105,14 +105,6 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         }
     }
 
-    @Override
-    public void markRemoved() {
-        if ("chunk_loader".equals(machineId)) {
-            releaseForcedChunks();
-        }
-        super.markRemoved();
-    }
-
     public LogisticsBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.LOGISTICS_ENTITY, pos, state);
         this.machineId = ModBlocks1201.logisticsId(state);
@@ -252,20 +244,9 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         for (int i = 0; i < 9; i++) {
             ItemStack st = slots[i];
             if (st.isEmpty()) continue;
-            Item origItem = st.getItem();
+            ItemStack origTemplate = st.copyWithCount(1);
             st.decrement(1);
-            if (st.isEmpty()) {
-                slots[i] = ItemStack.EMPTY;
-                // Refill matching item from 18-slot buffer (9..26) if available
-                for (int b = 9; b < 29; b++) {
-                    if (b >= 27 && !slots[b].isOf(origItem)) continue;
-                    if (!slots[b].isEmpty() && slots[b].isOf(origItem)) {
-                        slots[i] = slots[b].split(1);
-                        if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
-                        break;
-                    }
-                }
-            }
+            if (st.isEmpty()) slots[i] = ItemStack.EMPTY;
             ItemStack rem = i < remainders.size() ? remainders.get(i) : ItemStack.EMPTY;
             if (!rem.isEmpty()) {
                 if (slots[i].isEmpty()) {
@@ -274,6 +255,22 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                     ItemStack leftover = insertIntoBuffer(rem.copy());
                     if (!leftover.isEmpty()) {
                         ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), leftover);
+                    }
+                }
+            }
+            if (slots[i].isEmpty()) {
+                // Refill matching item (NBT-safe, allowing damageable crafting tools) from buffer (9..26) or tool slots (27..28)
+                for (int b = 9; b < 29; b++) {
+                    if (slots[b].isEmpty()) continue;
+                    boolean slotMatch = (b >= 27)
+                            ? slots[b].isOf(origTemplate.getItem())
+                            : (ItemStack.canCombine(slots[b], origTemplate)
+                                    || (origTemplate.getItem() instanceof com.ic2port.fabric.v1201.item.CraftingToolItem1201
+                                            && slots[b].isOf(origTemplate.getItem())));
+                    if (slotMatch) {
+                        slots[i] = slots[b].split(1);
+                        if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
+                        break;
                     }
                 }
             }
@@ -317,23 +314,13 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             ItemStack out = match.get().craft(grid, world.getRegistryManager());
             if (out.isEmpty()) break;
             DefaultedList<ItemStack> remainders = match.get().getRemainder(grid);
-            // Snapshot & consume 1 set (with auto-refill from buffer)
+            // Snapshot & consume 1 set (place remainder first, then NBT-safe refill from buffer)
             for (int i = 0; i < 9; i++) {
                 ItemStack st = slots[i];
                 if (st.isEmpty()) continue;
-                var origItem = st.getItem();
+                ItemStack origTemplate = st.copyWithCount(1);
                 st.decrement(1);
-                if (st.isEmpty()) {
-                    slots[i] = ItemStack.EMPTY;
-                    for (int b = 9; b < 29; b++) {
-                        if (b >= 27 && !slots[b].isOf(origItem)) continue;
-                        if (!slots[b].isEmpty() && slots[b].isOf(origItem)) {
-                            slots[i] = slots[b].split(1);
-                            if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
-                            break;
-                        }
-                    }
-                }
+                if (st.isEmpty()) slots[i] = ItemStack.EMPTY;
                 ItemStack rem = i < remainders.size() ? remainders.get(i) : ItemStack.EMPTY;
                 if (!rem.isEmpty()) {
                     if (slots[i].isEmpty()) {
@@ -343,6 +330,21 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                         player.getInventory().insertStack(remCopy);
                         if (!remCopy.isEmpty()) {
                             ItemScatterer.spawn(world, pos.getX(), pos.getY() + 1, pos.getZ(), remCopy);
+                        }
+                    }
+                }
+                if (slots[i].isEmpty()) {
+                    for (int b = 9; b < 29; b++) {
+                        if (slots[b].isEmpty()) continue;
+                        boolean slotMatch = (b >= 27)
+                                ? slots[b].isOf(origTemplate.getItem())
+                                : (ItemStack.canCombine(slots[b], origTemplate)
+                                        || (origTemplate.getItem() instanceof com.ic2port.fabric.v1201.item.CraftingToolItem1201
+                                                && slots[b].isOf(origTemplate.getItem())));
+                        if (slotMatch) {
+                            slots[i] = slots[b].split(1);
+                            if (slots[b].isEmpty()) slots[b] = ItemStack.EMPTY;
+                            break;
                         }
                     }
                 }
@@ -835,7 +837,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             for (int i = 0; i < 27; i++) buf[i] = i;
             return buf;
         }
-        if ("weighted_item_distributor".equals(machineId)) {
+        if ("weighted_item_distributor".equals(machineId) || "sorting_machine".equals(machineId)) {
             int[] buf = new int[9];
             for (int i = 0; i < 9; i++) buf[i] = i;
             return buf;

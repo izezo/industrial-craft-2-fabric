@@ -39,6 +39,8 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     private long amplifierRemaining;
     private boolean redstoneInverter;
     private boolean fluidEjector;
+    private Direction fluidEjectDir;
+    private int fluidEjectorRange = 1;
 
     public MassFabricatorBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.MASS_FABRICATOR_ENTITY, pos, state, VoltageTier.EV, 1_000_000);
@@ -92,13 +94,16 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
 
     private void pushUuFluid() {
         if (world == null || uuTank.getAmount() <= 0) return;
-        for (Direction dir : Direction.values()) {
-            BlockPos adj = pos.offset(dir);
-            if (!world.isChunkLoaded(adj)) continue;
-            Storage<FluidVariant> target = FluidStorage.SIDED.find(world, adj, dir.getOpposite());
-            if (target == null) continue;
-            StorageUtil.move(uuTank, target, fv -> true, FluidConstants.BUCKET, null);
-            if (uuTank.getAmount() <= 0) break;
+        Direction[] dirs = fluidEjectDir != null ? new Direction[]{fluidEjectDir} : Direction.values();
+        for (Direction dir : dirs) {
+            for (int dist = 1; dist <= fluidEjectorRange; dist++) {
+                BlockPos adj = pos.offset(dir, dist);
+                if (!world.isChunkLoaded(adj)) continue;
+                Storage<FluidVariant> target = FluidStorage.SIDED.find(world, adj, dir.getOpposite());
+                if (target == null) continue;
+                StorageUtil.move(uuTank, target, fv -> true, FluidConstants.BUCKET, null);
+                if (uuTank.getAmount() <= 0) return;
+            }
         }
     }
 
@@ -219,6 +224,8 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         int storage = 0;
         boolean inverter = false;
         boolean ejectFluid = false;
+        boolean advEjectFluid = false;
+        Direction ejDir = null;
         for (int slot = UPGRADE_START; slot < SIZE; slot++) {
             ItemStack stack = inventory[slot];
             if (stack.isEmpty()) continue;
@@ -228,12 +235,21 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             if (spec.type() == UpgradeCatalog.Type.TRANSFORMER) transformers += count;
             else if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += count;
             else if (spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
-            else if (spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR) ejectFluid = true;
+            else if (spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR) {
+                ejectFluid = true;
+                ejDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, ejDir);
+            } else if (spec.type() == UpgradeCatalog.Type.ADVANCED_FLUID_EJECTOR) {
+                ejectFluid = true;
+                advEjectFluid = true;
+                ejDir = com.ic2port.fabric.v1201.item.UpgradeItem1201.configuredDirection(stack, ejDir);
+            }
         }
         energy.setTierBonus(Math.min(4, transformers));
         energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
         redstoneInverter = inverter;
         fluidEjector = ejectFluid;
+        fluidEjectorRange = advEjectFluid ? 2 : 1;
+        fluidEjectDir = ejDir;
     }
 
     @Override protected int duration() { return 10_000; }
@@ -249,7 +265,8 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             return spec != null && (spec.type() == UpgradeCatalog.Type.TRANSFORMER
                     || spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE
                     || spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER
-                    || spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR);
+                    || spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR
+                    || spec.type() == UpgradeCatalog.Type.ADVANCED_FLUID_EJECTOR);
         }
         if (slot == CELL_INPUT_SLOT) {
             if (stack.isOf(ModItems1201.byId("empty_cell")) || stack.isOf(Items.BUCKET)) return true;
