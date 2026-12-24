@@ -3,6 +3,7 @@ package com.ic2port.fabric.v1201.item;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 import com.ic2port.core.armor.ArmorCatalog;
+import com.ic2port.fabric.v1201.Ic2DamageTypes1201;
 import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.config.Ic2Config1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
@@ -40,6 +41,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -52,6 +54,19 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     private static final ThreadLocal<Integer> ABSORBED_SLOT_MASK = new ThreadLocal<>();
     public static boolean isReducingElectricHit(LivingEntity target) {
         return target != null && REDUCING_TARGET.get() == target;
+    }
+
+    public static boolean hasNanoOrQuantumEquipped(LivingEntity target) {
+        if (target == null) return false;
+        for (EquipmentSlot slot : new EquipmentSlot[]{
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack equipped = target.getEquippedStack(slot);
+            if (equipped.getItem() instanceof ElectricArmorItem1201 ea
+                    && (ea.spec.id().startsWith("nano_") || ea.spec.id().startsWith("quantum_"))) {
+                return true;
+            }
+        }
+        return false;
     }
     /** Applies vanilla armor/toughness mitigation only from slots not already absorbed by Nano/Quantum EU. */
     public static float applyNonElectricArmor(LivingEntity target, DamageSource source, float residual) {
@@ -93,33 +108,64 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         if (armor <= 0.0f && toughness <= 0.0f) return residual;
         return DamageUtil.getDamageLeft(residual, armor, toughness);
     }
-    private static final Map<UUID, Long> LAST_FIRE_DRAIN_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, StaticPos> LAST_STATIC_POS = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> LAST_PRE_ABSORB_DAMAGE = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> LAST_PLAYER_Y = new ConcurrentHashMap<>();
     private static final Map<UUID, Vec3d> LAST_SWIM_POS = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> LAST_ON_GROUND = new ConcurrentHashMap<>();
+    private static final Set<UUID> NV_GRANTED = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> BLIND_GRANTED = ConcurrentHashMap.newKeySet();
 
     private record StaticPos(RegistryKey<World> dim, double x, double z) { }
 
     public static void clearPlayerState(UUID playerId) {
         if (playerId != null) {
-            LAST_FIRE_DRAIN_TICK.remove(playerId);
             LAST_STATIC_POS.remove(playerId);
             LAST_PRE_ABSORB_DAMAGE.remove(playerId);
             LAST_PLAYER_Y.remove(playerId);
             LAST_SWIM_POS.remove(playerId);
             LAST_ON_GROUND.remove(playerId);
+            NV_GRANTED.remove(playerId);
+            BLIND_GRANTED.remove(playerId);
         }
     }
 
     public static void clearAllState() {
-        LAST_FIRE_DRAIN_TICK.clear();
         LAST_STATIC_POS.clear();
         LAST_PRE_ABSORB_DAMAGE.clear();
         LAST_PLAYER_Y.clear();
         LAST_SWIM_POS.clear();
         LAST_ON_GROUND.clear();
+        NV_GRANTED.clear();
+        BLIND_GRANTED.clear();
+    }
+
+    private static void cleanupArmorVisionEffects(PlayerEntity player) {
+        if (player == null) return;
+        UUID id = player.getUuid();
+        if (NV_GRANTED.remove(id)) {
+            StatusEffectInstance nv = player.getStatusEffect(StatusEffects.NIGHT_VISION);
+            if (nv != null && nv.getDuration() <= 300) {
+                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+            }
+        }
+        if (BLIND_GRANTED.remove(id)) {
+            StatusEffectInstance blind = player.getStatusEffect(StatusEffects.BLINDNESS);
+            if (blind != null && blind.getDuration() <= 100) {
+                player.removeStatusEffect(StatusEffects.BLINDNESS);
+            }
+        }
+    }
+
+    public static boolean hasProtectedCustomNbt(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (isJetpackAttached(stack) || ChargeableItem1201.capacityOf(stack) > 0L) return true;
+        if (stack.getItem() instanceof ElectricArmorItem1201 ea
+                && (ea.spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || ea.spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY))) {
+            return true;
+        }
+        return stack.getItem() instanceof CFSprayerItem1201;
     }
     private static final Map<EquipmentSlot, UUID> HUD_MODIFIER_UUIDS = Map.of(
             EquipmentSlot.HEAD, UUID.fromString("2AD3F246-FEE1-4E67-B886-69FD380BB150"),
@@ -271,6 +317,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             boolean next = !isModeActive(stack);
             stack.getOrCreateNbt().putBoolean("nvActive", next);
             if (!next) {
+                stack.getOrCreateNbt().putBoolean("nvApplied", false);
+                NV_GRANTED.remove(player.getUuid());
+                BLIND_GRANTED.remove(player.getUuid());
                 player.removeStatusEffect(StatusEffects.NIGHT_VISION);
                 StatusEffectInstance blind = player.getStatusEffect(StatusEffects.BLINDNESS);
                 if (blind != null && blind.getDuration() <= 100) {
@@ -368,12 +417,10 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
             boolean quantumChest = chest.getItem() instanceof ElectricArmorItem1201 armor
                     && armor.spec.isElectric() && armor.spec.hasEffect(ArmorCatalog.Effect.FIRE_IMMUNITY)
-                    && charge(chest) > 0L;
+                    && charge(chest) > 0L
+                    && !source.isOf(DamageTypes.LAVA);
             boolean hazmat = RadiationStatusEffect1201.hasFullHazmatOnly(player);
             if (quantumChest || hazmat) {
-                if (hazmat) {
-                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 40, 0, false, false, false));
-                }
                 player.extinguish();
                 return false;
             }
@@ -386,7 +433,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
 
         boolean bypassesArmor = source.isIn(DamageTypeTags.BYPASSES_ARMOR);
-        if (bypassesArmor && source.isOf(DamageTypes.STARVE)) {
+        if (bypassesArmor) {
             return true;
         }
         boolean bypassCooldown = source.isIn(DamageTypeTags.BYPASSES_COOLDOWN);
@@ -417,7 +464,6 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             if (charge(stack) > 0L) {
                 electricMask |= (1 << slot.ordinal());
             }
-            if (bypassesArmor && !isQuantum) continue;
             double slotWeight = switch (slot) {
                 case HEAD, FEET -> 0.15;
                 case CHEST -> 0.40;
@@ -454,16 +500,6 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             }
             return false;
         }
-        if (electricMask != 0 && !bypassesArmor) {
-            if (!bypassCooldown) {
-                LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), Math.max(prevPreAbsorb, amount));
-            }
-            int savedRegen = player.timeUntilRegen;
-            if (inIFrame) player.timeUntilRegen = 0;
-            applyReducedDamage(player, source, effectiveAmount, electricMask);
-            if (inIFrame) player.timeUntilRegen = savedRegen;
-            return false;
-        }
         if (inIFrame && prevPreAbsorb > 0.0f) {
             LAST_PRE_ABSORB_DAMAGE.put(player.getUuid(), amount);
             int savedRegen = player.timeUntilRegen;
@@ -498,38 +534,63 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
         if (world.isClient || !(entity instanceof PlayerEntity player)) return;
         EquipmentSlot equipSlot = getSlotForType(spec.type());
-        if (player.getEquippedStack(equipSlot) != stack) return;
+        if (player.getEquippedStack(equipSlot) != stack) {
+            if (spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)
+                    && stack.getNbt() != null && stack.getNbt().getBoolean("nvApplied")) {
+                stack.getNbt().putBoolean("nvApplied", false);
+                ItemStack head = player.getEquippedStack(EquipmentSlot.HEAD);
+                if (!(head.getItem() instanceof ElectricArmorItem1201 ha
+                        && ha.spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)
+                        && charge(head) > 0L && isModeActive(head))) {
+                    cleanupArmorVisionEffects(player);
+                }
+            }
+            return;
+        }
 
         applyPieceEffects(world, player, stack);
     }
 
-    /** Server-side tick for non-IC2 chestplates carrying an attached jetpack. */
+    /** Server-side tick for non-IC2 chestplates carrying an attached jetpack, plus vision cleanup. */
     public static void tickPlayerArmorServer(ServerPlayerEntity player) {
+        ItemStack head = player.getEquippedStack(EquipmentSlot.HEAD);
+        if (!(head.getItem() instanceof ElectricArmorItem1201 ha
+                && ha.spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)
+                && charge(head) > 0L && isModeActive(head))) {
+            cleanupArmorVisionEffects(player);
+        }
         ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
         if (!chest.isEmpty() && !(chest.getItem() instanceof ElectricArmorItem1201) && isJetpackAttached(chest)) {
             tickJetpackServer(player.getWorld(), player, chest,
                     effectiveJetpackId(chest),
                     isAttachedElectricJetpack(chest));
+        } else if (chest.isEmpty() || !(chest.getItem() instanceof ElectricArmorItem1201 ca
+                && (ca.spec.hasEffect(ArmorCatalog.Effect.FLIGHT)
+                || ca.spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
+                || isJetpackAttached(chest)))) {
+            LAST_ON_GROUND.put(player.getUuid(), player.isOnGround());
         }
     }
 
     private static void tickJetpackServer(World world, PlayerEntity player, ItemStack stack, String id, boolean hasElectricPool) {
+        boolean jumping = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isJumpDown(sp);
+        boolean hover = isHoverMode(stack);
+        if (!(player.isCreative() || player.isSpectator() || player.hasVehicle() || player.isFallFlying())) {
+            Boolean prevOnGroundObj = LAST_ON_GROUND.put(player.getUuid(), player.isOnGround());
+            boolean wasOnGround = prevOnGroundObj == null || prevOnGroundObj;
+            if (hover && !wasOnGround && player.isOnGround() && !jumping) {
+                setHoverMode(stack, false);
+                hover = false;
+            }
+        }
         if (!canUseJetpack(stack)) return;
         if (player.isCreative() || player.isSpectator() || player.hasVehicle() || player.isFallFlying()) return;
-        boolean jumping = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isJumpDown(sp);
         boolean boostKey = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isBoostDown(sp);
         double ceiling = jetpackCeiling(world, id);
         boolean belowCeiling = player.getY() < ceiling;
-        boolean hover = isHoverMode(stack);
         long stored = charge(stack);
         boolean electricUse = hasElectricPool && stored >= 7L;
         boolean inFluidOrClimb = player.isTouchingWater() || player.isInLava() || player.isClimbing();
-        Boolean prevOnGroundObj = LAST_ON_GROUND.put(player.getUuid(), player.isOnGround());
-        boolean wasOnGround = prevOnGroundObj == null || prevOnGroundObj;
-        if (hover && !wasOnGround && player.isOnGround() && !jumping) {
-            setHoverMode(stack, false);
-            hover = false;
-        }
         boolean activeFlight = false;
         if (jumping && belowCeiling) {
             player.fallDistance = 0;
@@ -748,21 +809,36 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             if (stored > 0 && isModeActive(stack)) {
                 boolean blinds = !"quantum_helmet".equals(spec.id()) && shouldBlindNightVision(world, player.getBlockPos().up());
                 if (blinds) {
-                    player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                    if (NV_GRANTED.remove(player.getUuid())) {
+                        StatusEffectInstance nv = player.getStatusEffect(StatusEffects.NIGHT_VISION);
+                        if (nv != null && nv.getDuration() <= 300) {
+                            player.removeStatusEffect(StatusEffects.NIGHT_VISION);
+                        }
+                    }
+                    BLIND_GRANTED.add(player.getUuid());
                     stack.getOrCreateNbt().putBoolean("nvApplied", false);
                     if (player.age % 10 == 0) {
                         player.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0, false, false));
                     }
                 } else {
+                    if (BLIND_GRANTED.remove(player.getUuid())) {
+                        StatusEffectInstance blind = player.getStatusEffect(StatusEffects.BLINDNESS);
+                        if (blind != null && blind.getDuration() <= 100) {
+                            player.removeStatusEffect(StatusEffects.BLINDNESS);
+                        }
+                    }
                     if (player.age % 10 == 0 || !player.hasStatusEffect(StatusEffects.NIGHT_VISION)) {
                         player.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 300, 0, false, false));
                     }
+                    NV_GRANTED.add(player.getUuid());
                     stack.getOrCreateNbt().putBoolean("nvApplied", true);
                 }
                 consume(stack, 1L);
-            } else if (stack.getNbt() != null && stack.getNbt().getBoolean("nvApplied")) {
-                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
-                stack.getNbt().putBoolean("nvApplied", false);
+            } else {
+                cleanupArmorVisionEffects(player);
+                if (stack.getNbt() != null && stack.getNbt().getBoolean("nvApplied")) {
+                    stack.getNbt().putBoolean("nvApplied", false);
+                }
             }
         }
 

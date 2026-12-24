@@ -180,7 +180,12 @@ public final class ChainsawItem1201 extends SwordItem
                         if (logPos.equals(pos)) continue;
                         if (owner != null && (!owner.canModifyBlocks() || !world.canPlayerModifyAt(owner, logPos))) continue;
                         BlockState logState = world.getBlockState(logPos);
-                        if (logState.isIn(BlockTags.LOGS) && world.breakBlock(logPos, true, miner)) {
+                        if (!logState.isIn(BlockTags.LOGS)) continue;
+                        if (owner != null && !com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                                world, owner, logPos, logState, world.getBlockEntity(logPos))) {
+                            continue;
+                        }
+                        if (world.breakBlock(logPos, true, miner)) {
                             broken++;
                         }
                     }

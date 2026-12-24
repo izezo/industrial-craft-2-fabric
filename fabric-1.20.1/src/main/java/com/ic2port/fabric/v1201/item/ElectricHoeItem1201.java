@@ -43,17 +43,26 @@ public final class ElectricHoeItem1201 extends HoeItem {
 
     private boolean till(World world, BlockPos pos, PlayerEntity player,
             ItemStack stack) {
+        if (!world.isChunkLoaded(pos)) return false;
         BlockState soil = world.getBlockState(pos);
         if (charge(stack) < ENERGY_PER_TILL || !world.canPlayerModifyAt(player, pos)
                 || !world.getBlockState(pos.up()).isAir()) return false;
         BlockState result;
+        boolean dropRoots = false;
         if (soil.isOf(Blocks.COARSE_DIRT)) result = Blocks.DIRT.getDefaultState();
         else if (soil.isOf(Blocks.ROOTED_DIRT)) {
             result = Blocks.DIRT.getDefaultState();
-            Block.dropStack(world, pos.up(), new ItemStack(Items.HANGING_ROOTS));
+            dropRoots = true;
         } else if (soil.isOf(Blocks.DIRT) || soil.isOf(Blocks.GRASS_BLOCK)
                 || soil.isOf(Blocks.DIRT_PATH) || soil.isOf(Blocks.MYCELIUM)) result = Blocks.FARMLAND.getDefaultState();
         else return false;
+        if (player != null && !com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                world, player, pos, soil, world.getBlockEntity(pos))) {
+            return false;
+        }
+        if (dropRoots) {
+            Block.dropStack(world, pos.up(), new ItemStack(Items.HANGING_ROOTS));
+        }
         world.setBlockState(pos, result, 3);
         setCharge(stack, charge(stack) - ENERGY_PER_TILL);
         world.playSound(null, pos, SoundEvents.ITEM_HOE_TILL, SoundCategory.BLOCKS, 1.0f, 1.0f);

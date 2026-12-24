@@ -74,6 +74,12 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
 
     @Override
     public boolean prime(World world, BlockPos pos, boolean chain) {
+        return prime(world, pos, chain, null);
+    }
+
+    @Override
+    public boolean prime(World world, BlockPos pos, boolean chain,
+            @org.jetbrains.annotations.Nullable PlayerEntity actor) {
         if (world.isClient || !world.getBlockState(pos).isOf(this)
                 || !Ic2Config1201.get().enableNuke()) return false;
         ChainPayload payload = computeAndClearNuke(world, pos);
@@ -84,7 +90,11 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         entity.setPosition(Vec3d.ofBottomCenter(pos));
         entity.setVelocity(Vec3d.ZERO);
         entity.configureNuke(payload.power(), fuse, payload.radiationRange());
-        entity.setPlacerUuid(payload.placer());
+        if (payload.placer() != null) {
+            entity.setPlacerUuid(payload.placer());
+        } else if (actor != null) {
+            entity.setPlacer(actor);
+        }
         world.spawnEntity(entity);
         world.playSound(null, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
                 net.minecraft.sound.SoundEvents.ENTITY_TNT_PRIMED, net.minecraft.sound.SoundCategory.BLOCKS, 1, 1);
@@ -139,6 +149,9 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
             return super.onUse(state, world, pos, player, hand, hit);
         }
         if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
+            if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) {
+                return ActionResult.FAIL;
+            }
             player.openHandledScreen(factory);
         }
         return ActionResult.SUCCESS;

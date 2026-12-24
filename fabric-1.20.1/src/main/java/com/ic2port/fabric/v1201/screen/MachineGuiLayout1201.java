@@ -177,7 +177,8 @@ public final class MachineGuiLayout1201 {
             Map.entry("condenser", new Layout(
                     "condenser", PanelMode.FULL_PNG,
                     OriginalGui1201.texture("guicondenser.png"), 176, 184, 102,
-                    new Pos(26, 26), new Pos[]{new Pos(134, 26)}, DEF_UPGRADES,
+                    new Pos(26, 26), new Pos[]{new Pos(134, 26)},
+                    new Pos[]{new Pos(26, 26), new Pos(26, 44), new Pos(134, 26), new Pos(134, 44)},
                     new Pos(8, 44), new Pos(26, 44), new Pos(152, 73), new Pos(134, 44),
                     new Pos(8, 25), new Rect(47, 63, 82, 7), null, false,
                     new Rect(46, 27, 84, 33), new Rect(46, 74, 84, 15), 4000

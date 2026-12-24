@@ -185,7 +185,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 BlockPos target = new BlockPos(pos.getX() + dx, currentY, pos.getZ() + dz);
-                if (!world.isInBuildLimit(target) || !world.isChunkLoaded(target)) continue;
+                if (!canMinePosition(world, target)) continue;
                 BlockState targetState = world.getBlockState(target);
                 if (isMineableOre(targetState)
                         && (highTierDrill || !targetState.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
@@ -202,7 +202,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
         // No ores left at currentY: extend mining pipe down if possible
         if (currentY > world.getBottomY()) {
             BlockPos pipeTarget = new BlockPos(pos.getX(), currentY, pos.getZ());
-            if (!world.isChunkLoaded(pipeTarget)) return false;
+            if (!canMinePosition(world, pipeTarget)) return false;
             BlockState below = world.getBlockState(pipeTarget);
             Block pipeBlock = Registries.BLOCK.get(new Identifier("ic2port:mining_pipe"));
             if (below.isOf(pipeBlock)) {
@@ -254,7 +254,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
         for (int step = 0; step < 32; step++) {
             BlockPos target = new BlockPos(pos.getX() + advX, currentY, pos.getZ() + advZ);
             advanceCursor();
-            if (!world.isInBuildLimit(target) || !world.isChunkLoaded(target)) continue;
+            if (!canMinePosition(world, target)) continue;
             BlockState targetState = world.getBlockState(target);
             if (!isAdvancedMineable(world, target, targetState)) continue;
             if (!matchesFilter(targetState)) continue;
@@ -269,14 +269,23 @@ public final class MinerBlockEntity1201 extends BlockEntity
         return energyNode.stored() >= 512;
     }
 
+    public static boolean canMinePosition(ServerWorld world, BlockPos target) {
+        return world.isInBuildLimit(target)
+                && world.isChunkLoaded(target)
+                && world.getWorldBorder().contains(target)
+                && world.canSetBlock(target)
+                && !com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201
+                        .isWithinSpawnProtection(world, target);
+    }
+
     private boolean isAdvancedMineable(ServerWorld world, BlockPos target, BlockState state) {
-        if (target.equals(pos) || state.isAir() || !state.getFluidState().isEmpty()) return false;
+        if (target.equals(pos) || !canMinePosition(world, target) || state.isAir() || !state.getFluidState().isEmpty()) return false;
         if (state.getBlock() == Blocks.SPAWNER || world.getBlockEntity(target) != null) return false;
         return state.getHardness(world, target) >= 0.0f;
     }
 
     private static int advancedScannerRadius(ItemStack scanner) {
-        if (scanner.isEmpty() || ChargeableItem1201.charge(scanner) <= 0L) {
+        if (scanner.isEmpty() || ChargeableItem1201.charge(scanner) < 64L) {
             return 16;
         }
         String path = Registries.ITEM.getId(scanner.getItem()).getPath();

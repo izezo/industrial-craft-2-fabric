@@ -177,15 +177,7 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
                     case 7 -> EnergyProperties1201.high16(entity.energyNode().capacity());
                     case 8 -> entity.tank().isResourceBlank() ? 0
                             : Registries.FLUID.getRawId(entity.tank().getResource().getFluid());
-                    case 9 -> switch (machineId) {
-                        case "batch_crafter" -> 1;
-                        case "energy_o_mat" -> 2;
-                        case "sorting_machine" -> 3;
-                        case "fluid_regulator" -> 4;
-                        case "fluid_distributor", "weighted_fluid_distributor", "chunk_loader" -> 5;
-                        case "weighted_item_distributor" -> 6;
-                        default -> 0;
-                    };
+                    case 9 -> LogisticsScreenHandler1201.idToKind(machineId);
                     case 10 -> entity.selectedSortDir();
                     case 11 -> entity.defaultDirection();
                     case 12 -> (int) (entity.euPerTrade() / 1000L);

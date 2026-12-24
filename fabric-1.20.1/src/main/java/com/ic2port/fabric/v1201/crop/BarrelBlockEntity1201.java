@@ -75,7 +75,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
                     TransactionContext transaction) {
                 long inserted = super.insert(resource, maxAmount, transaction);
                 if (inserted > 0) {
-                    transaction.addCloseCallback((t, result) -> {
+                    transaction.addOuterCloseCallback(result -> {
                         if (result.wasCommitted()) {
                             ageTicks = 0;
                             servings = 0;

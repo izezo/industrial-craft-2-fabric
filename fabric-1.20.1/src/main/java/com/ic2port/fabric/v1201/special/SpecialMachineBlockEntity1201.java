@@ -155,7 +155,9 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (!(world.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201 destination)
                 || !destination.kind().equals("teleporter")
                 || !pos.equals(destination.target())) {
+            target = null;
             cooldown = 19;
+            markDirty();
             return false;
         }
         Vec3d landing = Vec3d.ofBottomCenter(target.up());

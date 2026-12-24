@@ -353,7 +353,17 @@ public final class StorageBlockEntity1201 extends BlockEntity
     @Override public int getMaxCountPerStack() { return 64; }
     @Override public int[] getAvailableSlots(Direction side) { return side == null ? new int[0] : SIDED_SLOTS; }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) {
-        return side != null && slot < ARMOR_SLOT_START && isValid(slot, stack);
+        if (side == null || side == Direction.DOWN || slot < 0 || slot >= ARMOR_SLOT_START || !isValid(slot, stack)) {
+            return false;
+        }
+        if (slot == CHARGE_SLOT) {
+            long cap = ChargeableItem1201.capacityOf(stack);
+            return cap > 0L && ChargeableItem1201.charge(stack) < cap && inventory[CHARGE_SLOT].isEmpty();
+        }
+        if (slot == DISCHARGE_SLOT) {
+            return ChargeableItem1201.consumableEnergyOf(stack) > 0L || ChargeableItem1201.charge(stack) > 0L;
+        }
+        return false;
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
         long charge = ChargeableItem1201.charge(stack);

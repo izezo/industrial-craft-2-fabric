@@ -176,9 +176,20 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if ("thermal_centrifuge".equals(entity.machineId)) {
             int prevHeat = entity.heat;
             boolean rsSignal = entity.redstoneInverter != world.isReceivingRedstonePower(pos);
-            boolean wantsHeat = rsSignal || !entity.input.isEmpty() || entity.machine.active();
+            boolean hasProcessableWork;
+            if (entity.machine.active()) {
+                hasProcessableWork = entity.canAcceptRecipeOutput(entity.machine.activeInput());
+            } else if (!entity.input.isEmpty()) {
+                String cand = TagRecipeResolver1201.resolveMultiOutputInputId(entity.input, entity.recipes);
+                hasProcessableWork = cand != null
+                        && entity.input.getCount() >= entity.machine.requiredInputCount(cand)
+                        && entity.canAcceptRecipeOutput(cand);
+            } else {
+                hasProcessableWork = false;
+            }
+            boolean wantsHeat = rsSignal || hasProcessableWork;
             int needHu = Math.max(0, 5000 - entity.heat);
-            if (needHu > 0) {
+            if (wantsHeat && needHu > 0) {
                 int pulledHu = HeatSourceProvider1201.pullAdjacentHeat(
                         world, pos, Math.min(50, needHu));
                 if (pulledHu > 0) {
@@ -370,9 +381,8 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             for (int distance = 1; distance <= pullingRange && (input.isEmpty() || input.getCount() < inputMax); distance++) {
                 BlockPos adjPos = pos.offset(direction, distance);
                 if (!world.isChunkLoaded(adjPos)) continue;
-                BlockEntity adjacent = world.getBlockEntity(adjPos);
-                if (!(adjacent instanceof Inventory)) continue;
-                Inventory source = (Inventory) adjacent;
+                Inventory source = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, adjPos);
+                if (source == null) continue;
                 Direction side = direction.getOpposite();
                 int[] slots = source instanceof SidedInventory ? ((SidedInventory) source).getAvailableSlots(side) : allSlots(source);
                 for (int slot : slots) {
@@ -401,9 +411,8 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             for (int distance = 1; distance <= ejectorRange; distance++) {
                 BlockPos adjPos = pos.offset(direction, distance);
                 if (!world.isChunkLoaded(adjPos)) continue;
-                BlockEntity adjacent = world.getBlockEntity(adjPos);
-                if (!(adjacent instanceof Inventory)) continue;
-                Inventory target = (Inventory) adjacent;
+                Inventory target = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, adjPos);
+                if (target == null) continue;
                 Direction side = direction.getOpposite();
                 for (int outputSlot : OUTPUT_SLOTS) {
                     ItemStack source = getStack(outputSlot);

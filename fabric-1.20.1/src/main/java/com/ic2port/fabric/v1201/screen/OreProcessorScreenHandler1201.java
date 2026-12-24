@@ -37,12 +37,22 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory) {
         this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS),
-                new ArrayPropertyDelegate(17), "macerator");
+                defaultPropsFor("macerator"), "macerator");
     }
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory, PacketByteBuf buf) {
-        this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS),
-                new ArrayPropertyDelegate(17), buf.readString(64));
+        this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS), buf.readString(64));
+    }
+
+    private OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory,
+            Inventory inventory, String machineId) {
+        this(syncId, playerInventory, inventory, defaultPropsFor(machineId), machineId);
+    }
+
+    private static PropertyDelegate defaultPropsFor(String machineId) {
+        ArrayPropertyDelegate d = new ArrayPropertyDelegate(17);
+        d.set(11, ProcessingMachineBlockEntity1201.auxSlotFlagsFor(machineId));
+        return d;
     }
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory,

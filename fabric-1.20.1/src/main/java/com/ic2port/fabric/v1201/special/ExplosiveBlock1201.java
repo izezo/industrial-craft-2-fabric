@@ -42,11 +42,16 @@ public class ExplosiveBlock1201 extends Block {
         return ExplosiveEntity1201.KIND_ITNT;
     }
     public boolean prime(World world, BlockPos pos, boolean chain) {
+        return prime(world, pos, chain, null);
+    }
+    public boolean prime(World world, BlockPos pos, boolean chain,
+            @org.jetbrains.annotations.Nullable PlayerEntity actor) {
         if (world.isClient || !world.getBlockState(pos).isOf(this)) return false;
         world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
         ExplosiveEntity1201 entity = spawn(world, Vec3d.ofBottomCenter(pos), Vec3d.ZERO, power,
                 chain ? 10 + world.random.nextInt(20) : fuse, false, false, isFluidDynamite());
         entity.setBlockKind(blockKind());
+        if (actor != null) entity.setPlacer(actor);
         return true;
     }
     @Override public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState old, boolean notify) { if (!old.isOf(this) && world.isReceivingRedstonePower(pos)) prime(world, pos, false); }
@@ -56,18 +61,25 @@ public class ExplosiveBlock1201 extends Block {
         if (!held.isOf(Items.FLINT_AND_STEEL) && !held.isOf(Items.FIRE_CHARGE)) return ActionResult.PASS;
         if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (!world.isClient) {
-            if (!prime(world, pos, false)) return ActionResult.FAIL;
+            if (!prime(world, pos, false, player)) return ActionResult.FAIL;
             if (!player.isCreative()) { if (held.isOf(Items.FIRE_CHARGE)) held.decrement(1); else held.damage(1, player, p -> p.sendToolBreakStatus(hand)); }
         }
         return ActionResult.success(world.isClient);
     }
     @Override public void onProjectileHit(World world, BlockState state, BlockHitResult hit, ProjectileEntity projectile) {
         if (!projectile.isOnFire()) return;
-        if (projectile.getOwner() instanceof PlayerEntity p
-                && (!p.canModifyBlocks() || !world.canPlayerModifyAt(p, hit.getBlockPos()))) {
-            return;
+        BlockPos hitPos = hit.getBlockPos();
+        PlayerEntity shooter = projectile.getOwner() instanceof PlayerEntity p ? p : null;
+        if (shooter != null) {
+            if (!shooter.canModifyBlocks() || !world.canPlayerModifyAt(shooter, hitPos)) {
+                return;
+            }
+            if (!com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                    world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
+                return;
+            }
         }
-        prime(world, hit.getBlockPos(), false);
+        prime(world, hitPos, false, shooter);
     }
     @Override public boolean shouldDropItemsOnExplosion(Explosion explosion) { return false; }
     @Override public void onDestroyedByExplosion(World world, BlockPos pos, Explosion explosion) {

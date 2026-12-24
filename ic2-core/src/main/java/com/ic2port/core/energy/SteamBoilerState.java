@@ -54,6 +54,18 @@ public final class SteamBoilerState {
         return 100.0 + Math.min(274.0, pressureSetting * 274.0 / 220.0);
     }
 
+    /** Caps heat pulled from adjacent sources when wet/calcified or when heatBuffer is near full. */
+    public int maxUsefulHeatInputHu(long waterAvailableMb) {
+        if (waterAvailableMb <= 0) return 1200;
+        if (calcification >= MAX_CALCIFICATION) return 0;
+        if (temperature < boilingPoint()) return 1200;
+        double huPerMb = 100.0 + (Math.min(220, pressureSetting) / 220.0) * 100.0;
+        long maxWater = Math.min(waterAvailableMb, inputRateMb);
+        int capRoom = (int) Math.ceil(Math.max(0.0, 2000.0 - heatBuffer));
+        int waterNeed = (int) Math.ceil(Math.max(1.0, maxWater * huPerMb - heatBuffer));
+        return Math.max(1, Math.min(1200, Math.min(Math.max(1, capRoom), waterNeed)));
+    }
+
     public static final class StepResult {
         private final long waterConsumed;
         private final long steamProduced;

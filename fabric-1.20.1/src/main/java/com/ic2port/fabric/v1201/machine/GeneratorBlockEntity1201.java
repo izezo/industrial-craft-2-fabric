@@ -218,8 +218,19 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
 
     public Storage<FluidVariant> fluidStorage(Direction side) {
         if (!usesFluids()) return null;
+        Storage<FluidVariant> filteredInput = new FilteringStorage<>(fluidTank) {
+            @Override protected boolean canInsert(FluidVariant resource) {
+                return acceptsFluidVariant(resource);
+            }
+            @Override protected boolean canExtract(FluidVariant resource) {
+                return false;
+            }
+            @Override public boolean supportsExtraction() {
+                return false;
+            }
+        };
         return new CombinedStorage<>(Arrays.asList(
-                FilteringStorage.insertOnlyOf(fluidTank),
+                filteredInput,
                 FilteringStorage.extractOnlyOf(fluidOutputTank)));
     }
 
@@ -935,7 +946,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
                 }
             }
         }
-        int hu = HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1200);
+        int wantedHu = boiler.maxUsefulHeatInputHu(waterAvailMb);
+        int hu = wantedHu > 0 ? HeatSourceProvider1201.pullAdjacentHeat(world, pos, wantedHu) : 0;
         lastSteamHeatInput = hu;
 
         SteamBoilerState.StepResult step = boiler.tick(hu, waterAvailMb, distilled);
@@ -1037,9 +1049,10 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         ItemStack stack = slots[FUEL_SLOT];
         if (stack.getItem() instanceof BucketItem) {
             Fluid f = resolveBucketFluid(stack);
-            if (f != Fluids.EMPTY && storeContainer(Items.BUCKET)) {
+            FluidVariant fv = f != Fluids.EMPTY ? FluidVariant.of(f) : FluidVariant.blank();
+            if (!fv.isBlank() && acceptsFluidVariant(fv) && storeContainer(Items.BUCKET)) {
                 try (Transaction tx = Transaction.openOuter()) {
-                    if (fluidTank.insert(FluidVariant.of(f), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                    if (fluidTank.insert(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
                         stack.decrement(1);
                         if (stack.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
@@ -1050,10 +1063,11 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             }
         } else if (stack.isOf(ModItems1201.byId("biofuel_cell"))) {
             Fluid biogas = Registries.FLUID.get(new Identifier("ic2port:biogas"));
+            FluidVariant fv = biogas != Fluids.EMPTY ? FluidVariant.of(biogas) : FluidVariant.blank();
             Item emptyCell = ModItems1201.byId("empty_cell");
-            if (biogas != Fluids.EMPTY && emptyCell != null) {
+            if (!fv.isBlank() && acceptsFluidVariant(fv) && emptyCell != null) {
                 try (Transaction tx = Transaction.openOuter()) {
-                    if (fluidTank.insert(FluidVariant.of(biogas), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET
+                    if (fluidTank.insert(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET
                             && storeContainer(emptyCell)) {
                         tx.commit();
                         stack.decrement(1);
@@ -1065,7 +1079,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             FluidVariant fv = FluidCellItem1201.fluid(stack);
             int mb = FluidCellItem1201.amountMb(stack);
             long addDrops = (long) mb * DROPLETS_PER_MB;
-            if (!fv.isBlank() && mb > 0) {
+            if (!fv.isBlank() && mb > 0 && acceptsFluidVariant(fv)) {
                 Item univ = ModItems1201.byId("universal_fluid_cell");
                 Item generic = ModItems1201.byId("fluid_cell");
                 Item returnItem = (univ != null && stack.isOf(univ)) ? univ
@@ -1087,9 +1101,10 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (!usesFluids() || stack.isEmpty()) return ItemStack.EMPTY;
         if (stack.getItem() instanceof BucketItem) {
             Fluid f = resolveBucketFluid(stack);
-            if (f != Fluids.EMPTY) {
+            FluidVariant fv = f != Fluids.EMPTY ? FluidVariant.of(f) : FluidVariant.blank();
+            if (!fv.isBlank() && acceptsFluidVariant(fv)) {
                 try (Transaction tx = Transaction.openOuter()) {
-                    if (fluidTank.insert(FluidVariant.of(f), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                    if (fluidTank.insert(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
                         markDirty();
                         return new ItemStack(Items.BUCKET);
@@ -1098,10 +1113,11 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             }
         } else if (stack.isOf(ModItems1201.byId("biofuel_cell"))) {
             Fluid biogas = Registries.FLUID.get(new Identifier("ic2port:biogas"));
+            FluidVariant fv = biogas != Fluids.EMPTY ? FluidVariant.of(biogas) : FluidVariant.blank();
             Item emptyCell = ModItems1201.byId("empty_cell");
-            if (biogas != Fluids.EMPTY && emptyCell != null) {
+            if (!fv.isBlank() && acceptsFluidVariant(fv) && emptyCell != null) {
                 try (Transaction tx = Transaction.openOuter()) {
-                    if (fluidTank.insert(FluidVariant.of(biogas), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                    if (fluidTank.insert(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
                         markDirty();
                         return new ItemStack(emptyCell);
@@ -1112,7 +1128,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             FluidVariant fv = FluidCellItem1201.fluid(stack);
             int mb = FluidCellItem1201.amountMb(stack);
             long addDrops = (long) mb * DROPLETS_PER_MB;
-            if (!fv.isBlank() && mb > 0) {
+            if (!fv.isBlank() && mb > 0 && acceptsFluidVariant(fv)) {
                 Item univ = ModItems1201.byId("universal_fluid_cell");
                 Item generic = ModItems1201.byId("fluid_cell");
                 Item returnItem = (univ != null && stack.isOf(univ)) ? univ
@@ -1457,10 +1473,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (stack.isEmpty()) return false;
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
         return switch (generatorId) {
-            case "geothermal_generator", "semifluid_generator", "fluid_heat_generator", "steam_engine" ->
+            case "geothermal_generator", "semifluid_generator", "fluid_heat_generator" ->
                     acceptsFluidItem(stack, false);
-            case "steam_generator", "steam_repressurizer", "stirling_kinetic_generator" ->
-                    acceptsFluidItem(stack, true);
             case "water_generator" -> stack.isOf(Items.WATER_BUCKET)
                     || (stack.getItem() instanceof FluidCellItem1201 && FluidCellItem1201.fluid(stack).isOf(Fluids.WATER));
             case "rt_generator", "rt_heat_generator" -> "radioisotope_heat_generator_pellet".equals(path);
@@ -1476,7 +1490,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             }
             case "steam_kinetic_generator" -> {
                 RotorSpec rotor = RotorSpec.find(path);
-                yield (rotor != null && rotor.kind() == RotorSpec.Kind.STEAM) || acceptsFluidItem(stack, true);
+                yield rotor != null && rotor.kind() == RotorSpec.Kind.STEAM;
             }
             case "generator", "solid_heat_generator" -> !stack.isOf(Items.LAVA_BUCKET) && fuelTicks(stack.getItem()) > 0;
             default -> false;
@@ -1491,9 +1505,11 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (stack.isEmpty()) return 0;
         if (!acceptsFuel(stack)) {
             boolean acceptsExtra = isEuConsumer()
-                    ? ChargeableItem1201.isDischargeable(stack)
+                    ? (ChargeableItem1201.isDischargeable(stack)
+                            && (ChargeableItem1201.capacityOf(stack) <= 0L
+                            || ChargeableItem1201.tierOf(stack).level() <= consumerNode.tier().level()))
                     : (ChargeableItem1201.capacityOf(stack) > 0
-                    && ChargeableItem1201.tierOf(stack).level() <= node.tier().level());
+                            && ChargeableItem1201.tierOf(stack).level() <= node.tier().level());
             if (!isNonEuBlock() && acceptsExtra && slots[EXTRA_SLOT_START].isEmpty()) {
                 slots[EXTRA_SLOT_START] = stack.copyWithCount(1);
                 markDirty();
@@ -1692,7 +1708,12 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         return side != null && SidedAccessPolicy1201.canInsert(side.ordinal(), slot) && isValid(FUEL_SLOT, stack);
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction side) {
-        return side != null && SidedAccessPolicy1201.canExtract(side.ordinal(), slot);
+        if (side == null || !SidedAccessPolicy1201.canExtract(side.ordinal(), slot)) return false;
+        long cap = ChargeableItem1201.capacityOf(stack);
+        if (cap > 0L) {
+            return ChargeableItem1201.charge(stack) >= cap;
+        }
+        return true;
     }
     @Override public int size() { return SIZE; }
     @Override public boolean isEmpty() {
@@ -1740,7 +1761,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         String path = Registries.ITEM.getId(stack.getItem()).getPath();
         int mask = slotMask();
         if (slot == FUEL_SLOT) {
-            return ((mask & 1) != 0 || usesFluids()) && acceptsFuel(stack);
+            return (mask & 1) != 0 && acceptsFuel(stack);
         }
         if (slot == EXTRA_SLOT_START) {
             if ((mask & 4) == 0) return false;

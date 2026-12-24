@@ -95,6 +95,10 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                 }
                 if (player.isSneaking() && (machine.ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
                     if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+                    if (!com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                            world, player, pos, state, machine)) {
+                        return ActionResult.FAIL;
+                    }
                     ItemStack packed = new ItemStack(this);
                     if (machine.isSafe()) {
                         BlockItem.setBlockEntityNbt(packed, ModBlocks1201.SPECIAL_ENTITY, machine.createNbt());
@@ -103,6 +107,7 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                     }
                     machine.clear(); world.breakBlock(pos, false, player); Block.dropStack(world, pos, packed);
                 } else if (!player.isSneaking() && machine.ownedBy(player) && state.contains(FACING)) {
+                    if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
                     Direction current = state.get(FACING);
                     Direction hitSide = hit != null ? hit.getSide() : null;
                     Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)

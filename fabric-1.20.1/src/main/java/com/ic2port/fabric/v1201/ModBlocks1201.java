@@ -546,7 +546,7 @@ public final class ModBlocks1201 {
         FluidStorage.SIDED.registerForBlockEntity(
                 (entity, side) -> entity.waterFluidStorage(), BARREL_ENTITY);
         FluidStorage.SIDED.registerForBlockEntity(
-                (entity, side) -> entity.buffer, FLUID_PIPE_ENTITY);
+                (entity, side) -> entity.sideStorage(side), FLUID_PIPE_ENTITY);
 
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), PROCESSING_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), MULTI_OUTPUT_PROCESSING_ENTITY);

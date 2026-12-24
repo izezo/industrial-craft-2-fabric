@@ -288,8 +288,10 @@ public final class MiningLaserItem1201 extends Item
         }
         for (BlockPos pos : targets) {
             if (!world.isChunkLoaded(pos) || !player.canModifyAt(world, pos)) continue;
-            if (!net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
-                    .beforeBlockBreak(world, player, pos, world.getBlockState(pos), world.getBlockEntity(pos))) {
+            BlockState state = world.getBlockState(pos);
+            if (state.isAir()) continue;
+            if (!com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                    world, player, pos, state, world.getBlockEntity(pos))) {
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
                 break;
             }
@@ -303,8 +305,6 @@ public final class MiningLaserItem1201 extends Item
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
                 break;
             }
-            BlockState state = world.getBlockState(pos);
-            if (state.isAir()) continue;
             float hardness = state.getHardness(world, pos);
             if (hardness < 0 || hardness >= 50.0f || state.getBlock().getBlastResistance() >= 1000.0f) {
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;

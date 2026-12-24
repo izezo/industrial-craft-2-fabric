@@ -240,6 +240,27 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         }
     }
 
+    public static boolean canHeatAffectPosition(World world, BlockPos targetPos) {
+        if (world instanceof net.minecraft.server.world.ServerWorld serverWorld) {
+            return com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.canMinePosition(serverWorld, targetPos);
+        }
+        return world.isInBuildLimit(targetPos) && world.isChunkLoaded(targetPos)
+                && world.getWorldBorder().contains(targetPos) && world.canSetBlock(targetPos);
+    }
+
+    public static boolean isProtectedFromHeatMelt(World world, BlockPos targetPos) {
+        BlockEntity be = world.getBlockEntity(targetPos);
+        if (be instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 special
+                && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
+            return true;
+        }
+        if (be instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 log
+                && "energy_o_mat".equals(log.machineId())) {
+            return true;
+        }
+        return false;
+    }
+
     private void applyHullHeatEffects(World world, BlockPos pos) {
         long max = Math.max(1L, state.maxHeat());
         double ratio = (double) state.heat() / max;
@@ -247,7 +268,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
             boolean evaporated = false;
             for (Direction d : Direction.values()) {
                 BlockPos adj = pos.offset(d);
-                if (world.isChunkLoaded(adj) && world.getBlockState(adj).isOf(Blocks.WATER)) {
+                if (canHeatAffectPosition(world, adj) && world.getBlockState(adj).isOf(Blocks.WATER)) {
                     world.setBlockState(adj, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
                     evaporated = true;
                 }
@@ -279,7 +300,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
                 return;
             }
             BlockPos melt = pos.add(dx, dy, dz);
-            if (world.isChunkLoaded(melt)) {
+            if (canHeatAffectPosition(world, melt)) {
                 BlockState s = world.getBlockState(melt);
                 BlockEntity meltBe = world.getBlockEntity(melt);
                 String meltPath = Registries.BLOCK.getId(s.getBlock()).getPath();
@@ -291,6 +312,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
                         && !(meltBe instanceof ReactorBlockEntity1201)
                         && !(meltBe instanceof ReactorChamberBlockEntity1201)
                         && !(meltBe instanceof ReactorPortBlockEntity1201)
+                        && !isProtectedFromHeatMelt(world, melt)
                         && !"reactor_vessel".equals(meltPath)
                         && !"reinforced_stone".equals(meltPath)
                         && !"reinforced_glass".equals(meltPath)

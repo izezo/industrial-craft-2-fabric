@@ -196,14 +196,19 @@ public final class FluidCellItem1201 extends Item {
         }
     }
 
-    private static void drainSourceBlock(World world, BlockPos pos) {
+    private static boolean canModifyBlockEvent(World world, PlayerEntity player, BlockPos pos) {
+        if (player == null) return true;
+        return com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                world, player, pos, world.getBlockState(pos), world.getBlockEntity(pos));
+    }
+
+    private static boolean drainSourceBlock(World world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         if (state.getBlock() instanceof FluidDrainable drainable
                 && !(state.getBlock() instanceof FluidBlock)) {
-            drainable.tryDrainFluid(world, pos, state);
-        } else {
-            world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            return !drainable.tryDrainFluid(world, pos, state).isEmpty();
         }
+        return world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
     }
 
     public static ItemStack filledCell(FluidVariant variant) {
@@ -298,8 +303,13 @@ public final class FluidCellItem1201 extends Item {
         if (!fluidState.isStill() || fluidState.isEmpty()
                 || !(world.getBlockState(pos).getBlock() instanceof FluidDrainable)) return TypedActionResult.pass(stack);
         if (!world.isClient) {
+            if (!canModifyBlockEvent(world, user, pos)) {
+                return TypedActionResult.fail(stack);
+            }
             FluidVariant picked = FluidVariant.of(fluidState.getFluid());
-            if (!playerIsCreative(user)) drainSourceBlock(world, pos);
+            if (!playerIsCreative(user) && !drainSourceBlock(world, pos)) {
+                return TypedActionResult.fail(stack);
+            }
             if (!playerIsCreative(user) && stack.getCount() == 1 && !stack.isOf(ModItems1201.byId("empty_cell"))) {
                 if (stack.isOf(ModItems1201.byId("universal_fluid_cell")) || stack.isOf(ModItems1201.byId("fluid_cell"))) {
                     setFluid(stack, picked);
@@ -367,8 +377,13 @@ public final class FluidCellItem1201 extends Item {
         if (fillable && state.getFluidState().isStill() && !state.getFluidState().isEmpty()
                 && state.getBlock() instanceof FluidDrainable
                 && (player == null || player.canModifyBlocks())) {
+            if (!canModifyBlockEvent(world, player, pos)) {
+                return ActionResult.FAIL;
+            }
             FluidVariant picked = FluidVariant.of(state.getFluidState().getFluid());
-            if (!playerIsCreative(player)) drainSourceBlock(world, pos);
+            if (!playerIsCreative(player) && !drainSourceBlock(world, pos)) {
+                return ActionResult.FAIL;
+            }
             if (!playerIsCreative(player) && stack.getCount() == 1 && !stack.isOf(ModItems1201.byId("empty_cell"))) {
                 if (stack.isOf(ModItems1201.byId("universal_fluid_cell")) || stack.isOf(ModItems1201.byId("fluid_cell"))) {
                     setFluid(stack, picked);
@@ -402,6 +417,9 @@ public final class FluidCellItem1201 extends Item {
                     || "biogas".equals(fPath) || "hydrogen".equals(fPath)
                     || "oxygen".equals(fPath) || "methane".equals(fPath) || "weed_ex".equals(fPath)) {
                 return ActionResult.PASS;
+            }
+            if (!canModifyBlockEvent(world, player, placePos)) {
+                return ActionResult.FAIL;
             }
             if (heldFluid.isOf(Fluids.WATER) && world.getDimension().ultrawarm()) {
                 world.playSound(null, placePos, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 0.5f, 1.5f);

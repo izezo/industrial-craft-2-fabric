@@ -80,7 +80,8 @@ public final class MatterScreenHandler1201 extends ScreenHandler
                         return spec.type() == UpgradeCatalog.Type.TRANSFORMER
                                 || spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE
                                 || spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER
-                                || spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR;
+                                || spec.type() == UpgradeCatalog.Type.FLUID_EJECTOR
+                                || spec.type() == UpgradeCatalog.Type.ADVANCED_FLUID_EJECTOR;
                     }
                     if (upgradeInv instanceof SimpleInventory && machineKind() == 2) {
                         return spec.type() == UpgradeCatalog.Type.OVERCLOCKER
@@ -181,7 +182,7 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         if (index < 7) {
             if (!insertItem(moving, 7, slots.size(), true)) return ItemStack.EMPTY;
         } else if ((machineKind() == 0 || machineKind() == 2) && slots.get(3).canInsert(moving)) {
-            if (!insertItem(moving, 3, 7, false)) return ItemStack.EMPTY;
+            if (!insertRespectingSlotLimit(moving, 3, 7)) return ItemStack.EMPTY;
         } else if (slots.get(0).canInsert(moving)) {
             if (!insertItem(moving, 0, 1, false)) return ItemStack.EMPTY;
         } else if (slots.get(1).canInsert(moving)) {
@@ -194,6 +195,32 @@ public final class MatterScreenHandler1201 extends ScreenHandler
         if (moving.isEmpty()) slot.setStack(ItemStack.EMPTY);
         else slot.markDirty();
         return original;
+    }
+
+    private boolean insertRespectingSlotLimit(ItemStack stack, int startIndex, int endIndex) {
+        boolean moved = false;
+        for (int pass = 0; pass < 2 && !stack.isEmpty(); pass++) {
+            for (int i = startIndex; i < endIndex && !stack.isEmpty(); i++) {
+                Slot dst = slots.get(i);
+                if (!dst.isEnabled() || !dst.canInsert(stack)) continue;
+                int limit = Math.min(dst.getMaxItemCount(stack), stack.getMaxCount());
+                if (limit <= 0) continue;
+                ItemStack cur = dst.getStack();
+                if (pass == 0 && !cur.isEmpty() && ItemStack.canCombine(cur, stack) && cur.getCount() < limit) {
+                    int add = Math.min(stack.getCount(), limit - cur.getCount());
+                    cur.increment(add);
+                    stack.decrement(add);
+                    dst.markDirty();
+                    moved = true;
+                } else if (pass == 1 && cur.isEmpty()) {
+                    int add = Math.min(stack.getCount(), limit);
+                    dst.setStack(stack.split(add));
+                    dst.markDirty();
+                    moved = true;
+                }
+            }
+        }
+        return moved;
     }
 
     @Override public boolean canUse(PlayerEntity player) { return inventory.canPlayerUse(player); }

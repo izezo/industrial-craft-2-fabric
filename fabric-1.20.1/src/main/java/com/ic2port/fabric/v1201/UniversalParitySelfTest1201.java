@@ -108,6 +108,8 @@ import java.util.UUID;
 public final class UniversalParitySelfTest1201 {
     private static final Logger LOGGER = LoggerFactory.getLogger("ic2port-parity");
     private static final long DROPLETS_PER_MB = FluidConstants.BUCKET / 1000L;
+    private static final java.util.Set<BlockPos> P6_VETO_POS = new java.util.HashSet<>();
+    private static boolean p6VetoRegistered;
 
     private UniversalParitySelfTest1201() { }
 
@@ -122,6 +124,13 @@ public final class UniversalParitySelfTest1201 {
         verifyLayer4BoatsPhysics(world, origin.add(0, 0, 64), failures);
         verifyAuditRegressions(world, origin.add(0, 0, 96), failures);
         verifyPass4Regressions(world, origin.add(0, 0, 112), failures);
+        verifyPass5AutomationRegressions(world, origin.add(0, 0, 128), failures);
+        verifyPass6MultiplayerSecurityRegressions(world, origin.add(0, 0, 144), failures);
+        verifyPass7AgricultureBrewingRegressions(world, origin.add(0, 0, 160), failures);
+        verifyPass8EnergyGeneratorsRegressions(world, origin.add(0, 0, 176), failures);
+        verifyPass9ClientSyncRegressions(world, origin.add(0, 0, 192), failures);
+        verifyPass10ToolsRegressions(world, origin.add(0, 0, 208), failures);
+        verifyPass11LogisticsRegressions(world, origin.add(0, 0, 224), failures);
         if (!failures.isEmpty()) {
             for (String f : failures) {
                 LOGGER.error("PARITY FAILURE: {}", f);
@@ -1671,7 +1680,1441 @@ public final class UniversalParitySelfTest1201 {
             }
         }
 
-        LOGGER.info("ic2port pass4 regressions: ALL 6 checks PASS");
+        // P4-7. Active radiation effect keeps dealing damage even after re-equipping full Hazmat,
+        //       and bypasses electric armor absorption (Quantum Helmet cures the effect separately).
+        PlayerEntity radPlayer = mockPlayer(world, base.add(36, 2, 0), "p4_rad", false);
+        radPlayer.equipStack(EquipmentSlot.HEAD, itemStackOf("scuba_helmet"));
+        radPlayer.equipStack(EquipmentSlot.CHEST, itemStackOf("hazmat_chestplate"));
+        radPlayer.equipStack(EquipmentSlot.LEGS, itemStackOf("hazmat_leggings"));
+        radPlayer.equipStack(EquipmentSlot.FEET, itemStackOf("rubber_boots"));
+        if (!com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.hasHazmatProtection(radPlayer)) {
+            failures.add("P4-7: full Hazmat set did not report hasHazmatProtection=true");
+        }
+        float hpBefore = radPlayer.getHealth();
+        com.ic2port.fabric.v1201.radiation.RadiationStatusEffect1201.RADIATION.applyUpdateEffect(radPlayer, 1);
+        if (!(radPlayer.getHealth() < hpBefore)) {
+            failures.add("P4-7: active radiation dealt no damage with full Hazmat re-equipped ("
+                    + hpBefore + " -> " + radPlayer.getHealth() + ")");
+        }
+        ItemStack qChest = itemStackOf("quantum_chestplate");
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(qChest, 100_000L);
+        radPlayer.equipStack(EquipmentSlot.CHEST, qChest);
+        var radSrc = com.ic2port.fabric.v1201.Ic2DamageTypes1201.source(
+                world, com.ic2port.fabric.v1201.Ic2DamageTypes1201.RADIATION, world.getDamageSources().magic());
+        if (!com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(radPlayer, radSrc, 2.0f)) {
+            failures.add("P4-7: charged quantum chestplate absorbed radiation damage instead of letting it bypass");
+        }
+
+        // P4-8. Quantum bypasses_armor (0-EU/missing boots fall, in_wall, drown, magic),
+        //       Quantum LAVA spends EU (IN_FIRE stays 0 EU), Hazmat grants no lingering FIRE_RESISTANCE.
+        PlayerEntity p8 = mockPlayer(world, base.add(38, 2, 0), "p4_armor", false);
+        ItemStack q8Head = itemStackOf("quantum_helmet");
+        ItemStack q8Chest = itemStackOf("quantum_chestplate");
+        ItemStack q8Legs = itemStackOf("quantum_leggings");
+        ItemStack q8Feet = itemStackOf("quantum_boots");
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(q8Head, 100_000L);
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(q8Chest, 100_000L);
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(q8Legs, 100_000L);
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(q8Feet, 0L);
+        p8.equipStack(EquipmentSlot.HEAD, q8Head);
+        p8.equipStack(EquipmentSlot.CHEST, q8Chest);
+        p8.equipStack(EquipmentSlot.LEGS, q8Legs);
+        p8.equipStack(EquipmentSlot.FEET, q8Feet);
+        p8.timeUntilRegen = 0;
+        if (!com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().fall(), 10.0f)
+                || com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(q8Head) != 100_000L
+                || com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(q8Chest) != 100_000L
+                || com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(q8Legs) != 100_000L) {
+            failures.add("P4-8: 0-EU quantum boots allowed other quantum pieces to absorb fall damage");
+        }
+        p8.equipStack(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        p8.equipStack(EquipmentSlot.LEGS, ItemStack.EMPTY);
+        p8.equipStack(EquipmentSlot.FEET, ItemStack.EMPTY);
+        p8.timeUntilRegen = 0;
+        if (!com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().inWall(), 4.0f)
+                || !com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().drown(), 4.0f)
+                || !com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().magic(), 4.0f)) {
+            failures.add("P4-8: charged quantum chestplate absorbed bypasses_armor damage (inWall/drown/magic)");
+        }
+        p8.timeUntilRegen = 0;
+        boolean lavaAllowed = com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().lava(), 4.0f);
+        long q8AfterLava = com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(q8Chest);
+        if (lavaAllowed || q8AfterLava >= 100_000L) {
+            failures.add("P4-8: quantum chestplate did not spend EU absorbing lava (allowed="
+                    + lavaAllowed + " eu=" + q8AfterLava + ")");
+        }
+        p8.timeUntilRegen = 0;
+        boolean fireAllowed = com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().inFire(), 4.0f);
+        if (fireAllowed || com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(q8Chest) != q8AfterLava) {
+            failures.add("P4-8: quantum chestplate did not extinguish inFire for 0 EU");
+        }
+        p8.equipStack(EquipmentSlot.HEAD, itemStackOf("scuba_helmet"));
+        p8.equipStack(EquipmentSlot.CHEST, itemStackOf("hazmat_chestplate"));
+        p8.equipStack(EquipmentSlot.LEGS, itemStackOf("hazmat_leggings"));
+        p8.equipStack(EquipmentSlot.FEET, itemStackOf("rubber_boots"));
+        p8.clearStatusEffects();
+        p8.timeUntilRegen = 0;
+        if (com.ic2port.fabric.v1201.item.ElectricArmorItem1201.absorbHit(
+                p8, world.getDamageSources().lava(), 4.0f)
+                || p8.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.FIRE_RESISTANCE)) {
+            failures.add("P4-8: full Hazmat failed to cancel lava or added lingering FIRE_RESISTANCE");
+        }
+
+        // P4-9. Night Vision unequip cleanup + preserve real potion; hoverMode clears on land after 0-EU discharge.
+        PlayerEntity p9 = mockPlayer(world, base.add(40, 2, 0), "p4_vision", false);
+        ItemStack nvHelm = itemStackOf("quantum_helmet");
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(nvHelm, 10_000L);
+        nvHelm.getOrCreateNbt().putBoolean("nvActive", true);
+        p9.equipStack(EquipmentSlot.HEAD, nvHelm);
+        nvHelm.getItem().inventoryTick(nvHelm, world, p9, 0, false);
+        if (!p9.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.NIGHT_VISION)) {
+            failures.add("P4-9: charged active quantum_helmet did not apply NIGHT_VISION");
+        }
+        p9.equipStack(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        nvHelm.getItem().inventoryTick(nvHelm, world, p9, 0, false);
+        if (p9.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.NIGHT_VISION)
+                || (nvHelm.getNbt() != null && nvHelm.getNbt().getBoolean("nvApplied"))) {
+            failures.add("P4-9: unequipped quantum_helmet leaked NIGHT_VISION or nvApplied flag");
+        }
+        p9.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(
+                net.minecraft.entity.effect.StatusEffects.NIGHT_VISION, 600, 0));
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(nvHelm, 0L);
+        p9.equipStack(EquipmentSlot.HEAD, nvHelm);
+        nvHelm.getItem().inventoryTick(nvHelm, world, p9, 0, false);
+        if (!p9.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.NIGHT_VISION)) {
+            failures.add("P4-9: discharged quantum_helmet cleared unrelated NIGHT_VISION potion");
+        }
+        ItemStack ej = itemStackOf("electric_jetpack");
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(ej, 100L);
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setHoverMode(ej, true);
+        p9.equipStack(EquipmentSlot.CHEST, ej);
+        p9.setOnGround(false);
+        ej.getItem().inventoryTick(ej, world, p9, 0, false);
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(ej, 0L);
+        p9.setOnGround(true);
+        ej.getItem().inventoryTick(ej, world, p9, 0, false);
+        if (com.ic2port.fabric.v1201.item.ElectricArmorItem1201.isHoverMode(ej)) {
+            failures.add("P4-9: hoverMode remained stuck after mid-air 0-EU discharge and landing");
+        }
+
+        // P4-10. Attached jetpack chestplate protected in RepairItemRecipe, Grindstone 2-item combine, and Anvil right slot.
+        PlayerEntity p10 = mockPlayer(world, base.add(42, 2, 0), "p4_nbt_guard", false);
+        ItemStack dPlain = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        dPlain.setDamage(100);
+        ItemStack dJet = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        dJet.setDamage(100);
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setJetpackAttached(dJet, true);
+        dJet.getOrCreateNbt().putBoolean("jetpackElectric", true);
+        ChargeableItem1201.setCharge(dJet, 10_000L);
+        var repairInv = new net.minecraft.inventory.CraftingInventory(new ScreenHandler(null, 0) {
+            @Override public ItemStack quickMove(PlayerEntity player, int slot) { return ItemStack.EMPTY; }
+            @Override public boolean canUse(PlayerEntity player) { return true; }
+        }, 2, 2);
+        repairInv.setStack(0, dJet.copy());
+        repairInv.setStack(1, dPlain.copy());
+        var repairRecipe = new net.minecraft.recipe.RepairItemRecipe(
+                new Identifier("ic2port", "p4_10_repair"),
+                net.minecraft.recipe.book.CraftingRecipeCategory.EQUIPMENT);
+        if (repairRecipe.matches(repairInv, world)
+                || !repairRecipe.craft(repairInv, world.getRegistryManager()).isEmpty()) {
+            failures.add("P4-10: RepairItemRecipe allowed combining jetpack-attached chestplate");
+        }
+        var gs = new net.minecraft.screen.GrindstoneScreenHandler(1, p10.getInventory());
+        gs.getSlot(0).setStack(dJet.copy());
+        gs.getSlot(1).setStack(dPlain.copy());
+        gs.onContentChanged(gs.getSlot(0).inventory);
+        if (!gs.getSlot(2).getStack().isEmpty()) {
+            failures.add("P4-10: Grindstone 2-item combine allowed wiping jetpack-attached chestplate");
+        }
+        var anvil = new net.minecraft.screen.AnvilScreenHandler(1, p10.getInventory());
+        anvil.getSlot(0).setStack(dPlain.copy());
+        anvil.getSlot(1).setStack(dJet.copy());
+        anvil.updateResult();
+        if (!anvil.getSlot(2).getStack().isEmpty()) {
+            failures.add("P4-10: Anvil right slot allowed sacrificing jetpack-attached chestplate");
+        }
+
+        // P4-11. Full-output progress preservation + calcified boiler heat cutoff + idle Thermal Centrifuge / Induction Furnace.
+        BlockPos bfPos = base.add(44, 2, 0);
+        placeClean(world, bfPos, Registries.BLOCK.get(new Identifier("ic2port:blast_furnace")).getDefaultState());
+        var bf = (ProcessingMachineBlockEntity1201) world.getBlockEntity(bfPos);
+        bf.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.IRON_INGOT));
+        bf.setStack(ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT, itemStackOf("air_cell"));
+        ItemStack fullSteel = itemStackOf("steel_ingot");
+        fullSteel.setCount(64);
+        bf.setStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT, fullSteel);
+        NbtCompound bfNbt = bf.createNbt();
+        bfNbt.putInt("heat", 5000);
+        bfNbt.putInt("fluidProgress", 5999);
+        bf.readNbt(bfNbt);
+        ProcessingMachineBlockEntity1201.tick(world, bfPos, world.getBlockState(bfPos), bf);
+        if (bf.progress() != 5999) {
+            failures.add("P4-11: blast_furnace reset fluidProgress on full output (" + bf.progress() + ")");
+        }
+
+        BlockPos boilerPos = base.add(46, 2, 0);
+        BlockPos boilerHeatPos = boilerPos.east();
+        placeClean(world, boilerPos, Registries.BLOCK.get(new Identifier("ic2port:steam_generator")).getDefaultState());
+        placeClean(world, boilerHeatPos, Registries.BLOCK.get(new Identifier("ic2port:solid_heat_generator"))
+                .getDefaultState().with(GeneratorBlock1201.FACING, Direction.WEST));
+        var boilerBe = (GeneratorBlockEntity1201) world.getBlockEntity(boilerPos);
+        var boilerHg = (GeneratorBlockEntity1201) world.getBlockEntity(boilerHeatPos);
+        boilerHg.heatNode().setBuffer(500);
+        try (var tx = Transaction.openOuter()) {
+            boilerBe.fluidTank().insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET, tx);
+            tx.commit();
+        }
+        NbtCompound boilerNbt = boilerBe.createNbt();
+        boilerNbt.putDouble("boilerTemp", 120.0);
+        boilerNbt.putInt("boilerCalc", com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION);
+        boilerBe.readNbt(boilerNbt);
+        GeneratorBlockEntity1201.tick(world, boilerPos, world.getBlockState(boilerPos), boilerBe);
+        if (boilerHg.heatNode().buffer() != 500) {
+            failures.add("P4-11: calcified wet steam_generator drained heat (" + boilerHg.heatNode().buffer() + "/500)");
+        }
+
+        BlockPos tcPos = base.add(48, 2, 0);
+        BlockPos tcHeatPos = tcPos.east();
+        placeClean(world, tcPos, Registries.BLOCK.get(new Identifier("ic2port:thermal_centrifuge")).getDefaultState());
+        placeClean(world, tcHeatPos, Registries.BLOCK.get(new Identifier("ic2port:solid_heat_generator"))
+                .getDefaultState().with(GeneratorBlock1201.FACING, Direction.WEST));
+        var tc = (com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201) world.getBlockEntity(tcPos);
+        var tcHg = (GeneratorBlockEntity1201) world.getBlockEntity(tcHeatPos);
+        tcHg.heatNode().setBuffer(500);
+        tc.machine().restoreEnergy(1000L);
+        tc.setStack(0, itemStackOf("crushed_iron"));
+        ItemStack tcOut1 = itemStackOf("small_gold_dust");
+        tcOut1.setCount(64);
+        tc.setStack(1, tcOut1);
+        com.ic2port.fabric.v1201.machine.MultiOutputMachineBlockEntity1201.tick(
+                world, tcPos, world.getBlockState(tcPos), tc);
+        if (tc.machine().storedEnergy() != 1000L || tcHg.heatNode().buffer() != 500) {
+            failures.add("P4-11: stalled thermal_centrifuge wasted resources (eu="
+                    + tc.machine().storedEnergy() + " heat=" + tcHg.heatNode().buffer() + ")");
+        }
+
+        BlockPos indPos = base.add(50, 2, 0);
+        placeClean(world, indPos, Registries.BLOCK.get(new Identifier("ic2port:induction_furnace")).getDefaultState());
+        var ind = (ProcessingMachineBlockEntity1201) world.getBlockEntity(indPos);
+        ind.machine().restoreEnergy(1000L);
+        ind.setStack(ProcessingMachineBlockEntity1201.INPUT_SLOT, new ItemStack(Items.IRON_ORE));
+        ind.setStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT, new ItemStack(Items.IRON_INGOT, 64));
+        ProcessingMachineBlockEntity1201.tick(world, indPos, world.getBlockState(indPos), ind);
+        if (ind.machine().storedEnergy() != 1000L) {
+            failures.add("P4-11: stalled induction_furnace wasted EU (" + ind.machine().storedEnergy() + "/1000)");
+        }
+
+        // P4-12a. Low-EU (1 EU) Quantum armor gives zero free vanilla armor reduction;
+        //         mixed 1-EU Quantum + Diamond Helmet mitigates only from the Diamond Helmet.
+        PlayerEntity p12 = mockPlayer(world, base.add(52, 2, 0), "p4_loweu", false);
+        PlayerEntity p12Atk = mockPlayer(world, base.add(52, 2, 1), "p4_loweu_atk", false);
+        var p12Src = world.getDamageSources().playerAttack(p12Atk);
+        EquipmentSlot[] p12Slots = {
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        String[] p12Ids = {
+                "quantum_helmet", "quantum_chestplate", "quantum_leggings", "quantum_boots"};
+        for (int i = 0; i < 4; i++) {
+            ItemStack qp = itemStackOf(p12Ids[i]);
+            com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(qp, 1L);
+            p12.equipStack(p12Slots[i], qp);
+            p12.getAttributes().addTemporaryModifiers(qp.getAttributeModifiers(p12Slots[i]));
+        }
+        p12.setHealth(p12.getMaxHealth());
+        p12.timeUntilRegen = 0;
+        float hp12Before = p12.getHealth();
+        boolean p12Damaged = p12.damage(p12Src, 10.0f);
+        float hp12Lost = hp12Before - p12.getHealth();
+        if (!p12Damaged) {
+            failures.add("P4-12a: damage() returned false on 1-EU quantum armor (breaks knockback/mob effects)");
+        }
+        if (hp12Lost < 9.9f) {
+            failures.add("P4-12a: 1-EU full quantum armor gave free vanilla armor reduction (lost="
+                    + hp12Lost + "/10.0)");
+        }
+        for (int i = 0; i < 4; i++) {
+            if (com.ic2port.fabric.v1201.item.ElectricArmorItem1201.charge(p12.getEquippedStack(p12Slots[i])) != 1L) {
+                failures.add("P4-12a: 1-EU quantum " + p12Ids[i] + " unexpectedly changed charge");
+            }
+        }
+        PlayerEntity p12Mix = mockPlayer(world, base.add(53, 2, 0), "p4_loweu_mix", false);
+        ItemStack mixChest = itemStackOf("quantum_chestplate");
+        com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setCharge(mixChest, 1L);
+        ItemStack mixHelm = new ItemStack(Items.DIAMOND_HELMET);
+        p12Mix.equipStack(EquipmentSlot.CHEST, mixChest);
+        p12Mix.equipStack(EquipmentSlot.HEAD, mixHelm);
+        p12Mix.getAttributes().addTemporaryModifiers(mixChest.getAttributeModifiers(EquipmentSlot.CHEST));
+        p12Mix.getAttributes().addTemporaryModifiers(mixHelm.getAttributeModifiers(EquipmentSlot.HEAD));
+        p12Mix.setHealth(p12Mix.getMaxHealth());
+        p12Mix.timeUntilRegen = 0;
+        float mixExpected = net.minecraft.entity.DamageUtil.getDamageLeft(10.0f, 3.0f, 2.0f);
+        float mixBefore = p12Mix.getHealth();
+        boolean mixDamaged = p12Mix.damage(p12Src, 10.0f);
+        float mixLost = mixBefore - p12Mix.getHealth();
+        if (!mixDamaged) {
+            failures.add("P4-12a: damage() returned false on mixed 1-EU quantum + diamond helmet");
+        }
+        if (Math.abs(mixLost - mixExpected) > 0.1f) {
+            failures.add("P4-12a: mixed 1-EU quantum + diamond helmet wrong mitigation (lost="
+                    + mixLost + " expected=" + mixExpected + ")");
+        }
+
+        // P4-12b. MatterScreenHandler1201 client accepts ADVANCED_FLUID_EJECTOR on Mass Fab
+        //         and quickMove respects upgrade slot max count (16).
+        var matterInv = new net.minecraft.inventory.SimpleInventory(7);
+        var matterHandler = new com.ic2port.fabric.v1201.screen.MatterScreenHandler1201(
+                0, p12.getInventory(), matterInv, new net.minecraft.screen.ArrayPropertyDelegate(12), 0);
+        ItemStack advEject = itemStackOf("advanced_fluid_ejector_upgrade");
+        if (!matterHandler.slots.get(3).canInsert(advEject)) {
+            failures.add("P4-12b: MatterScreenHandler1201 rejected advanced_fluid_ejector_upgrade on client Mass Fab");
+        }
+        ItemStack tUp64 = itemStackOf("transformer_upgrade");
+        tUp64.setCount(64);
+        matterHandler.slots.get(7).setStack(tUp64);
+        matterHandler.quickMove(p12, 7);
+        for (int s = 3; s <= 6; s++) {
+            int cnt = matterHandler.slots.get(s).getStack().getCount();
+            if (cnt != 16) {
+                failures.add("P4-12b: quickMove of 64 upgrades gave slot " + s + " count=" + cnt + " (expected 16)");
+            }
+        }
+        for (int s = 3; s <= 6; s++) matterHandler.slots.get(s).setStack(ItemStack.EMPTY);
+        ItemStack tUp20 = itemStackOf("transformer_upgrade");
+        tUp20.setCount(20);
+        matterHandler.slots.get(7).setStack(tUp20);
+        matterHandler.quickMove(p12, 7);
+        if (matterHandler.slots.get(3).getStack().getCount() != 16
+                || matterHandler.slots.get(4).getStack().getCount() != 4) {
+            failures.add("P4-12b: quickMove of 20 upgrades gave ("
+                    + matterHandler.slots.get(3).getStack().getCount() + ", "
+                    + matterHandler.slots.get(4).getStack().getCount() + ") instead of (16, 4)");
+        }
+
+        // P4-12c. Replicator resets progress normally when all adjacent chunks are loaded and no Pattern Storage exists.
+        BlockPos repPos = base.add(52, 2, 0);
+        placeClean(world, repPos, Registries.BLOCK.get(new Identifier("ic2port:replicator")).getDefaultState());
+        var rep = (com.ic2port.fabric.v1201.machine.ReplicatorBlockEntity1201) world.getBlockEntity(repPos);
+        NbtCompound repNbt = rep.createNbt();
+        repNbt.putInt("mode", com.ic2port.fabric.v1201.machine.ReplicatorBlockEntity1201.MODE_REPEAT);
+        repNbt.putString("activePattern", "ic2port:iridium_ore");
+        repNbt.putInt("progress", 50);
+        rep.readNbt(repNbt);
+        com.ic2port.fabric.v1201.machine.ReplicatorBlockEntity1201.tick(
+                world, repPos, world.getBlockState(repPos), rep);
+        if (rep.progress() != 0) {
+            failures.add("P4-12c: replicator did not reset progress when loaded neighbors had no Pattern Storage ("
+                    + rep.progress() + ")");
+        }
+
+        LOGGER.info("ic2port pass4 regressions: ALL 12 checks PASS");
+    }
+
+    private static void verifyPass5AutomationRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        // P5-1. StorageBlockEntity1201 charge/discharge routing by charge state & DOWN blocked & 1-item charge slot.
+        BlockPos mfePos = base.add(2, 2, 0);
+        placeClean(world, mfePos, Registries.BLOCK.get(new Identifier("ic2port:mfe")).getDefaultState());
+        var mfe = (com.ic2port.fabric.v1201.energy.StorageBlockEntity1201) world.getBlockEntity(mfePos);
+        ItemStack fullBat = itemStackOf("re_battery");
+        ChargeableItem1201.setCharge(fullBat, ChargeableItem1201.capacityOf(fullBat));
+        ItemStack emptyBat = itemStackOf("re_battery");
+        if (mfe.canInsert(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.CHARGE_SLOT, fullBat, Direction.UP)
+                || !mfe.canInsert(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.DISCHARGE_SLOT, fullBat, Direction.UP)
+                || !mfe.canInsert(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.CHARGE_SLOT, emptyBat, Direction.UP)
+                || mfe.canInsert(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.DISCHARGE_SLOT, emptyBat, Direction.UP)
+                || mfe.canInsert(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.CHARGE_SLOT, emptyBat, Direction.DOWN)) {
+            failures.add("P5-1: MFE canInsert routing failed for full/empty batteries or DOWN face");
+        }
+        mfe.setStack(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.CHARGE_SLOT, emptyBat.copy());
+        if (mfe.canInsert(com.ic2port.fabric.v1201.energy.StorageBlockEntity1201.CHARGE_SLOT, emptyBat.copy(), Direction.UP)) {
+            failures.add("P5-1: MFE CHARGE_SLOT accepted a second battery while already occupied");
+        }
+
+        // P5-2. ReactorChamberBlockEntity1201 SidedInventory delegation + safe sneak-wrenching.
+        BlockPos rxPos = base.add(6, 2, 0);
+        BlockPos chPos = rxPos.east();
+        placeClean(world, rxPos, blockOf("nuclear_reactor").getDefaultState());
+        placeClean(world, chPos, blockOf("reactor_chamber").getDefaultState());
+        var rxBe = (com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201) world.getBlockEntity(rxPos);
+        var chBe = world.getBlockEntity(chPos);
+        if (!(chBe instanceof net.minecraft.inventory.SidedInventory chInv)) {
+            failures.add("P5-2: ReactorChamberBlockEntity1201 does not implement SidedInventory");
+        } else {
+            ItemStack rod = itemStackOf("uranium_fuel_rod");
+            ItemStack depleted = itemStackOf("depleted_uranium_fuel_rod");
+            if (!chInv.canInsert(0, rod, Direction.EAST)) {
+                failures.add("P5-2: reactor_chamber rejected valid uranium_fuel_rod insertion");
+            }
+            chInv.setStack(0, rod.copy());
+            if (chInv.canExtract(0, rod, Direction.DOWN)) {
+                failures.add("P5-2: reactor_chamber allowed extracting active uranium_fuel_rod");
+            }
+            chInv.setStack(1, depleted.copy());
+            if (!chInv.canExtract(1, depleted, Direction.DOWN)) {
+                failures.add("P5-2: reactor_chamber refused extracting depleted_uranium_fuel_rod");
+            }
+            PlayerEntity wrencher = mockPlayer(world, chPos.east(), "p5_wrench", false);
+            wrencher.setSneaking(true);
+            com.ic2port.fabric.v1201.item.WrenchItem1201.wrench(
+                    world, chPos, wrencher, itemStackOf("wrench"), Direction.EAST);
+            if (rxBe.getStack(0).isEmpty() || !rxBe.getStack(0).isOf(rod.getItem())) {
+                failures.add("P5-2: wrenching reactor_chamber cleared or scattered core reactor rod");
+            }
+        }
+
+        // P5-3. FluidPipeBlockEntity1201 side-aware input prevents push-back into Steam Kinetic Generator.
+        BlockPos genPos = base.add(12, 2, 0);
+        BlockPos pipePos = genPos.east();
+        BlockPos tankPos = pipePos.east();
+        placeClean(world, genPos, blockOf("steam_kinetic_generator").getDefaultState());
+        placeClean(world, pipePos, blockOf("fluid_pipe").getDefaultState());
+        placeClean(world, tankPos, blockOf("bronze_tank").getDefaultState());
+        var skg = (GeneratorBlockEntity1201) world.getBlockEntity(genPos);
+        var pipe = (com.ic2port.fabric.v1201.fluid.FluidPipeBlockEntity1201) world.getBlockEntity(pipePos);
+        var outTank = (com.ic2port.fabric.v1201.fluid.TankBlockEntity1201) world.getBlockEntity(tankPos);
+        var steamFluid = Registries.FLUID.get(new Identifier("ic2port:steam"));
+        try (var tx = Transaction.openOuter()) {
+            pipe.sideStorage(Direction.WEST).insert(FluidVariant.of(steamFluid), FluidConstants.BUCKET, tx);
+            tx.commit();
+        }
+        com.ic2port.fabric.v1201.fluid.FluidPipeBlockEntity1201.tick(
+                world, pipePos, world.getBlockState(pipePos), pipe);
+        if (outTank.tank.getAmount() <= 0L || skg.fluidTank().getAmount() != 0L) {
+            failures.add("P5-3: fluid_pipe pushed externally inserted steam back into steam_kinetic_generator (tank="
+                    + outTank.tank.getAmount() + " genIn=" + skg.fluidTank().getAmount() + ")");
+        }
+
+        // P5-4. PumpBlockEntity1201 allows extracting CELL_OUTPUT_SLOT from horizontal faces.
+        BlockPos pumpPos = base.add(18, 2, 0);
+        placeClean(world, pumpPos, blockOf("pump").getDefaultState());
+        var pump = (com.ic2port.fabric.v1201.machine.PumpBlockEntity1201) world.getBlockEntity(pumpPos);
+        boolean hasOutSlotSide = false;
+        for (int s : pump.getAvailableSlots(Direction.NORTH)) {
+            if (s == com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.CELL_OUTPUT_SLOT) hasOutSlotSide = true;
+        }
+        ItemStack waterCell = itemStackOf("water_cell");
+        if (!hasOutSlotSide
+                || !pump.canExtract(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.CELL_OUTPUT_SLOT,
+                        waterCell, Direction.NORTH)
+                || pump.canInsert(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.CELL_OUTPUT_SLOT,
+                        waterCell, Direction.NORTH)) {
+            failures.add("P5-4: pump did not expose CELL_OUTPUT_SLOT for side extraction only");
+        }
+
+        // P5-5. GeneratorBlockEntity1201 does not extract uncharged batteries from CONTAINER_SLOT.
+        BlockPos gPos = base.add(22, 2, 0);
+        placeClean(world, gPos, blockOf("generator").getDefaultState());
+        var gen = (GeneratorBlockEntity1201) world.getBlockEntity(gPos);
+        if (gen.canExtract(GeneratorBlockEntity1201.CONTAINER_SLOT, emptyBat, Direction.DOWN)
+                || !gen.canExtract(GeneratorBlockEntity1201.CONTAINER_SLOT, fullBat, Direction.DOWN)
+                || !gen.canExtract(GeneratorBlockEntity1201.CONTAINER_SLOT, new ItemStack(Items.BUCKET), Direction.DOWN)) {
+            failures.add("P5-5: generator CONTAINER_SLOT canExtract mishandled uncharged/full battery or bucket");
+        }
+
+        // P5-6. Double Chest (54 slots) support in Item Buffer pushToAdjacent / BlockInventoryHelper1201.
+        BlockPos ibPos = base.add(26, 2, 0);
+        BlockPos cRightPos = ibPos.east();
+        BlockPos cLeftPos = cRightPos.north();
+        placeClean(world, ibPos, blockOf("item_buffer").getDefaultState()
+                .with(com.ic2port.fabric.v1201.machine.LogisticsBlock1201.FACING, Direction.EAST));
+        placeClean(world, cRightPos, Blocks.CHEST.getDefaultState()
+                .with(net.minecraft.block.ChestBlock.FACING, Direction.EAST)
+                .with(net.minecraft.block.ChestBlock.CHEST_TYPE, net.minecraft.block.enums.ChestType.RIGHT));
+        placeClean(world, cLeftPos, Blocks.CHEST.getDefaultState()
+                .with(net.minecraft.block.ChestBlock.FACING, Direction.EAST)
+                .with(net.minecraft.block.ChestBlock.CHEST_TYPE, net.minecraft.block.enums.ChestType.LEFT));
+        var dblInv = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, cRightPos);
+        if (dblInv == null || dblInv.size() != 54) {
+            failures.add("P5-6: BlockInventoryHelper1201 did not resolve 54-slot double chest (got "
+                    + (dblInv == null ? "null" : dblInv.size()) + ")");
+        } else {
+            for (int i = 0; i < 27; i++) {
+                dblInv.setStack(i, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            var ib = (com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201) world.getBlockEntity(ibPos);
+            ib.setStack(0, new ItemStack(Items.DIAMOND, 1));
+            com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201.tick(
+                    world, ibPos, world.getBlockState(ibPos), ib);
+            int diamonds = 0;
+            for (int i = 0; i < 54; i++) {
+                ItemStack st = dblInv.getStack(i);
+                if (st.isOf(Items.DIAMOND)) diamonds += st.getCount();
+            }
+            if (diamonds != 1 || !ib.getStack(0).isEmpty()) {
+                failures.add("P5-6: item_buffer failed to push diamond into second half of double chest (diamonds="
+                        + diamonds + " bufferEmpty=" + ib.getStack(0).isEmpty() + ")");
+            }
+        }
+
+        // P5-7. Non-fluid processing machines ignore Fluid Pulling upgrades (do not silently drain/destroy fluids).
+        BlockPos macPullPos = base.add(32, 2, 0);
+        BlockPos srcTankPos = macPullPos.east();
+        placeClean(world, macPullPos, blockOf("macerator").getDefaultState());
+        placeClean(world, srcTankPos, blockOf("bronze_tank").getDefaultState());
+        var macPull = (ProcessingMachineBlockEntity1201) world.getBlockEntity(macPullPos);
+        var srcTank = (com.ic2port.fabric.v1201.fluid.TankBlockEntity1201) world.getBlockEntity(srcTankPos);
+        try (var tx = Transaction.openOuter()) {
+            srcTank.tank.insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET * 4, tx);
+            tx.commit();
+        }
+        macPull.setStack(ProcessingMachineBlockEntity1201.UPGRADE_SLOT_START, itemStackOf("fluid_pulling_upgrade"));
+        ProcessingMachineBlockEntity1201.tick(world, macPullPos, world.getBlockState(macPullPos), macPull);
+        if (srcTank.tank.getAmount() != FluidConstants.BUCKET * 4 || macPull.fluidTank().getAmount() != 0L) {
+            failures.add("P5-7: macerator with fluid_pulling_upgrade drained adjacent tank (tank="
+                    + srcTank.tank.getAmount() + " macTank=" + macPull.fluidTank().getAmount() + ")");
+        }
+
+        LOGGER.info("ic2port pass5 automation regressions: ALL 7 checks PASS");
+    }
+
+    private static void verifyPass6MultiplayerSecurityRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        if (!p6VetoRegistered) {
+            p6VetoRegistered = true;
+            net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
+                    (w, p, pos, state, be) -> !P6_VETO_POS.contains(pos));
+        }
+
+        // P6-1. ExplosiveEntity1201.createDropRateExplosion respects PlayerBlockBreakEvents.BEFORE for player sources.
+        PlayerEntity p6Player = mockPlayer(world, base.add(0, 2, 0), "p6_sec", false);
+        BlockPos vetoPos = base.add(2, 2, 0);
+        BlockPos breakPos = base.add(2, 2, 1);
+        placeClean(world, base.add(2, 3, 0), Blocks.AIR.getDefaultState());
+        placeClean(world, vetoPos, Blocks.STONE.getDefaultState());
+        placeClean(world, breakPos, Blocks.STONE.getDefaultState());
+        P6_VETO_POS.add(vetoPos);
+        try {
+            com.ic2port.fabric.v1201.special.ExplosiveEntity1201.createDropRateExplosion(
+                    world, p6Player,
+                    base.getX() + 2.5, base.getY() + 3.5, base.getZ() + 0.5,
+                    4.0f, 0.85f, 1.0f);
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(vetoPos).isOf(Blocks.STONE)) {
+            failures.add("P6-1: createDropRateExplosion broke vetoed block despite PlayerBlockBreakEvents.BEFORE");
+        }
+        if (world.getBlockState(breakPos).isOf(Blocks.STONE)) {
+            failures.add("P6-1: createDropRateExplosion failed to break unprotected stone block");
+        }
+
+        // P6-2. NukeBlock1201.onUse blocks players without allowModifyWorld.
+        BlockPos nukePos = base.add(6, 2, 0);
+        placeClean(world, nukePos, blockOf("nuke").getDefaultState());
+        PlayerEntity advPlayer = mockPlayer(world, nukePos.east(), "p6_adv", false);
+        advPlayer.getAbilities().allowModifyWorld = false;
+        var nukeRes = world.getBlockState(nukePos).onUse(world, advPlayer, Hand.MAIN_HAND,
+                new BlockHitResult(Vec3d.ofCenter(nukePos), Direction.EAST, nukePos, false));
+        if (nukeRes != net.minecraft.util.ActionResult.FAIL) {
+            failures.add("P6-2: NukeBlock1201.onUse allowed opening GUI without allowModifyWorld (" + nukeRes + ")");
+        }
+
+        // P6-3. SpecialMachineBlock1201.onUse enforces allowModifyWorld on wrench rotate and PlayerBlockBreakEvents.BEFORE on dismantle.
+        BlockPos safePos = base.add(10, 2, 0);
+        Block safeBlock = blockOf("personal_safe");
+        placeClean(world, safePos, safeBlock.getDefaultState());
+        var safeBe = (com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201) world.getBlockEntity(safePos);
+        PlayerEntity owner = mockPlayer(world, safePos.east(), "p6_owner", false);
+        safeBe.claim(owner);
+        owner.setStackInHand(Hand.MAIN_HAND, itemStackOf("wrench"));
+        owner.getAbilities().allowModifyWorld = false;
+        owner.setSneaking(false);
+        var rotRes = world.getBlockState(safePos).onUse(world, owner, Hand.MAIN_HAND,
+                new BlockHitResult(Vec3d.ofCenter(safePos), Direction.EAST, safePos, false));
+        if (rotRes != net.minecraft.util.ActionResult.FAIL) {
+            failures.add("P6-3: personal_safe wrench rotate ignored allowModifyWorld=false (" + rotRes + ")");
+        }
+        owner.getAbilities().allowModifyWorld = true;
+        owner.setSneaking(true);
+        P6_VETO_POS.add(safePos);
+        net.minecraft.util.ActionResult disRes;
+        try {
+            disRes = world.getBlockState(safePos).onUse(world, owner, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(safePos), Direction.EAST, safePos, false));
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (disRes != net.minecraft.util.ActionResult.FAIL || !world.getBlockState(safePos).isOf(safeBlock)) {
+            failures.add("P6-3: personal_safe wrench dismantle bypassed PlayerBlockBreakEvents.BEFORE (" + disRes + ")");
+        }
+
+        // P6-4. MinerBlockEntity1201.canMinePosition rejects outside WorldBorder.
+        if (com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.canMinePosition(world, new BlockPos(30_000_005, 64, 0))) {
+            failures.add("P6-4: MinerBlockEntity1201.canMinePosition allowed position outside WorldBorder");
+        }
+        if (!com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.canMinePosition(world, base.add(14, 2, 0))) {
+            failures.add("P6-4: MinerBlockEntity1201.canMinePosition rejected valid loaded in-border position");
+        }
+
+        // P6-5. SpecialMachineBlockEntity1201.teleport() clears stale target when destination teleporter is missing.
+        BlockPos tpPos = base.add(18, 2, 0);
+        BlockPos missingPos = base.add(22, 2, 0);
+        placeClean(world, tpPos, blockOf("teleporter").getDefaultState());
+        placeClean(world, missingPos, Blocks.AIR.getDefaultState());
+        var tpBe = (com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201) world.getBlockEntity(tpPos);
+        tpBe.energy.buffer().setStored(1_000_000L);
+        tpBe.link(missingPos);
+        if (tpBe.teleport(p6Player) || tpBe.target() != null) {
+            failures.add("P6-5: teleporter did not clear stale target when destination was missing (target=" + tpBe.target() + ")");
+        }
+
+        // P6-6. PumpBlockEntity1201.canDrainPosition rejects outside WorldBorder.
+        if (com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.canDrainPosition(world, new BlockPos(30_000_005, 64, 0))) {
+            failures.add("P6-6: PumpBlockEntity1201.canDrainPosition allowed position outside WorldBorder");
+        }
+        if (!com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.canDrainPosition(world, base.add(24, 2, 0))) {
+            failures.add("P6-6: PumpBlockEntity1201.canDrainPosition rejected valid loaded in-border position");
+        }
+
+        // P6-7. Chainsaw tree felling respects PlayerBlockBreakEvents.BEFORE.
+        BlockPos logA = base.add(26, 2, 0);
+        BlockPos logB = logA.up();
+        BlockPos logC = logA.up(2);
+        placeClean(world, logA, Blocks.OAK_LOG.getDefaultState());
+        placeClean(world, logB, Blocks.OAK_LOG.getDefaultState());
+        placeClean(world, logC, Blocks.OAK_LOG.getDefaultState());
+        ItemStack chainsaw = itemStackOf("chainsaw");
+        com.ic2port.fabric.v1201.item.ChainsawItem1201.setCharge(chainsaw, 30_000L);
+        P6_VETO_POS.add(logC);
+        try {
+            world.setBlockState(logA, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
+            chainsaw.getItem().postMine(chainsaw, world, Blocks.OAK_LOG.getDefaultState(), logA, p6Player);
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(logC).isOf(Blocks.OAK_LOG)) {
+            failures.add("P6-7: chainsaw tree felling broke vetoed log despite PlayerBlockBreakEvents.BEFORE");
+        }
+        if (world.getBlockState(logB).isOf(Blocks.OAK_LOG)) {
+            failures.add("P6-7: chainsaw tree felling failed to break unprotected log");
+        }
+
+        // P6-8. Remote trigger and burning projectile respect PlayerBlockBreakEvents.BEFORE.
+        BlockPos expPos = base.add(30, 2, 0);
+        Block itntBlock = blockOf("itnt");
+        placeClean(world, expPos, itntBlock.getDefaultState());
+        ItemStack remote = new ItemStack(Items.STICK);
+        com.ic2port.fabric.v1201.item.UtilityToolItem1201.linkTarget(remote, world, expPos);
+        var arrow = new net.minecraft.entity.projectile.ArrowEntity(world, expPos.getX() + 0.5, expPos.getY() + 0.5, expPos.getZ() - 1.0);
+        arrow.setOwner(p6Player);
+        arrow.setOnFireFor(5);
+        P6_VETO_POS.add(expPos);
+        int triggered;
+        try {
+            triggered = com.ic2port.fabric.v1201.item.UtilityToolItem1201.triggerRemote(world, p6Player, remote);
+            world.getBlockState(expPos).onProjectileHit(world, world.getBlockState(expPos),
+                    new BlockHitResult(Vec3d.ofCenter(expPos), Direction.NORTH, expPos, false), arrow);
+        } finally {
+            P6_VETO_POS.clear();
+            arrow.discard();
+        }
+        if (triggered != 0 || !world.getBlockState(expPos).isOf(itntBlock)) {
+            failures.add("P6-8: remote trigger or burning projectile primed vetoed iTNT (triggered=" + triggered + ")");
+        }
+
+        // P6-9. Player-attributed ExplosiveEntity1201 respects PlayerBlockBreakEvents.BEFORE (iTNT & fluid_dynamite).
+        BlockPos itntVeto = base.add(34, 2, 0);
+        BlockPos itntOpen = base.add(34, 2, 1);
+        placeClean(world, base.add(34, 3, 0), Blocks.AIR.getDefaultState());
+        placeClean(world, itntVeto, Blocks.STONE.getDefaultState());
+        placeClean(world, itntOpen, Blocks.STONE.getDefaultState());
+        var itntEnt = new com.ic2port.fabric.v1201.special.ExplosiveEntity1201(
+                com.ic2port.fabric.v1201.ModBlocks1201.EXPLOSIVE_ENTITY, world);
+        itntEnt.setPosition(base.getX() + 34.5, base.getY() + 3.5, base.getZ() + 0.5);
+        itntEnt.configure(4.0f, 1, false, false, false);
+        itntEnt.setBlockKind(com.ic2port.fabric.v1201.special.ExplosiveEntity1201.KIND_ITNT);
+        itntEnt.setPlacer(p6Player);
+        P6_VETO_POS.add(itntVeto);
+        try {
+            itntEnt.tick();
+        } finally {
+            P6_VETO_POS.clear();
+            itntEnt.discard();
+        }
+        if (!world.getBlockState(itntVeto).isOf(Blocks.STONE)) {
+            failures.add("P6-9a: player-attributed iTNT broke vetoed block despite PlayerBlockBreakEvents.BEFORE");
+        }
+        if (world.getBlockState(itntOpen).isOf(Blocks.STONE)) {
+            failures.add("P6-9a: player-attributed iTNT failed to break unprotected stone block");
+        }
+
+        BlockPos fdCenter = base.add(38, 2, 0);
+        BlockPos fdVeto = fdCenter.east();
+        BlockPos fdOpen = fdCenter.west();
+        placeClean(world, fdCenter, Blocks.WATER.getDefaultState());
+        placeClean(world, fdCenter.up(), Blocks.WATER.getDefaultState());
+        placeClean(world, fdVeto, Blocks.DIRT.getDefaultState());
+        placeClean(world, fdOpen, Blocks.DIRT.getDefaultState());
+        var fdEnt = new com.ic2port.fabric.v1201.special.ExplosiveEntity1201(
+                com.ic2port.fabric.v1201.ModBlocks1201.EXPLOSIVE_ENTITY, world);
+        fdEnt.setPosition(Vec3d.ofCenter(fdCenter));
+        fdEnt.configure(2.0f, 2, false, false, true);
+        fdEnt.setBlockKind(com.ic2port.fabric.v1201.special.ExplosiveEntity1201.KIND_FLUID_DYNAMITE);
+        fdEnt.setPlacer(p6Player);
+        P6_VETO_POS.add(fdVeto);
+        try {
+            fdEnt.tick();
+            fdEnt.tick();
+        } finally {
+            P6_VETO_POS.clear();
+            fdEnt.discard();
+        }
+        if (!world.getBlockState(fdVeto).isOf(Blocks.DIRT)) {
+            failures.add("P6-9b: player-attributed fluid_dynamite broke vetoed block despite PlayerBlockBreakEvents.BEFORE");
+        }
+        if (world.getBlockState(fdOpen).isOf(Blocks.DIRT)) {
+            failures.add("P6-9b: player-attributed fluid_dynamite failed to break unprotected dirt block");
+        }
+
+        // P6-10. PlayerBlockBreakEvents.BEFORE runs claim vetoes (DEFAULT_PHASE) before cable foam stripping & chainsaw shear mode.
+        BlockPos foamCablePos = base.add(42, 2, 0);
+        placeClean(world, foamCablePos, blockOf("insulated_copper_cable").getDefaultState());
+        var foamCable = (com.ic2port.fabric.v1201.special.CableAppearance1201) world.getBlockEntity(foamCablePos);
+        foamCable.foamed = true;
+        foamCable.foamColor = 0x112233;
+        foamCable.update();
+        P6_VETO_POS.add(foamCablePos);
+        try {
+            net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                    .beforeBlockBreak(world, p6Player, foamCablePos, world.getBlockState(foamCablePos), foamCable);
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!foamCable.foamed) {
+            failures.add("P6-10a: foamed cable was stripped despite DEFAULT_PHASE claim veto");
+        }
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                .beforeBlockBreak(world, p6Player, foamCablePos, world.getBlockState(foamCablePos), foamCable);
+        if (foamCable.foamed) {
+            failures.add("P6-10a: unprotected foamed cable failed to strip in POST_CLAIM_BREAK_PHASE");
+        }
+
+        BlockPos leavesPos = base.add(44, 2, 0);
+        placeClean(world, leavesPos, Blocks.OAK_LEAVES.getDefaultState());
+        ItemStack shearCs = itemStackOf("chainsaw");
+        com.ic2port.fabric.v1201.item.ChainsawItem1201.setCharge(shearCs, 30_000L);
+        p6Player.setStackInHand(Hand.MAIN_HAND, shearCs);
+        P6_VETO_POS.add(leavesPos);
+        try {
+            net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                    .beforeBlockBreak(world, p6Player, leavesPos, world.getBlockState(leavesPos), null);
+            if (!world.getBlockState(leavesPos).isOf(Blocks.OAK_LEAVES)
+                    || com.ic2port.fabric.v1201.item.ChainsawItem1201.charge(shearCs) != 30_000L) {
+                failures.add("P6-10b: chainsaw shear mode broke leaves or consumed EU despite DEFAULT_PHASE claim veto");
+            }
+            P6_VETO_POS.clear();
+            net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                    .beforeBlockBreak(world, p6Player, leavesPos, world.getBlockState(leavesPos), null);
+            if (world.getBlockState(leavesPos).isOf(Blocks.OAK_LEAVES)
+                    || com.ic2port.fabric.v1201.item.ChainsawItem1201.charge(shearCs) >= 30_000L) {
+                failures.add("P6-10b: chainsaw shear mode failed to shear unprotected leaves in POST_CLAIM_BREAK_PHASE");
+            }
+        } finally {
+            P6_VETO_POS.clear();
+            p6Player.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+        }
+
+        // P6-11. CropBlock1201 sprint-trample respects PlayerBlockBreakEvents.BEFORE and CropMachineBlockEntity1201 rejects out-of-border positions.
+        BlockPos cropPos = base.add(46, 2, 0);
+        Block cropBlock = blockOf("crop");
+        placeClean(world, cropPos.down(), Blocks.FARMLAND.getDefaultState());
+        placeClean(world, cropPos, cropBlock.getDefaultState());
+        var cropBe = (com.ic2port.fabric.v1201.crop.CropBlockEntity1201) world.getBlockEntity(cropPos);
+        cropBe.setCrossStick(true);
+        p6Player.setSprinting(true);
+        P6_VETO_POS.add(cropPos);
+        try {
+            world.getBlockState(cropPos).onEntityCollision(world, cropPos, p6Player);
+            if (!world.getBlockState(cropPos).isOf(cropBlock)) {
+                failures.add("P6-11a: sprint-trample broke vetoed IC2 crop despite PlayerBlockBreakEvents.BEFORE");
+            }
+            P6_VETO_POS.clear();
+            world.getBlockState(cropPos).onEntityCollision(world, cropPos, p6Player);
+            if (world.getBlockState(cropPos).isOf(cropBlock)) {
+                failures.add("P6-11a: sprint-trample failed to break unprotected IC2 crop cross-stick");
+            }
+        } finally {
+            P6_VETO_POS.clear();
+            p6Player.setSprinting(false);
+        }
+        if (com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.canAffectPosition(world, new BlockPos(30_000_005, 64, 0))) {
+            failures.add("P6-11b: CropMachineBlockEntity1201.canAffectPosition allowed position outside WorldBorder");
+        }
+        BlockPos validCropTarget = base.add(48, 2, 0);
+        world.getChunk(validCropTarget);
+        if (!com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.canAffectPosition(world, validCropTarget)) {
+            failures.add("P6-11b: CropMachineBlockEntity1201.canAffectPosition rejected valid loaded in-border position");
+        }
+
+        // P6-12. ReactorBlockEntity1201 hull heat respects WorldBorder/spawn protection and protects owner machines.
+        if (com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201.canHeatAffectPosition(world, new BlockPos(30_000_005, 64, 0))) {
+            failures.add("P6-12a: ReactorBlockEntity1201.canHeatAffectPosition allowed position outside WorldBorder");
+        }
+        BlockPos validHeatPos = base.add(52, 2, 0);
+        world.getChunk(validHeatPos);
+        if (!com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201.canHeatAffectPosition(world, validHeatPos)) {
+            failures.add("P6-12a: ReactorBlockEntity1201.canHeatAffectPosition rejected valid loaded in-border position");
+        }
+        BlockPos meltSafePos = base.add(54, 2, 0);
+        BlockPos meltEomPos = base.add(55, 2, 0);
+        BlockPos meltStonePos = base.add(56, 2, 0);
+        placeClean(world, meltSafePos, blockOf("personal_safe").getDefaultState());
+        placeClean(world, meltEomPos, blockOf("energy_o_mat").getDefaultState());
+        placeClean(world, meltStonePos, Blocks.STONE.getDefaultState());
+        if (!com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201.isProtectedFromHeatMelt(world, meltSafePos)) {
+            failures.add("P6-12b: personal_safe was not protected from reactor heat melting");
+        }
+        if (!com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201.isProtectedFromHeatMelt(world, meltEomPos)) {
+            failures.add("P6-12b: energy_o_mat was not protected from reactor heat melting");
+        }
+        if (com.ic2port.fabric.v1201.reactor.ReactorBlockEntity1201.isProtectedFromHeatMelt(world, meltStonePos)) {
+            failures.add("P6-12b: ordinary stone was wrongly protected from reactor heat melting");
+        }
+
+        LOGGER.info("ic2port pass6 multiplayer security regressions: ALL 12 checks PASS");
+    }
+
+    private static void verifyPass7AgricultureBrewingRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        // P7-1. Crop Matron retains empty_cell returned from weed_ex_cell in its own inventory when no chest is adjacent.
+        BlockPos matronPos = base.add(2, 2, 0);
+        placeClean(world, matronPos, blockOf("cropmatron").getDefaultState());
+        for (Direction dir : Direction.values()) {
+            placeClean(world, matronPos.offset(dir), Blocks.AIR.getDefaultState());
+        }
+        BlockPos cropPos = matronPos.east(2);
+        placeClean(world, cropPos.down(), Blocks.FARMLAND.getDefaultState());
+        placeClean(world, cropPos, blockOf("crop").getDefaultState());
+        var cropBe = (com.ic2port.fabric.v1201.crop.CropBlockEntity1201) world.getBlockEntity(cropPos);
+        cropBe.setCrossStick(true);
+        var matron = (com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201) world.getBlockEntity(matronPos);
+        matron.addEnergy(1000L);
+        matron.setStack(0, itemStackOf("weed_ex_cell"));
+        com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.tick(
+                world, matronPos, world.getBlockState(matronPos), matron);
+        int emptyCellCount = 0;
+        Item emptyCellItem = ModItems1201.byId("empty_cell");
+        for (int i = 0; i < matron.size(); i++) {
+            ItemStack s = matron.getStack(i);
+            if (!s.isEmpty() && s.isOf(emptyCellItem)) emptyCellCount += s.getCount();
+        }
+        if (cropBe.weedExTicks() <= 0 || emptyCellCount != 1
+                || matron.canInsert(0, itemStackOf("empty_cell"), Direction.UP)) {
+            failures.add("P7-1: cropmatron weed_ex_cell return failed (weedEx=" + cropBe.weedExTicks()
+                    + ", emptyCells=" + emptyCellCount + ")");
+        }
+
+        // P7-2. BarrelBlockEntity1201.waterFluidStorage preserves brew aging when nested tx commits but outer aborts.
+        BlockPos barrelPos = base.add(8, 2, 0);
+        placeClean(world, barrelPos, blockOf("barrel").getDefaultState());
+        var barrel = (com.ic2port.fabric.v1201.crop.BarrelBlockEntity1201) world.getBlockEntity(barrelPos);
+        barrel.addWater(1000);
+        barrel.addWheat();
+        barrel.addHops();
+        barrel.forceAgeTicks(3600);
+        try (var outer = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            try (var inner = outer.openNested()) {
+                barrel.waterFluidStorage().insert(
+                        net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER),
+                        FluidConstants.BUCKET, inner);
+                inner.commit();
+            }
+            outer.abort();
+        }
+        if (barrel.ageTicks() != 3600 || barrel.servings() != 4 || barrel.waterMb() != 1000) {
+            failures.add("P7-2a: barrel reset brew aging on aborted outer tx (age=" + barrel.ageTicks()
+                    + ", servings=" + barrel.servings() + ", waterMb=" + barrel.waterMb() + ")");
+        }
+        try (var commitTx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            barrel.waterFluidStorage().insert(
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER),
+                    FluidConstants.BUCKET, commitTx);
+            commitTx.commit();
+        }
+        if (barrel.ageTicks() != 0 || barrel.waterMb() != 2000) {
+            failures.add("P7-2b: barrel failed to reset brew aging on committed outer tx (age=" + barrel.ageTicks()
+                    + ", waterMb=" + barrel.waterMb() + ")");
+        }
+
+        LOGGER.info("ic2port pass7 agriculture/brewing regressions: ALL 2 checks PASS");
+    }
+
+    private static void verifyPass8EnergyGeneratorsRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        // P8-1. Fluid generators reject invalid fluids via fluidStorage and interactFluidDirect.
+        BlockPos geoPos = base.add(2, 2, 0);
+        BlockPos sgPos = base.add(6, 2, 0);
+        placeClean(world, geoPos, blockOf("geothermal_generator").getDefaultState());
+        placeClean(world, sgPos, blockOf("steam_generator").getDefaultState());
+        var geo = (com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201) world.getBlockEntity(geoPos);
+        var sg = (com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201) world.getBlockEntity(sgPos);
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            long bad = geo.fluidStorage(Direction.UP).insert(
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER),
+                    FluidConstants.BUCKET, tx);
+            if (bad != 0L) failures.add("P8-1a: geothermal accepted water via fluidStorage (" + bad + ")");
+            tx.commit();
+        }
+        if (!geo.interactFluidDirect(new ItemStack(Items.WATER_BUCKET)).isEmpty() || geo.fluidTank().getAmount() != 0L) {
+            failures.add("P8-1a: geothermal accepted water bucket via interactFluidDirect");
+        }
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            long bad = sg.fluidStorage(Direction.UP).insert(
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.LAVA),
+                    FluidConstants.BUCKET, tx);
+            if (bad != 0L) failures.add("P8-1b: steam_generator accepted lava via fluidStorage (" + bad + ")");
+            tx.commit();
+        }
+        if (!sg.interactFluidDirect(new ItemStack(Items.LAVA_BUCKET)).isEmpty()) {
+            failures.add("P8-1b: steam_generator accepted lava bucket via interactFluidDirect");
+        }
+        ItemStack bucketRet = sg.interactFluidDirect(new ItemStack(Items.WATER_BUCKET));
+        if (!bucketRet.isOf(Items.BUCKET) || sg.fluidTank().getAmount() != FluidConstants.BUCKET) {
+            failures.add("P8-1c: steam_generator rejected valid water bucket (" + bucketRet + ")");
+        }
+
+        // P8-2. Fluid generators without CONTAINER_SLOT reject buckets/cells in FUEL_SLOT.
+        try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            sg.fluidTank().insert(
+                    net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(net.minecraft.fluid.Fluids.WATER),
+                    FluidConstants.BUCKET * 8, tx);
+            tx.commit();
+        }
+        if (sg.insertFuelAmount(new ItemStack(Items.WATER_BUCKET)) != 0
+                || sg.canInsert(0, new ItemStack(Items.WATER_BUCKET), Direction.UP)
+                || !sg.getStack(0).isEmpty()) {
+            failures.add("P8-2a: steam_generator swallowed water bucket into hidden FUEL_SLOT");
+        }
+        BlockPos skPos = base.add(10, 2, 0);
+        placeClean(world, skPos, blockOf("steam_kinetic_generator").getDefaultState());
+        var sk = (com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201) world.getBlockEntity(skPos);
+        if (sk.insertFuelAmount(itemStackOf("steam_cell")) != 0) {
+            failures.add("P8-2b: steam_kinetic_generator accepted steam_cell into turbine slot");
+        }
+        if (sk.insertFuelAmount(itemStackOf("steam_turbine")) != 1) {
+            failures.add("P8-2b: steam_kinetic_generator rejected valid steam_turbine");
+        }
+
+        // P8-3. insertFuelAmount enforces HV tier cap on EU-consuming generators.
+        BlockPos ehPos = base.add(14, 2, 0);
+        placeClean(world, ehPos, blockOf("electric_heat_generator").getDefaultState());
+        var eh = (com.ic2port.fabric.v1201.machine.GeneratorBlockEntity1201) world.getBlockEntity(ehPos);
+        if (eh.insertFuelAmount(itemStackOf("lapotron_crystal")) != 0) {
+            failures.add("P8-3: electric_heat_generator accepted EV lapotron_crystal via insertFuelAmount");
+        }
+        if (eh.insertFuelAmount(itemStackOf("energy_crystal")) != 1) {
+            failures.add("P8-3: electric_heat_generator rejected MV energy_crystal via insertFuelAmount");
+        }
+
+        LOGGER.info("ic2port pass8 energy/generator regressions: ALL 3 checks PASS");
+    }
+
+    private static void verifyPass9ClientSyncRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        PlayerEntity player = mockPlayer(world, base.add(0, 2, 0), "p9_client", false);
+
+        // P9-1. Client-proxy CropnalyzerScreenHandler1201 must not clobber synced batteryEu on slot updates;
+        //       server-side handler with charged hostStack must still compute batteryEu and scan.
+        var clientAnalyzer = new com.ic2port.fabric.v1201.screen.CropnalyzerScreenHandler1201(901, player.getInventory());
+        clientAnalyzer.setProperty(4, com.ic2port.fabric.v1201.screen.EnergyProperties1201.low16(10_000L));
+        clientAnalyzer.setProperty(5, com.ic2port.fabric.v1201.screen.EnergyProperties1201.high16(10_000L));
+        ItemStack seedBag = itemStackOf("crop_seed_bag");
+        NbtCompound seedNbt = seedBag.getOrCreateNbt();
+        seedNbt.putString("crop", "wheat");
+        seedNbt.putInt("scan", 0);
+        seedNbt.putInt("growth", 2);
+        seedNbt.putInt("gain", 3);
+        seedNbt.putInt("resistance", 4);
+        clientAnalyzer.getSlot(0).setStack(seedBag.copy());
+        if (clientAnalyzer.batteryEu() != 10_000L) {
+            failures.add("P9-1a: client Cropnalyzer clobbered synced batteryEu to " + clientAnalyzer.batteryEu());
+        }
+        ItemStack hostAnalyzer = itemStackOf("cropnalyzer");
+        ChargeableItem1201.setCharge(hostAnalyzer, 10_000L);
+        var serverInv = new net.minecraft.inventory.SimpleInventory(2);
+        serverInv.setStack(0, seedBag.copy());
+        var serverAnalyzer = new com.ic2port.fabric.v1201.screen.CropnalyzerScreenHandler1201(
+                902, player.getInventory(), serverInv, new net.minecraft.screen.ArrayPropertyDelegate(6), hostAnalyzer);
+        if (serverAnalyzer.batteryEu() != 10_000L || !serverAnalyzer.scanOnce() || serverAnalyzer.scanLevel() != 1) {
+            failures.add("P9-1b: server Cropnalyzer scan failed (eu=" + serverAnalyzer.batteryEu()
+                    + ", level=" + serverAnalyzer.scanLevel() + ")");
+        }
+
+        // P9-2. LogisticsScreenHandler1201 PacketByteBuf constructor pre-populates machineKind before sync.
+        String[] logIds = {"fluid_regulator", "chunk_loader", "sorting_machine", "energy_o_mat", "batch_crafter"};
+        for (String id : logIds) {
+            PacketByteBuf buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
+            buf.writeString(id);
+            var h = new com.ic2port.fabric.v1201.screen.LogisticsScreenHandler1201(903, player.getInventory(), buf);
+            int expectedKind = com.ic2port.fabric.v1201.screen.LogisticsScreenHandler1201.idToKind(id);
+            if (h.machineKind() != expectedKind) {
+                failures.add("P9-2: logistics " + id + " initial kind=" + h.machineKind() + " expected=" + expectedKind);
+            }
+            if (("fluid_regulator".equals(id) || "chunk_loader".equals(id)) && h.getSlot(0).isEnabled()) {
+                failures.add("P9-2: " + id + " slot 0 should be disabled before property sync");
+            }
+            if ("energy_o_mat".equals(id) && h.getSlot(2).isEnabled()) {
+                failures.add("P9-2: energy_o_mat slot 2 should be disabled before property sync");
+            }
+            if ("sorting_machine".equals(id) && h.getSlot(9).isEnabled()) {
+                failures.add("P9-2: sorting_machine slot 9 should be disabled before property sync");
+            }
+            if ("batch_crafter".equals(id) && h.getSlot(19).isEnabled()) {
+                failures.add("P9-2: batch_crafter slot 19 should be disabled before property sync");
+            }
+        }
+
+        // P9-3. OreProcessorScreenHandler1201 PacketByteBuf constructor pre-populates auxSlotFlags before sync.
+        String[] procIds = {
+                "induction_furnace", "blast_furnace", "block_cutter",
+                "condenser", "liquid_heat_exchanger", "uu_assembly_bench"
+        };
+        for (String id : procIds) {
+            PacketByteBuf buf = net.fabricmc.fabric.api.networking.v1.PacketByteBufs.create();
+            buf.writeString(id);
+            var h = new com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201(904, player.getInventory(), buf);
+            int expectedFlags = com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.auxSlotFlagsFor(id);
+            if (h.auxSlotFlags() != expectedFlags) {
+                failures.add("P9-3: " + id + " initial auxSlotFlags=" + h.auxSlotFlags() + " expected=" + expectedFlags);
+            }
+            boolean wantAuxIn = (expectedFlags & 1) != 0;
+            boolean wantAuxOut = (expectedFlags & 2) != 0;
+            boolean wantTool = (expectedFlags & 4) != 0;
+            if (h.getSlot(7).isEnabled() != wantAuxIn
+                    || h.getSlot(8).isEnabled() != wantTool
+                    || h.getSlot(9).isEnabled() != wantAuxOut) {
+                failures.add("P9-3: " + id + " slot enable mismatch (auxIn=" + h.getSlot(7).isEnabled()
+                        + "/" + wantAuxIn + ", tool=" + h.getSlot(8).isEnabled()
+                        + "/" + wantTool + ", auxOut=" + h.getSlot(9).isEnabled() + "/" + wantAuxOut + ")");
+            }
+        }
+
+        // P9-4. CropBlockEntity1201 NBT round-trip preserves crop species & weed flag cleanly (with/without world).
+        Block cropBlock = blockOf("crop");
+        if (cropBlock != null) {
+            BlockPos cropPos = base.add(6, 2, 0);
+            placeClean(world, cropPos, cropBlock.getDefaultState());
+            if (world.getBlockEntity(cropPos) instanceof com.ic2port.fabric.v1201.crop.CropBlockEntity1201 cropBe) {
+                cropBe.setState(new com.ic2port.core.crop.CropState("aurel", 2, 5, 6, 4, 10, 0));
+                NbtCompound saved = cropBe.createNbt();
+                cropBe.setState(new com.ic2port.core.crop.CropState("weed", 1, 0, 0, 0, 0, 1));
+                cropBe.readNbt(saved);
+                if (!cropBe.hasCrop() || !"aurel".equals(cropBe.state().cropId()) || cropBe.state().isWeed()) {
+                    failures.add("P9-4a: CropBlockEntity1201 in-world readNbt mismatch");
+                }
+                var detached = new com.ic2port.fabric.v1201.crop.CropBlockEntity1201(cropPos, cropBlock.getDefaultState());
+                detached.readNbt(saved);
+                if (!detached.hasCrop() || !"aurel".equals(detached.state().cropId())) {
+                    failures.add("P9-4b: detached CropBlockEntity1201 readNbt mismatch");
+                }
+            } else {
+                failures.add("P9-4: missing CropBlockEntity1201");
+            }
+        }
+
+        LOGGER.info("ic2port pass9 client/sync regressions: ALL 4 checks PASS");
+    }
+
+    private static void verifyPass10ToolsRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        if (!p6VetoRegistered) {
+            p6VetoRegistered = true;
+            net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
+                    (w, p, pos, state, be) -> !P6_VETO_POS.contains(pos));
+        }
+        PlayerEntity player = mockPlayer(world, base.add(0, 2, 0), "p10_tools", false);
+
+        // P10-1. CFSprayerItem1201 respects PlayerBlockBreakEvents.BEFORE on scaffold flood-fill and cable foaming.
+        Block scafBlock = blockOf("scaffold_wood");
+        Block cfBlock = blockOf("construction_foam");
+        Block tinCable = blockOf("tin_cable");
+        if (scafBlock != null && cfBlock != null && tinCable != null) {
+            BlockPos scafA = base.add(2, 2, 0);
+            BlockPos scafB = base.add(3, 2, 0);
+            placeClean(world, scafA.down(), Blocks.STONE.getDefaultState());
+            placeClean(world, scafB.down(), Blocks.STONE.getDefaultState());
+            placeClean(world, scafA, scafBlock.getDefaultState());
+            placeClean(world, scafB, scafBlock.getDefaultState());
+            ItemStack sprayer = itemStackOf("foam_sprayer");
+            com.ic2port.fabric.v1201.item.CFSprayerItem1201.setFoam(sprayer, 64);
+            player.setStackInHand(Hand.MAIN_HAND, sprayer);
+            P6_VETO_POS.add(scafB);
+            try {
+                sprayer.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                        new BlockHitResult(Vec3d.ofCenter(scafA), Direction.UP, scafA, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (!world.getBlockState(scafA).isOf(cfBlock) || !world.getBlockState(scafB).isOf(scafBlock)) {
+                failures.add("P10-1a: CF sprayer scaffold flood-fill violated BEFORE veto (A="
+                        + world.getBlockState(scafA).getBlock() + ", B=" + world.getBlockState(scafB).getBlock() + ")");
+            }
+
+            BlockPos cabPos = base.add(5, 2, 0);
+            placeClean(world, cabPos, tinCable.getDefaultState());
+            P6_VETO_POS.add(cabPos);
+            try {
+                sprayer.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                        new BlockHitResult(Vec3d.ofCenter(cabPos), Direction.UP, cabPos, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (world.getBlockEntity(cabPos) instanceof com.ic2port.fabric.v1201.special.CableAppearance1201 ca
+                    && ca.foamed) {
+                failures.add("P10-1b: CF sprayer foamed vetoed cable despite BEFORE veto");
+            }
+        }
+
+        // P10-2. ElectricHoeItem1201 3x3 till respects PlayerBlockBreakEvents.BEFORE (including rooted dirt).
+        BlockPos hoeCenter = base.add(10, 2, 0);
+        BlockPos vetoDirt = hoeCenter.add(1, 0, 1);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                BlockPos dPos = hoeCenter.add(dx, 0, dz);
+                placeClean(world, dPos, dPos.equals(vetoDirt) ? Blocks.ROOTED_DIRT.getDefaultState() : Blocks.DIRT.getDefaultState());
+                placeClean(world, dPos.up(), Blocks.AIR.getDefaultState());
+            }
+        }
+        ItemStack eHoe = itemStackOf("electric_hoe");
+        com.ic2port.fabric.v1201.item.ElectricHoeItem1201.setCharge(eHoe, 10_000L);
+        player.setStackInHand(Hand.MAIN_HAND, eHoe);
+        player.setSneaking(true);
+        P6_VETO_POS.add(vetoDirt);
+        try {
+            eHoe.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(hoeCenter), Direction.UP, hoeCenter, false)));
+        } finally {
+            P6_VETO_POS.clear();
+            player.setSneaking(false);
+        }
+        if (!world.getBlockState(hoeCenter).isOf(Blocks.FARMLAND)
+                || !world.getBlockState(vetoDirt).isOf(Blocks.ROOTED_DIRT)) {
+            failures.add("P10-2: electric_hoe 3x3 till violated BEFORE veto (center="
+                    + world.getBlockState(hoeCenter).getBlock() + ", veto=" + world.getBlockState(vetoDirt).getBlock() + ")");
+        }
+
+        // P10-3. CFSprayerItem1201 refills and repairs from legacy cf_cell.
+        ItemStack emptySprayer = itemStackOf("foam_sprayer");
+        com.ic2port.fabric.v1201.item.CFSprayerItem1201.setFoam(emptySprayer, 0);
+        ItemStack cfCell = itemStackOf("cf_cell");
+        if (!cfCell.isEmpty()) {
+            player.getInventory().clear();
+            player.setStackInHand(Hand.MAIN_HAND, emptySprayer);
+            player.getInventory().setStack(1, cfCell);
+            player.setSneaking(true);
+            try {
+                emptySprayer.getItem().use(world, player, Hand.MAIN_HAND);
+            } finally {
+                player.setSneaking(false);
+            }
+            if (com.ic2port.fabric.v1201.item.CFSprayerItem1201.getFoam(emptySprayer) != 64
+                    || !player.getInventory().getStack(1).isOf(ModItems1201.byId("empty_cell"))
+                    || !emptySprayer.getItem().canRepair(emptySprayer, itemStackOf("cf_cell"))) {
+                failures.add("P10-3: foam_sprayer failed to refill/repair from cf_cell (foam="
+                        + com.ic2port.fabric.v1201.item.CFSprayerItem1201.getFoam(emptySprayer)
+                        + ", slot1=" + player.getInventory().getStack(1) + ")");
+            }
+        }
+
+        // P10-4. FluidCellItem1201 drainSourceBlock returns true and drains normal still water source.
+        BlockPos wPos = base.add(14, 2, 0);
+        placeClean(world, wPos, Blocks.WATER.getDefaultState());
+        ItemStack uCell = itemStackOf("universal_fluid_cell");
+        player.getInventory().clear();
+        player.setStackInHand(Hand.MAIN_HAND, uCell);
+        uCell.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                new BlockHitResult(Vec3d.ofCenter(wPos), Direction.UP, wPos, false)));
+        ItemStack heldAfter = player.getMainHandStack();
+        if (!world.getFluidState(wPos).isEmpty()
+                || !com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(heldAfter).isOf(net.minecraft.fluid.Fluids.WATER)
+                || com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(heldAfter) != 1000) {
+            failures.add("P10-4: universal_fluid_cell failed to drain water source (empty="
+                    + world.getFluidState(wPos).isEmpty()
+                    + ", mb=" + com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(heldAfter) + ")");
+        }
+
+        // P10-5. MiningLaserItem1201 skips AIR blocks before invoking PlayerBlockBreakEvents.BEFORE.
+        BlockPos wallPos = base.add(18, 2, 0);
+        BlockPos airBehind = wallPos.east();
+        BlockPos behindWall = wallPos.east(2);
+        placeClean(world, wallPos.west(2), Blocks.AIR.getDefaultState());
+        placeClean(world, wallPos.west(), Blocks.AIR.getDefaultState());
+        placeClean(world, wallPos, Blocks.STONE.getDefaultState());
+        placeClean(world, airBehind, Blocks.AIR.getDefaultState());
+        placeClean(world, behindWall, Blocks.STONE.getDefaultState());
+        player.refreshPositionAndAngles(wallPos.getX() - 1.5, wallPos.getY() - 1.0, wallPos.getZ() + 0.5, -90.0f, 0.0f);
+        player.setHeadYaw(-90.0f);
+        ItemStack laser = itemStackOf("mining_laser");
+        com.ic2port.fabric.v1201.item.MiningLaserItem1201.setCharge(laser, 300_000L);
+        com.ic2port.fabric.v1201.item.MiningLaserItem1201.setMode(laser,
+                com.ic2port.fabric.v1201.item.MiningLaserItem1201.LaserMode.MINING);
+        var laserRay = player.raycast(16, 1.0f, false);
+        P6_VETO_POS.add(airBehind);
+        try {
+            com.ic2port.fabric.v1201.item.MiningLaserItem1201.fireBeam(laser, world, player);
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(wallPos).isAir() || !world.getBlockState(behindWall).isAir()) {
+            failures.add("P10-5: mining_laser fired BEFORE veto on AIR block and stopped early (wall="
+                    + world.getBlockState(wallPos).getBlock() + ", behind=" + world.getBlockState(behindWall).getBlock()
+                    + ", charge=" + com.ic2port.fabric.v1201.item.MiningLaserItem1201.charge(laser)
+                    + ", ray=" + laserRay.getType() + "@" + laserRay.getPos() + ")");
+        }
+
+        // P10-6. FluidCellItem1201 respects PlayerBlockBreakEvents.BEFORE when draining and placing fluids.
+        BlockPos vetoWaterPos = base.add(24, 2, 0);
+        placeClean(world, vetoWaterPos, Blocks.WATER.getDefaultState());
+        ItemStack emptyCellP10 = itemStackOf("empty_cell");
+        player.getInventory().clear();
+        player.setStackInHand(Hand.MAIN_HAND, emptyCellP10);
+        P6_VETO_POS.add(vetoWaterPos);
+        try {
+            emptyCellP10.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(vetoWaterPos), Direction.UP, vetoWaterPos, false)));
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getFluidState(vetoWaterPos).isStill()) {
+            failures.add("P10-6a: empty_cell drained water despite BEFORE veto");
+        }
+        BlockPos anchorPos = base.add(26, 2, 0);
+        BlockPos vetoLavaPos = anchorPos.up();
+        placeClean(world, anchorPos, Blocks.STONE.getDefaultState());
+        placeClean(world, vetoLavaPos, Blocks.AIR.getDefaultState());
+        ItemStack lavaCellP10 = itemStackOf("lava_cell");
+        player.getInventory().clear();
+        player.setStackInHand(Hand.MAIN_HAND, lavaCellP10);
+        P6_VETO_POS.add(vetoLavaPos);
+        try {
+            lavaCellP10.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(anchorPos), Direction.UP, anchorPos, false)));
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(vetoLavaPos).isAir()
+                || !player.getMainHandStack().isOf(ModItems1201.byId("lava_cell"))) {
+            failures.add("P10-6b: lava_cell placed fluid despite BEFORE veto (block="
+                    + world.getBlockState(vetoLavaPos).getBlock() + ", held=" + player.getMainHandStack() + ")");
+        }
+
+        // P10-7. ScaffoldBlock1201 respects PlayerBlockBreakEvents.BEFORE when stacking upward.
+        if (scafBlock != null) {
+            BlockPos sBase = base.add(28, 2, 0);
+            BlockPos sTop = sBase.up();
+            placeClean(world, sBase.down(), Blocks.STONE.getDefaultState());
+            placeClean(world, sBase, scafBlock.getDefaultState());
+            placeClean(world, sTop, Blocks.AIR.getDefaultState());
+            ItemStack scafStack = new ItemStack(scafBlock, 2);
+            player.getInventory().clear();
+            player.setSneaking(false);
+            player.setStackInHand(Hand.MAIN_HAND, scafStack);
+            P6_VETO_POS.add(sTop);
+            try {
+                world.getBlockState(sBase).onUse(world, player, Hand.MAIN_HAND,
+                        new BlockHitResult(Vec3d.ofCenter(sBase), Direction.NORTH, sBase, false));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (!world.getBlockState(sTop).isAir() || player.getMainHandStack().getCount() != 2) {
+                failures.add("P10-7: scaffold_wood stacked upward despite BEFORE veto (top="
+                        + world.getBlockState(sTop).getBlock() + ", count=" + player.getMainHandStack().getCount() + ")");
+            }
+        }
+
+        // P10-8. Permission probes skip POST_CLAIM_BREAK_PHASE side effects (chainsaw shear EU drain).
+        BlockPos grassPos = base.add(32, 2, 0);
+        placeClean(world, grassPos.down(), Blocks.DIRT.getDefaultState());
+        placeClean(world, grassPos, Blocks.GRASS.getDefaultState());
+        ItemStack chainsawP10 = itemStackOf("chainsaw");
+        com.ic2port.fabric.v1201.item.ChainsawItem1201.setCharge(chainsawP10, 10_000L);
+        ItemStack waterCellP10 = itemStackOf("water_cell");
+        player.getInventory().clear();
+        player.setSneaking(false);
+        player.setStackInHand(Hand.MAIN_HAND, chainsawP10);
+        player.setStackInHand(Hand.OFF_HAND, waterCellP10);
+        waterCellP10.getItem().useOnBlock(new ItemUsageContext(player, Hand.OFF_HAND,
+                new BlockHitResult(Vec3d.ofCenter(grassPos), Direction.UP, grassPos, false)));
+        if (!world.getFluidState(grassPos).isOf(net.minecraft.fluid.Fluids.WATER)
+                || com.ic2port.fabric.v1201.item.ChainsawItem1201.charge(player.getMainHandStack()) != 10_000L) {
+            failures.add("P10-8a: offhand water_cell triggered mainhand chainsaw shear on permission probe (water="
+                    + world.getFluidState(grassPos).isOf(net.minecraft.fluid.Fluids.WATER)
+                    + ", chainsawEu=" + com.ic2port.fabric.v1201.item.ChainsawItem1201.charge(player.getMainHandStack()) + ")");
+        }
+        BlockPos leafPos = base.add(35, 2, 0);
+        placeClean(world, leafPos, Blocks.OAK_LEAVES.getDefaultState());
+        com.ic2port.fabric.v1201.special.ExplosiveEntity1201.createDropRateExplosion(
+                world, player, leafPos.getX() + 0.5, leafPos.getY() + 0.5, leafPos.getZ() + 0.5, 2.0f, 1.0f, 1.0f);
+        if (com.ic2port.fabric.v1201.item.ChainsawItem1201.charge(player.getMainHandStack()) != 10_000L) {
+            failures.add("P10-8b: explosion permission probe drained mainhand chainsaw EU (eu="
+                    + com.ic2port.fabric.v1201.item.ChainsawItem1201.charge(player.getMainHandStack()) + ")");
+        }
+
+        // P10-9. ElectricToolItem1201 drill torch placement checks BEFORE veto on actual ItemPlacementContext targetPos.
+        BlockPos drillAnchor = base.add(38, 2, 0);
+        BlockPos drillTorchPos = drillAnchor.up();
+        placeClean(world, drillAnchor, Blocks.STONE.getDefaultState());
+        placeClean(world, drillTorchPos, Blocks.AIR.getDefaultState());
+        ItemStack drillP10 = itemStackOf("mining_drill");
+        com.ic2port.fabric.v1201.item.ElectricToolItem1201.setCharge(drillP10, 10_000L);
+        player.getInventory().clear();
+        player.setSneaking(false);
+        player.setStackInHand(Hand.MAIN_HAND, drillP10);
+        player.getInventory().setStack(1, new ItemStack(net.minecraft.item.Items.TORCH, 2));
+        P6_VETO_POS.add(drillTorchPos);
+        try {
+            drillP10.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(drillAnchor), Direction.UP, drillAnchor, false)));
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(drillTorchPos).isAir() || player.getInventory().getStack(1).getCount() != 2) {
+            failures.add("P10-9a: mining_drill placed torch despite BEFORE veto (block="
+                    + world.getBlockState(drillTorchPos).getBlock()
+                    + ", torches=" + player.getInventory().getStack(1).getCount() + ")");
+        }
+        BlockPos drillGrassPos = base.add(40, 2, 0);
+        placeClean(world, drillGrassPos.down(), Blocks.DIRT.getDefaultState());
+        placeClean(world, drillGrassPos, Blocks.GRASS.getDefaultState());
+        P6_VETO_POS.add(drillGrassPos);
+        try {
+            drillP10.getItem().useOnBlock(new ItemUsageContext(player, Hand.MAIN_HAND,
+                    new BlockHitResult(Vec3d.ofCenter(drillGrassPos), Direction.UP, drillGrassPos, false)));
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(drillGrassPos).isOf(Blocks.GRASS) || player.getInventory().getStack(1).getCount() != 2) {
+            failures.add("P10-9b: mining_drill replaced vetoed grass with torch (block="
+                    + world.getBlockState(drillGrassPos).getBlock()
+                    + ", torches=" + player.getInventory().getStack(1).getCount() + ")");
+        }
+
+        LOGGER.info("ic2port pass10 tools regressions: ALL 9 checks PASS");
+    }
+
+    private static void verifyPass11LogisticsRegressions(ServerWorld world, BlockPos base, List<String> failures) {
+        // P11-1. Pump skips waterlogged BlockEntity sources instead of stalling forever.
+        Block pumpBlock = blockOf("pump");
+        if (pumpBlock != null) {
+            BlockPos pumpPos = base.add(2, 5, 0);
+            BlockPos waterPos = pumpPos.down();
+            BlockPos chestPos = waterPos.east();
+            placeClean(world, waterPos.down(), Blocks.STONE.getDefaultState());
+            placeClean(world, chestPos.down(), Blocks.STONE.getDefaultState());
+            placeClean(world, waterPos.west(), Blocks.STONE.getDefaultState());
+            placeClean(world, waterPos.north(), Blocks.STONE.getDefaultState());
+            placeClean(world, waterPos.south(), Blocks.STONE.getDefaultState());
+            placeClean(world, chestPos.east(), Blocks.STONE.getDefaultState());
+            placeClean(world, chestPos.north(), Blocks.STONE.getDefaultState());
+            placeClean(world, chestPos.south(), Blocks.STONE.getDefaultState());
+            placeClean(world, waterPos, Blocks.WATER.getDefaultState());
+            placeClean(world, chestPos, Blocks.CHEST.getDefaultState()
+                    .with(net.minecraft.state.property.Properties.WATERLOGGED, true));
+            placeClean(world, pumpPos, pumpBlock.getDefaultState());
+            if (world.getBlockEntity(pumpPos) instanceof com.ic2port.fabric.v1201.machine.PumpBlockEntity1201 pump) {
+                pump.energyNode().restore(1000L);
+                com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.tick(
+                        world, pumpPos, world.getBlockState(pumpPos), pump);
+                if (pump.tank().getAmount() != FluidConstants.BUCKET
+                        || !world.getFluidState(waterPos).isEmpty()
+                        || !world.getBlockState(chestPos).isOf(Blocks.CHEST)) {
+                    failures.add("P11-1: pump stalled on waterlogged chest (tank=" + pump.tank().getAmount()
+                            + ", waterEmpty=" + world.getFluidState(waterPos).isEmpty()
+                            + ", chest=" + world.getBlockState(chestPos).getBlock() + ")");
+                }
+            } else {
+                failures.add("P11-1: missing PumpBlockEntity1201");
+            }
+        }
+
+        // P11-2. TurningTable rejects 0-EU electric_cutter before carving profile or spending kU.
+        Block latheBlock = blockOf("lathe");
+        ItemStack eCutter = itemStackOf("electric_cutter");
+        if (latheBlock != null && !eCutter.isEmpty()) {
+            BlockPos lathePos = base.add(8, 2, 0);
+            placeClean(world, lathePos, latheBlock.getDefaultState());
+            if (world.getBlockEntity(lathePos) instanceof com.ic2port.fabric.v1201.machine.TurningTableBlockEntity1201 lathe) {
+                lathe.setStack(0, itemStackOf("turning_blank"));
+                com.ic2port.fabric.v1201.item.ChargeableItem1201.setCharge(eCutter, 0L);
+                lathe.setStack(1, eCutter);
+                lathe.addKinetic(500);
+                boolean carvedEmpty = lathe.carveSegment(2);
+                if (carvedEmpty || lathe.kineticBuffer() != 500 || lathe.profile()[2] != 5) {
+                    failures.add("P11-2a: lathe carved with 0-EU electric_cutter (carved=" + carvedEmpty
+                            + ", ku=" + lathe.kineticBuffer() + ", seg=" + lathe.profile()[2] + ")");
+                }
+                lathe.setStack(1, itemStackOf("forge_hammer"));
+                boolean carvedTool = lathe.carveSegment(2);
+                if (!carvedTool || lathe.kineticBuffer() != 400 || lathe.profile()[2] != 4) {
+                    failures.add("P11-2b: lathe failed to carve with forge_hammer (carved=" + carvedTool
+                            + ", ku=" + lathe.kineticBuffer() + ", seg=" + lathe.profile()[2] + ")");
+                }
+            } else {
+                failures.add("P11-2: missing TurningTableBlockEntity1201");
+            }
+        }
+
+        // P11-3. BatchCrafter re-checks match.matches(consumedGrid, world) for damageable NBT ingredients.
+        Block bcBlock = blockOf("batch_crafter");
+        if (bcBlock != null) {
+            BlockPos bcPos = base.add(14, 2, 0);
+            placeClean(world, bcPos, bcBlock.getDefaultState());
+            if (world.getBlockEntity(bcPos) instanceof com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201 bc) {
+                bc.setStack(0, new ItemStack(net.minecraft.item.Items.IRON_CHESTPLATE));
+                bc.setStack(1, itemStackOf("jetpack"));
+                bc.setStack(2, itemStackOf("jetpack_attachment_plate"));
+                ItemStack attachedChest = new ItemStack(net.minecraft.item.Items.IRON_CHESTPLATE);
+                com.ic2port.fabric.v1201.item.ElectricArmorItem1201.setJetpackAttached(attachedChest, true);
+                bc.setStack(9, attachedChest);
+                bc.setStack(10, itemStackOf("jetpack"));
+                bc.setStack(11, itemStackOf("jetpack_attachment_plate"));
+                bc.energyNode().restore(500L);
+                for (int t = 0; t < 25; t++) {
+                    com.ic2port.fabric.v1201.machine.LogisticsBlockEntity1201.tick(
+                            world, bcPos, world.getBlockState(bcPos), bc);
+                }
+                if (!bc.getStack(18).isEmpty()
+                        || !bc.getStack(9).isOf(net.minecraft.item.Items.IRON_CHESTPLATE)
+                        || bc.energyNode().stored() != 500L) {
+                    failures.add("P11-3: batch_crafter bypassed recipe matches() on NBT-invalid damageable input (out="
+                            + bc.getStack(18) + ", slot9=" + bc.getStack(9) + ", eu=" + bc.energyNode().stored() + ")");
+                }
+            } else {
+                failures.add("P11-3: missing LogisticsBlockEntity1201 for batch_crafter");
+            }
+        }
+
+        // P11-4. Advanced Miner ov_scanner requires >= 64 EU to expand radius to 32.
+        Block advBlock = blockOf("advanced_miner");
+        ItemStack ovScan = itemStackOf("ov_scanner");
+        if (advBlock != null && !ovScan.isEmpty()) {
+            BlockPos advPos = base.add(20, 4, 0);
+            placeClean(world, advPos, advBlock.getDefaultState());
+            if (world.getBlockEntity(advPos) instanceof com.ic2port.fabric.v1201.machine.MinerBlockEntity1201 adv) {
+                adv.energyNode().restore(2000L);
+                com.ic2port.fabric.v1201.item.ChargeableItem1201.setCharge(ovScan, 30L);
+                adv.setStack(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.SCANNER_SLOT, ovScan);
+                com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.tick(
+                        world, advPos, world.getBlockState(advPos), adv);
+                if (adv.advRadius() != 16) {
+                    failures.add("P11-4a: advanced_miner expanded radius with 30-EU ov_scanner (radius="
+                            + adv.advRadius() + ")");
+                }
+                com.ic2port.fabric.v1201.item.ChargeableItem1201.setCharge(
+                        adv.getStack(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.SCANNER_SLOT), 64L);
+                for (int t = 0; t < 8 && adv.advRadius() != 32; t++) {
+                    com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.tick(
+                            world, advPos, world.getBlockState(advPos), adv);
+                }
+                if (adv.advRadius() != 32) {
+                    failures.add("P11-4b: advanced_miner failed to expand radius with 64-EU ov_scanner (radius="
+                            + adv.advRadius() + ")");
+                }
+            } else {
+                failures.add("P11-4: missing MinerBlockEntity1201 for advanced_miner");
+            }
+        }
+
+        LOGGER.info("ic2port pass11 logistics regressions: ALL 4 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {

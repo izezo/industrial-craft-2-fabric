@@ -225,8 +225,8 @@ public class WrenchItem1201 extends Item {
                 && ModBlocks1201.transformerId(state) == null) {
             return ActionResult.PASS;
         }
-        if (!net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
-                .beforeBlockBreak(world, player, pos, state, entity)) {
+        if (!com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                world, player, pos, state, entity)) {
             return ActionResult.FAIL;
         }
         ItemStack drop = new ItemStack(block);
@@ -256,7 +256,9 @@ public class WrenchItem1201 extends Item {
                 tank.tank.writeNbt(contents);
                 drop.getOrCreateNbt().put("tank", contents);
             }
-        } else if (entity instanceof Inventory inv) {
+        } else if (entity instanceof Inventory inv
+                && !(entity instanceof com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201)
+                && !(entity instanceof com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201)) {
             ItemScatterer.spawn(world, pos, inv);
             inv.clear();
         }

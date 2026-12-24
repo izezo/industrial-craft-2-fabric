@@ -328,12 +328,14 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                     remaining.add(entry);
                     continue;
                 }
-                if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, target))) {
+                BlockState state = world.getBlockState(target);
+                if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, target)
+                        || !com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                                world, player, target, state, world.getBlockEntity(target)))) {
                     remaining.add(entry);
                     continue;
                 }
-                BlockState state = world.getBlockState(target);
-                if (state.getBlock() instanceof ExplosiveBlock1201 exp && exp.prime(world, target, false)) {
+                if (state.getBlock() instanceof ExplosiveBlock1201 exp && exp.prime(world, target, false, player)) {
                     detonated++;
                 }
             }
@@ -355,11 +357,13 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
         }
         BlockPos target = new BlockPos(nbt.getInt("linkX"), nbt.getInt("linkY"), nbt.getInt("linkZ"));
         if (!world.isChunkLoaded(target)) return 0;
-        if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, target))) {
+        BlockState state = world.getBlockState(target);
+        if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, target)
+                || !com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                        world, player, target, state, world.getBlockEntity(target)))) {
             return 0;
         }
-        BlockState state = world.getBlockState(target);
-        if (state.getBlock() instanceof ExplosiveBlock1201 exp && exp.prime(world, target, false)) {
+        if (state.getBlock() instanceof ExplosiveBlock1201 exp && exp.prime(world, target, false, player)) {
             nbt.remove("linked");
             return 1;
         }

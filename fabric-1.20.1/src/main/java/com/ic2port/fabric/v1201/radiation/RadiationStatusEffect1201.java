@@ -40,7 +40,7 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
     }
 
     @Override public void applyUpdateEffect(LivingEntity entity, int amplifier) {
-        if (!entity.getWorld().isClient && !hasHazmatProtection(entity)) {
+        if (!entity.getWorld().isClient) {
             entity.damage(Ic2DamageTypes1201.source(entity.getWorld(),
                     Ic2DamageTypes1201.RADIATION, entity.getDamageSources().magic()),
                     1.0f * (amplifier + 1));

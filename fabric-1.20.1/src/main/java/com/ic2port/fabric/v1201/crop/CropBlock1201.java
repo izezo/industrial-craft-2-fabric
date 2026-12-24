@@ -221,12 +221,22 @@ public final class CropBlock1201 extends BlockWithEntity {
             }
             int res = crop.hasCrop() ? crop.state().resistance() : 0;
             if (entity instanceof LivingEntity living && !living.isSpectator() && living.isSprinting()
-                    && (!(living instanceof PlayerEntity pl) || (pl.canModifyBlocks() && world.canPlayerModifyAt(pl, pos)))
                     && world.random.nextInt(31) + 1 > res) {
-                if (crop.hasCrop()) {
-                    crop.setState(null);
+                boolean allowed;
+                if (living instanceof PlayerEntity pl) {
+                    allowed = pl.canModifyBlocks() && world.canPlayerModifyAt(pl, pos)
+                            && com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                                    world, pl, pos, state, crop);
+                } else {
+                    allowed = !(world instanceof net.minecraft.server.world.ServerWorld sw
+                            && com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, pos));
                 }
-                world.breakBlock(pos, true);
+                if (allowed) {
+                    if (crop.hasCrop()) {
+                        crop.setState(null);
+                    }
+                    world.breakBlock(pos, true);
+                }
             }
         }
         super.onEntityCollision(state, world, pos, entity);

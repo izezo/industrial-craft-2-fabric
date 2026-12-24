@@ -125,6 +125,11 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         if (!isBlankItem(blank) || !isLatheTool(inventory[TOOL_SLOT])) {
             return false;
         }
+        ItemStack tool = inventory[TOOL_SLOT];
+        if ("electric_cutter".equals(Registries.ITEM.getId(tool.getItem()).getPath())
+                && ChargeableItem1201.charge(tool) < 100L) {
+            return false;
+        }
         if (kineticBuffer < 100 || profile[segment] <= 1) return false;
         kineticBuffer -= 100;
         profile[segment]--;

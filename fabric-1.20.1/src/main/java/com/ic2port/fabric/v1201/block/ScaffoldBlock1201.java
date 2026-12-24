@@ -93,6 +93,10 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
             BlockState scanState = world.getBlockState(scan);
             if (scan.getY() < world.getTopY() && (scanState.isAir() || scanState.isOf(Blocks.WATER))) {
                 if (!world.isClient) {
+                    if (!com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                            world, player, scan, scanState, world.getBlockEntity(scan))) {
+                        return ActionResult.FAIL;
+                    }
                     boolean water = world.getFluidState(scan).getFluid() == Fluids.WATER;
                     world.setBlockState(scan, state.getBlock().getDefaultState().with(WATERLOGGED, water), Block.NOTIFY_ALL);
                     if (!player.getAbilities().creativeMode) held.decrement(1);

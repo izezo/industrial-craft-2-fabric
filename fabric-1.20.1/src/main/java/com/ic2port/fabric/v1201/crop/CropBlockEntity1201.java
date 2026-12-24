@@ -321,5 +321,8 @@ public final class CropBlockEntity1201 extends BlockEntity {
         } else {
             state = null;
         }
+        if (world != null && world.isClient) {
+            world.updateListeners(pos, getCachedState(), getCachedState(), Block.REDRAW_ON_MAIN_THREAD);
+        }
     }
 }

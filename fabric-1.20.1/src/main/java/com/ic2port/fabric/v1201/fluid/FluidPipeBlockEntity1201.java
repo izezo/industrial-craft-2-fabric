@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import java.util.Iterator;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
@@ -30,6 +32,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
 
     public final SingleFluidStorage buffer = SingleFluidStorage.withFixedCapacity(FluidConstants.BUCKET * 32, this::markDirty);
     private final int[] pushCooldown = new int[6];
+    private final int[] externalInputCooldown = new int[6];
     private final String[] pumpCovers = new String[6];
     private String installedPipeId = "";
     private int pipeRateMb = 250;
@@ -43,6 +46,34 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
     public int pipeRateMb() { return pipeRateMb; }
     public String installedPipeId() { return installedPipeId; }
     public String pumpCover(Direction side) { return side == null ? null : pumpCovers[side.ordinal()]; }
+
+    public Storage<FluidVariant> sideStorage(Direction side) {
+        if (side == null) return buffer;
+        return new Storage<FluidVariant>() {
+            @Override public boolean supportsInsertion() { return buffer.supportsInsertion(); }
+            @Override public boolean supportsExtraction() { return buffer.supportsExtraction(); }
+            @Override public long getVersion() { return buffer.getVersion(); }
+            @Override public Iterator<StorageView<FluidVariant>> iterator() { return buffer.iterator(); }
+
+            @Override public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+                long inserted = buffer.insert(resource, maxAmount, transaction);
+                if (inserted > 0L) {
+                    transaction.addOuterCloseCallback(result -> {
+                        if (result.wasCommitted()) {
+                            recentPipeInputMask |= (1 << side.ordinal());
+                            externalInputCooldown[side.ordinal()] = 10;
+                            receivedFromPipeTicks = Math.max(receivedFromPipeTicks, 4);
+                        }
+                    });
+                }
+                return inserted;
+            }
+
+            @Override public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+                return buffer.extract(resource, maxAmount, transaction);
+            }
+        };
+    }
 
     public static int rateForPipeItem(String itemPath) {
         return switch (itemPath) {
@@ -155,6 +186,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         if (world.isClient) return;
         for (int i = 0; i < 6; i++) {
             if (pipe.pushCooldown[i] > 0) pipe.pushCooldown[i]--;
+            if (pipe.externalInputCooldown[i] > 0) pipe.externalInputCooldown[i]--;
         }
         if (pipe.receivedFromPipeTicks > 0) pipe.receivedFromPipeTicks--;
 
@@ -240,7 +272,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             }
             int skipMask = pulledMask | pipe.recentPipeInputMask;
             for (int i = 0; i < 6; i++) {
-                if (pipe.pumpCovers[i] != null) skipMask |= (1 << i);
+                if (pipe.pumpCovers[i] != null || pipe.externalInputCooldown[i] > 0) skipMask |= (1 << i);
             }
             for (Direction dir : Direction.values()) {
                 if (pipe.buffer.getAmount() <= 0) break;

@@ -157,13 +157,17 @@ public final class ElectricToolItem1201 extends Item
                     if (s.isOf(Items.TORCH)) { torch = s; break; }
                 }
                 if (!torch.isEmpty()) {
-                    BlockPos placePos = context.getBlockPos().offset(context.getSide());
-                    if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, placePos)) {
-                        return ActionResult.PASS;
-                    }
                     var hit = new BlockHitResult(
                             context.getHitPos(), context.getSide(), context.getBlockPos(), context.hitsInsideBlock());
                     var placeCtx = new ItemPlacementContext(world, player, context.getHand(), torch, hit);
+                    BlockPos placePos = placeCtx.getBlockPos();
+                    if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, placePos)) {
+                        return ActionResult.FAIL;
+                    }
+                    if (!world.isClient && !com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                            world, player, placePos, world.getBlockState(placePos), world.getBlockEntity(placePos))) {
+                        return ActionResult.FAIL;
+                    }
                     var res = ((BlockItem) Items.TORCH).place(placeCtx);
                     if (res.isAccepted()) return res;
                 }

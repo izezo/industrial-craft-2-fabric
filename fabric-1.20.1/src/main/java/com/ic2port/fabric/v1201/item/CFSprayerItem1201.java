@@ -73,6 +73,13 @@ public final class CFSprayerItem1201 extends Item {
                 .formatted(Formatting.GRAY));
     }
 
+    private static boolean canModifyWithEvents(World world, PlayerEntity player, BlockPos pos) {
+        if (player == null) return true;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return false;
+        return com.ic2port.fabric.v1201.Ic2PortFabric1201.checkBlockBreakPermission(
+                world, player, pos, world.getBlockState(pos), world.getBlockEntity(pos));
+    }
+
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
         World world = context.getWorld();
@@ -93,7 +100,7 @@ public final class CFSprayerItem1201 extends Item {
             boolean creative = player != null && player.getAbilities().creativeMode;
             if (!creative && !usePack && foam <= 0) return ActionResult.FAIL;
             if (world.isClient) return ActionResult.SUCCESS;
-            if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, clicked))) {
+            if (!canModifyWithEvents(world, player, clicked)) {
                 return ActionResult.FAIL;
             }
             if (clickedState.contains(CableBlock1201.WATERLOGGED) && clickedState.get(CableBlock1201.WATERLOGGED)) {
@@ -143,7 +150,7 @@ public final class CFSprayerItem1201 extends Item {
                 if (!world.isChunkLoaded(cur)) continue;
                 var curState = world.getBlockState(cur);
                 if (curState.getBlock() != clickedState.getBlock()) continue;
-                if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, cur))) continue;
+                if (!canModifyWithEvents(world, player, cur)) continue;
                 if (!creative) {
                     if (usePack && ElectricArmorItem1201.getCfFoam(chest) >= 10) {
                         ElectricArmorItem1201.addCfFoam(chest, -10);
@@ -165,7 +172,7 @@ public final class CFSprayerItem1201 extends Item {
             }
             return sprayed > 0 ? ActionResult.SUCCESS : ActionResult.FAIL;
         }
-        if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, targetPos))) {
+        if (!canModifyWithEvents(world, player, targetPos)) {
             return ActionResult.FAIL;
         }
         world.setBlockState(targetPos, foamBlock.getDefaultState());
@@ -192,7 +199,8 @@ public final class CFSprayerItem1201 extends Item {
         if (!packNeeds && !sprayerNeeds) return TypedActionResult.pass(stack);
         for (int i = 0; i < user.getInventory().size(); i++) {
             ItemStack inv = user.getInventory().getStack(i);
-            boolean fixedCf = inv.isOf(ModItems1201.byId("construction_foam_cell"))
+            boolean fixedCf = (inv.isOf(ModItems1201.byId("construction_foam_cell"))
+                    || inv.isOf(ModItems1201.byId("cf_cell")))
                     && "ic2port:construction_foam".equals(
                             Registries.FLUID.getId(FluidCellItem1201.fluid(inv).getFluid()).toString());
             boolean univCf = false;
@@ -231,6 +239,7 @@ public final class CFSprayerItem1201 extends Item {
 
     @Override
     public boolean canRepair(ItemStack stack, ItemStack ingredient) {
-        return ingredient.isOf(ModItems1201.byId("construction_foam_cell"));
+        return ingredient.isOf(ModItems1201.byId("construction_foam_cell"))
+                || ingredient.isOf(ModItems1201.byId("cf_cell"));
     }
 }

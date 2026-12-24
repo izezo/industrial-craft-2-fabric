@@ -30,7 +30,17 @@ public final class LogisticsScreenHandler1201 extends ScreenHandler implements I
     }
 
     public LogisticsScreenHandler1201(int syncId, PlayerInventory playerInv, PacketByteBuf buf) {
-        this(syncId, playerInv, new SimpleInventory(SLOTS), new ArrayPropertyDelegate(13), null, buf.readString(64));
+        this(syncId, playerInv, new SimpleInventory(SLOTS), buf.readString(64));
+    }
+
+    private LogisticsScreenHandler1201(int syncId, PlayerInventory playerInv, Inventory inv, String machineId) {
+        this(syncId, playerInv, inv, defaultPropsFor(machineId), null, machineId);
+    }
+
+    private static PropertyDelegate defaultPropsFor(String machineId) {
+        ArrayPropertyDelegate d = new ArrayPropertyDelegate(13);
+        d.set(9, idToKind(machineId));
+        return d;
     }
 
     public LogisticsScreenHandler1201(int syncId, PlayerInventory playerInv,
@@ -87,6 +97,19 @@ public final class LogisticsScreenHandler1201 extends ScreenHandler implements I
             addSlot(new Slot(playerInv, col, invPos[0] + col * 18, invPos[1] + 58));
         }
         addProperties(properties);
+    }
+
+    public static int idToKind(String id) {
+        if (id == null) return 0;
+        return switch (id) {
+            case "batch_crafter" -> 1;
+            case "energy_o_mat" -> 2;
+            case "sorting_machine" -> 3;
+            case "fluid_regulator" -> 4;
+            case "fluid_distributor", "weighted_fluid_distributor", "chunk_loader" -> 5;
+            case "weighted_item_distributor" -> 6;
+            default -> 0;
+        };
     }
 
     public static String kindToId(int kind) {

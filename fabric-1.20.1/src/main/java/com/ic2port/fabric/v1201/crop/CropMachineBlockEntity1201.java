@@ -117,13 +117,21 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         if (didWork) entity.markDirty();
     }
 
+    public static boolean canAffectPosition(World world, BlockPos targetPos) {
+        if (world instanceof net.minecraft.server.world.ServerWorld serverWorld) {
+            return com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.canMinePosition(serverWorld, targetPos);
+        }
+        return world.isInBuildLimit(targetPos) && world.isChunkLoaded(targetPos)
+                && world.getWorldBorder().contains(targetPos) && world.canSetBlock(targetPos);
+    }
+
     private boolean tickHarvester(World world, BlockPos origin) {
         boolean worked = false;
         for (int dx = -4; dx <= 4; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos targetPos = origin.add(dx, dy, dz);
-                    if (!world.isChunkLoaded(targetPos)) continue;
+                    if (!canAffectPosition(world, targetPos)) continue;
                     if (!(world.getBlockEntity(targetPos) instanceof CropBlockEntity1201 crop)) continue;
                     if (!crop.hasCrop() || !crop.state().isMature() || crop.state().isWeed()) continue;
                     if (!tryConsume(100)) return worked;
@@ -148,7 +156,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos targetPos = origin.add(dx, dy, dz);
-                    if (!world.isChunkLoaded(targetPos)) continue;
+                    if (!canAffectPosition(world, targetPos)) continue;
                     if (!(world.getBlockEntity(targetPos) instanceof CropBlockEntity1201 crop)) continue;
                     if (crop.hasCrop() && !crop.state().isWeed() && !crop.state().isMature()
                             && crop.fertilizerTicks() <= 20 && energyBuffer.stored() >= 32) {
@@ -260,8 +268,9 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         for (Direction dir : Direction.values()) {
             BlockPos adjPos = origin.offset(dir);
             if (!world.isChunkLoaded(adjPos)) continue;
-            BlockEntity adj = world.getBlockEntity(adjPos);
-            if (adj instanceof Inventory inv && !(adj instanceof CropMachineBlockEntity1201)) {
+            if (world.getBlockEntity(adjPos) instanceof CropMachineBlockEntity1201) continue;
+            Inventory inv = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, adjPos);
+            if (inv != null) {
                 ItemStack copy = stack.copy();
                 copy.setCount(remaining);
                 remaining = insertIntoTargetInventory(inv, dir.getOpposite(), copy);
@@ -270,14 +279,19 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         }
         ItemStack copy = stack.copy();
         copy.setCount(remaining);
-        return insertIntoInventory(copy);
+        boolean allowEmptyCell = isCropMatron() && copy.isOf(ModItems1201.byId("empty_cell"));
+        return insertIntoTargetInventory(this, null, copy, allowEmptyCell);
     }
 
     public int insertIntoInventory(ItemStack stack) {
-        return insertIntoTargetInventory(this, null, stack);
+        return insertIntoTargetInventory(this, null, stack, false);
     }
 
     private static int insertIntoTargetInventory(Inventory inv, Direction side, ItemStack stack) {
+        return insertIntoTargetInventory(inv, side, stack, false);
+    }
+
+    private static int insertIntoTargetInventory(Inventory inv, Direction side, ItemStack stack, boolean bypassValidity) {
         int remaining = stack.getCount();
         int[] targetSlots;
         if (side != null && inv instanceof SidedInventory sided) {
@@ -289,7 +303,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         for (int i : targetSlots) {
             if (remaining <= 0 || i < 0 || i >= inv.size()) continue;
             if (side != null && inv instanceof SidedInventory sided && !sided.canInsert(i, stack, side)) continue;
-            if (!inv.isValid(i, stack)) continue;
+            if (!bypassValidity && !inv.isValid(i, stack)) continue;
             ItemStack cur = inv.getStack(i);
             if (!cur.isEmpty() && ItemStack.canCombine(cur, stack) && cur.getCount() < cur.getMaxCount()) {
                 int add = Math.min(remaining, cur.getMaxCount() - cur.getCount());
@@ -301,7 +315,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         for (int i : targetSlots) {
             if (remaining <= 0 || i < 0 || i >= inv.size()) continue;
             if (side != null && inv instanceof SidedInventory sided && !sided.canInsert(i, stack, side)) continue;
-            if (!inv.isValid(i, stack)) continue;
+            if (!bypassValidity && !inv.isValid(i, stack)) continue;
             if (inv.getStack(i).isEmpty()) {
                 ItemStack placed = stack.copy();
                 int add = Math.min(remaining, placed.getMaxCount());

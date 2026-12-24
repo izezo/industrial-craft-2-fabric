@@ -42,13 +42,38 @@ public final class Ic2Keybinds1201 {
                 lastMask = -1;
                 return;
             }
-            if (client.currentScreen != null || client.isPaused()) {
+            if (client.isPaused()) {
                 while (modeKey.wasPressed()) { }
                 if (lastMask != 0) {
                     lastMask = 0;
                     PacketByteBuf buf = PacketByteBufs.create();
                     buf.writeInt(0);
                     ClientPlayNetworking.send(Ic2Packets1201.C2S_KEY_STATE, buf);
+                }
+                return;
+            }
+            if (client.currentScreen != null) {
+                while (modeKey.wasPressed()) { }
+                if (lastMask != 0) {
+                    lastMask = 0;
+                    PacketByteBuf buf = PacketByteBufs.create();
+                    buf.writeInt(0);
+                    ClientPlayNetworking.send(Ic2Packets1201.C2S_KEY_STATE, buf);
+                }
+                var player = client.player;
+                if (player.isAlive() && !player.isCreative() && !player.isSpectator()
+                        && !player.hasVehicle() && !player.isFallFlying()) {
+                    ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
+                    if (ElectricArmorItem1201.canUseJetpack(chest)
+                            && ElectricArmorItem1201.isHoverMode(chest)
+                            && !player.isOnGround() && !player.isTouchingWater()
+                            && !player.isInLava() && !player.isClimbing()) {
+                        Vec3d vel = player.getVelocity();
+                        if (vel.y < -0.05) {
+                            player.setVelocity(vel.x, -0.05, vel.z);
+                        }
+                        player.fallDistance = 0;
+                    }
                 }
                 return;
             }

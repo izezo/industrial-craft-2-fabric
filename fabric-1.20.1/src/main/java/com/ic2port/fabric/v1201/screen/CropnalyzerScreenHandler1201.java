@@ -29,9 +29,10 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
     private final SimpleInventory analyzerInv;
     private final PropertyDelegate properties;
     private final ItemStack hostStack;
+    private final boolean clientProxy;
 
     public CropnalyzerScreenHandler1201(int syncId, PlayerInventory playerInv) {
-        this(syncId, playerInv, new SimpleInventory(2), new ArrayPropertyDelegate(6), ItemStack.EMPTY);
+        this(syncId, playerInv, new SimpleInventory(2), new ArrayPropertyDelegate(6), ItemStack.EMPTY, true);
     }
 
     public CropnalyzerScreenHandler1201(int syncId, PlayerInventory playerInv,
@@ -41,12 +42,19 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
 
     public CropnalyzerScreenHandler1201(int syncId, PlayerInventory playerInv,
             SimpleInventory analyzerInv, PropertyDelegate properties, ItemStack hostStack) {
+        this(syncId, playerInv, analyzerInv, properties, hostStack,
+                playerInv.player != null && playerInv.player.getWorld().isClient);
+    }
+
+    private CropnalyzerScreenHandler1201(int syncId, PlayerInventory playerInv,
+            SimpleInventory analyzerInv, PropertyDelegate properties, ItemStack hostStack, boolean clientProxy) {
         super(ModBlocks1201.CROPNALYZER_SCREEN, syncId);
         checkSize(analyzerInv, 2);
         checkDataCount(properties, 5);
         this.analyzerInv = analyzerInv;
         this.properties = properties;
         this.hostStack = hostStack != null ? hostStack : ItemStack.EMPTY;
+        this.clientProxy = clientProxy;
 
         addSlot(new Slot(analyzerInv, SEED_SLOT, 8, 7) {
             @Override public boolean canInsert(ItemStack stack) {
@@ -120,6 +128,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
     }
 
     private void syncStats() {
+        if (clientProxy) return;
         ItemStack seed = analyzerInv.getStack(SEED_SLOT);
         ItemStack battery = analyzerInv.getStack(BATTERY_SLOT);
         if (!seed.isEmpty() && seed.getNbt() != null) {
@@ -149,6 +158,7 @@ public final class CropnalyzerScreenHandler1201 extends ScreenHandler implements
         if (!canUse(player) || player.isSpectator()) return;
         if (actionId == ACTION_SCAN) {
             scanOnce();
+            sendContentUpdates();
         }
     }
 

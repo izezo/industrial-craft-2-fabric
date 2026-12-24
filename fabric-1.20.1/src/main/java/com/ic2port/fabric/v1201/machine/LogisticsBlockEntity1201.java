@@ -616,6 +616,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             int idx = takeFrom[i];
             consumedGrid.setStack(i, idx >= 0 ? slots[idx].copyWithCount(1) : ItemStack.EMPTY);
         }
+        if (!match.get().matches(consumedGrid, world)) return pushed > 0;
         ItemStack result = match.get().craft(consumedGrid, world.getRegistryManager());
         if (result.isEmpty()) return pushed > 0;
         ItemStack outSlot = slots[18];
@@ -757,8 +758,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         if (stack.isEmpty()) return 0;
         BlockPos adjPos = pos.offset(dir);
         if (!world.isChunkLoaded(adjPos)) return 0;
-        BlockEntity neighbor = world.getBlockEntity(adjPos);
-        if (!(neighbor instanceof Inventory inv)) return 0;
+        Inventory inv = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, adjPos);
+        if (inv == null) return 0;
         Direction targetSide = dir.getOpposite();
         int[] targetSlots;
         if (inv instanceof SidedInventory sided) {

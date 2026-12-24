@@ -101,7 +101,7 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
         }
     }
 
-    private String patternId() {
+    private String resolvePatternIdOrNullIfUnloaded() {
         ItemStack pattern = inventory[PATTERN_SLOT];
         if (!pattern.isEmpty() && pattern.isOf(ModItems1201.MEMORY_CRYSTAL)) {
             NbtCompound nbt = pattern.getNbt();
@@ -114,9 +114,13 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
             }
         }
         if (world != null) {
+            boolean anyUnloaded = false;
             for (Direction dir : Direction.values()) {
                 BlockPos adj = pos.offset(dir);
-                if (!world.isChunkLoaded(adj)) continue;
+                if (!world.isChunkLoaded(adj)) {
+                    anyUnloaded = true;
+                    continue;
+                }
                 BlockEntity be = world.getBlockEntity(adj);
                 if (be instanceof PatternStorageBlockEntity1201 ps) {
                     String value = ps.selectedPattern();
@@ -126,8 +130,14 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
                     }
                 }
             }
+            if (anyUnloaded) return null;
         }
         return "";
+    }
+
+    private String patternId() {
+        String resolved = resolvePatternIdOrNullIfUnloaded();
+        return resolved != null ? resolved : activePatternId;
     }
 
     private void drainMatterSlot() {
@@ -222,7 +232,10 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
         if (mode == MODE_STOP) {
             return false;
         }
-        String id = patternId();
+        String id = resolvePatternIdOrNullIfUnloaded();
+        if (id == null) {
+            return false;
+        }
         if (id.isEmpty()) {
             activePatternId = "";
             resetProgress();

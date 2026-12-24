@@ -435,6 +435,19 @@ public final class SystemsSmokeTest {
         check(asymLayout.getState(0).storedHeat() < 1250L && asymLayout.getState(1).storedHeat() > 0L,
                 "asymmetric heat exchangers equalize heat proportionally without stalling");
 
+        // 6) Survival-pain audit: SteamBoilerState.maxUsefulHeatInputHu prevents wasted heat
+        com.ic2port.core.energy.SteamBoilerState calcWet = new com.ic2port.core.energy.SteamBoilerState();
+        calcWet.restore(120.0, 0, 10, com.ic2port.core.energy.SteamBoilerState.MAX_CALCIFICATION, 0.0, false);
+        check(calcWet.maxUsefulHeatInputHu(1000L) == 0,
+                "wet 100% calcified boiler requests 0 hU");
+        check(calcWet.maxUsefulHeatInputHu(0L) > 0,
+                "dry 100% calcified boiler still pulls heat for overheat hazard");
+        com.ic2port.core.energy.SteamBoilerState lowRate = new com.ic2port.core.energy.SteamBoilerState();
+        lowRate.restore(110.0, 0, 1, 0, 0.0, false);
+        int lowRateHu = lowRate.maxUsefulHeatInputHu(1000L);
+        check(lowRateHu > 0 && lowRateHu <= 100,
+                "wet boiling boiler caps heat draw to inputRateMb demand (got " + lowRateHu + ")");
+
         System.out.println("SystemsSmokeTest: OK");
     }
 

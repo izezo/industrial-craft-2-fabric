@@ -53,7 +53,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
     public static final int DISCHARGE_SLOT = 6;
     public static final int SIZE = 7;
 
-    private static final int[] INPUT_SLOTS = {CELL_INPUT_SLOT};
+    private static final int[] INPUT_OUTPUT_SLOTS = {CELL_INPUT_SLOT, CELL_OUTPUT_SLOT};
     private static final int[] OUTPUT_SLOTS = {CELL_OUTPUT_SLOT};
 
     private final MinerBlockEntity1201.BufferedEnergyNode energyNode =
@@ -105,12 +105,11 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             active = true;
         } else if (!rsPaused && entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
             BlockPos sourcePos = entity.findLiquidSource(world);
-            if (sourcePos != null) {
-                BlockState srcState = world.getBlockState(sourcePos);
-                boolean isLiquidBlock = srcState.getBlock() instanceof FluidBlock;
-                if (!isLiquidBlock && (srcState.hasBlockEntity() || srcState.getHardness(world, sourcePos) < 0.0f)) {
-                    sourcePos = null;
-                }
+            if (sourcePos != null && !canDrainPosition(world, sourcePos)) {
+                sourcePos = null;
+            }
+            if (sourcePos != null && !isDrainableSourceBlock(world, sourcePos)) {
+                sourcePos = null;
             }
             if (sourcePos != null) {
                 Fluid fluid = world.getFluidState(sourcePos).getFluid();
@@ -188,6 +187,20 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         return null;
     }
 
+    private static boolean isDrainableSourceBlock(World world, BlockPos p) {
+        BlockState s = world.getBlockState(p);
+        return s.getBlock() instanceof FluidBlock
+                || (!s.hasBlockEntity() && s.getHardness(world, p) >= 0.0f);
+    }
+
+    public static boolean canDrainPosition(World world, BlockPos p) {
+        if (world instanceof net.minecraft.server.world.ServerWorld serverWorld) {
+            return MinerBlockEntity1201.canMinePosition(serverWorld, p);
+        }
+        return world.isInBuildLimit(p) && world.isChunkLoaded(p)
+                && world.getWorldBorder().contains(p) && world.canSetBlock(p);
+    }
+
     private BlockPos scanAround(World world, BlockPos center) {
         BlockPos seed = null;
         BlockPos flowingFallback = null;
@@ -195,7 +208,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             for (int dx = -radius; dx <= radius && seed == null; dx++) {
                 for (int dz = -radius; dz <= radius && seed == null; dz++) {
                     BlockPos p = center.add(dx, 0, dz);
-                    if (!world.isInBuildLimit(p) || !world.isChunkLoaded(p)) continue;
+                    if (!canDrainPosition(world, p)) continue;
                     FluidState fs = world.getFluidState(p);
                     if (!fs.isEmpty() && (tank.isResourceBlank() || tank.getResource().getFluid().matchesType(fs.getFluid()))) {
                         if (fs.isStill()) {
@@ -222,7 +235,8 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             BlockPos cur = queue.poll();
             scanned++;
             FluidState cfs = world.getFluidState(cur);
-            if (cfs.isStill() && cfs.getFluid().matchesType(targetFluid)) {
+            if (cfs.isStill() && cfs.getFluid().matchesType(targetFluid)
+                    && canDrainPosition(world, cur) && isDrainableSourceBlock(world, cur)) {
                 double d = cur.getSquaredDistance(center);
                 if (cur.getY() > bestY || (cur.getY() == bestY && d > bestDistSq)) {
                     best = cur;
@@ -232,7 +246,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             }
             for (Direction dir : Direction.values()) {
                 BlockPos next = cur.offset(dir);
-                if (!world.isInBuildLimit(next) || !world.isChunkLoaded(next)) continue;
+                if (!canDrainPosition(world, next)) continue;
                 if (!visited.add(next.asLong())) continue;
                 FluidState nfs = world.getFluidState(next);
                 if (!nfs.isEmpty() && nfs.getFluid().matchesType(targetFluid)) {
@@ -384,13 +398,14 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
     @Override public boolean canEmitTo(Direction side) { return false; }
 
     @Override public int[] getAvailableSlots(Direction side) {
-        return side == Direction.DOWN ? OUTPUT_SLOTS : INPUT_SLOTS;
+        if (side == null) return new int[0];
+        return side == Direction.DOWN ? OUTPUT_SLOTS : INPUT_OUTPUT_SLOTS;
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
-        return slot == CELL_INPUT_SLOT && isValid(slot, stack);
+        return dir != null && dir != Direction.DOWN && slot == CELL_INPUT_SLOT && isValid(slot, stack);
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
-        return slot == CELL_OUTPUT_SLOT;
+        return dir != null && slot == CELL_OUTPUT_SLOT;
     }
     @Override public int size() { return SIZE; }
     @Override public boolean isEmpty() {

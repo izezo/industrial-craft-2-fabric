@@ -21,6 +21,7 @@ public final class DynamiteItem1201 extends Item {
             ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(world, player.getEyePos().add(player.getRotationVec(1).multiply(.5)),
                     player.getRotationVec(1).multiply(.9), 2, 80, sticky, false, underwater);
             ent.setBlockKind(underwater ? ExplosiveEntity1201.KIND_FLUID_DYNAMITE : ExplosiveEntity1201.KIND_DYNAMITE);
+            ent.setPlacer(player);
             if (!player.isCreative()) stack.decrement(1);
             player.getItemCooldownManager().set(item, 10);
         }
@@ -55,6 +56,7 @@ public final class DynamiteItem1201 extends Item {
             ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(world, point, Vec3d.ZERO, 2, 80, true, true, false);
             ent.setBlockKind(ExplosiveEntity1201.KIND_DYNAMITE);
             if (player != null) {
+                ent.setPlacer(player);
                 if (!player.isCreative()) context.getStack().decrement(1);
                 player.getItemCooldownManager().set(this, 10);
             } else {

@@ -33,7 +33,8 @@ public abstract class LivingEntityMixin {
     @Inject(method = "applyArmorToDamage", at = @At("HEAD"), cancellable = true)
     private void ic2port$skipDoubleArmorMitigation(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (ElectricArmorItem1201.isReducingElectricHit(self)) {
+        if (ElectricArmorItem1201.isReducingElectricHit(self)
+                || ElectricArmorItem1201.hasNanoOrQuantumEquipped(self)) {
             cir.setReturnValue(ElectricArmorItem1201.applyNonElectricArmor(self, source, amount));
         }
     }

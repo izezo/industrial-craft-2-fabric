@@ -171,7 +171,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         @Override public int size() { return 17; }
     };
 
-    private int auxSlotFlags() {
+    public static int auxSlotFlagsFor(String machineId) {
         int flags = 0;
         if ("induction_furnace".equals(machineId) || "blast_furnace".equals(machineId)
                 || "solid_canner".equals(machineId) || "canner".equals(machineId)
@@ -186,7 +186,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 || "condenser".equals(machineId) || "blast_furnace".equals(machineId)) {
             flags |= 4;
         }
-        if (isNonEuMachine()) {
+        if (isNonEuMachineId(machineId)) {
             flags |= 8;  // Hide battery/discharge slot on non-EU machines
             flags |= 16; // Hide electric upgrade slots on non-EU machines
         }
@@ -195,6 +195,10 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             flags |= 32; // Hide unused item input/output slots on fluid-only machines
         }
         return flags;
+    }
+
+    private int auxSlotFlags() {
+        return auxSlotFlagsFor(machineId);
     }
 
     private int maxHeatCapacity() {
@@ -596,11 +600,28 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         };
     }
 
+    private boolean canInductionLaneWork(ItemStack inSlot, ItemStack outSlot, String activeRecId, ItemStack dynIn) {
+        if (!dynIn.isEmpty()) {
+            ItemStack out = findVanillaSmeltOutput(dynIn);
+            return !out.isEmpty() && canAcceptStack(outSlot, out);
+        }
+        if (activeRecId != null) {
+            MachineRecipe r = machine.findRecipe(activeRecId);
+            return r != null && canAcceptInto(outSlot, r.output(), r.outputCount());
+        }
+        if (inSlot.isEmpty()) return false;
+        String cand = TagRecipeResolver1201.resolveMachineInputId(inSlot, machine.recipes());
+        if (cand != null) {
+            MachineRecipe r = machine.findRecipe(cand);
+            return r != null && inSlot.getCount() >= r.inputCount()
+                    && canAcceptInto(outSlot, r.output(), r.outputCount());
+        }
+        ItemStack out = findVanillaSmeltOutput(inSlot);
+        return !out.isEmpty() && canAcceptStack(outSlot, out);
+    }
+
     private boolean tickInductionFurnace() {
         boolean rsSignal = redstoneInverter != world.isReceivingRedstonePower(pos);
-        boolean wantsHeat = rsSignal || !input.isEmpty()
-                || !auxInput.isEmpty() || machine.active() || auxActiveInput != null
-                || !dynamicSmeltInput.isEmpty() || !dynamicAuxSmeltInput.isEmpty();
         boolean heated = false;
         int heatMult = Math.max(1, 1 + (heat / 1250));
         long flatCost = ProcessingMachineNode.scaledCost(16L, machine.overclockLevel());
@@ -718,6 +739,9 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 }
             }
         }
+        boolean wantsHeat = rsSignal || worked
+                || canInductionLaneWork(input, output, machine.activeInput(), dynamicSmeltInput)
+                || canInductionLaneWork(auxInput, auxOutput, auxActiveInput, dynamicAuxSmeltInput);
         if (wantsHeat && (worked || machine.storedEnergy() >= 1)) {
             if (!worked) {
                 machine.consumeEnergy(1);
@@ -774,11 +798,13 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         }
         String id = TagRecipeResolver1201.resolveMachineInputId(input, machine.recipes());
         MachineRecipe recipe = id == null ? null : machine.findRecipe(id);
-        if (recipe == null || input.getCount() < recipe.inputCount()
-                || !canAcceptInto(output, recipe.output(), recipe.outputCount())
+        if (recipe == null || input.getCount() < recipe.inputCount()) {
+            fluidProgress = 0;
+            return false;
+        }
+        if (!canAcceptInto(output, recipe.output(), recipe.outputCount())
                 || !canAcceptInto(auxOutput, "ic2port:slag", 1)
                 || (!hasAirTank && !canAcceptInto(toolSlot, "ic2port:empty_cell", 1))) {
-            fluidProgress = 0;
             return false;
         }
         int requiredHeat = Math.max(100, recipe.minHeat());
@@ -822,9 +848,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         long inAmount = 20L * mb;
         long outAmount = 400L * mb;
         if (!TagRecipeResolver1201.isFluid(biomassIn, TagRecipeResolver1201.FLUID_BIOMASS)
-                || fluidTank.getAmount() < inAmount
-                || !fits(fluidOutputTank, biogas, outAmount)) {
+                || fluidTank.getAmount() < inAmount) {
             fluidProgress = 0;
+            return false;
+        }
+        if (!fits(fluidOutputTank, biogas, outAmount)) {
             return false;
         }
         if (heat < 20) return false;
@@ -927,9 +955,12 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     }
                 }
             }
-            if (emptyOutId == null || inFluid.isBlank() || cellAmount <= 0 || !fits(fluidOutputTank, inFluid, cellAmount)
-                    || !canAcceptInto(output, emptyOutId, 1)) {
+            if (emptyOutId == null || inFluid.isBlank() || cellAmount <= 0) {
                 fluidProgress = 0;
+                return false;
+            }
+            if (!fits(fluidOutputTank, inFluid, cellAmount)
+                    || !canAcceptInto(output, emptyOutId, 1)) {
                 return false;
             }
             if (!machine.consumeEnergy(cannerEu)) return false;
@@ -955,8 +986,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                         : ("mox_nuclear_fuel".equals(auxPath) || "mox_fuel".equals(auxPath) || "mox_fuel_ingot".equals(auxPath))
                         ? "ic2port:mox_fuel_rod"
                         : null;
-                if (rodOut == null || !canAcceptInto(output, rodOut, 1)) {
+                if (rodOut == null) {
                     fluidProgress = 0;
+                    return false;
+                }
+                if (!canAcceptInto(output, rodOut, 1)) {
                     return false;
                 }
                 if (!machine.consumeEnergy(cannerEu)) return false;
@@ -976,8 +1010,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                         || "coal_fuel".equals(auxP)
                         || "coal_fuel_cell".equals(auxP)
                         || "coalfuel_cell".equals(auxP);
-                if (!validFuelFill || !canAcceptInto(output, "ic2port:fuel_can_full", 1)) {
+                if (!validFuelFill) {
                     fluidProgress = 0;
+                    return false;
+                }
+                if (!canAcceptInto(output, "ic2port:fuel_can_full", 1)) {
                     return false;
                 }
                 if (!machine.consumeEnergy(cannerEu)) return false;
@@ -997,8 +1034,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             }
             var food = auxInput.getItem().getFoodComponent();
             int cans = food == null ? 1 : Math.max(1, (food.getHunger() + 1) / 2);
-            if (input.getCount() < cans || !canAcceptInto(output, "ic2port:filled_tin_can", cans)) {
+            if (input.getCount() < cans) {
                 fluidProgress = 0;
+                return false;
+            }
+            if (!canAcceptInto(output, "ic2port:filled_tin_can", cans)) {
                 return false;
             }
             if (!machine.consumeEnergy(cannerEu)) return false;
@@ -1016,8 +1056,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             FluidVariant outFluid = resolveFluidEnrichOutput();
             int reqAdditive = resolveFluidEnrichAdditiveCount();
             if (outFluid.isBlank() || auxInput.getCount() < reqAdditive
-                    || fluidTank.getAmount() < bucket || !fits(fluidOutputTank, outFluid, bucket)) {
+                    || fluidTank.getAmount() < bucket) {
                 fluidProgress = 0;
+                return false;
+            }
+            if (!fits(fluidOutputTank, outFluid, bucket)) {
                 return false;
             }
             if (!machine.consumeEnergy(cannerEu)) return false;
@@ -1113,7 +1156,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                         ? Items.MILK_BUCKET
                         : content.getFluid().getBucketItem();
                 String outId = bucketOut == Items.AIR ? null : Registries.ITEM.getId(bucketOut).toString();
-                if (outId != null && canAcceptInto(output, outId, 1)) {
+                if (outId != null) {
+                    if (!canAcceptInto(output, outId, 1)) return false;
                     if (!machine.consumeEnergy(cannerEu)) return false;
                     if (++fluidProgress >= eff50) {
                         try (var tx = Transaction.openOuter()) {
@@ -1224,15 +1268,20 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 || TagRecipeResolver1201.isLapis(stack);
     }
 
-    public static boolean isCokeKilnMultiblockComplete(World world, BlockPos controllerPos) {
-        if (world == null) return false;
+    public static Boolean checkCokeKilnMultiblockComplete(World world, BlockPos controllerPos) {
+        if (world == null) return null;
         Block kiln = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln"));
         Block bricks = Registries.BLOCK.get(new Identifier("ic2port:refractory_bricks"));
         Block grate = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln_grate"));
         Block hatch = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln_hatch"));
+        boolean sawUnloaded = false;
         for (Direction inward : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
             BlockPos center = controllerPos.offset(inward);
-            if (!world.isChunkLoaded(center) || !world.getBlockState(center).isAir()) continue;
+            if (!world.isChunkLoaded(center)) {
+                sawUnloaded = true;
+                continue;
+            }
+            if (!world.getBlockState(center).isAir()) continue;
             boolean valid = true;
             boolean hasGrate = false;
             boolean hasHatch = false;
@@ -1241,7 +1290,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     for (int dz = -1; dz <= 1 && valid; dz++) {
                         if (dx == 0 && dy == 0 && dz == 0) continue;
                         BlockPos p = center.add(dx, dy, dz);
-                        if (!world.isChunkLoaded(p)) { valid = false; break; }
+                        if (!world.isChunkLoaded(p)) {
+                            sawUnloaded = true;
+                            valid = false;
+                            break;
+                        }
                         BlockState bs = world.getBlockState(p);
                         if (bs.isOf(grate)) hasGrate = true;
                         else if (bs.isOf(hatch)) hasHatch = true;
@@ -1249,9 +1302,13 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     }
                 }
             }
-            if (valid && hasGrate && hasHatch) return true;
+            if (valid && hasGrate && hasHatch) return Boolean.TRUE;
         }
-        return false;
+        return sawUnloaded ? null : Boolean.FALSE;
+    }
+
+    public static boolean isCokeKilnMultiblockComplete(World world, BlockPos controllerPos) {
+        return Boolean.TRUE.equals(checkCokeKilnMultiblockComplete(world, controllerPos));
     }
 
     private boolean tickCokeKiln(World world, BlockPos pos) {
@@ -1272,12 +1329,13 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         }
         String outItem = isCoal ? "ic2port:coke" : "minecraft:charcoal";
         if (!canAcceptInto(output, outItem, 1)) {
-            fluidProgress = 0;
             return false;
         }
         if (multiblockCheckCooldown <= 0) {
+            Boolean check = checkCokeKilnMultiblockComplete(world, pos);
+            if (check == null) return false;
             multiblockCheckCooldown = 20;
-            cachedCokeMultiblock = isCokeKilnMultiblockComplete(world, pos);
+            cachedCokeMultiblock = check;
         } else {
             multiblockCheckCooldown--;
         }
@@ -1290,7 +1348,6 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 ? FluidConstants.BUCKET / 2
                 : FluidConstants.BUCKET / 4;
         if (!fits(fluidOutputTank, creosote, creosoteAmount)) {
-            fluidProgress = 0;
             return false;
         }
         if (heat < 20) return false;
@@ -1351,9 +1408,11 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         ItemStack vanillaOut = r == null ? findVanillaSmeltOutput(input) : ItemStack.EMPTY;
         int reqCount = r != null ? r.inputCount() : 1;
         int targetDuration = r != null ? r.duration() : 200;
-        if ((r == null && vanillaOut.isEmpty()) || input.getCount() < reqCount
-                || (r != null ? !canAcceptInto(output, r.output(), r.outputCount()) : !canAcceptStack(output, vanillaOut))) {
+        if ((r == null && vanillaOut.isEmpty()) || input.getCount() < reqCount) {
             fluidProgress = 0;
+            return false;
+        }
+        if (r != null ? !canAcceptInto(output, r.output(), r.outputCount()) : !canAcceptStack(output, vanillaOut)) {
             return false;
         }
         if (heat < 20) return false;
@@ -1603,15 +1662,16 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         String sampleId = scanNbt != null ? scanNbt.getString("scanned") : "";
         Identifier sampleIdent = Identifier.tryParse(sampleId);
         if (sampleIdent == null || !Registries.ITEM.containsId(sampleIdent)
-                || !ReplicationRecipes.canReplicate(sampleId)
-                || !canAcceptInto(output, sampleId, 1)) {
+                || !ReplicationRecipes.canReplicate(sampleId)) {
             fluidProgress = 0;
+            return false;
+        }
+        if (!canAcceptInto(output, sampleId, 1)) {
             return false;
         }
         long mbDroplets = (long) ReplicationRecipes.getCost(sampleId) * (bucket / 1000L);
         var tankUu = fluidTank.getResource();
         if (!TagRecipeResolver1201.isFluid(tankUu, TagRecipeResolver1201.FLUID_UU_MATTER) || fluidTank.getAmount() < mbDroplets) {
-            fluidProgress = 0;
             return false;
         }
         long[] timing = uuBenchTiming(sampleId, machine.overclockLevel());
@@ -1712,9 +1772,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 if (inputFull && auxFull) return;
                 BlockPos adjPos = pos.offset(direction, distance);
                 if (!world.isChunkLoaded(adjPos)) continue;
-                BlockEntity adjacent = world.getBlockEntity(adjPos);
-                if (!(adjacent instanceof Inventory)) continue;
-                Inventory source = (Inventory) adjacent;
+                Inventory source = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, adjPos);
+                if (source == null) continue;
                 Direction sourceSide = direction.getOpposite();
                 int[] slots = source instanceof SidedInventory
                         ? ((SidedInventory) source).getAvailableSlots(sourceSide)
@@ -1762,9 +1821,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                 if (output.isEmpty() && auxOutput.isEmpty() && !pushTool) return;
                 BlockPos adjPos = pos.offset(direction, distance);
                 if (!world.isChunkLoaded(adjPos)) continue;
-                BlockEntity adjacent = world.getBlockEntity(adjPos);
-                if (!(adjacent instanceof Inventory)) continue;
-                Inventory target = (Inventory) adjacent;
+                Inventory target = com.ic2port.fabric.v1201.inventory.BlockInventoryHelper1201.getBlockInventory(world, adjPos);
+                if (target == null) continue;
                 Direction targetSide = direction.getOpposite();
                 if (!output.isEmpty()) {
                     ItemStack moving = output.copy();
@@ -1827,7 +1885,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
 
     private void pullFluids() {
-        if (fluidPullingRange == 0 || world == null) return;
+        if (!hasFluidTanks() || fluidPullingRange == 0 || world == null) return;
         Direction[] dirs = fluidPullDir != null ? new Direction[]{fluidPullDir} : Direction.values();
         for (Direction direction : dirs) {
             for (int distance = 1; distance <= fluidPullingRange; distance++) {
@@ -1843,7 +1901,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
 
     private void pushFluids() {
-        if (fluidEjectorRange == 0 || world == null
+        if (!hasFluidTanks() || fluidEjectorRange == 0 || world == null
                 || (fluidOutputTank.getAmount() == 0 && fluidByproductTank.getAmount() == 0)) return;
         Direction[] dirs = fluidEjectDir != null ? new Direction[]{fluidEjectDir} : Direction.values();
         for (Direction direction : dirs) {
@@ -2028,7 +2086,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
 
     private boolean acceptsInputFluid(FluidVariant variant) {
-        if (variant == null || variant.isBlank()) return false;
+        if (!hasFluidTanks() || variant == null || variant.isBlank()) return false;
         return switch (machineId) {
             case "electrolyzer" -> TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_DISTILLED_WATER)
                     || TagRecipeResolver1201.isWater(variant);
@@ -2096,12 +2154,16 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     }
     public PropertyDelegate properties() { return properties; }
 
-    public boolean isNonEuMachine() {
+    public static boolean isNonEuMachineId(String machineId) {
         return switch (machineId) {
             case "blast_furnace", "fermenter", "coke_kiln", "crucible",
                     "burning_box", "liquid_heat_exchanger", "solar_distiller" -> true;
             default -> false;
         };
+    }
+
+    public boolean isNonEuMachine() {
+        return isNonEuMachineId(machineId);
     }
 
     @Override public EnergyNode energyNode() { return machine; }

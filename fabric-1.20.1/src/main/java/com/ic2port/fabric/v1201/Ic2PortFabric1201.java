@@ -59,7 +59,25 @@ import net.minecraft.world.World;
 /** Fabric-only registration layer for the 1.20.1 adapter. */
 public final class Ic2PortFabric1201 implements ModInitializer {
     public static final String MOD_ID = "ic2port";
+    public static final Identifier POST_CLAIM_BREAK_PHASE = new Identifier(MOD_ID, "post_claim_break");
+    private static final ThreadLocal<Boolean> PERMISSION_PROBE_ONLY = ThreadLocal.withInitial(() -> false);
     private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    /** Runs PlayerBlockBreakEvents.BEFORE as a read-only permission/claim probe without triggering side-effectful IC2 break handlers. */
+    public static boolean checkBlockBreakPermission(World world,
+            net.minecraft.entity.player.PlayerEntity player, BlockPos pos,
+            net.minecraft.block.BlockState state,
+            @org.jetbrains.annotations.Nullable net.minecraft.block.entity.BlockEntity entity) {
+        if (player == null) return true;
+        boolean prev = PERMISSION_PROBE_ONLY.get();
+        PERMISSION_PROBE_ONLY.set(true);
+        try {
+            return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(world, player, pos, state, entity);
+        } finally {
+            if (prev) PERMISSION_PROBE_ONLY.set(true);
+            else PERMISSION_PROBE_ONLY.remove();
+        }
+    }
 
     public void onInitialize() {
         Ic2Config1201.initialize();
@@ -101,6 +119,17 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             if (entity instanceof LogisticsBlockEntity1201 log
                     && "energy_o_mat".equals(log.machineId())) {
                 return adminBypass || log.ownedBy(player);
+            }
+            return true;
+        });
+        PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(
+                net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, POST_CLAIM_BREAK_PHASE);
+        PlayerBlockBreakEvents.BEFORE.register(POST_CLAIM_BREAK_PHASE, (world, player, pos, state, entity) -> {
+            if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
+                return false;
+            }
+            if (PERMISSION_PROBE_ONLY.get()) {
+                return true;
             }
             if (state.getBlock() instanceof CableBlock1201
                     && entity instanceof CableAppearance1201 cable
