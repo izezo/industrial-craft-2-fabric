@@ -131,6 +131,7 @@ public final class UniversalParitySelfTest1201 {
         verifyPass9ClientSyncRegressions(world, origin.add(0, 0, 192), failures);
         verifyPass10ToolsRegressions(world, origin.add(0, 0, 208), failures);
         verifyPass11LogisticsRegressions(world, origin.add(0, 0, 224), failures);
+        verifyPass12StorageAndDischargeRegressions(world, origin.add(0, 0, 240), failures);
         if (!failures.isEmpty()) {
             for (String f : failures) {
                 LOGGER.error("PARITY FAILURE: {}", f);
@@ -3115,6 +3116,122 @@ public final class UniversalParitySelfTest1201 {
         }
 
         LOGGER.info("ic2port pass11 logistics regressions: ALL 4 checks PASS");
+    }
+
+    private static void verifyPass12StorageAndDischargeRegressions(
+            ServerWorld world, BlockPos base, List<String> failures) {
+        // P12-1. Storage GUI slots 2..5 bind to player equipped armor & legacy NBT item2..5 migrates on open.
+        Block mfeBlock = blockOf("mfe");
+        ItemStack nanoChest = itemStackOf("nano_bodyarmor");
+        ItemStack nanoHelm = itemStackOf("nano_helmet");
+        if (mfeBlock != null && !nanoChest.isEmpty() && !nanoHelm.isEmpty()) {
+            BlockPos mfePos = base.add(2, 2, 0);
+            placeClean(world, mfePos, mfeBlock.getDefaultState());
+            if (world.getBlockEntity(mfePos) instanceof com.ic2port.fabric.v1201.energy.StorageBlockEntity1201 mfe) {
+                PlayerEntity player = mockPlayer(world, mfePos.south(), "p12_tester", false);
+                ChargeableItem1201.setCharge(nanoChest, 100_000L);
+                player.equipStack(net.minecraft.entity.EquipmentSlot.CHEST, nanoChest.copy());
+                var handler = new StorageScreenHandler1201(
+                        120, player.getInventory(), mfe, mfe.properties(),
+                        net.minecraft.screen.ScreenHandlerContext.create(world, mfePos),
+                        mfe.spec().capacity(), false);
+                ItemStack shown = handler.getSlot(3).getStack();
+                if (!shown.isOf(nanoChest.getItem())) {
+                    failures.add("P12-1a: MFE slot 3 did not reflect equipped nano_bodyarmor (got " + shown + ")");
+                }
+                handler.quickMove(player, 3);
+                if (!player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isEmpty()
+                        || !mfe.getStack(0).isOf(nanoChest.getItem())) {
+                    failures.add("P12-1b: shift-click MFE armor slot 3 did not move chestplate to Charge slot 0 (chest="
+                            + player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST)
+                            + ", charge=" + mfe.getStack(0) + ")");
+                }
+                handler.quickMove(player, 0);
+                if (!player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isOf(nanoChest.getItem())
+                        || !mfe.getStack(0).isEmpty()) {
+                    failures.add("P12-1c: shift-click MFE Charge slot 0 did not re-equip chestplate (chest="
+                            + player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST)
+                            + ", charge=" + mfe.getStack(0) + ")");
+                }
+                // Legacy NBT migration ("item2" nano_helmet) returned on open without loss.
+                net.minecraft.nbt.NbtCompound nbt = mfe.createNbt();
+                nbt.put("item2", nanoHelm.writeNbt(new net.minecraft.nbt.NbtCompound()));
+                mfe.readNbt(nbt);
+                mfe.onOpen(player);
+                int helmCount = 0;
+                for (int i = 0; i < player.getInventory().size(); i++) {
+                    ItemStack s = player.getInventory().getStack(i);
+                    if (s.isOf(nanoHelm.getItem())) helmCount += s.getCount();
+                }
+                if (helmCount != 1) {
+                    failures.add("P12-1d: legacy NBT item2 nano_helmet was not returned on open (count=" + helmCount + ")");
+                }
+            } else {
+                failures.add("P12-1: missing StorageBlockEntity1201 for mfe");
+            }
+        }
+
+        // P12-2. Consumable EU discharge (Variant A) prevents redstone/single-use battery softlock.
+        Block maceratorBlock = blockOf("macerator");
+        Block pumpBlock = blockOf("pump");
+        ItemStack suBattery = itemStackOf("single_use_battery");
+        if (maceratorBlock != null && pumpBlock != null && !suBattery.isEmpty()) {
+            // (a) Empty Macerator (1,200) + 2 Redstone (800) -> 800 EU, 1 left.
+            BlockPos macPos = base.add(6, 2, 0);
+            placeClean(world, macPos, maceratorBlock.getDefaultState());
+            if (world.getBlockEntity(macPos) instanceof com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201 mac) {
+                mac.setStack(com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.DISCHARGE_SLOT,
+                        new ItemStack(net.minecraft.item.Items.REDSTONE, 2));
+                com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.tick(
+                        world, macPos, world.getBlockState(macPos), mac);
+                long storedA = mac.machine().storedEnergy();
+                int leftA = mac.getStack(com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.DISCHARGE_SLOT).getCount();
+                if (storedA != 800L || leftA != 1) {
+                    failures.add("P12-2a: empty macerator + 2 redstone expected (800, 1) got (" + storedA + ", " + leftA + ")");
+                }
+                // Next tick should NOT consume the 2nd redstone (room=400 < 800 and 800 < 1200).
+                com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.tick(
+                        world, macPos, world.getBlockState(macPos), mac);
+                if (mac.getStack(com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.DISCHARGE_SLOT).getCount() != 1) {
+                    failures.add("P12-2a2: macerator wasted 2nd redstone at 800/1200 EU");
+                }
+                // (c) Macerator (100/1,200) + 2 Single-Use Batteries (1,200) -> 1,200 EU, 1 left.
+                mac.machine().restoreEnergy(100L);
+                ItemStack twoBatteries = suBattery.copy();
+                twoBatteries.setCount(2);
+                mac.setStack(com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.DISCHARGE_SLOT, twoBatteries);
+                com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.tick(
+                        world, macPos, world.getBlockState(macPos), mac);
+                long storedC = mac.machine().storedEnergy();
+                int leftC = mac.getStack(com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201.DISCHARGE_SLOT).getCount();
+                if (storedC != 1200L || leftC != 1) {
+                    failures.add("P12-2c: macerator 100/1200 + 2 single_use_battery expected (1200, 1) got ("
+                            + storedC + ", " + leftC + ")");
+                }
+            } else {
+                failures.add("P12-2: missing ProcessingMachineBlockEntity1201 for macerator");
+            }
+            // (b) Stalled Pump (50/800) + 2 Redstone (800) -> 800 EU, 1 left.
+            BlockPos pumpPos = base.add(10, 2, 0);
+            placeClean(world, pumpPos, pumpBlock.getDefaultState());
+            if (world.getBlockEntity(pumpPos) instanceof com.ic2port.fabric.v1201.machine.PumpBlockEntity1201 pump) {
+                pump.energyNode().restore(50L);
+                pump.setStack(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.DISCHARGE_SLOT,
+                        new ItemStack(net.minecraft.item.Items.REDSTONE, 2));
+                com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.tick(
+                        world, pumpPos, world.getBlockState(pumpPos), pump);
+                long storedB = pump.energyNode().stored();
+                int leftB = pump.getStack(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.DISCHARGE_SLOT).getCount();
+                if (storedB != 800L || leftB != 1) {
+                    failures.add("P12-2b: stalled pump 50/800 + 2 redstone expected (800, 1) got ("
+                            + storedB + ", " + leftB + ")");
+                }
+            } else {
+                failures.add("P12-2: missing PumpBlockEntity1201 for pump");
+            }
+        }
+
+        LOGGER.info("ic2port pass12 storage and discharge regressions: ALL 2 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {

@@ -133,6 +133,7 @@ public final class StorageBlock1201 extends BlockWithEntity {
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
             ItemScatterer.spawn(world, pos, storage);
+            storage.dropLegacyArmor(world, pos);
             world.updateComparators(pos, this);
         }
         if (!state.isOf(newState.getBlock()) || state.get(FACING) != newState.get(FACING)) {

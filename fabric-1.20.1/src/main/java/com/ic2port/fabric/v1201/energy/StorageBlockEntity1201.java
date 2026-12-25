@@ -12,17 +12,18 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SidedInventory;
-import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.particle.ParticleTypes;
@@ -47,13 +48,11 @@ public final class StorageBlockEntity1201 extends BlockEntity
 
     public static final int CHARGE_SLOT = 0;
     public static final int DISCHARGE_SLOT = 1;
-    public static final int ARMOR_SLOT_START = 2;
-    public static final int SIZE = 6;
+    public static final int SIZE = 2;
     private static final int[] SIDED_SLOTS = {0, 1};
 
-    private final ItemStack[] inventory = {
-            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
-    };
+    private final ItemStack[] inventory = {ItemStack.EMPTY, ItemStack.EMPTY};
+    private final List<ItemStack> legacyArmor = new ArrayList<>();
     private final String storageId;
     private final StorageCatalog.StorageSpec spec;
     private final StorageNode node;
@@ -152,6 +151,10 @@ public final class StorageBlockEntity1201 extends BlockEntity
         for (int slot = 0; slot < SIZE; slot++) {
             if (!inventory[slot].isEmpty()) nbt.put("item" + slot, inventory[slot].writeNbt(new NbtCompound()));
         }
+        for (int i = 0; i < legacyArmor.size() && i < 4; i++) {
+            ItemStack stack = legacyArmor.get(i);
+            if (!stack.isEmpty()) nbt.put("item" + (SIZE + i), stack.writeNbt(new NbtCompound()));
+        }
     }
 
     @Override public void readNbt(NbtCompound nbt) {
@@ -164,6 +167,36 @@ public final class StorageBlockEntity1201 extends BlockEntity
             inventory[slot] = nbt.contains("item" + slot)
                     ? ItemStack.fromNbt(nbt.getCompound("item" + slot)) : ItemStack.EMPTY;
         }
+        legacyArmor.clear();
+        for (int slot = SIZE; slot < 6; slot++) {
+            if (nbt.contains("item" + slot)) {
+                ItemStack stack = ItemStack.fromNbt(nbt.getCompound("item" + slot));
+                if (!stack.isEmpty()) legacyArmor.add(stack);
+            }
+        }
+    }
+
+    @Override public void onOpen(PlayerEntity player) {
+        if (world != null && !world.isClient && !legacyArmor.isEmpty()) {
+            for (ItemStack stack : legacyArmor) {
+                if (stack.isEmpty()) continue;
+                if (!player.getInventory().insertStack(stack) && !stack.isEmpty()) {
+                    player.dropItem(stack, false);
+                }
+            }
+            legacyArmor.clear();
+            markDirty();
+        }
+    }
+
+    public void dropLegacyArmor(World world, BlockPos pos) {
+        if (legacyArmor.isEmpty()) return;
+        for (ItemStack stack : legacyArmor) {
+            if (!stack.isEmpty()) {
+                ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), stack);
+            }
+        }
+        legacyArmor.clear();
     }
 
     public StorageNode node() { return node; }
@@ -182,15 +215,16 @@ public final class StorageBlockEntity1201 extends BlockEntity
         long rate = storage.node.packetLimit();
         boolean changed = false;
 
-        // Charge slot 0 and armor slots 2..5
-        for (int slot : new int[]{CHARGE_SLOT, 2, 3, 4, 5}) {
-            if (storage.inventory[slot].isEmpty()) continue;
+        // Charge slot 0
+        if (!storage.inventory[CHARGE_SLOT].isEmpty()) {
             long available = storage.node.buffer().stored();
-            if (available <= 0) break;
-            long charged = ChargeableItem1201.insert(storage.inventory[slot], Math.min(rate, available));
-            if (charged > 0) {
-                storage.node.buffer().extract(charged);
-                changed = true;
+            if (available > 0) {
+                long charged = ChargeableItem1201.insert(
+                        storage.inventory[CHARGE_SLOT], Math.min(rate, available));
+                if (charged > 0) {
+                    storage.node.buffer().extract(charged);
+                    changed = true;
+                }
             }
         }
 
@@ -347,9 +381,7 @@ public final class StorageBlockEntity1201 extends BlockEntity
                     || ChargeableItem1201.tierOf(stack).level() <= node.tier().level());
         }
         if (ChargeableItem1201.capacityOf(stack) <= 0) return false;
-        if (ChargeableItem1201.tierOf(stack).level() > node.tier().level()) return false;
-        if (slot >= ARMOR_SLOT_START) return stack.getItem() instanceof ArmorItem;
-        return true;
+        return ChargeableItem1201.tierOf(stack).level() <= node.tier().level();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
         return world != null && world.getBlockEntity(pos) == this
@@ -362,7 +394,7 @@ public final class StorageBlockEntity1201 extends BlockEntity
     @Override public int getMaxCountPerStack() { return 64; }
     @Override public int[] getAvailableSlots(Direction side) { return side == null ? new int[0] : SIDED_SLOTS; }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction side) {
-        if (side == null || side == Direction.DOWN || slot < 0 || slot >= ARMOR_SLOT_START || !isValid(slot, stack)) {
+        if (side == null || side == Direction.DOWN || slot < 0 || slot >= SIZE || !isValid(slot, stack)) {
             return false;
         }
         if (slot == CHARGE_SLOT) {
