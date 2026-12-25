@@ -55,7 +55,6 @@ ic2port:plate_lapis	9	ic2port:dense_plate_lapis	1	600	300	0	0	0
 minecraft:blaze_powder	5	minecraft:blaze_rod	1	600	300	0	0	0
 ic2port:small_diamond_dust	9	ic2port:diamond_dust	1	600	300	0	0	0
 ic2port:small_emerald_dust	9	ic2port:emerald_dust	1	600	300	0	0	0
-ic2port:small_steel_dust	9	ic2port:steel_dust	1	600	300	0	0	0
 ic2port:small_uranium_dust	9	ic2port:uranium_dust	1	600	300	0	0	0
 ic2port:small_uranium_238	9	ic2port:uranium_238	1	600	300	0	0	0
 ic2port:uranium_ingot	1	ic2port:plate_uranium	1	600	300	0	0	0

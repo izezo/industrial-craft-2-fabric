@@ -75,6 +75,14 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
     }
 
     @Override
+    public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
+    @Override
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !moved
                 && world.getBlockEntity(pos) instanceof CropMachineBlockEntity1201 entity) {
@@ -89,7 +97,6 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
     @Override
     public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
-        EnergyNetworkHooks1201.invalidate(world, pos);
     }
 
     @Override

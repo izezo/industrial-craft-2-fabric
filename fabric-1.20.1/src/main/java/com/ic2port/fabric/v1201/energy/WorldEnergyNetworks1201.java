@@ -206,9 +206,9 @@ public final class WorldEnergyNetworks1201 {
         syncInvalidationEpoch();
         boolean explosions = Ic2Config1201.get().enableOvervoltageExplosions();
         boolean electrocution = Ic2Config1201.get().enableCableElectrocution();
-        Set<BlockPos> newlyEnergizedCables = new HashSet<BlockPos>();
         Set<BlockPos> newlyDetectedCables = new HashSet<BlockPos>();
         Map<BlockPos, VoltageTier> cableVoltage = new HashMap<BlockPos, VoltageTier>();
+        Set<BlockPos> dirtied = new HashSet<BlockPos>();
         List<Runnable> postTickEffects = new ArrayList<Runnable>();
 
         for (EnergyNetwork network : new ArrayList<EnergyNetwork>(builtByNetwork.keySet())) {
@@ -220,30 +220,41 @@ public final class WorldEnergyNetworks1201 {
             network.setOvervoltageTracking(explosions);
             network.setKirchhoffRouting(true);
             EnergyNetwork.TickResult result = network.tick();
+            boolean hasDetectors = !built.edgeDetectorCables.isEmpty();
+            boolean hasUnsafe = electrocution && !built.edgeUnsafeCables.isEmpty();
             for (EnergyNetwork.TransferEdge edge : result.activeEdges()) {
                 BlockPos srcPos = built.posById.get(edge.sourceId());
                 BlockPos dstPos = built.posById.get(edge.sinkId());
-                if (srcPos != null && world.isChunkLoaded(srcPos)) {
-                    BlockEntity srcBe = world.getBlockEntity(srcPos);
+                if (srcPos != null && dirtied.add(srcPos)) {
+                    BlockEntity srcBe = built.expectedEntities.get(srcPos);
                     if (srcBe != null) srcBe.markDirty();
                 }
-                if (dstPos != null && world.isChunkLoaded(dstPos)) {
-                    BlockEntity dstBe = world.getBlockEntity(dstPos);
+                if (dstPos != null && dirtied.add(dstPos)) {
+                    BlockEntity dstBe = built.expectedEntities.get(dstPos);
                     if (dstBe != null) dstBe.markDirty();
                 }
-                List<BlockPos> path = built.edgeCables.get(edgeKey(edge.sourceId(), edge.sinkId()));
-                if (path != null && edge.amount() > 0L) {
-                    newlyDetectedCables.addAll(path);
-                    long srcLimit = built.sourcePacketLimitById.getOrDefault(edge.sourceId(), edge.amount());
-                    if (srcPos != null && world.isChunkLoaded(srcPos)
-                            && world.getBlockEntity(srcPos) instanceof EnergyNodeProvider1201 srcProv) {
-                        srcLimit = srcProv.energyNode().packetLimit();
+                if (edge.amount() > 0L && (hasDetectors || hasUnsafe)) {
+                    String key = edgeKey(edge.sourceId(), edge.sinkId());
+                    if (hasDetectors) {
+                        List<BlockPos> detPath = built.edgeDetectorCables.get(key);
+                        if (detPath != null) newlyDetectedCables.addAll(detPath);
                     }
-                    long effVoltage = Math.max(edge.amount(), srcLimit);
-                    VoltageTier tier = tierForPacket(effVoltage);
-                    for (BlockPos cablePos : path) {
-                        newlyEnergizedCables.add(cablePos);
-                        cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
+                    if (hasUnsafe) {
+                        List<BlockPos> unsafePath = built.edgeUnsafeCables.get(key);
+                        if (unsafePath != null) {
+                            long srcLimit = built.sourcePacketLimitById.getOrDefault(edge.sourceId(), edge.amount());
+                            if (srcPos != null) {
+                                BlockEntity srcBe = built.expectedEntities.get(srcPos);
+                                if (srcBe instanceof EnergyNodeProvider1201 srcProv) {
+                                    srcLimit = srcProv.energyNode().packetLimit();
+                                }
+                            }
+                            long effVoltage = Math.max(edge.amount(), srcLimit);
+                            VoltageTier tier = tierForPacket(effVoltage);
+                            for (BlockPos cablePos : unsafePath) {
+                                cableVoltage.merge(cablePos, tier, (a, b) -> a.packetLimit() >= b.packetLimit() ? a : b);
+                            }
+                        }
                     }
                 }
             }
@@ -403,8 +414,8 @@ public final class WorldEnergyNetworks1201 {
     }
 
     private boolean stillLoaded(ServerWorld world, Built built) {
-        for (BlockPos position : built.positions) {
-            if (!world.isChunkLoaded(position)) return false;
+        for (int i = 0; i < built.chunkRepPositions.size(); i++) {
+            if (!world.isChunkLoaded(built.chunkRepPositions.get(i))) return false;
         }
         for (Map.Entry<BlockPos, BlockEntity> entry : built.expectedEntities.entrySet()) {
             BlockEntity current = world.getBlockEntity(entry.getKey());
@@ -419,21 +430,29 @@ public final class WorldEnergyNetworks1201 {
     private static final class Built {
         private final EnergyNetwork network;
         private final Set<BlockPos> positions;
+        private final List<BlockPos> chunkRepPositions;
         private final Map<BlockPos, BlockEntity> expectedEntities;
         private final Map<String, BlockPos> posById;
         private final Map<String, Long> sourcePacketLimitById;
         private final Map<String, List<BlockPos>> edgeCables;
+        private final Map<String, List<BlockPos>> edgeDetectorCables;
+        private final Map<String, List<BlockPos>> edgeUnsafeCables;
         private final boolean truncated;
 
-        private Built(EnergyNetwork network, Set<BlockPos> positions, Map<BlockPos, BlockEntity> expectedEntities,
-                Map<String, BlockPos> posById, Map<String, Long> sourcePacketLimitById,
-                Map<String, List<BlockPos>> edgeCables, boolean truncated) {
+        private Built(EnergyNetwork network, Set<BlockPos> positions, List<BlockPos> chunkRepPositions,
+                Map<BlockPos, BlockEntity> expectedEntities, Map<String, BlockPos> posById,
+                Map<String, Long> sourcePacketLimitById, Map<String, List<BlockPos>> edgeCables,
+                Map<String, List<BlockPos>> edgeDetectorCables, Map<String, List<BlockPos>> edgeUnsafeCables,
+                boolean truncated) {
             this.network = network;
             this.positions = positions;
+            this.chunkRepPositions = chunkRepPositions;
             this.expectedEntities = expectedEntities;
             this.posById = posById;
             this.sourcePacketLimitById = sourcePacketLimitById;
             this.edgeCables = edgeCables;
+            this.edgeDetectorCables = edgeDetectorCables;
+            this.edgeUnsafeCables = edgeUnsafeCables;
             this.truncated = truncated;
         }
     }
@@ -443,25 +462,62 @@ public final class WorldEnergyNetworks1201 {
         private final long lossMilliEu;
         private final long packetSize;
         private final long tierLimit;
-        private final List<BlockPos> cables;
+        private final BlockPos lastCable;
 
-        private PathInfo(int blocks, long lossMilliEu, long packetSize, long tierLimit, List<BlockPos> cables) {
+        private PathInfo(int blocks, long lossMilliEu, long packetSize, long tierLimit, BlockPos lastCable) {
             this.blocks = blocks;
             this.lossMilliEu = lossMilliEu;
             this.packetSize = packetSize;
             this.tierLimit = tierLimit;
-            this.cables = cables;
+            this.lastCable = lastCable;
         }
+    }
+
+    private static boolean canEmitAny(EnergyNodeProvider1201 provider) {
+        for (Direction direction : Direction.values()) {
+            if (provider.canEmitTo(direction)) return true;
+        }
+        return false;
+    }
+
+    private static List<BlockPos> reconstructPath(BlockPos lastCable, Map<BlockPos, BlockPos> parent) {
+        if (lastCable == null) return Collections.emptyList();
+        List<BlockPos> path = new ArrayList<BlockPos>();
+        BlockPos cur = lastCable;
+        while (cur != null) {
+            path.add(cur);
+            cur = parent.get(cur);
+        }
+        Collections.reverse(path);
+        return Collections.unmodifiableList(path);
+    }
+
+    private static List<BlockPos> filterPath(List<BlockPos> path, Set<BlockPos> filter) {
+        if (path.isEmpty() || filter.isEmpty()) return null;
+        List<BlockPos> filtered = null;
+        for (int i = 0; i < path.size(); i++) {
+            BlockPos p = path.get(i);
+            if (filter.contains(p)) {
+                if (filtered == null) filtered = new ArrayList<BlockPos>();
+                filtered.add(p);
+            }
+        }
+        return filtered;
     }
 
     private Built build(ServerWorld world, BlockPos origin) {
         if (!world.isChunkLoaded(origin)) return null;
         Set<BlockPos> cables = new HashSet<BlockPos>();
+        Map<BlockPos, CableSpec> cableSpecs = new HashMap<BlockPos, CableSpec>();
         Set<BlockPos> machines = new HashSet<BlockPos>();
         Queue<BlockPos> pending = new ArrayDeque<BlockPos>();
 
+        CableSpec originSpec = cableSpec(world, origin);
+        if (originSpec != null && !(originSpec == CableTypes.SPLITTER && world.isReceivingRedstonePower(origin))) {
+            cableSpecs.put(origin, originSpec);
+        }
         if (isMachine(world, origin)) machines.add(origin);
-        seed(world, origin, cables, machines, pending);
+        seed(world, origin, cables, cableSpecs, machines, pending);
 
         int nodeLimit = Math.max(1, Ic2Config1201.get().networkNodeLimit());
         int inspected = 0;
@@ -471,7 +527,15 @@ public final class WorldEnergyNetworks1201 {
                 truncated = true;
                 break;
             }
-            seed(world, pending.remove(), cables, machines, pending);
+            seed(world, pending.remove(), cables, cableSpecs, machines, pending);
+        }
+
+        Set<BlockPos> detectorCables = new HashSet<BlockPos>();
+        Set<BlockPos> unsafeCables = new HashSet<BlockPos>();
+        for (Map.Entry<BlockPos, CableSpec> e : cableSpecs.entrySet()) {
+            CableSpec spec = e.getValue();
+            if (spec == CableTypes.DETECTOR) detectorCables.add(e.getKey());
+            if (!spec.insulated()) unsafeCables.add(e.getKey());
         }
 
         Map<BlockPos, String> ids = new HashMap<BlockPos, String>();
@@ -497,17 +561,21 @@ public final class WorldEnergyNetworks1201 {
         }
 
         Map<String, List<BlockPos>> edgeCables = new HashMap<String, List<BlockPos>>();
+        Map<String, List<BlockPos>> edgeDetectorCables = new HashMap<String, List<BlockPos>>();
+        Map<String, List<BlockPos>> edgeUnsafeCables = new HashMap<String, List<BlockPos>>();
         List<BlockPos> ordered = new ArrayList<BlockPos>(ids.keySet());
         Collections.sort(ordered);
         for (BlockPos source : ordered) {
             EnergyNodeProvider1201 sourceProvider = (EnergyNodeProvider1201) expectedEntities.get(source);
-            Map<BlockPos, PathInfo> paths = cablePaths(world, source, sourceProvider, cables);
+            if (!canEmitAny(sourceProvider)) continue;
+            Map<BlockPos, BlockPos> parent = new HashMap<BlockPos, BlockPos>();
+            Map<BlockPos, PathInfo> paths = cablePaths(world, source, sourceProvider, cables, cableSpecs, expectedEntities, parent);
+            String srcId = ids.get(source);
             for (BlockPos target : ordered) {
                 if (source.equals(target)) continue;
                 PathInfo path = paths.get(target);
                 if (path == null) continue;
                 EnergyNodeProvider1201 targetProvider = (EnergyNodeProvider1201) expectedEntities.get(target);
-                String srcId = ids.get(source);
                 String dstId = ids.get(target);
                 EnergyNetwork.Link link = path.blocks <= 0
                         ? EnergyNetwork.Link.direct()
@@ -518,22 +586,47 @@ public final class WorldEnergyNetworks1201 {
                 } else if (source.compareTo(target) < 0) {
                     network.connect(srcId, dstId, link);
                 }
-                edgeCables.put(edgeKey(srcId, dstId), path.cables);
+                List<BlockPos> fullPath = reconstructPath(path.lastCable, parent);
+                String key = edgeKey(srcId, dstId);
+                edgeCables.put(key, fullPath);
+                List<BlockPos> det = filterPath(fullPath, detectorCables);
+                if (det != null) edgeDetectorCables.put(key, det);
+                List<BlockPos> unsafe = filterPath(fullPath, unsafeCables);
+                if (unsafe != null) edgeUnsafeCables.put(key, unsafe);
             }
         }
 
         Set<BlockPos> positions = new HashSet<BlockPos>(cables);
         positions.addAll(ids.keySet());
-        return new Built(network, positions, expectedEntities, posById, sourcePacketLimitById, edgeCables, truncated);
+        Set<Long> seenChunks = new HashSet<Long>();
+        List<BlockPos> chunkRepPositions = new ArrayList<BlockPos>();
+        for (BlockPos pos : positions) {
+            long ck = ChunkPos.toLong(pos.getX() >> 4, pos.getZ() >> 4);
+            if (seenChunks.add(ck)) chunkRepPositions.add(pos);
+        }
+        return new Built(network, positions, chunkRepPositions, expectedEntities, posById,
+                sourcePacketLimitById, edgeCables, edgeDetectorCables, edgeUnsafeCables, truncated);
     }
 
-    private void seed(ServerWorld world, BlockPos from, Set<BlockPos> cables, Set<BlockPos> machines, Queue<BlockPos> pending) {
-        boolean fromIsCable = isCable(world, from);
+    private void seed(ServerWorld world, BlockPos from, Set<BlockPos> cables,
+            Map<BlockPos, CableSpec> cableSpecs, Set<BlockPos> machines, Queue<BlockPos> pending) {
+        boolean fromIsCable = cableSpecs.containsKey(from);
         for (Direction direction : Direction.values()) {
             BlockPos adjacent = from.offset(direction);
             if (!world.isChunkLoaded(adjacent)) continue;
-            if (isConductingCable(world, adjacent)) {
+            CableSpec spec = cableSpecs.get(adjacent);
+            if (spec == null) {
+                CableSpec worldSpec = cableSpec(world, adjacent);
+                if (worldSpec != null) {
+                    if (worldSpec == CableTypes.SPLITTER && world.isReceivingRedstonePower(adjacent)) {
+                        continue;
+                    }
+                    spec = worldSpec;
+                }
+            }
+            if (spec != null) {
                 if (fromIsCable && !CableBlock1201.colorsCompatible(world, from, adjacent)) continue;
+                cableSpecs.put(adjacent, spec);
                 if (cables.add(adjacent)) pending.add(adjacent);
             } else if (isMachine(world, adjacent)) {
                 if (machines.add(adjacent)) pending.add(adjacent);
@@ -550,7 +643,9 @@ public final class WorldEnergyNetworks1201 {
     }
 
     private Map<BlockPos, PathInfo> cablePaths(ServerWorld world, BlockPos source,
-            EnergyNodeProvider1201 sourceProvider, Set<BlockPos> componentCables) {
+            EnergyNodeProvider1201 sourceProvider, Set<BlockPos> componentCables,
+            Map<BlockPos, CableSpec> cableSpecs, Map<BlockPos, BlockEntity> expectedEntities,
+            Map<BlockPos, BlockPos> parent) {
         Map<BlockPos, PathInfo> machines = new HashMap<BlockPos, PathInfo>();
         Map<BlockPos, PathInfo> best = new HashMap<BlockPos, PathInfo>();
         PriorityQueue<QueueEntry> queue = new PriorityQueue<QueueEntry>(16);
@@ -558,18 +653,19 @@ public final class WorldEnergyNetworks1201 {
         for (Direction direction : Direction.values()) {
             if (!sourceProvider.canEmitTo(direction)) continue;
             BlockPos adjacent = source.offset(direction);
-            if (!world.isChunkLoaded(adjacent)) continue;
-            if (isMachine(world, adjacent) && !adjacent.equals(source)) {
-                EnergyNodeProvider1201 targetProvider = (EnergyNodeProvider1201) world.getBlockEntity(adjacent);
-                if (targetProvider != null && targetProvider.canAcceptFrom(direction.getOpposite())) {
-                    machines.put(adjacent, new PathInfo(0, 0, Long.MAX_VALUE, Long.MAX_VALUE, Collections.emptyList()));
+            BlockEntity adjBe = expectedEntities.get(adjacent);
+            if (adjBe instanceof EnergyNodeProvider1201 targetProvider && !adjacent.equals(source)) {
+                if (targetProvider.canAcceptFrom(direction.getOpposite())) {
+                    machines.put(adjacent, new PathInfo(0, 0, Long.MAX_VALUE, Long.MAX_VALUE, null));
                 }
             }
-            if (isConductingCable(world, adjacent) && componentCables.contains(adjacent) && !best.containsKey(adjacent)) {
-                CableSpec spec = cableSpec(world, adjacent);
+            if (componentCables.contains(adjacent) && !best.containsKey(adjacent)) {
+                CableSpec spec = cableSpecs.get(adjacent);
+                if (spec == null) continue;
                 long firstLoss = scaledCableLoss(spec);
                 best.put(adjacent, new PathInfo(1, firstLoss,
-                        spec.packetSize(), spec.tier().packetLimit(), Collections.singletonList(adjacent)));
+                        spec.packetSize(), spec.tier().packetLimit(), adjacent));
+                parent.put(adjacent, null);
                 queue.add(new QueueEntry(adjacent, firstLoss, spec.packetSize()));
             }
         }
@@ -582,10 +678,9 @@ public final class WorldEnergyNetworks1201 {
                     || entry.packetSize() != current.packetSize) continue;
             for (Direction direction : Direction.values()) {
                 BlockPos adjacent = cable.offset(direction);
-                if (!world.isChunkLoaded(adjacent)) continue;
-                if (isMachine(world, adjacent) && !adjacent.equals(source)) {
-                    EnergyNodeProvider1201 targetProvider = (EnergyNodeProvider1201) world.getBlockEntity(adjacent);
-                    if (targetProvider != null && targetProvider.canAcceptFrom(direction.getOpposite())) {
+                BlockEntity adjBe = expectedEntities.get(adjacent);
+                if (adjBe instanceof EnergyNodeProvider1201 targetProvider && !adjacent.equals(source)) {
+                    if (targetProvider.canAcceptFrom(direction.getOpposite())) {
                         PathInfo known = machines.get(adjacent);
                         if (known == null || current.lossMilliEu < known.lossMilliEu
                                 || (current.lossMilliEu == known.lossMilliEu
@@ -594,20 +689,18 @@ public final class WorldEnergyNetworks1201 {
                         }
                     }
                 }
-                if (!isConductingCable(world, adjacent) || !componentCables.contains(adjacent)) continue;
+                if (!componentCables.contains(adjacent)) continue;
                 if (!CableBlock1201.colorsCompatible(world, cable, adjacent)) continue;
-                CableSpec spec = cableSpec(world, adjacent);
+                CableSpec spec = cableSpecs.get(adjacent);
+                if (spec == null) continue;
                 long loss = saturatingAdd(current.lossMilliEu, scaledCableLoss(spec));
                 PathInfo known = best.get(adjacent);
                 long packetSize = Math.min(current.packetSize, spec.packetSize());
                 long tierLimit = Math.min(current.tierLimit, spec.tier().packetLimit());
                 if (known == null || loss < known.lossMilliEu
                         || (loss == known.lossMilliEu && packetSize > known.packetSize)) {
-                    List<BlockPos> nextCables = new ArrayList<BlockPos>(current.cables.size() + 1);
-                    nextCables.addAll(current.cables);
-                    nextCables.add(adjacent);
-                    best.put(adjacent, new PathInfo(current.blocks + 1, loss, packetSize, tierLimit,
-                            Collections.unmodifiableList(nextCables)));
+                    best.put(adjacent, new PathInfo(current.blocks + 1, loss, packetSize, tierLimit, adjacent));
+                    parent.put(adjacent, cable);
                     queue.add(new QueueEntry(adjacent, loss, packetSize));
                 }
             }

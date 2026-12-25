@@ -79,13 +79,23 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
         return 0;
     }
 
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && !moved
                 && world.getBlockEntity(pos) instanceof ReactorBlockEntity1201) {
             ((ReactorBlockEntity1201) world.getBlockEntity(pos)).dropComponents();
         }
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!state.isOf(newState.getBlock())) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
         super.onStateReplaced(state, world, pos, newState, moved);
     }
 

@@ -233,13 +233,24 @@ public final class SelfTest1201 {
 
     public static void install() {
         if (!Boolean.getBoolean("ic2port.selftest")
-                && !"true".equals(System.getenv("IC2PORT_SELFTEST"))) return;
+                && !"true".equals(System.getenv("IC2PORT_SELFTEST"))
+                && !Boolean.getBoolean("ic2port.fuzztest")
+                && !Boolean.getBoolean("ic2port.perfbench")) return;
         ServerLifecycleEvents.SERVER_STARTED.register(SelfTest1201::start);
     }
 
     private static void start(MinecraftServer server) {
         try {
-            runChecks(server);
+            if (Boolean.getBoolean("ic2port.selftest")
+                    || "true".equals(System.getenv("IC2PORT_SELFTEST"))) {
+                runChecks(server);
+            }
+            if (Boolean.getBoolean("ic2port.fuzztest")) {
+                FuzzAndStressSelfTest1201.run(server.getOverworld(), new BlockPos(0, 80, 600));
+            }
+            if (Boolean.getBoolean("ic2port.perfbench")) {
+                PerfBenchmarkSelfTest1201.run(server.getOverworld(), new BlockPos(0, 80, 1000));
+            }
             writeResult("PASS");
         } catch (Throwable failure) {
             LOGGER.error("ic2port selftest: FAIL", failure);
@@ -477,7 +488,7 @@ public final class SelfTest1201 {
             check(crafted.getCount() <= crafted.getMaxCount(), "reference result exceeds item stack limit: " + recipe.getId());
             checked++;
         }
-        check(checked == 429, "all reference crafting recipes loaded (broken reference_shapeless_178 removed)");
+        check(checked == 406, "all reference crafting recipes loaded (broken reference_shapeless_178 and 23 exact duplicates removed)");
         inventory.clear();
         inventory.setStack(0, new ItemStack(ModItems1201.byId("purified_tin")));
         for (int i = 1; i <= 3; i++) inventory.setStack(i, new ItemStack(ModItems1201.byId("crushed_copper")));

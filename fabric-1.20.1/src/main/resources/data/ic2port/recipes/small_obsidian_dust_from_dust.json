@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:obsidian_dust"
+      "tag": "c:dusts/obsidian"
     }
   ],
   "result": {

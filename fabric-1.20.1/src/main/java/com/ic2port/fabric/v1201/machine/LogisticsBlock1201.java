@@ -100,6 +100,14 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock())
@@ -107,14 +115,16 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
             entity.releaseForcedChunks();
             if (!moved) entity.dropInventory();
         }
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!state.isOf(newState.getBlock())
+                || (state.contains(FACING) && newState.contains(FACING) && state.get(FACING) != newState.get(FACING))) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
         super.onStateReplaced(state, world, pos, newState, moved);
     }
 
     @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
             Block sourceBlock, BlockPos sourcePos, boolean notify) {
         super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
-        EnergyNetworkHooks1201.invalidate(world, pos);
     }
 
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(

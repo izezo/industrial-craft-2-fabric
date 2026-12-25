@@ -287,6 +287,7 @@ public final class Ic2SoundLoops1201 {
         private final SoundEvent expectedSound;
         private int ageTicks;
         private int fadeOutTicks = -1;
+        private boolean interrupted;
 
         MachineLoopSound(PlayerEntity player, World world, BlockPos pos, SoundEvent sound) {
             super(sound, SoundCategory.BLOCKS, SoundInstance.createRandom());
@@ -320,8 +321,17 @@ public final class Ic2SoundLoops1201 {
                     && activeMachineSound(world, pos, world.getBlockState(pos)) == expectedSound;
             if (!stillRunning && fadeOutTicks < 0) {
                 fadeOutTicks = FADE_TICKS;
+                if (!interrupted && ageTicks >= FADE_TICKS && distSq <= 100.0
+                        && world.isChunkLoaded(pos)
+                        && expectedSound != ModSounds1201.NUCLEAR_REACTOR_LOOP) {
+                    interrupted = true;
+                    MinecraftClient.getInstance().getSoundManager().play(
+                            new PositionedSoundInstance(ModSounds1201.INTERRUPT_ONE, SoundCategory.BLOCKS,
+                                    0.22f, 1.0f, Random.create(), this.x, this.y, this.z));
+                }
             } else if (stillRunning && fadeOutTicks >= 0) {
                 fadeOutTicks = -1;
+                interrupted = false;
             }
             float base = 0.26f / (float) Math.sqrt(Math.max(1, ACTIVE_MACHINES.size()));
             if (fadeOutTicks >= 0) {

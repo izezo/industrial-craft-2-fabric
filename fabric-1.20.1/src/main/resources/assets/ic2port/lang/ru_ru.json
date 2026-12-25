@@ -1692,6 +1692,8 @@
   "config.ic2port.option.enable_cable_loss.tooltip": "Если включено, провода теряют часть энергии пропорционально длине линии.",
   "config.ic2port.option.cable_loss_factor": "Множитель потерь в проводах",
   "config.ic2port.option.cable_loss_factor.tooltip": "Масштабирует потери энергии на блок во всех проводах (1.0 = классический IC2).",
+  "config.ic2port.option.cable_loss_per_block": "Доп. потери EU на блок",
+  "config.ic2port.option.cable_loss_per_block.tooltip": "Фиксированная добавка потерь EU на каждый блок провода поверх базовых потерь кабеля (0 = классический IC2).",
   "config.ic2port.option.enable_radiation": "Радиация",
   "config.ic2port.option.enable_radiation.tooltip": "Если включено, незащищённые радиоактивные материалы облучают игроков без химзащиты.",
   "config.ic2port.option.enable_reactor_meltdown": "Расплавление реакторов",

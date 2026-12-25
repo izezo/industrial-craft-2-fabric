@@ -209,11 +209,45 @@ public final class EnergyNetwork {
         }
     }
 
+    private static final class CachedComponent {
+        private final List<Member> members;
+        private final List<Member> sources;
+        private final List<Member> sinks;
+        private final List<String> componentIds;
+        private Map<String, List<EnergyGridSolver.Edge>> adjacency;
+        private final Map<String, CachedSourceRoutes> routesBySource = new HashMap<String, CachedSourceRoutes>();
+
+        private CachedComponent(List<Member> members, List<Member> sources,
+                List<Member> sinks, List<String> componentIds) {
+            this.members = members;
+            this.sources = sources;
+            this.sinks = sinks;
+            this.componentIds = componentIds;
+        }
+    }
+
+    private static final class CachedSourceRoutes {
+        private final Map<String, PathCost> costs;
+        private final List<String> reachableSinkIds;
+        private boolean weightsComputed;
+        private boolean weightedSplit;
+        private Map<String, Double> weights = Collections.emptyMap();
+        private List<Member> weightedOrderedSinks = Collections.emptyList();
+
+        private CachedSourceRoutes(Map<String, PathCost> costs, List<String> reachableSinkIds) {
+            this.costs = costs;
+            this.reachableSinkIds = reachableSinkIds;
+        }
+    }
+
     private final int maxNodes;
     private final Map<String, Member> members = new TreeMap<String, Member>();
     private final Map<String, String> lastSinkBySource = new HashMap<String, String>();
     private final EnergyGridSolver gridSolver = new EnergyGridSolver();
     private long topologyVersion;
+    private long cachedTopologyVersion = -1L;
+    private List<CachedComponent> cachedComponents = Collections.emptyList();
+    private int cachedVisitedCount;
     private boolean overvoltageTracking;
     private boolean kirchhoffRouting;
 
@@ -344,49 +378,79 @@ public final class EnergyNetwork {
      * Runs one bounded transfer pass.
      */
     public TickResult tick() {
+        ensureTopologyCache();
         long accepted = 0;
         int transfers = 0;
-        int visited = 0;
+        int visited = cachedVisitedCount;
         List<TransferEdge> activeEdges = new ArrayList<TransferEdge>();
         List<OvervoltageEvent> overvoltageEvents = new ArrayList<OvervoltageEvent>();
-        Set<String> seen = new HashSet<String>();
-        for (String root : members.keySet()) {
-            if (!seen.add(root)) continue;
-            List<Member> component = component(root, seen);
-            visited += component.size();
-            List<Member> sources = new ArrayList<Member>();
-            List<Member> sinks = new ArrayList<Member>();
-            List<String> componentIds = new ArrayList<String>(component.size());
-            Map<String, List<EnergyGridSolver.Edge>> adjacency = null;
-            for (Member member : component) {
-                componentIds.add(member.id);
-                if (member.role == Role.PRODUCER || member.role == Role.BUFFER) sources.add(member);
-                if (member.role == Role.CONSUMER || member.role == Role.BUFFER) sinks.add(member);
-            }
-            for (Member source : sources) {
-                Map<String, PathCost> costs = pathCosts(source.id);
-                List<String> reachableSinkIds = new ArrayList<String>(sinks.size());
-                for (Member candidate : sinks) {
-                    if (source == candidate) continue;
-                    PathCost cost = costs.get(candidate.id);
-                    if (cost == null) continue;
-                    if (!cost.usedDirected && source.role == Role.BUFFER && candidate.role == Role.BUFFER) continue;
-                    reachableSinkIds.add(candidate.id);
+        for (int compIdx = 0; compIdx < cachedComponents.size(); compIdx++) {
+            CachedComponent cachedComp = cachedComponents.get(compIdx);
+            List<Member> sources = cachedComp.sources;
+            List<Member> sinks = cachedComp.sinks;
+            for (int srcIdx = 0; srcIdx < sources.size(); srcIdx++) {
+                Member source = sources.get(srcIdx);
+                CachedSourceRoutes routes = cachedComp.routesBySource.get(source.id);
+                if (routes == null) {
+                    Map<String, PathCost> costs = pathCosts(source.id);
+                    List<String> reachableSinkIds = new ArrayList<String>(sinks.size());
+                    for (int si = 0; si < sinks.size(); si++) {
+                        Member candidate = sinks.get(si);
+                        if (source == candidate) continue;
+                        PathCost cost = costs.get(candidate.id);
+                        if (cost == null) continue;
+                        if (!cost.usedDirected && source.role == Role.BUFFER && candidate.role == Role.BUFFER) continue;
+                        reachableSinkIds.add(candidate.id);
+                    }
+                    routes = new CachedSourceRoutes(costs, reachableSinkIds);
+                    cachedComp.routesBySource.put(source.id, routes);
                 }
+                Map<String, PathCost> costs = routes.costs;
+                List<String> reachableSinkIds = routes.reachableSinkIds;
                 Map<String, Double> weights = Collections.emptyMap();
                 boolean weightedSplit = false;
-                if (reachableSinkIds.size() > 1 && component.size() <= 256
+                List<Member> weightedOrdered = Collections.emptyList();
+                if (reachableSinkIds.size() > 1 && cachedComp.members.size() <= 256
                         && (kirchhoffRouting || source.node.packetLimit() > VoltageTier.LV.packetLimit())) {
-                    if (adjacency == null) adjacency = buildSolverAdjacency(component);
-                    weights = gridSolver.sinkWeights(topologyVersion, source.id, componentIds, adjacency, reachableSinkIds);
-                    double minW = Double.MAX_VALUE;
-                    double maxW = -1.0;
-                    for (Double w : weights.values()) {
-                        double val = w.doubleValue();
-                        if (val < minW) minW = val;
-                        if (val > maxW) maxW = val;
+                    if (!routes.weightsComputed) {
+                        if (cachedComp.adjacency == null) {
+                            cachedComp.adjacency = buildSolverAdjacency(cachedComp.members);
+                        }
+                        Map<String, Double> solved = gridSolver.sinkWeights(
+                                topologyVersion, source.id, cachedComp.componentIds,
+                                cachedComp.adjacency, reachableSinkIds);
+                        double minW = Double.MAX_VALUE;
+                        double maxW = -1.0;
+                        for (Double w : solved.values()) {
+                            double val = w.doubleValue();
+                            if (val < minW) minW = val;
+                            if (val > maxW) maxW = val;
+                        }
+                        boolean split = (maxW - minW) > 1e-4;
+                        routes.weights = solved;
+                        routes.weightedSplit = split;
+                        if (split) {
+                            final Map<String, Double> weightMap = solved;
+                            List<Member> ordered = new ArrayList<Member>(reachableSinkIds.size());
+                            for (int si = 0; si < sinks.size(); si++) {
+                                Member sink = sinks.get(si);
+                                if (weightMap.containsKey(sink.id)) ordered.add(sink);
+                            }
+                            Collections.sort(ordered, new Comparator<Member>() {
+                                @Override public int compare(Member left, Member right) {
+                                    double lw = weightMap.get(left.id).doubleValue();
+                                    double rw = weightMap.get(right.id).doubleValue();
+                                    int cmp = Double.compare(rw, lw);
+                                    return cmp != 0 ? cmp : left.id.compareTo(right.id);
+                                }
+                            });
+                            routes.weightedOrderedSinks = ordered;
+                        }
+                        routes.weightsComputed = true;
                     }
-                    weightedSplit = (maxW - minW) > 1e-4;
+                    weights = routes.weights;
+                    weightedSplit = routes.weightedSplit;
+                    weightedOrdered = routes.weightedOrderedSinks;
                 }
 
                 for (int packetPass = 0; packetPass < source.maxPacketsPerTick; packetPass++) {
@@ -396,25 +460,12 @@ public final class EnergyNetwork {
                     boolean overloaded = false;
 
                     if (weightedSplit) {
-                        final Map<String, Double> weightMap = weights;
-                        List<Member> ordered = new ArrayList<Member>(reachableSinkIds.size());
-                        for (Member sink : sinks) {
-                            if (weightMap.containsKey(sink.id)) ordered.add(sink);
-                        }
-                        Collections.sort(ordered, new Comparator<Member>() {
-                            @Override public int compare(Member left, Member right) {
-                                double lw = weightMap.get(left.id).doubleValue();
-                                double rw = weightMap.get(right.id).doubleValue();
-                                int cmp = Double.compare(rw, lw);
-                                return cmp != 0 ? cmp : left.id.compareTo(right.id);
-                            }
-                        });
-                        long initialBudget = packetBudget;
                         Map<String, Long> deliveredToSink = new HashMap<String, Long>();
                         Set<String> lossCharged = new HashSet<String>();
+                        long initialBudget = packetBudget;
                         for (int passPhase = 0; passPhase < 2 && packetBudget > 0 && !overloaded; passPhase++) {
-                            for (int i = 0; i < ordered.size() && packetBudget > 0; i++) {
-                                Member sink = ordered.get(i);
+                            for (int i = 0; i < weightedOrdered.size() && packetBudget > 0; i++) {
+                                Member sink = weightedOrdered.get(i);
                                 PathCost cost = costs.get(sink.id);
                                 if (overvoltageTracking) {
                                     if (sink.node.demand() <= 0) continue;
@@ -446,7 +497,7 @@ public final class EnergyNetwork {
                                 if (remainingSinkLimit <= loss) continue;
                                 long phaseLimit = packetBudget;
                                 if (passPhase == 0) {
-                                    double w = weightMap.get(sink.id).doubleValue();
+                                    double w = weights.get(sink.id).doubleValue();
                                     long allocated = Math.max(loss + 1, Math.round(initialBudget * w));
                                     phaseLimit = Math.min(packetBudget, allocated);
                                 }
@@ -524,6 +575,31 @@ public final class EnergyNetwork {
             }
         }
         return new TickResult(accepted, transfers, visited, activeEdges, overvoltageEvents);
+    }
+
+    private void ensureTopologyCache() {
+        if (cachedTopologyVersion == topologyVersion) return;
+        List<CachedComponent> components = new ArrayList<CachedComponent>();
+        Set<String> seen = new HashSet<String>();
+        int visited = 0;
+        for (String root : members.keySet()) {
+            if (!seen.add(root)) continue;
+            List<Member> comp = component(root, seen);
+            visited += comp.size();
+            List<Member> sources = new ArrayList<Member>();
+            List<Member> sinks = new ArrayList<Member>();
+            List<String> componentIds = new ArrayList<String>(comp.size());
+            for (int i = 0; i < comp.size(); i++) {
+                Member member = comp.get(i);
+                componentIds.add(member.id);
+                if (member.role == Role.PRODUCER || member.role == Role.BUFFER) sources.add(member);
+                if (member.role == Role.CONSUMER || member.role == Role.BUFFER) sinks.add(member);
+            }
+            components.add(new CachedComponent(comp, sources, sinks, componentIds));
+        }
+        cachedComponents = components;
+        cachedVisitedCount = visited;
+        cachedTopologyVersion = topologyVersion;
     }
 
     private static Map<String, List<EnergyGridSolver.Edge>> buildSolverAdjacency(List<Member> component) {

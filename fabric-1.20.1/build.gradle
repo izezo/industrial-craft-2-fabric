@@ -4,7 +4,7 @@ plugins {
 
 base { archivesName = 'ic2port-fabric-1.20.1' }
 
-if (project.findProperty('ic2portSelfTest') == 'true') {
+if (project.findProperty('ic2portSelfTest') == 'true' || project.findProperty('ic2portFuzzTest') == 'true' || project.findProperty('ic2portPerfBench') == 'true') {
     loom.runs.server { runDir 'build/selftest-server' }
 }
 
@@ -49,7 +49,9 @@ tasks.register('automationContractTest', JavaExec) {
 tasks.matching { it.name == 'runServer' }.configureEach {
     standardInput = System.in
     systemProperty 'ic2port.selftest', project.findProperty('ic2portSelfTest') ?: 'false'
-    if (project.findProperty('ic2portSelfTest') == 'true') {
+    systemProperty 'ic2port.fuzztest', project.findProperty('ic2portFuzzTest') ?: 'false'
+    systemProperty 'ic2port.perfbench', project.findProperty('ic2portPerfBench') ?: 'false'
+    if (project.findProperty('ic2portSelfTest') == 'true' || project.findProperty('ic2portFuzzTest') == 'true' || project.findProperty('ic2portPerfBench') == 'true') {
         def testDirectory = layout.buildDirectory.dir('selftest-server').get().asFile
         def resultFile = new File(testDirectory, 'result.txt')
         systemProperty 'ic2port.selftest.result', resultFile.absolutePath

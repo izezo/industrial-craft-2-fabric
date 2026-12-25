@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "item": "ic2port:bronze_dust"
+      "tag": "c:dusts/bronze"
     }
   ],
   "result": {

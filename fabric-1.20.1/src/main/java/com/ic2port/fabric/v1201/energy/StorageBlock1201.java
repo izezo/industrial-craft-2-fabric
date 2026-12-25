@@ -121,6 +121,14 @@ public final class StorageBlock1201 extends BlockWithEntity {
         return 0;
     }
 
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
@@ -136,7 +144,9 @@ public final class StorageBlock1201 extends BlockWithEntity {
     @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
             Block sourceBlock, BlockPos sourcePos, boolean notify) {
         super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!world.isClient && world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
+            storage.refreshRedstoneOutput(world);
+        }
     }
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player,

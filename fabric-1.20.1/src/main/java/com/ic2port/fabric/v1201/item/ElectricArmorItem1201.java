@@ -68,35 +68,51 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
         return false;
     }
-    /** Applies vanilla armor/toughness mitigation only from slots not already absorbed by Nano/Quantum EU. */
+    /** Applies vanilla armor/toughness mitigation excluding only Nano/Quantum and already EU-absorbed slots,
+     * while preserving non-slot attribute modifiers (e.g. Trinkets, Curios, status effects) and all modifier operations. */
     public static float applyNonElectricArmor(LivingEntity target, DamageSource source, float residual) {
         if (source.isIn(DamageTypeTags.BYPASSES_ARMOR)) return residual;
         Integer maskObj = ABSORBED_SLOT_MASK.get();
         int absorbedMask = maskObj == null ? 0 : maskObj;
-        float armor = 0.0f;
-        float toughness = 0.0f;
+        Set<UUID> handledArmorModIds = new java.util.HashSet<>();
+        Set<UUID> handledToughnessModIds = new java.util.HashSet<>();
+        double armorAdd = 0.0, armorMulBase = 0.0, armorMulTotal = 1.0;
+        double toughAdd = 0.0, toughMulBase = 0.0, toughMulTotal = 1.0;
         int[] nonAbsorbedIndices = new int[4];
         int nonAbsorbedCount = 0;
         EquipmentSlot[] armorSlots = new EquipmentSlot[]{EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
         for (int idx = 0; idx < armorSlots.length; idx++) {
             EquipmentSlot slot = armorSlots[idx];
-            if ((absorbedMask & (1 << slot.ordinal())) != 0) continue;
             ItemStack equipped = target.getEquippedStack(slot);
             if (equipped.isEmpty()) continue;
-            if (equipped.getItem() instanceof ElectricArmorItem1201 ea
-                    && (ea.spec.id().startsWith("nano_") || ea.spec.id().startsWith("quantum_"))) {
-                continue;
-            }
-            nonAbsorbedIndices[nonAbsorbedCount++] = idx;
+            boolean isNanoOrQuantum = equipped.getItem() instanceof ElectricArmorItem1201 ea
+                    && (ea.spec.id().startsWith("nano_") || ea.spec.id().startsWith("quantum_"));
+            boolean excluded = (absorbedMask & (1 << slot.ordinal())) != 0 || isNanoOrQuantum;
             var mods = equipped.getAttributeModifiers(slot);
-            for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR)) {
-                if (mod.getOperation() == EntityAttributeModifier.Operation.ADDITION) {
-                    armor += (float) mod.getValue();
+            if (excluded) {
+                for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR)) {
+                    handledArmorModIds.add(mod.getId());
                 }
-            }
-            for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR_TOUGHNESS)) {
-                if (mod.getOperation() == EntityAttributeModifier.Operation.ADDITION) {
-                    toughness += (float) mod.getValue();
+                for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR_TOUGHNESS)) {
+                    handledToughnessModIds.add(mod.getId());
+                }
+            } else {
+                nonAbsorbedIndices[nonAbsorbedCount++] = idx;
+                for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR)) {
+                    handledArmorModIds.add(mod.getId());
+                    switch (mod.getOperation()) {
+                        case ADDITION -> armorAdd += mod.getValue();
+                        case MULTIPLY_BASE -> armorMulBase += mod.getValue();
+                        case MULTIPLY_TOTAL -> armorMulTotal *= 1.0 + mod.getValue();
+                    }
+                }
+                for (var mod : mods.get(EntityAttributes.GENERIC_ARMOR_TOUGHNESS)) {
+                    handledToughnessModIds.add(mod.getId());
+                    switch (mod.getOperation()) {
+                        case ADDITION -> toughAdd += mod.getValue();
+                        case MULTIPLY_BASE -> toughMulBase += mod.getValue();
+                        case MULTIPLY_TOTAL -> toughMulTotal *= 1.0 + mod.getValue();
+                    }
                 }
             }
         }
@@ -105,8 +121,42 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             System.arraycopy(nonAbsorbedIndices, 0, indices, 0, nonAbsorbedCount);
             player.getInventory().damageArmor(source, residual, indices);
         }
+        float armor = (float) Math.max(0.0, Math.floor(
+                computeAttributeWithSlotTotals(target, EntityAttributes.GENERIC_ARMOR,
+                        handledArmorModIds, armorAdd, armorMulBase, armorMulTotal)));
+        float toughness = (float) Math.max(0.0,
+                computeAttributeWithSlotTotals(target, EntityAttributes.GENERIC_ARMOR_TOUGHNESS,
+                        handledToughnessModIds, toughAdd, toughMulBase, toughMulTotal));
         if (armor <= 0.0f && toughness <= 0.0f) return residual;
         return DamageUtil.getDamageLeft(residual, armor, toughness);
+    }
+
+    private static double computeAttributeWithSlotTotals(LivingEntity target, EntityAttribute attr,
+            Set<UUID> handledIds, double slotAdd, double slotMulBase, double slotMulTotal) {
+        net.minecraft.entity.attribute.EntityAttributeInstance inst = target.getAttributeInstance(attr);
+        double base = inst != null ? inst.getBaseValue() : 0.0;
+        base += slotAdd;
+        double mulBase = slotMulBase;
+        double mulTotal = slotMulTotal;
+        if (inst != null) {
+            for (EntityAttributeModifier mod : inst.getModifiers(EntityAttributeModifier.Operation.ADDITION)) {
+                if (!handledIds.contains(mod.getId())) {
+                    base += mod.getValue();
+                }
+            }
+            for (EntityAttributeModifier mod : inst.getModifiers(EntityAttributeModifier.Operation.MULTIPLY_BASE)) {
+                if (!handledIds.contains(mod.getId())) {
+                    mulBase += mod.getValue();
+                }
+            }
+            for (EntityAttributeModifier mod : inst.getModifiers(EntityAttributeModifier.Operation.MULTIPLY_TOTAL)) {
+                if (!handledIds.contains(mod.getId())) {
+                    mulTotal *= 1.0 + mod.getValue();
+                }
+            }
+        }
+        double value = (base + base * mulBase) * mulTotal;
+        return attr.clamp(value);
     }
     private static final Map<UUID, StaticPos> LAST_STATIC_POS = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> LAST_PRE_ABSORB_DAMAGE = new ConcurrentHashMap<>();

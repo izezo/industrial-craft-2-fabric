@@ -168,6 +168,14 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             return false;
         }
         if (!entity.teleport(server, landing.x, landing.y, landing.z, Set.of(), entity.getYaw(), entity.getPitch())) return false;
+        server.playSound(null, pos, com.ic2port.fabric.v1201.ModSounds1201.TELE_USE,
+                net.minecraft.sound.SoundCategory.BLOCKS, 1.0f, 1.0f);
+        server.playSound(null, target, com.ic2port.fabric.v1201.ModSounds1201.TELE_USE,
+                net.minecraft.sound.SoundCategory.BLOCKS, 1.0f, 1.0f);
+        server.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,
+                pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 16, 0.35, 0.5, 0.35, 0.25);
+        server.spawnParticles(net.minecraft.particle.ParticleTypes.PORTAL,
+                target.getX() + 0.5, target.getY() + 1.2, target.getZ() + 0.5, 16, 0.35, 0.5, 0.35, 0.25);
         energy.buffer().extract(cost);
         entity.setPortalCooldown(40);
         entity.fallDistance = 0;

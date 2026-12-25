@@ -18,6 +18,7 @@ import com.ic2port.fabric.v1201.screen.MatterScreen1201;
 import com.ic2port.fabric.v1201.screen.OreProcessorScreen1201;
 import me.shedaniel.math.Point;
 import me.shedaniel.math.Rectangle;
+import me.shedaniel.rei.api.client.entry.filtering.base.BasicFilteringRule;
 import me.shedaniel.rei.api.client.gui.Renderer;
 import me.shedaniel.rei.api.client.gui.widgets.Widget;
 import me.shedaniel.rei.api.client.gui.widgets.Widgets;
@@ -76,6 +77,21 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
 
     private static CategoryIdentifier<Ic2MachineDisplay> cat(String path) {
         return CategoryIdentifier.of(Ic2PortFabric1201.MOD_ID, path);
+    }
+
+    @Override
+    public void registerBasicEntryFiltering(BasicFilteringRule<?> rule) {
+        rule.hide(() -> {
+            List<me.shedaniel.rei.api.common.entry.EntryStack<?>> hidden = new ArrayList<>();
+            for (Item item : Registries.ITEM) {
+                Identifier id = Registries.ITEM.getId(item);
+                if (Ic2PortFabric1201.MOD_ID.equals(id.getNamespace())
+                        && CreativeTabFilter1201.isHiddenItem(id.getPath())) {
+                    hidden.add(EntryStacks.of(item));
+                }
+            }
+            return hidden;
+        });
     }
 
     @Override

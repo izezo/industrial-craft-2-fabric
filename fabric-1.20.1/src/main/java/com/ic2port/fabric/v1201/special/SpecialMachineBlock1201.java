@@ -196,6 +196,12 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         return ActionResult.CONSUME;
     }
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState next, boolean moved) {
         if (!state.isOf(next.getBlock())) {
             if (world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 machine) { ItemScatterer.spawn(world, pos, machine); machine.clear(); }
@@ -204,6 +210,6 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         super.onStateReplaced(state, world, pos, next, moved);
     }
     @Override public void neighborUpdate(BlockState state, World world, BlockPos pos, Block source, BlockPos from, boolean notify) {
-        super.neighborUpdate(state, world, pos, source, from, notify); EnergyNetworkHooks1201.invalidate(world, pos);
+        super.neighborUpdate(state, world, pos, source, from, notify);
     }
 }

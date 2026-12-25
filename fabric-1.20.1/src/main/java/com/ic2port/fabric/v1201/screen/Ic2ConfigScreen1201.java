@@ -136,6 +136,9 @@ public final class Ic2ConfigScreen1201 extends Screen {
                         v -> draft.enableCableLoss(v));
                 addDoubleSlider("cable_loss_factor", current.cableLossFactor(), 0.0, 5.0, 0.05,
                         v -> String.format(Locale.ROOT, "%.2fx", v), v -> draft.cableLossFactor(v));
+                addDoubleSlider("cable_loss_per_block", current.cableLossPerBlock(), 0.0, 10.0, 1.0,
+                        v -> String.format(Locale.ROOT, "+%.0f EU/b", v),
+                        v -> draft.cableLossPerBlock(Math.max(0L, Math.round(v))));
                 addToggle("enable_radiation", current.enableRadiation(),
                         v -> draft.enableRadiation(v));
                 addToggle("enable_reactor_meltdown", current.enableReactorMeltdown(),

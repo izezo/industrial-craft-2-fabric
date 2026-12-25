@@ -1,6 +1,8 @@
 package com.ic2port.fabric.v1201.mixin;
 
 import com.ic2port.fabric.v1201.entity.Ic2BoatEntity1201;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.entity.vehicle.BoatEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
@@ -12,7 +14,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -26,15 +27,15 @@ public abstract class BoatEntityMixin {
     @Unique
     private static final float IC2PORT_LAVA_BUOYANCY_OFFSET = 0.28f;
 
-    @Redirect(
+    @WrapOperation(
             method = {"getWaterHeightBelow", "checkBoatInWater", "getUnderWaterLocation"},
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/fluid/FluidState;isIn(Lnet/minecraft/registry/tag/TagKey;)Z"
             )
     )
-    private boolean ic2port$electricBoatLavaAsWater(FluidState fluidState, TagKey<Fluid> tag) {
-        if (fluidState.isIn(tag)) {
+    private boolean ic2port$electricBoatLavaAsWater(FluidState fluidState, TagKey<Fluid> tag, Operation<Boolean> original) {
+        if (original.call(fluidState, tag)) {
             return true;
         }
         return tag == FluidTags.WATER
@@ -43,15 +44,15 @@ public abstract class BoatEntityMixin {
                 && fluidState.isIn(FluidTags.LAVA);
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "checkBoatInWater",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/fluid/FluidState;getHeight(Lnet/minecraft/world/BlockView;Lnet/minecraft/util/math/BlockPos;)F"
             )
     )
-    private float ic2port$electricBoatLavaHeight(FluidState fluidState, BlockView world, BlockPos pos) {
-        float h = fluidState.getHeight(world, pos);
+    private float ic2port$electricBoatLavaHeight(FluidState fluidState, BlockView world, BlockPos pos, Operation<Float> original) {
+        float h = original.call(fluidState, world, pos);
         if ((Object) this instanceof Ic2BoatEntity1201 boat
                 && boat.canFloatOnLava()
                 && fluidState.isIn(FluidTags.LAVA)

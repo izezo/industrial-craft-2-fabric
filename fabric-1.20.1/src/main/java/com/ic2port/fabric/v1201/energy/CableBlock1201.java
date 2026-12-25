@@ -144,7 +144,17 @@ public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Wa
         if (world.isClient) return;
         BlockState updated = withConnections(state, world, pos);
         if (updated != state) world.setBlockState(pos, updated, Block.NOTIFY_LISTENERS);
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (spec == CableTypes.SPLITTER) {
+            int nowPowered = world.isReceivingRedstonePower(pos) ? 1 : 0;
+            if (world.getBlockEntity(pos) instanceof CableAppearance1201 ca) {
+                if (ca.lastSplitterPowered != nowPowered) {
+                    ca.lastSplitterPowered = nowPowered;
+                    EnergyNetworkHooks1201.invalidate(world, pos);
+                }
+            } else {
+                EnergyNetworkHooks1201.invalidate(world, pos);
+            }
+        }
     }
 
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
@@ -155,7 +165,9 @@ public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Wa
             }
         }
         super.onStateReplaced(state, world, pos, newState, moved);
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!state.isOf(newState.getBlock())) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
     }
 
     @Override public boolean emitsRedstonePower(BlockState state) {

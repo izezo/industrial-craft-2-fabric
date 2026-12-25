@@ -1692,6 +1692,8 @@
   "config.ic2port.option.enable_cable_loss.tooltip": "If enabled, EU packets lose energy over cable distance according to cable type.",
   "config.ic2port.option.cable_loss_factor": "Cable Loss Multiplier",
   "config.ic2port.option.cable_loss_factor.tooltip": "Scales EU loss per block along all cables (1.0 = authentic IC2).",
+  "config.ic2port.option.cable_loss_per_block": "Extra Cable Loss / Block",
+  "config.ic2port.option.cable_loss_per_block.tooltip": "Flat additional EU lost per cable block on top of the cable type's base loss (0 = authentic IC2).",
   "config.ic2port.option.enable_radiation": "Radiation Poisoning",
   "config.ic2port.option.enable_radiation.tooltip": "If enabled, unshielded radioactive fuel/isotopes irradiate unprotected players.",
   "config.ic2port.option.enable_reactor_meltdown": "Reactor Meltdowns",

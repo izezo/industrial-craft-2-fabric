@@ -150,7 +150,6 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
     @Override
     public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         if (!world.isClient) {
-            EnergyNetworkHooks1201.invalidate(world, pos);
             boolean nowPowered = world.isReceivingRedstonePower(pos);
             if (nowPowered != state.get(POWERED)) {
                 BlockState next = state.with(POWERED, nowPowered);

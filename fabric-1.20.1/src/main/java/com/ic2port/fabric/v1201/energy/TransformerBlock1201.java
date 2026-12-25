@@ -57,6 +57,14 @@ public final class TransformerBlock1201 extends BlockWithEntity {
         return BlockRenderType.MODEL;
     }
 
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock()) || state.get(FACING) != newState.get(FACING)) {
@@ -71,7 +79,6 @@ public final class TransformerBlock1201 extends BlockWithEntity {
         if (!world.isClient && world.getBlockEntity(pos) instanceof TransformerBlockEntity1201 transformer) {
             transformer.refreshMode(world);
         }
-        EnergyNetworkHooks1201.invalidate(world, pos);
     }
 
     @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player,

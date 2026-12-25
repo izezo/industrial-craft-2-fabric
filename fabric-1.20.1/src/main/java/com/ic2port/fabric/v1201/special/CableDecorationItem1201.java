@@ -15,6 +15,8 @@ import java.util.List;
 import com.ic2port.core.energy.CableSpec;
 import com.ic2port.core.energy.CableTypes;
 import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.ModSounds1201;
+import net.minecraft.sound.SoundCategory;
 import com.ic2port.fabric.v1201.energy.CableBlock1201;
 import com.ic2port.fabric.v1201.energy.EnergyNetworkHooks1201;
 
@@ -126,6 +128,7 @@ public final class CableDecorationItem1201 extends Item {
                     cable.color = color;
                 }
                 consumePainterUse(context, player);
+                world.playSound(null, pos, ModSounds1201.PAINTER, SoundCategory.BLOCKS, 0.8f, 1.0f);
             } else if (player.isSneaking()) {
                 if (cable.cover == null) return ActionResult.PASS;
                 cable.cover = null;
@@ -165,6 +168,7 @@ public final class CableDecorationItem1201 extends Item {
                     newWall.update();
                 }
                 consumePainterUse(context, player);
+                world.playSound(null, pos, ModSounds1201.PAINTER, SoundCategory.BLOCKS, 0.8f, 1.0f);
                 return ActionResult.CONSUME;
             }
             return ActionResult.PASS;

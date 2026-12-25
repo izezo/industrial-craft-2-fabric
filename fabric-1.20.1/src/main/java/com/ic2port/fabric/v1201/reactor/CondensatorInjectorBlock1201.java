@@ -47,9 +47,16 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
     }
 
     @Override
+    public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
+    @Override
     public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
-        EnergyNetworkHooks1201.invalidate(world, pos);
     }
 
     @Override
@@ -87,7 +94,10 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
         if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof CondensatorInjectorBlockEntity1201 rci) {
             ItemScatterer.spawn(world, pos, rci);
         }
-        EnergyNetworkHooks1201.invalidate(world, pos);
+        if (!state.isOf(newState.getBlock())
+                || (state.contains(FACING) && newState.contains(FACING) && state.get(FACING) != newState.get(FACING))) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
         super.onStateReplaced(state, world, pos, newState, moved);
     }
 }

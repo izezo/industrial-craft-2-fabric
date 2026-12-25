@@ -62,6 +62,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             FluidConstants.BUCKET * 8, this::markDirty);
     private final ItemStack[] slots = new ItemStack[SIZE];
     private int cooldown;
+    private int emptyScanCooldown;
     private int fluidEjectorRange;
     private Direction fluidEjectDir;
     private int overclockLevel;
@@ -98,46 +99,50 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         }
         entity.fillCellIfReady();
         entity.ejectFluid(world);
+        if (entity.emptyScanCooldown > 0) entity.emptyScanCooldown--;
         boolean rsPaused = entity.redstoneInverter && world.isReceivingRedstonePower(pos);
         boolean active = false;
         if (entity.cooldown > 0) {
             entity.cooldown--;
             active = true;
         } else if (!rsPaused && entity.tank.getCapacity() - entity.tank.getAmount() >= FluidConstants.BUCKET) {
-            BlockPos sourcePos = entity.findLiquidSource(world);
-            if (sourcePos != null && !canDrainPosition(world, sourcePos)) {
-                sourcePos = null;
-            }
-            if (sourcePos != null && !isDrainableSourceBlock(world, sourcePos)) {
-                sourcePos = null;
-            }
-            if (sourcePos != null) {
-                Fluid fluid = world.getFluidState(sourcePos).getFluid();
-                FluidVariant variant = FluidVariant.of(fluid);
-                long cost = ProcessingMachineNode.scaledCost(200L, entity.overclockLevel);
-                if (!variant.isBlank()
-                        && (entity.tank.isResourceBlank() || entity.tank.getResource().equals(variant))
-                        && entity.energyNode.stored() >= cost) {
-                    try (Transaction tx = Transaction.openOuter()) {
-                        if (entity.tank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
-                            BlockState srcState = world.getBlockState(sourcePos);
-                            boolean drainedOk;
-                            if (srcState.getBlock() instanceof FluidDrainable drainable
-                                    && !(srcState.getBlock() instanceof FluidBlock)) {
-                                drainedOk = !drainable.tryDrainFluid(world, sourcePos, srcState).isEmpty();
-                            } else {
-                                if (!srcState.isAir() && !(srcState.getBlock() instanceof FluidBlock)) {
-                                    Block.dropStacks(srcState, world, sourcePos);
+            long cost = ProcessingMachineNode.scaledCost(200L, entity.overclockLevel);
+            if (entity.energyNode.stored() >= cost && entity.emptyScanCooldown == 0) {
+                BlockPos sourcePos = entity.findLiquidSource(world);
+                if (sourcePos != null && !canDrainPosition(world, sourcePos)) {
+                    sourcePos = null;
+                }
+                if (sourcePos != null && !isDrainableSourceBlock(world, sourcePos)) {
+                    sourcePos = null;
+                }
+                if (sourcePos != null) {
+                    Fluid fluid = world.getFluidState(sourcePos).getFluid();
+                    FluidVariant variant = FluidVariant.of(fluid);
+                    if (!variant.isBlank()
+                            && (entity.tank.isResourceBlank() || entity.tank.getResource().equals(variant))) {
+                        try (Transaction tx = Transaction.openOuter()) {
+                            if (entity.tank.insert(variant, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                                BlockState srcState = world.getBlockState(sourcePos);
+                                boolean drainedOk;
+                                if (srcState.getBlock() instanceof FluidDrainable drainable
+                                        && !(srcState.getBlock() instanceof FluidBlock)) {
+                                    drainedOk = !drainable.tryDrainFluid(world, sourcePos, srcState).isEmpty();
+                                } else {
+                                    if (!srcState.isAir() && !(srcState.getBlock() instanceof FluidBlock)) {
+                                        Block.dropStacks(srcState, world, sourcePos);
+                                    }
+                                    drainedOk = world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
                                 }
-                                drainedOk = world.setBlockState(sourcePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL);
-                            }
-                            if (drainedOk && entity.energyNode.tryConsume(cost)) {
-                                tx.commit();
-                                entity.cooldown = Math.max(2, (int) Math.round(20.0 * Math.pow(0.7, entity.overclockLevel)));
-                                active = true;
+                                if (drainedOk && entity.energyNode.tryConsume(cost)) {
+                                    tx.commit();
+                                    entity.cooldown = Math.max(2, (int) Math.round(20.0 * Math.pow(0.7, entity.overclockLevel)));
+                                    active = true;
+                                }
                             }
                         }
                     }
+                } else {
+                    entity.emptyScanCooldown = 20;
                 }
             }
         }

@@ -441,6 +441,7 @@ public final class CreativeTabFilter1201 {
             "cutting_blade_refined_iron", "diamond_block_cutting_blade", "electric_jetpack_attachment_plate",
             "coffee", "iodine", "tiny_plutonium", "lathe_iron_shaft", "lathe_bronze_shaft",
             "composite_vest", "enriched_uranium_nuclear_fuel",
+            "canned_food", "steel_dust",
             "chilling", "cultivation", "desertification", "flatification", "irrigation", "mushroom"
     );
 

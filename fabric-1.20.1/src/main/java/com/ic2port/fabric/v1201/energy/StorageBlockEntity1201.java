@@ -116,6 +116,19 @@ public final class StorageBlockEntity1201 extends BlockEntity
         return true;
     }
 
+    public boolean refreshRedstoneOutput(World world) {
+        if (world == null) return false;
+        boolean allowsOut = redstoneAllowsOutput();
+        if (allowsOut != lastRedstoneAllowedOutput) {
+            lastRedstoneAllowedOutput = allowsOut;
+            EnergyNetworkHooks1201.invalidate(world, pos);
+            CableBlock1201.refreshConnections(world, pos);
+            markDirty();
+            return true;
+        }
+        return false;
+    }
+
     @Override public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
         if (actionId == 1) {
             RedstoneMode[] values = RedstoneMode.values();
@@ -219,11 +232,7 @@ public final class StorageBlockEntity1201 extends BlockEntity
             world.setBlockState(pos, state.with(StorageBlock1201.LIT, chargepadLit), Block.NOTIFY_LISTENERS);
         }
 
-        boolean allowsOut = storage.redstoneAllowsOutput();
-        if (allowsOut != storage.lastRedstoneAllowedOutput) {
-            storage.lastRedstoneAllowedOutput = allowsOut;
-            EnergyNetworkHooks1201.invalidate(world, pos);
-            CableBlock1201.refreshConnections(world, pos);
+        if (storage.refreshRedstoneOutput(world)) {
             changed = true;
         }
         int rsOut = storage.redstoneOutput();

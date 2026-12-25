@@ -16,6 +16,7 @@ public final class CableAppearance1201 extends BlockEntity {
     public BlockState cover;
     public boolean foamed = false;
     public transient int poweredTicks;
+    public transient int lastSplitterPowered = -1;
 
     public CableAppearance1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.CABLE_APPEARANCE_ENTITY, pos, state);
