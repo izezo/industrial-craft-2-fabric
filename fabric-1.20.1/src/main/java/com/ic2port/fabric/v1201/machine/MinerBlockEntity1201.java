@@ -54,16 +54,18 @@ public final class MinerBlockEntity1201 extends BlockEntity
     public static final int OUTPUT_COUNT = 9;
     public static final int FILTER_START = 13;
     public static final int FILTER_COUNT = 15;
-    public static final int SIZE = 28;
+    public static final int DISCHARGE_SLOT = 28;
+    public static final int SIZE = 29;
 
     public static final int ACTION_TOGGLE_SILK = 1;
     public static final int ACTION_TOGGLE_BLACKLIST = 2;
     public static final int ACTION_RESET = 3;
 
-    private static final int[] OUTPUT_SLOTS = {4, 5, 6, 7, 8, 9, 10, 11, 12};
+    private static final int[] DOWN_SLOTS = {4, 5, 6, 7, 8, 9, 10, 11, 12, 28};
     private static final int[] ALL_SLOTS = {
             0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-            13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
+            13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+            28
     };
 
     private final String machineId;
@@ -126,6 +128,21 @@ public final class MinerBlockEntity1201 extends BlockEntity
         int prevX = entity.advX;
         int prevZ = entity.advZ;
         int prevCooldown = entity.cooldown;
+        boolean dirty = false;
+        if (!entity.slots[DISCHARGE_SLOT].isEmpty()
+                && (ChargeableItem1201.capacityOf(entity.slots[DISCHARGE_SLOT]) <= 0L
+                || ChargeableItem1201.tierOf(entity.slots[DISCHARGE_SLOT]).level() <= entity.energyNode.tier().level())) {
+            long free = Math.max(0L, entity.energyNode.capacity() - entity.energyNode.stored());
+            if (free > 0L) {
+                long pull = ChargeableItem1201.discharge(
+                        entity.slots[DISCHARGE_SLOT], entity.energyNode.packetLimit(), free, entity.energyNode.capacity());
+                if (pull > 0L) {
+                    entity.energyNode.restore(entity.energyNode.stored() + pull);
+                    if (entity.slots[DISCHARGE_SLOT].isEmpty()) entity.slots[DISCHARGE_SLOT] = ItemStack.EMPTY;
+                    dirty = true;
+                }
+            }
+        }
         boolean active = "advanced_miner".equals(entity.machineId)
                 ? entity.tickAdvancedMiner(serverWorld)
                 : entity.tickStandardMiner(serverWorld);
@@ -133,7 +150,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
         if (state.contains(MinerBlock1201.LIT) && state.get(MinerBlock1201.LIT) != active) {
             world.setBlockState(pos, state.with(MinerBlock1201.LIT, active), Block.NOTIFY_LISTENERS);
         }
-        if (pushed || entity.energyNode.stored() != prevEnergy || entity.currentY != prevY
+        if (dirty || pushed || entity.energyNode.stored() != prevEnergy || entity.currentY != prevY
                 || entity.advX != prevX || entity.advZ != prevZ || entity.cooldown != prevCooldown) {
             entity.markDirty();
         }
@@ -496,12 +513,15 @@ public final class MinerBlockEntity1201 extends BlockEntity
     @Override public boolean canEmitTo(Direction side) { return false; }
 
     @Override public int[] getAvailableSlots(Direction side) {
-        return side == Direction.DOWN ? OUTPUT_SLOTS : ALL_SLOTS;
+        return side == Direction.DOWN ? DOWN_SLOTS : ALL_SLOTS;
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
-        return slot >= 0 && slot < OUTPUT_START && isValid(slot, stack);
+        return ((slot >= 0 && slot < OUTPUT_START) || slot == DISCHARGE_SLOT) && isValid(slot, stack);
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
+        if (slot == DISCHARGE_SLOT) {
+            return ChargeableItem1201.consumableEnergyOf(stack) == 0L && ChargeableItem1201.charge(stack) == 0L;
+        }
         return slot >= OUTPUT_START && slot < OUTPUT_START + OUTPUT_COUNT;
     }
     @Override public int size() { return SIZE; }
@@ -534,6 +554,11 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
+        if (slot == DISCHARGE_SLOT) {
+            return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.capacityOf(stack) <= 0L
+                    || ChargeableItem1201.tierOf(stack).level() <= energyNode.tier().level());
+        }
         return MinerScreenHandler1201.isSlotValid(
                 slot, stack, "advanced_miner".equals(machineId));
     }

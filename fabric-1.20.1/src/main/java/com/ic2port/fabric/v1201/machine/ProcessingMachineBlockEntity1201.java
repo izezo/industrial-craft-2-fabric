@@ -2066,18 +2066,28 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     public boolean interactBucket(PlayerEntity player, Hand hand) {
         if (!hasFluidTanks()) return false;
         ItemStack held = player.getStackInHand(hand);
+        boolean isUniversal = FluidCellItem1201.isUniversalCell(held);
+        boolean canExtractUniversal = isUniversal && FluidCellItem1201.amountMb(held) < 1000;
         if (held.isOf(Items.BUCKET)
-                || (held.getItem() instanceof FluidCellItem1201 && FluidCellItem1201.isFillableEmptyCell(held))) {
-            if (!fluidOutputTank.isResourceBlank() && fluidOutputTank.getAmount()
-                    >= FluidConstants.BUCKET
+                || (held.getItem() instanceof FluidCellItem1201 && FluidCellItem1201.isFillableEmptyCell(held))
+                || canExtractUniversal) {
+            FluidVariant cellFluid = isUniversal ? FluidCellItem1201.fluid(held) : FluidVariant.blank();
+            if (!fluidOutputTank.isResourceBlank()
+                    && (canExtractUniversal
+                            ? (fluidOutputTank.getAmount() > 0L
+                                    && (cellFluid.isBlank() || cellFluid.equals(fluidOutputTank.getResource())))
+                            : fluidOutputTank.getAmount() >= FluidConstants.BUCKET)
                     && FluidStorageUtil.interactWithFluidStorage(
-                            fluidOutputTank, player, hand)) {
+                            FilteringStorage.extractOnlyOf(fluidOutputTank), player, hand)) {
                 return true;
             }
-            if (!fluidByproductTank.isResourceBlank() && fluidByproductTank.getAmount()
-                    >= FluidConstants.BUCKET
+            if (!fluidByproductTank.isResourceBlank()
+                    && (canExtractUniversal
+                            ? (fluidByproductTank.getAmount() > 0L
+                                    && (cellFluid.isBlank() || cellFluid.equals(fluidByproductTank.getResource())))
+                            : fluidByproductTank.getAmount() >= FluidConstants.BUCKET)
                     && FluidStorageUtil.interactWithFluidStorage(
-                            fluidByproductTank, player, hand)) {
+                            FilteringStorage.extractOnlyOf(fluidByproductTank), player, hand)) {
                 return true;
             }
         }

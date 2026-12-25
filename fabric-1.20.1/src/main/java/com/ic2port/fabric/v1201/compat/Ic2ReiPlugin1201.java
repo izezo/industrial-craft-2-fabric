@@ -107,6 +107,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         }
 
         addWorkstation(registry, "induction_furnace", cat("electric_furnace"));
+        addWorkstation(registry, "crucible", cat("electric_furnace"));
         addWorkstation(registry, "solid_canner", cat("canner"));
         addWorkstation(registry, "fluid_bottler", cat("canner"));
         addWorkstation(registry, "uu_assembly_bench", cat("replicator"));
@@ -114,6 +115,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         addWorkstation(registry, "iron_furnace", VANILLA_SMELTING);
         addWorkstation(registry, "electric_furnace", VANILLA_SMELTING);
         addWorkstation(registry, "induction_furnace", VANILLA_SMELTING);
+        addWorkstation(registry, "crucible", VANILLA_SMELTING);
     }
 
     private static void addWorkstation(CategoryRegistry registry, String blockId, CategoryIdentifier<?>... categories) {
@@ -524,6 +526,7 @@ public final class Ic2ReiPlugin1201 implements REIClientPlugin {
         machineMap.put("block_cutter", List.of(cat("block_cutter")));
         machineMap.put("electric_furnace", List.of(cat("electric_furnace"), VANILLA_SMELTING));
         machineMap.put("induction_furnace", List.of(cat("electric_furnace"), VANILLA_SMELTING));
+        machineMap.put("crucible", List.of(cat("electric_furnace"), VANILLA_SMELTING));
         machineMap.put("ore_washer", List.of(cat("ore_washer")));
         machineMap.put("thermal_centrifuge", List.of(cat("thermal_centrifuge")));
         machineMap.put("blast_furnace", List.of(cat("blast_furnace")));

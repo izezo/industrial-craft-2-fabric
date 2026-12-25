@@ -2,6 +2,7 @@ package com.ic2port.fabric.v1201.screen;
 
 import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
@@ -92,7 +93,14 @@ public final class CropMachineScreenHandler1201 extends ScreenHandler {
                 });
             }
             addSlot(new Slot(inventory, 15, 16, 53) {
-                @Override public boolean canInsert(ItemStack stack) { return false; }
+                @Override public boolean canInsert(ItemStack stack) {
+                    if (inventory instanceof SimpleInventory) {
+                        return ChargeableItem1201.isDischargeable(stack)
+                                && (ChargeableItem1201.capacityOf(stack) <= 0L
+                                || ChargeableItem1201.tierOf(stack).level() <= 1);
+                    }
+                    return inventory.isValid(15, stack);
+                }
             });
             for (int row = 0; row < 3; row++) {
                 for (int col = 0; col < 9; col++) {
@@ -129,6 +137,13 @@ public final class CropMachineScreenHandler1201 extends ScreenHandler {
         ItemStack copy = stack.copy();
         if (index < SLOTS) {
             if (!insertItem(stack, SLOTS, slots.size(), true)) return ItemStack.EMPTY;
+        } else if (!isMatron()) {
+            Slot discharge = slots.get(CropMachineBlockEntity1201.HARVESTER_DISCHARGE_SLOT);
+            if (!discharge.canInsert(stack)
+                    || !insertItem(stack, CropMachineBlockEntity1201.HARVESTER_DISCHARGE_SLOT,
+                    CropMachineBlockEntity1201.HARVESTER_DISCHARGE_SLOT + 1, false)) {
+                return ItemStack.EMPTY;
+            }
         } else {
             boolean moved = false;
             for (int pass = 0; pass < 2 && !stack.isEmpty(); pass++) {

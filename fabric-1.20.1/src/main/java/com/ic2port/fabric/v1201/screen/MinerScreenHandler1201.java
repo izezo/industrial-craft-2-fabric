@@ -1,6 +1,8 @@
 package com.ic2port.fabric.v1201.screen;
 
+import com.ic2port.core.energy.VoltageTier;
 import com.ic2port.fabric.v1201.ModBlocks1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import com.ic2port.fabric.v1201.machine.MinerBlockEntity1201;
 import com.ic2port.fabric.v1201.network.Ic2Packets1201;
 import net.minecraft.entity.player.PlayerEntity;
@@ -81,11 +83,21 @@ public final class MinerScreenHandler1201 extends ScreenHandler implements Ic2Pa
             int col = i % 5;
             addSlot(new Slot(inventory, slotIndex, 36 + col * 18, 44 + row * 18) {
                 @Override public boolean isEnabled() { return isAdvanced(); }
+                @Override public int getMaxItemCount() { return 1; }
                 @Override public boolean canInsert(ItemStack stack) {
                     return isEnabled() && isSlotValid(slotIndex, stack, isAdvanced());
                 }
             });
         }
+        // Battery/discharge slot (28): guiminer.png (152,58), guiadvminer.png (8,80)
+        addSlot(new Slot(inventory, MinerBlockEntity1201.DISCHARGE_SLOT,
+                advanced ? 8 : 152, advanced ? 80 : 58) {
+            @Override public boolean canInsert(ItemStack stack) {
+                return inventory instanceof SimpleInventory
+                        ? isSlotValid(MinerBlockEntity1201.DISCHARGE_SLOT, stack, isAdvanced())
+                        : inventory.isValid(MinerBlockEntity1201.DISCHARGE_SLOT, stack);
+            }
+        });
 
         int invY = advanced ? 121 : 84;
         for (int row = 0; row < 3; row++) {
@@ -136,6 +148,12 @@ public final class MinerScreenHandler1201 extends ScreenHandler implements Ic2Pa
                 && slot < MinerBlockEntity1201.FILTER_START + MinerBlockEntity1201.FILTER_COUNT) {
             return advanced && stack.getItem() instanceof BlockItem;
         }
+        if (slot == MinerBlockEntity1201.DISCHARGE_SLOT) {
+            if (!ChargeableItem1201.isDischargeable(stack)) return false;
+            if (ChargeableItem1201.capacityOf(stack) <= 0L) return true;
+            int maxTier = advanced ? VoltageTier.HV.level() : VoltageTier.LV.level();
+            return ChargeableItem1201.tierOf(stack).level() <= maxTier;
+        }
         return false;
     }
 
@@ -150,16 +168,42 @@ public final class MinerScreenHandler1201 extends ScreenHandler implements Ic2Pa
             if (!insertItem(stack, SLOTS, slots.size(), true)) return ItemStack.EMPTY;
         } else {
             boolean moved = false;
-            if (isAdvanced() && slots.get(MinerBlockEntity1201.SCANNER_SLOT).canInsert(stack)
+            if (ChargeableItem1201.isDischargeable(stack)
+                    && slots.get(MinerBlockEntity1201.DISCHARGE_SLOT).canInsert(stack)
+                    && insertItem(stack, MinerBlockEntity1201.DISCHARGE_SLOT, MinerBlockEntity1201.DISCHARGE_SLOT + 1, false)) {
+                moved = true;
+            }
+            if (!moved && isAdvanced() && slots.get(MinerBlockEntity1201.SCANNER_SLOT).canInsert(stack)
                     && insertItem(stack, MinerBlockEntity1201.SCANNER_SLOT, MinerBlockEntity1201.SCANNER_SLOT + 1, false)) {
                 moved = true;
             }
-            int start = isAdvanced() ? MinerBlockEntity1201.FILTER_START : 0;
-            int end = isAdvanced() ? MinerBlockEntity1201.FILTER_START + MinerBlockEntity1201.FILTER_COUNT : 4;
-            for (int target = start; !moved && target < end; target++) {
-                if (slots.get(target).canInsert(stack) && insertItem(stack, target, target + 1, false)) {
-                    moved = true;
-                    break;
+            if (!moved && isAdvanced()) {
+                int start = MinerBlockEntity1201.FILTER_START;
+                int end = MinerBlockEntity1201.FILTER_START + MinerBlockEntity1201.FILTER_COUNT;
+                boolean alreadyFiltered = false;
+                for (int target = start; target < end; target++) {
+                    if (slots.get(target).getStack().isOf(stack.getItem())) {
+                        alreadyFiltered = true;
+                        break;
+                    }
+                }
+                if (!alreadyFiltered) {
+                    for (int target = start; target < end; target++) {
+                        Slot dst = slots.get(target);
+                        if (!dst.hasStack() && dst.canInsert(stack)) {
+                            dst.setStack(stack.split(1));
+                            dst.markDirty();
+                            moved = true;
+                            break;
+                        }
+                    }
+                }
+            } else if (!moved) {
+                for (int target = 0; target < 4; target++) {
+                    if (slots.get(target).canInsert(stack) && insertItem(stack, target, target + 1, false)) {
+                        moved = true;
+                        break;
+                    }
                 }
             }
             if (!moved) return ItemStack.EMPTY;

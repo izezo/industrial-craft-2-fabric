@@ -187,7 +187,7 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
         int barH = isReplicator() ? 55 : 47;
         FabricLoader loader = FabricLoader.getInstance();
         boolean hasRecipeViewer = loader.isModLoaded("jei")
-                || loader.isModLoaded("roughlyenoughitems") || loader.isModLoaded("emi");
+                || loader.isModLoaded("roughlyenoughitems");
         if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);

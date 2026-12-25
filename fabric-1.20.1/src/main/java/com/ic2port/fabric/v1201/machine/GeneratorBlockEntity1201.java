@@ -1017,6 +1017,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         if (room <= 0) return;
         ItemStack st = slots[EXTRA_SLOT_START];
         if (st.isEmpty() || !ChargeableItem1201.isDischargeable(st)) return;
+        if (ChargeableItem1201.capacityOf(st) > 0L
+                && ChargeableItem1201.tierOf(st).level() > consumerNode.tier().level()) return;
         long pulled = ChargeableItem1201.discharge(st, VoltageTier.HV.packetLimit(), room, consumerNode.buffer().capacity());
         if (pulled > 0) {
             if (st.isEmpty()) slots[EXTRA_SLOT_START] = ItemStack.EMPTY;

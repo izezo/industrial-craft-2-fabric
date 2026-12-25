@@ -371,6 +371,16 @@ public final class GeneratorStatusScreen1201 extends HandledScreen<GeneratorScre
         } else if ("solar_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 81, y + 45, 14, 14)) {
             context.drawTooltip(textRenderer, Text.translatable(
                     handler.isLit() ? "tooltip.ic2port.solar_active" : "tooltip.ic2port.solar_inactive"), mouseX, mouseY);
+        } else if ("wind_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 45, 14, 14)) {
+            context.drawTooltip(textRenderer, Text.translatable("screen.ic2port.wind_val", handler.windStrength()), mouseX, mouseY);
+        } else if ("wind_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 102, y + 34, 66, 12)) {
+            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        } else if ("water_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 36, 14, 16)) {
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, handler.fluidInMb(), 2000), mouseX, mouseY);
+        } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 13, y + 70, 7, 76)) {
+            context.drawTooltip(textRenderer, Text.literal(handler.boilerTemp() + "\u00B0C / 500\u00B0C"), mouseX, mouseY);
+        } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 155, y + 61, 7, 58)) {
+            context.drawTooltip(textRenderer, Text.translatable("screen.ic2port.steam_calcification", handler.boilerCalcificationPct()), mouseX, mouseY);
         } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 10, y + 155, 75, 47)) {
             context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(resolveInputFluid(key), handler.fluidInMb(), 8000), mouseX, mouseY);
         } else if ("steam_repressurizer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 15, y + 19, 38, 47)) {

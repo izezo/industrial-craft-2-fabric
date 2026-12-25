@@ -132,6 +132,7 @@ public final class UniversalParitySelfTest1201 {
         verifyPass10ToolsRegressions(world, origin.add(0, 0, 208), failures);
         verifyPass11LogisticsRegressions(world, origin.add(0, 0, 224), failures);
         verifyPass12StorageAndDischargeRegressions(world, origin.add(0, 0, 240), failures);
+        verifyPass13PolishAuditRegressions(world, origin.add(0, 0, 256), failures);
         if (!failures.isEmpty()) {
             for (String f : failures) {
                 LOGGER.error("PARITY FAILURE: {}", f);
@@ -3232,6 +3233,187 @@ public final class UniversalParitySelfTest1201 {
         }
 
         LOGGER.info("ic2port pass12 storage and discharge regressions: ALL 2 checks PASS");
+    }
+
+    private static void verifyPass13PolishAuditRegressions(
+            ServerWorld world, BlockPos base, List<String> failures) {
+        // P13-1. Miner & Advanced Miner discharge slot 28 accepts/discharges battery & redstone, rejects EV on LV Miner.
+        Block minerBlock = blockOf("miner");
+        Block advMinerBlock = blockOf("advanced_miner");
+        ItemStack reBat = itemStackOf("re_battery");
+        ItemStack lapotron = itemStackOf("lapotron_crystal");
+        if (minerBlock != null && advMinerBlock != null && !reBat.isEmpty() && !lapotron.isEmpty()) {
+            BlockPos mPos = base.add(2, 2, 0);
+            placeClean(world, mPos, minerBlock.getDefaultState());
+            if (world.getBlockEntity(mPos) instanceof com.ic2port.fabric.v1201.machine.MinerBlockEntity1201 miner) {
+                if (!miner.isValid(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.DISCHARGE_SLOT, reBat)
+                        || miner.isValid(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.DISCHARGE_SLOT, lapotron)) {
+                    failures.add("P13-1a: LV miner discharge slot tier validation mismatch");
+                }
+                PlayerEntity player = mockPlayer(world, mPos.south(), "p13_miner", false);
+                player.getInventory().setStack(9, new ItemStack(net.minecraft.item.Items.REDSTONE, 2));
+                var props = new net.minecraft.screen.ArrayPropertyDelegate(8);
+                var mh = new MinerScreenHandler1201(130, player.getInventory(), miner, props, miner, false);
+                mh.quickMove(player, com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.SIZE);
+                if (!miner.getStack(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.DISCHARGE_SLOT)
+                        .isOf(net.minecraft.item.Items.REDSTONE)) {
+                    failures.add("P13-1b: Miner shift-click did not route redstone to discharge slot 28");
+                }
+                com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.tick(
+                        world, mPos, world.getBlockState(mPos), miner);
+                if (miner.energyNode().stored() != 800L) {
+                    failures.add("P13-1c: Miner did not discharge redstone (stored=" + miner.energyNode().stored() + ")");
+                }
+            } else {
+                failures.add("P13-1: missing MinerBlockEntity1201");
+            }
+
+            // P13-2. Advanced Miner filter slots cap at 1 on shift-click & do not duplicate.
+            BlockPos amPos = base.add(6, 2, 0);
+            placeClean(world, amPos, advMinerBlock.getDefaultState());
+            if (world.getBlockEntity(amPos) instanceof com.ic2port.fabric.v1201.machine.MinerBlockEntity1201 adv) {
+                PlayerEntity player = mockPlayer(world, amPos.south(), "p13_adv_miner", false);
+                player.getInventory().setStack(9, new ItemStack(net.minecraft.item.Items.COBBLESTONE, 16));
+                var props = new net.minecraft.screen.ArrayPropertyDelegate(8);
+                props.set(4, 1);
+                var amh = new MinerScreenHandler1201(131, player.getInventory(), adv, props, adv, true);
+                amh.quickMove(player, com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.SIZE);
+                amh.quickMove(player, com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.SIZE);
+                int f0Count = adv.getStack(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.FILTER_START).getCount();
+                int f1Count = adv.getStack(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.FILTER_START + 1).getCount();
+                if (f0Count != 1 || f1Count != 0
+                        || player.getInventory().getStack(9).getCount() != 15) {
+                    failures.add("P13-2: Advanced Miner filter shift-click expected (1, 0, 15) got ("
+                            + f0Count + ", " + f1Count + ", " + player.getInventory().getStack(9).getCount() + ")");
+                }
+                if (amh.getSlot(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.FILTER_START).getMaxItemCount() != 1) {
+                    failures.add("P13-2b: Advanced Miner filter slot max count != 1");
+                }
+                ItemStack chargedBat = reBat.copy();
+                ChargeableItem1201.setCharge(chargedBat, 10_000L);
+                adv.setStack(com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.DISCHARGE_SLOT, chargedBat);
+                com.ic2port.fabric.v1201.machine.MinerBlockEntity1201.tick(
+                        world, amPos, world.getBlockState(amPos), adv);
+                if (adv.energyNode().stored() <= 0L) {
+                    failures.add("P13-1d: Advanced Miner did not discharge RE-Battery from slot 28");
+                }
+            } else {
+                failures.add("P13-2: missing Advanced MinerBlockEntity1201");
+            }
+        }
+
+        // P13-3. Crop Harvester discharge slot 15 accepts/discharges battery & never receives harvested crops.
+        Block harvBlock = blockOf("crop_harvester");
+        if (harvBlock != null && !reBat.isEmpty() && !lapotron.isEmpty()) {
+            BlockPos hPos = base.add(10, 2, 0);
+            placeClean(world, hPos, harvBlock.getDefaultState());
+            if (world.getBlockEntity(hPos) instanceof com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201 harv) {
+                if (!harv.isValid(com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.HARVESTER_DISCHARGE_SLOT, reBat)
+                        || harv.isValid(com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.HARVESTER_DISCHARGE_SLOT, lapotron)) {
+                    failures.add("P13-3a: Crop Harvester discharge slot tier validation mismatch");
+                }
+                for (int i = 0; i < 15; i++) {
+                    harv.setStack(i, new ItemStack(net.minecraft.item.Items.WHEAT, 64));
+                }
+                int leftover = harv.insertIntoInventory(new ItemStack(net.minecraft.item.Items.WHEAT, 5));
+                if (leftover != 5 || !harv.getStack(15).isEmpty()) {
+                    failures.add("P13-3b: Crop Harvester inserted harvest into discharge slot 15 (leftover="
+                            + leftover + ", slot15=" + harv.getStack(15) + ")");
+                }
+                harv.clear();
+                PlayerEntity player = mockPlayer(world, hPos.south(), "p13_harv", false);
+                ItemStack bat = reBat.copy();
+                ChargeableItem1201.setCharge(bat, 2_000L);
+                player.getInventory().setStack(9, bat);
+                var props = new net.minecraft.screen.ArrayPropertyDelegate(7);
+                var ch = new CropMachineScreenHandler1201(132, player.getInventory(), harv, props, false);
+                ch.quickMove(player, com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.INVENTORY_SIZE);
+                if (!harv.getStack(15).isOf(reBat.getItem())) {
+                    failures.add("P13-3c: Crop Harvester shift-click did not route battery to slot 15");
+                }
+                com.ic2port.fabric.v1201.crop.CropMachineBlockEntity1201.tick(
+                        world, hPos, world.getBlockState(hPos), harv);
+                if (harv.storedEnergy() <= 0L) {
+                    failures.add("P13-3d: Crop Harvester did not discharge battery in slot 15");
+                }
+            } else {
+                failures.add("P13-3: missing CropMachineBlockEntity1201 for crop_harvester");
+            }
+        }
+
+        // P13-4. OreProcessorScreenHandler1201 Shift-click parity (recycler single-use battery & SimpleInventory redstone).
+        ItemStack suBat = itemStackOf("single_use_battery");
+        if (!suBat.isEmpty()) {
+            PlayerEntity player = mockPlayer(world, base.add(14, 2, 0), "p13_ore", false);
+            player.getInventory().setStack(9, suBat.copy());
+            var recHandler = new com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201(
+                    133, player.getInventory(), new net.minecraft.inventory.SimpleInventory(10),
+                    new net.minecraft.screen.ArrayPropertyDelegate(17), "recycler");
+            recHandler.quickMove(player, 10);
+            if (!recHandler.getSlot(6).getStack().isOf(suBat.getItem())) {
+                failures.add("P13-4a: Recycler shift-click did not send single_use_battery to discharge slot 6");
+            }
+            player.getInventory().setStack(10, new ItemStack(net.minecraft.item.Items.REDSTONE, 1));
+            var macHandler = new com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201(
+                    134, player.getInventory(), new net.minecraft.inventory.SimpleInventory(10),
+                    new net.minecraft.screen.ArrayPropertyDelegate(17), "macerator");
+            macHandler.quickMove(player, 11);
+            if (!macHandler.getSlot(6).getStack().isOf(net.minecraft.item.Items.REDSTONE)) {
+                failures.add("P13-4b: Macerator client-proxy shift-click did not send redstone to discharge slot 6");
+            }
+            player.getInventory().setStack(11, new ItemStack(net.minecraft.item.Items.REDSTONE, 1));
+            var compHandler = new com.ic2port.fabric.v1201.screen.OreProcessorScreenHandler1201(
+                    135, player.getInventory(), new net.minecraft.inventory.SimpleInventory(10),
+                    new net.minecraft.screen.ArrayPropertyDelegate(17), "compressor");
+            compHandler.quickMove(player, 12);
+            if (!compHandler.getSlot(0).getStack().isOf(net.minecraft.item.Items.REDSTONE)) {
+                failures.add("P13-4c: Compressor client-proxy shift-click did not send redstone to input slot 0");
+            }
+        }
+
+        // P13-5. Partial universal_fluid_cell extraction & top-up via ProcessingMachineBlockEntity1201.interactBucket.
+        Block cokeBlock = blockOf("coke_kiln");
+        ItemStack univCell = itemStackOf("universal_fluid_cell");
+        if (cokeBlock != null && !univCell.isEmpty()) {
+            BlockPos cPos = base.add(18, 2, 0);
+            placeClean(world, cPos, cokeBlock.getDefaultState());
+            if (world.getBlockEntity(cPos) instanceof com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201 coke) {
+                var creosote = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(
+                        Registries.FLUID.get(new Identifier("ic2port:creosote")));
+                long drop500 = 500L * (FluidConstants.BUCKET / 1000L);
+                coke.fluidOutputTank().variant = creosote;
+                coke.fluidOutputTank().amount = drop500 * 2L;
+                PlayerEntity player = mockPlayer(world, cPos.south(), "p13_coke", false);
+                ItemStack emptyCell = univCell.copy();
+                player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, emptyCell);
+                coke.fluidOutputTank().amount = drop500;
+                boolean extracted1 = coke.interactBucket(player, net.minecraft.util.Hand.MAIN_HAND);
+                int mbAfter1 = com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(player.getMainHandStack());
+                if (!extracted1 || mbAfter1 != 500 || coke.fluidOutputTank().getAmount() != 0L) {
+                    failures.add("P13-5a: Coke kiln partial extract failed (ok=" + extracted1
+                            + ", cellMb=" + mbAfter1 + ", tank=" + coke.fluidOutputTank().getAmount() + ")");
+                }
+                coke.fluidOutputTank().variant = creosote;
+                coke.fluidOutputTank().amount = drop500;
+                boolean extracted2 = coke.interactBucket(player, net.minecraft.util.Hand.MAIN_HAND);
+                int mbAfter2 = com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(player.getMainHandStack());
+                if (!extracted2 || mbAfter2 != 1000 || coke.fluidOutputTank().getAmount() != 0L) {
+                    failures.add("P13-5b: Coke kiln partial top-up failed (ok=" + extracted2
+                            + ", cellMb=" + mbAfter2 + ", tank=" + coke.fluidOutputTank().getAmount() + ")");
+                }
+            } else {
+                failures.add("P13-5: missing ProcessingMachineBlockEntity1201 for coke_kiln");
+            }
+        }
+
+        // P13-6. PumpScreenHandler1201 caps upgrade slots at 16.
+        PlayerEntity pumpPlayer = mockPlayer(world, base.add(22, 2, 0), "p13_pump", false);
+        var ph = new com.ic2port.fabric.v1201.screen.PumpScreenHandler1201(136, pumpPlayer.getInventory());
+        if (ph.getSlot(com.ic2port.fabric.v1201.machine.PumpBlockEntity1201.UPGRADE_START).getMaxItemCount() != 16) {
+            failures.add("P13-6: PumpScreenHandler1201 upgrade slot max count != 16");
+        }
+
+        LOGGER.info("ic2port pass13 polish audit regressions: ALL 6 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {

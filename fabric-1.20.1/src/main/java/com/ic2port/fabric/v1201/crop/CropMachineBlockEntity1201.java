@@ -6,6 +6,7 @@ import com.ic2port.fabric.v1201.ModBlocks1201;
 import com.ic2port.fabric.v1201.ModItems1201;
 import com.ic2port.fabric.v1201.energy.EnergyNodeProvider1201;
 import com.ic2port.fabric.v1201.energy.WorldEnergyNetworks1201;
+import com.ic2port.fabric.v1201.item.ChargeableItem1201;
 import com.ic2port.fabric.v1201.machine.MinerBlockEntity1201;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
@@ -37,6 +38,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.base.FilteringStorage;
  */
 public final class CropMachineBlockEntity1201 extends BlockEntity implements SidedInventory, EnergyNodeProvider1201 {
     public static final int INVENTORY_SIZE = 16;
+    public static final int HARVESTER_DISCHARGE_SLOT = 15;
     private static final int[] ALL_SLOTS;
     static {
         ALL_SLOTS = new int[INVENTORY_SIZE];
@@ -105,6 +107,23 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     public static void tick(World world, BlockPos pos, BlockState state, CropMachineBlockEntity1201 entity) {
         if (world.isClient) return;
         WorldEnergyNetworks1201.get(world).networkFor(pos);
+        if (!entity.isCropMatron() && !entity.slots[HARVESTER_DISCHARGE_SLOT].isEmpty()) {
+            ItemStack st = entity.slots[HARVESTER_DISCHARGE_SLOT];
+            if (ChargeableItem1201.isDischargeable(st)
+                    && (ChargeableItem1201.capacityOf(st) <= 0L
+                    || ChargeableItem1201.tierOf(st).level() <= entity.energyBuffer.tier().level())) {
+                long free = Math.max(0L, entity.energyBuffer.capacity() - entity.energyBuffer.stored());
+                if (free > 0L) {
+                    long pull = ChargeableItem1201.discharge(
+                            st, entity.energyBuffer.packetLimit(), free, entity.energyBuffer.capacity());
+                    if (pull > 0L) {
+                        entity.energyBuffer.restore(entity.energyBuffer.stored() + pull);
+                        if (st.isEmpty()) entity.slots[HARVESTER_DISCHARGE_SLOT] = ItemStack.EMPTY;
+                        entity.markDirty();
+                    }
+                }
+            }
+        }
         if (entity.scanCooldown > 0) {
             entity.scanCooldown--;
             return;
@@ -302,6 +321,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         }
         for (int i : targetSlots) {
             if (remaining <= 0 || i < 0 || i >= inv.size()) continue;
+            if (inv instanceof CropMachineBlockEntity1201 cm && !cm.isCropMatron() && i == HARVESTER_DISCHARGE_SLOT) continue;
             if (side != null && inv instanceof SidedInventory sided && !sided.canInsert(i, stack, side)) continue;
             if (!bypassValidity && !inv.isValid(i, stack)) continue;
             ItemStack cur = inv.getStack(i);
@@ -314,6 +334,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         }
         for (int i : targetSlots) {
             if (remaining <= 0 || i < 0 || i >= inv.size()) continue;
+            if (inv instanceof CropMachineBlockEntity1201 cm && !cm.isCropMatron() && i == HARVESTER_DISCHARGE_SLOT) continue;
             if (side != null && inv instanceof SidedInventory sided && !sided.canInsert(i, stack, side)) continue;
             if (!bypassValidity && !inv.isValid(i, stack)) continue;
             if (inv.getStack(i).isEmpty()) {
@@ -373,9 +394,16 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     }
 
     @Override public int[] getAvailableSlots(Direction side) { return ALL_SLOTS; }
-    @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) { return isCropMatron() && acceptsSupply(stack); }
+    @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
+        if (isCropMatron()) return acceptsSupply(stack);
+        return dir != Direction.DOWN && slot == HARVESTER_DISCHARGE_SLOT && isValid(slot, stack);
+    }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
-        return !isCropMatron() || stack.isOf(ModItems1201.byId("empty_cell"));
+        if (isCropMatron()) return stack.isOf(ModItems1201.byId("empty_cell"));
+        if (slot == HARVESTER_DISCHARGE_SLOT) {
+            return ChargeableItem1201.consumableEnergyOf(stack) == 0L && ChargeableItem1201.charge(stack) == 0L;
+        }
+        return true;
     }
     @Override public int size() { return INVENTORY_SIZE; }
     @Override public boolean isEmpty() { for (ItemStack s : slots) if (!s.isEmpty()) return false; return true; }
@@ -389,7 +417,13 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty() || slot < 0 || slot >= INVENTORY_SIZE) return false;
-        return !isCropMatron() || acceptsSupply(stack);
+        if (isCropMatron()) return acceptsSupply(stack);
+        if (slot == HARVESTER_DISCHARGE_SLOT) {
+            return ChargeableItem1201.isDischargeable(stack)
+                    && (ChargeableItem1201.capacityOf(stack) <= 0L
+                    || ChargeableItem1201.tierOf(stack).level() <= energyBuffer.tier().level());
+        }
+        return true;
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
         return world != null && world.getBlockEntity(pos) == this

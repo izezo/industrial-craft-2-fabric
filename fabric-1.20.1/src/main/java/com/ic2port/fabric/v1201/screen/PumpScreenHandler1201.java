@@ -48,6 +48,7 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
         for (int i = 0; i < PumpBlockEntity1201.UPGRADE_SLOTS; i++) {
             int slotIndex = PumpBlockEntity1201.UPGRADE_START + i;
             addSlot(new Slot(inventory, slotIndex, 152, 8 + i * 18) {
+                @Override public int getMaxItemCount() { return 16; }
                 @Override public boolean canInsert(ItemStack stack) {
                     return inventory instanceof SimpleInventory
                             ? PumpBlockEntity1201.isSlotValid(slotIndex, stack)

@@ -444,6 +444,27 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                                 .formatted(Formatting.GRAY));
                     }
                 }
+                if (blockItem.getBlock() instanceof com.ic2port.fabric.v1201.fluid.TankBlock1201 tankBlock) {
+                    int capMb = (int) (tankBlock.buckets() * 1000L);
+                    boolean showedFluid = false;
+                    if (stack.hasNbt() && stack.getNbt().contains("tank")) {
+                        var tmp = net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage.withFixedCapacity(
+                                tankBlock.buckets() * net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET,
+                                () -> { });
+                        tmp.readNbt(stack.getNbt().getCompound("tank"));
+                        if (!tmp.isResourceBlank() && tmp.getAmount() > 0L) {
+                            int mb = (int) (tmp.getAmount() * 1000L
+                                    / net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants.BUCKET);
+                            lines.add(com.ic2port.fabric.v1201.screen.GuiWidgets1201.fluidAmountTooltip(
+                                    tmp.getResource().getFluid(), mb, capMb).copy().formatted(Formatting.AQUA));
+                            showedFluid = true;
+                        }
+                    }
+                    if (!showedFluid) {
+                        lines.add(Text.translatable("tooltip.ic2port.fluid_amount", 0, capMb)
+                                .formatted(Formatting.GRAY));
+                    }
+                }
             }
             String itemPath = Registries.ITEM.getId(item).getPath();
             var nbt = stack.getNbt();

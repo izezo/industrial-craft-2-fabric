@@ -697,6 +697,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         addCatalyst(registration, "block_cutter", BLOCK_CUTTER);
         addCatalyst(registration, "electric_furnace", ELECTRIC_FURNACE);
         addCatalyst(registration, "induction_furnace", ELECTRIC_FURNACE);
+        addCatalyst(registration, "crucible", ELECTRIC_FURNACE);
         addCatalyst(registration, "ore_washer", ORE_WASHER);
         addCatalyst(registration, "thermal_centrifuge", THERMAL_CENTRIFUGE);
         addCatalyst(registration, "blast_furnace", BLAST_FURNACE);
@@ -720,6 +721,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         addCatalyst(registration, "iron_furnace", RecipeTypes.SMELTING);
         addCatalyst(registration, "electric_furnace", RecipeTypes.SMELTING);
         addCatalyst(registration, "induction_furnace", RecipeTypes.SMELTING);
+        addCatalyst(registration, "crucible", RecipeTypes.SMELTING);
     }
 
     @SafeVarargs
@@ -741,6 +743,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         machineMap.put("block_cutter", List.of(BLOCK_CUTTER));
         machineMap.put("electric_furnace", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
         machineMap.put("induction_furnace", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
+        machineMap.put("crucible", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
         machineMap.put("ore_washer", List.of(ORE_WASHER));
         machineMap.put("thermal_centrifuge", List.of(THERMAL_CENTRIFUGE));
         machineMap.put("blast_furnace", List.of(BLAST_FURNACE));

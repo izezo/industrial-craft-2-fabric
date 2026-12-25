@@ -4,6 +4,7 @@ import com.ic2port.fabric.v1201.machine.MinerBlockEntity1201;
 import com.ic2port.fabric.v1201.network.Ic2ClientPackets1201;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.text.Text;
@@ -17,6 +18,8 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
     private ButtonWidget silkBtn;
     private ButtonWidget resetBtn;
     private ButtonWidget filterBtn;
+    private Boolean lastSilk;
+    private Boolean lastBlacklist;
 
     public MinerScreen1201(MinerScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
@@ -37,15 +40,25 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
                 .dimensions(x + 126, y + 26, 22, 16).build());
         resetBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.lathe_reset"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_RESET, 0))
+                .tooltip(Tooltip.of(Text.translatable("screen.ic2port.lathe_reset")))
                 .dimensions(x + 126, y + 66, 22, 16).build());
+        lastSilk = null;
+        lastBlacklist = null;
         updateModeButtons();
     }
 
     private void updateModeButtons() {
         boolean adv = handler.isAdvanced();
+        boolean silk = handler.silkTouch();
+        boolean blacklist = handler.blacklist();
         if (silkBtn != null) {
             silkBtn.visible = adv;
-            silkBtn.setMessage(Text.literal(handler.silkTouch() ? "S" : "N"));
+            silkBtn.setMessage(Text.literal(silk ? "S" : "N"));
+            if (lastSilk == null || lastSilk != silk) {
+                silkBtn.setTooltip(Tooltip.of(Text.translatable(
+                        silk ? "screen.ic2port.miner_silk" : "screen.ic2port.miner_norm")));
+                lastSilk = silk;
+            }
         }
         if (resetBtn != null) {
             resetBtn.visible = adv;
@@ -53,7 +66,12 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         }
         if (filterBtn != null) {
             filterBtn.visible = adv;
-            filterBtn.setMessage(Text.literal(handler.blacklist() ? "B" : "W"));
+            filterBtn.setMessage(Text.literal(blacklist ? "B" : "W"));
+            if (lastBlacklist == null || lastBlacklist != blacklist) {
+                filterBtn.setTooltip(Tooltip.of(Text.translatable(
+                        blacklist ? "screen.ic2port.blacklist_short" : "screen.ic2port.whitelist_short")));
+                lastBlacklist = blacklist;
+            }
         }
     }
 

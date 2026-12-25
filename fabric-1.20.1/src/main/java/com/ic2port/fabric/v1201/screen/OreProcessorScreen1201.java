@@ -281,7 +281,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
 
     private static boolean hasRecipeViewerOverlay() {
         FabricLoader loader = FabricLoader.getInstance();
-        return loader.isModLoaded("jei") || loader.isModLoaded("roughlyenoughitems") || loader.isModLoaded("emi");
+        return loader.isModLoaded("jei") || loader.isModLoaded("roughlyenoughitems");
     }
 
     private static boolean hasRecipeClickArea(String key) {
@@ -289,7 +289,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             case "macerator", "compressor", "extractor", "metal_former", "block_cutter",
                     "electric_furnace", "induction_furnace", "ore_washer", "thermal_centrifuge",
                     "blast_furnace", "canner", "solid_canner", "fluid_bottler", "fermenter",
-                    "electrolyzer", "condenser", "solar_distiller", "coke_kiln", "recycler" -> true;
+                    "electrolyzer", "condenser", "solar_distiller", "coke_kiln", "crucible", "recycler" -> true;
             default -> false;
         };
     }

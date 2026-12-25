@@ -184,13 +184,18 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         int dischargeSlotIdx = 1 + outputCount + 4;
         if (slotIndex < machineSlots) {
             if (!insertItem(stack, machineSlots, slots.size(), true)) return ItemStack.EMPTY;
+        } else if (stack.getItem() instanceof ChargeableItem1201.SingleUseBatteryItem1201
+                && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
+            // Single-use batteries always route to discharge slot (even in recycler)
         } else if (ChargeableItem1201.capacityOf(stack) > 0
                 && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
             // Shifted rechargeable item into machine discharge slot
         } else if (ChargeableItem1201.consumableEnergyOf(stack) > 0
-                && (inventory instanceof SimpleInventory ? stack.getItem() instanceof ChargeableItem1201.SingleUseBatteryItem1201 : !inventory.isValid(0, stack))
+                && !(inventory instanceof SimpleInventory
+                        ? ("compressor".equals(machineId) || "recycler".equals(machineId))
+                        : inventory.isValid(0, stack))
                 && insertRespectingSlotLimit(stack, dischargeSlotIdx, dischargeSlotIdx + 1)) {
-            // Shifted redstone/consumable battery into machine discharge slot
+            // Shifted redstone/consumable EU item into machine discharge slot
         } else if (isUpgradeItem(stack)
                 && insertRespectingSlotLimit(stack, 1 + outputCount, 1 + outputCount + 4)) {
             // Shifted IC2 upgrade into upgrade slots
@@ -275,7 +280,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         @Override public boolean canInsert(ItemStack stack) { return false; }
     }
 
-    private static final class InputSlot extends Slot {
+    private final class InputSlot extends Slot {
         private final BooleanSupplier enabled;
         InputSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
             super(inventory, index, x, y);
@@ -284,7 +289,19 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) {
             if (!isEnabled()) return false;
-            if (inventory instanceof SimpleInventory) return !stack.isEmpty();
+            if (inventory instanceof SimpleInventory) {
+                if ("blast_furnace".equals(machineId)
+                        && (stack.isOf(ModItems1201.byId("air_cell"))
+                        || stack.isOf(ModItems1201.byId("compressed_air_cell")))) {
+                    return false;
+                }
+                if ("uu_assembly_bench".equals(machineId)
+                        && (stack.isOf(ModItems1201.MEMORY_CRYSTAL)
+                        || stack.isOf(ModItems1201.PATTERN_STORAGE))) {
+                    return false;
+                }
+                return !stack.isEmpty();
+            }
             return inventory.isValid(getIndex(), stack);
         }
     }
