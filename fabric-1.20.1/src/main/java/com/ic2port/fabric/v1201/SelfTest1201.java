@@ -488,7 +488,7 @@ public final class SelfTest1201 {
             check(crafted.getCount() <= crafted.getMaxCount(), "reference result exceeds item stack limit: " + recipe.getId());
             checked++;
         }
-        check(checked == 406, "all reference crafting recipes loaded (broken reference_shapeless_178 and 23 exact duplicates removed)");
+        check(checked == 385, "all reference crafting recipes loaded (broken reference_shapeless_178 and 44 exact/semantic duplicates removed)");
         inventory.clear();
         inventory.setStack(0, new ItemStack(ModItems1201.byId("purified_tin")));
         for (int i = 1; i <= 3; i++) inventory.setStack(i, new ItemStack(ModItems1201.byId("crushed_copper")));

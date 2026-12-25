@@ -487,7 +487,14 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
 
     @Override public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
-        if (nbt.contains("tank")) tank.readNbt(nbt.getCompound("tank"));
+        if (nbt.contains("tank")) {
+            tank.readNbt(nbt.getCompound("tank"));
+            tank.amount = Math.max(0L, Math.min(tank.getCapacity(), tank.amount));
+            if (tank.amount == 0L || tank.variant.isBlank()) {
+                tank.amount = 0L;
+                tank.variant = FluidVariant.blank();
+            }
+        }
         NbtList list = nbt.getList("items", 10);
         for (int i = 0; i < SIZE; i++) {
             slots[i] = i < list.size() && !list.getCompound(i).isEmpty()

@@ -289,13 +289,20 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     @Override
     public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
-        if (nbt.contains("waterTank")) waterTank.readNbt(nbt.getCompound("waterTank"));
-        wheatCount = nbt.getInt("wheat");
-        hopsCount = nbt.getInt("hops");
-        sugarCaneCount = nbt.getInt("sugarCane");
-        ageTicks = nbt.getInt("ageTicks");
-        servings = nbt.getInt("servings");
-        batchWaterMb = nbt.getInt("batchWaterMb");
+        if (nbt.contains("waterTank")) {
+            waterTank.readNbt(nbt.getCompound("waterTank"));
+            waterTank.amount = Math.max(0L, Math.min(waterTank.getCapacity(), waterTank.amount));
+            if (waterTank.amount == 0L || waterTank.variant.isBlank()) {
+                waterTank.amount = 0L;
+                waterTank.variant = FluidVariant.blank();
+            }
+        }
+        wheatCount = Math.max(0, Math.min(64, nbt.getInt("wheat")));
+        hopsCount = Math.max(0, Math.min(64, nbt.getInt("hops")));
+        sugarCaneCount = Math.max(0, Math.min(64, nbt.getInt("sugarCane")));
+        ageTicks = Math.max(0, Math.min(10_000_000, nbt.getInt("ageTicks")));
+        servings = Math.max(0, Math.min(32, nbt.getInt("servings")));
+        batchWaterMb = Math.max(0, Math.min(32_000, nbt.getInt("batchWaterMb")));
         brewType = nbt.getString("brewType");
         spigotInstalled = nbt.getBoolean("spigot");
         spigotDamage = Math.max(0, nbt.getInt("spigotDamage"));

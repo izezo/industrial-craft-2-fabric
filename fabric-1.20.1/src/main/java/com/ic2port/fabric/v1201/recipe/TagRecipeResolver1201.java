@@ -60,6 +60,8 @@ public final class TagRecipeResolver1201 {
 
     static {
         // Ores
+        addMaterial("iron_ores", "ores/iron", "minecraft:iron_ore");
+        addMaterial("gold_ores", "ores/gold", "minecraft:gold_ore");
         addMaterial("tin_ores", "ores/tin", "ic2port:tin_ore");
         addMaterial("lead_ores", "ores/lead", "ic2port:lead_ore");
         addMaterial("silver_ores", "ores/silver", "ic2port:silver_ore");
@@ -68,6 +70,8 @@ public final class TagRecipeResolver1201 {
         addMaterial("copper_ores", "ores/copper", "minecraft:copper_ore");
 
         // Raw materials
+        addMaterial("raw_iron_ores", "raw_materials/iron", "minecraft:raw_iron");
+        addMaterial("raw_gold_ores", "raw_materials/gold", "minecraft:raw_gold");
         addMaterial("raw_tin_ores", "raw_materials/tin", "ic2port:raw_tin");
         addMaterial("raw_lead_ores", "raw_materials/lead", "ic2port:raw_lead");
         addMaterial("raw_silver_ores", "raw_materials/silver", "ic2port:raw_silver");

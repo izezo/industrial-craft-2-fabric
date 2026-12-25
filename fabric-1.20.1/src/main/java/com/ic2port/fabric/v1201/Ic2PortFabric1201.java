@@ -185,6 +185,9 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> reportContent(server.getRecipeManager()));
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+            if (success) Ic2Config1201.reload();
+        });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             WorldEnergyNetworks1201.clearAll();
             PlayerKeyState1201.clearAll();

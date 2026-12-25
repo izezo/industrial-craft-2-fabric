@@ -312,13 +312,8 @@ public final class ClientSelfTest1201 {
                 }
                 renderVerifyGuideBook(client, fb, outDir, lang, layoutWarnings);
                 verifyAllItemTooltips(client, lang, layoutWarnings);
-                Ic2ConfigScreen1201 cfgScreen = new Ic2ConfigScreen1201(null);
-                cfgScreen.init(client, FB_W, FB_H);
-                for (Ic2ConfigScreen1201.Category cat : Ic2ConfigScreen1201.Category.values()) {
-                    cfgScreen.selectCategory(cat);
-                    check(cfgScreen.activeCategory() == cat,
-                            "Ic2ConfigScreen1201 switched cleanly to " + cat + " [" + lang + "]");
-                }
+                verifyAllDynamicButtonModes(client, new PlayerInventory(null), lang, layoutWarnings);
+                verifyConfigScreenAtLogicalSize(client, fb, lang, layoutWarnings);
                 LOGGER.info("ic2port client selftest [{}]: verified and captured {} HandledScreens cleanly", lang, cases.size());
             }
             Files.writeString(Path.of("screenshots", "layout_warnings.txt"),
@@ -1029,10 +1024,152 @@ public final class ClientSelfTest1201 {
     }
 
     private static void warnIfRawKeys(String label, String text, List<String> layoutWarnings) {
-        for (String prefix : new String[]{"ic2port.", "block.", "item.", "screen.", "tooltip.", "hud.", "message.", "guide."}) {
+        for (String prefix : new String[]{"ic2port.", "block.", "item.", "screen.", "tooltip.", "hud.", "message.", "guide.", "config."}) {
             if (text.contains(prefix)) {
                 layoutWarnings.add(label + " contains untranslated key: " + text);
             }
+        }
+    }
+
+    private static void verifyAllDynamicButtonModes(MinecraftClient client, PlayerInventory pInv,
+            String lang, List<String> layoutWarnings) {
+        // Metal Former modes 0..2 (roll, extrude, cut)
+        for (int mode = 0; mode < 3; mode++) {
+            ScreenCase sc = procCase("metal_former", pInv, 7, 2800, 75, 200, 0, mode, 0, 0,
+                    new ItemStack(Items.COPPER_INGOT, 8), item("copper_plate", 6), 56, 36);
+            checkScreenButtonsOnly(client, sc.screen(), sc.w(), sc.h(),
+                    "metal_former[mode=" + mode + "][" + lang + "]", layoutWarnings);
+        }
+        // Canner & Fluid Bottler modes 0..3 (fill, drain, bottle, enrich)
+        for (String id : new String[]{"canner", "fluid_bottler"}) {
+            for (int mode = 0; mode < 4; mode++) {
+                ScreenCase sc = procCase(id, pInv, 8, 2800, 75, 200, 0, mode, 1000, 1000,
+                        item("empty_cell", 4), item("water_cell", 4), 56, 36);
+                checkScreenButtonsOnly(client, sc.screen(), sc.w(), sc.h(),
+                        id + "[mode=" + mode + "][" + lang + "]", layoutWarnings);
+            }
+        }
+        // Sorting Machine all 6 faces for both sortFaceBtn and sortDefBtn
+        for (int dir = 0; dir < 6; dir++) {
+            var logInv = new SimpleInventory(LogisticsScreenHandler1201.SLOTS);
+            var logProps = new ArrayPropertyDelegate(13);
+            EnergyProperties1201.write32(logProps, 0, 5, 600L);
+            EnergyProperties1201.write32(logProps, 6, 7, 800L);
+            logProps.set(9, 3);
+            logProps.set(10, dir);
+            logProps.set(11, (dir + 3) % 6);
+            var logHandler = new LogisticsScreenHandler1201(400 + dir, pInv, logInv, logProps, null, "sorting_machine");
+            var screen = new LogisticsScreen1201(logHandler, pInv, Text.translatable("block.ic2port.sorting_machine"));
+            checkScreenButtonsOnly(client, screen, logHandler.panelWidth(), logHandler.panelHeight(),
+                    "sorting_machine[dir=" + dir + "][" + lang + "]", layoutWarnings);
+        }
+        // Fluid Regulator unit toggle mB/t vs mB/s
+        for (int perSec = 0; perSec < 2; perSec++) {
+            var logInv = new SimpleInventory(LogisticsScreenHandler1201.SLOTS);
+            var logProps = new ArrayPropertyDelegate(13);
+            EnergyProperties1201.write32(logProps, 0, 5, 600L);
+            EnergyProperties1201.write32(logProps, 6, 7, 800L);
+            logProps.set(2, perSec);
+            logProps.set(3, 500);
+            logProps.set(9, 4);
+            var logHandler = new LogisticsScreenHandler1201(410 + perSec, pInv, logInv, logProps, null, "fluid_regulator");
+            var screen = new LogisticsScreen1201(logHandler, pInv, Text.translatable("block.ic2port.fluid_regulator"));
+            checkScreenButtonsOnly(client, screen, logHandler.panelWidth(), logHandler.panelHeight(),
+                    "fluid_regulator[perSec=" + perSec + "][" + lang + "]", layoutWarnings);
+        }
+    }
+
+    private static void checkScreenButtonsOnly(MinecraftClient client, HandledScreen<?> screen, int w, int h,
+            String label, List<String> layoutWarnings) {
+        screen.init(client, LOGICAL_W, LOGICAL_H);
+        int panelX = (LOGICAL_W - w) / 2;
+        int panelY = (LOGICAL_H - h) / 2;
+        for (var child : screen.children()) {
+            if (child instanceof ClickableWidget widget && widget.visible) {
+                int bx = widget.getX();
+                int by = widget.getY();
+                int bw = widget.getWidth();
+                int bh = widget.getHeight();
+                String msg = widget.getMessage().getString();
+                warnIfRawKeys(label + " button", msg, layoutWarnings);
+                if (!(bx >= panelX && bx + bw <= panelX + w && by >= panelY && by + bh <= panelY + h)) {
+                    layoutWarnings.add(label + " button '" + msg + "' out of panel bounds");
+                }
+                if (widget instanceof ButtonWidget) {
+                    int tw = client.textRenderer.getWidth(widget.getMessage());
+                    if (tw > bw - 4) {
+                        layoutWarnings.add(label + " button '" + msg + "' text width " + tw + " overflows button width " + bw);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void verifyConfigScreenAtLogicalSize(MinecraftClient client, SimpleFramebuffer fb,
+            String lang, List<String> layoutWarnings) {
+        Ic2ConfigScreen1201 cfgScreen = new Ic2ConfigScreen1201(null);
+        cfgScreen.init(client, LOGICAL_W, LOGICAL_H);
+        warnIfRawKeys("config_screen[" + lang + "] title", cfgScreen.getTitle().getString(), layoutWarnings);
+
+        RenderSystem.backupProjectionMatrix();
+        Matrix4f ortho = new Matrix4f().setOrtho(0.0f, LOGICAL_W, LOGICAL_H, 0.0f, 1000.0f, 21000.0f);
+        RenderSystem.setProjectionMatrix(ortho, VertexSorter.BY_Z);
+        MatrixStack mv = RenderSystem.getModelViewStack();
+        mv.push();
+        mv.loadIdentity();
+        mv.translate(0.0f, 0.0f, -11000.0f);
+        RenderSystem.applyModelViewMatrix();
+        DiffuseLighting.enableGuiDepthLighting();
+        try {
+            for (Ic2ConfigScreen1201.Category cat : Ic2ConfigScreen1201.Category.values()) {
+                cfgScreen.selectCategory(cat);
+                check(cfgScreen.activeCategory() == cat,
+                        "Ic2ConfigScreen1201 switched cleanly to " + cat + " [" + lang + "]");
+                String label = "config_screen[" + cat + "][" + lang + "]";
+                for (var child : cfgScreen.children()) {
+                    if (child instanceof ClickableWidget widget && widget.visible) {
+                        int bx = widget.getX();
+                        int by = widget.getY();
+                        int bw = widget.getWidth();
+                        int bh = widget.getHeight();
+                        String msg = widget.getMessage().getString();
+                        warnIfRawKeys(label + " widget", msg, layoutWarnings);
+                        if (bx < 0 || by < 0 || bx + bw > LOGICAL_W || by + bh > LOGICAL_H) {
+                            layoutWarnings.add(label + " widget '" + msg + "' out of screen bounds "
+                                    + LOGICAL_W + "x" + LOGICAL_H);
+                        }
+                        if (widget instanceof ButtonWidget) {
+                            int tw = client.textRenderer.getWidth(widget.getMessage());
+                            if (tw > bw - 4) {
+                                layoutWarnings.add(label + " button '" + msg + "' text width " + tw
+                                        + " overflows button width " + bw);
+                            }
+                        }
+                    }
+                }
+                fb.beginWrite(true);
+                RenderSystem.clearColor(0.10f, 0.11f, 0.14f, 1.0f);
+                RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+                DrawContext ctx = new DrawContext(client, client.getBufferBuilders().getEntityVertexConsumers());
+                OriginalGui1201.FITTED_TEXT_OBSERVER = (raw, fitted, tx, ty, tw, th, truncated) -> {
+                    warnIfRawKeys(label + " label", raw, layoutWarnings);
+                    if (truncated) {
+                        layoutWarnings.add(label + " truncated label: '" + raw + "' -> '" + fitted + "'");
+                    }
+                };
+                try {
+                    cfgScreen.render(ctx, LOGICAL_W / 2, LOGICAL_H / 2, 0.0f);
+                    ctx.draw();
+                } finally {
+                    OriginalGui1201.FITTED_TEXT_OBSERVER = null;
+                    fb.endWrite();
+                    client.getFramebuffer().beginWrite(true);
+                }
+            }
+        } finally {
+            mv.pop();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.restoreProjectionMatrix();
         }
     }
 

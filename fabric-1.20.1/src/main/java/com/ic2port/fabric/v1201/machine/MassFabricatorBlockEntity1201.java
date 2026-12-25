@@ -301,7 +301,14 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), nbt.getLong("energy"))));
         invested = Math.max(0, nbt.getLong("invested"));
         amplifierRemaining = Math.max(0, Math.min(45_000, nbt.getLong("amplifier")));
-        if (nbt.contains("uuTank")) uuTank.readNbt(nbt.getCompound("uuTank"));
+        if (nbt.contains("uuTank")) {
+            uuTank.readNbt(nbt.getCompound("uuTank"));
+            uuTank.amount = Math.max(0L, Math.min(uuTank.getCapacity(), uuTank.amount));
+            if (uuTank.amount == 0L || uuTank.variant.isBlank()) {
+                uuTank.amount = 0L;
+                uuTank.variant = FluidVariant.blank();
+            }
+        }
         long costPerMb = Math.max(1L, Ic2Config1201.get().uuEnergyCost());
         progress = computeDisplayProgress(costPerMb);
     }

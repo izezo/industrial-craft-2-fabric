@@ -1649,9 +1649,9 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         burnTicks = Math.max(0, nbt.getInt("burnTicks"));
         totalBurnTicks = Math.max(burnTicks, nbt.getInt("totalBurnTicks"));
         pendingAshes = nbt.getBoolean("pendingAshes");
-        if (nbt.contains("fluidHeatRate")) fluidHeatRate = nbt.getInt("fluidHeatRate");
+        if (nbt.contains("fluidHeatRate")) fluidHeatRate = Math.max(0, Math.min(200, nbt.getInt("fluidHeatRate")));
         if (nbt.contains("semifluidRate") && nbt.getInt("semifluidRate") > 0) {
-            semifluidRate = nbt.getInt("semifluidRate");
+            semifluidRate = Math.max(1, Math.min(256, nbt.getInt("semifluidRate")));
         }
         heatNode.setBuffer(nbt.getInt("heatBuffer"));
         kineticNode.setBuffer(nbt.getInt("kineticBuffer"));
@@ -1669,8 +1669,22 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             slots[i] = idx < extras.size() && !extras.getCompound(idx).isEmpty()
                     ? ItemStack.fromNbt(extras.getCompound(idx)) : ItemStack.EMPTY;
         }
-        if (nbt.contains("fluidTank")) fluidTank.readNbt(nbt.getCompound("fluidTank"));
-        if (nbt.contains("fluidOutputTank")) fluidOutputTank.readNbt(nbt.getCompound("fluidOutputTank"));
+        if (nbt.contains("fluidTank")) {
+            fluidTank.readNbt(nbt.getCompound("fluidTank"));
+            fluidTank.amount = Math.max(0L, Math.min(fluidTank.getCapacity(), fluidTank.amount));
+            if (fluidTank.amount == 0L || fluidTank.variant.isBlank()) {
+                fluidTank.amount = 0L;
+                fluidTank.variant = FluidVariant.blank();
+            }
+        }
+        if (nbt.contains("fluidOutputTank")) {
+            fluidOutputTank.readNbt(nbt.getCompound("fluidOutputTank"));
+            fluidOutputTank.amount = Math.max(0L, Math.min(fluidOutputTank.getCapacity(), fluidOutputTank.amount));
+            if (fluidOutputTank.amount == 0L || fluidOutputTank.variant.isBlank()) {
+                fluidOutputTank.amount = 0L;
+                fluidOutputTank.variant = FluidVariant.blank();
+            }
+        }
     }
 
     @Override public NbtCompound toInitialChunkDataNbt() { return createNbt(); }

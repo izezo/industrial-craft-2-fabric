@@ -24,13 +24,8 @@ public final class CokeKilnHatchBlock1201 extends Block {
         super(settings);
     }
 
-    @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
-            return ActionResult.PASS;
-        }
-        if (world.isClient) return ActionResult.SUCCESS;
-        Block controller = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln"));
+    public static ProcessingMachineBlockEntity1201 findController(World world, BlockPos pos) {
+        if (world == null || pos == null) return null;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
@@ -38,19 +33,33 @@ public final class CokeKilnHatchBlock1201 extends Block {
                     if (!world.isChunkLoaded(p)) continue;
                     if (world.getBlockEntity(p) instanceof ProcessingMachineBlockEntity1201 machine
                             && "coke_kiln".equals(machine.machineId())) {
-                        player.openHandledScreen(new ExtendedScreenHandlerFactory() {
-                            @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
-                                buf.writeString("coke_kiln");
-                            }
-                            @Override public net.minecraft.text.Text getDisplayName() { return controller.getName(); }
-                            @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inv, PlayerEntity ignored) {
-                                return new OreProcessorScreenHandler1201(syncId, inv, machine, machine.properties(), "coke_kiln");
-                            }
-                        });
-                        return ActionResult.CONSUME;
+                        return machine;
                     }
                 }
             }
+        }
+        return null;
+    }
+
+    @Override
+    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        Block controller = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln"));
+        ProcessingMachineBlockEntity1201 machine = findController(world, pos);
+        if (machine != null) {
+            player.openHandledScreen(new ExtendedScreenHandlerFactory() {
+                @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
+                    buf.writeString("coke_kiln");
+                }
+                @Override public net.minecraft.text.Text getDisplayName() { return controller.getName(); }
+                @Override public ScreenHandler createMenu(int syncId, net.minecraft.entity.player.PlayerInventory inv, PlayerEntity ignored) {
+                    return new OreProcessorScreenHandler1201(syncId, inv, machine, machine.properties(), "coke_kiln");
+                }
+            });
+            return ActionResult.CONSUME;
         }
         return ActionResult.PASS;
     }

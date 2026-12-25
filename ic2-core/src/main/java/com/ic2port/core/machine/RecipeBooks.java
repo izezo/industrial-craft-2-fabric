@@ -136,6 +136,9 @@ public final class RecipeBooks {
 
     private static List<MachineRecipe> extraCompressor() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
+        list.add(new MachineRecipe("minecraft:raw_iron", 9, "minecraft:raw_iron_block", 1, 600, 300));
+        list.add(new MachineRecipe("minecraft:raw_copper", 9, "minecraft:raw_copper_block", 1, 600, 300));
+        list.add(new MachineRecipe("minecraft:raw_gold", 9, "minecraft:raw_gold_block", 1, 600, 300));
         list.add(new MachineRecipe("ic2port:raw_tin", 9, "ic2port:raw_tin_block", 1, 600, 300));
         list.add(new MachineRecipe("ic2port:raw_lead", 9, "ic2port:raw_lead_block", 1, 600, 300));
         list.add(new MachineRecipe("ic2port:raw_silver", 9, "ic2port:raw_silver_block", 1, 600, 300));

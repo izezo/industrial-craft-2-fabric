@@ -382,8 +382,15 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
         energyBuffer.restore(nbt.getLong("energy"));
-        scanCooldown = nbt.getInt("scanCooldown");
-        if (nbt.contains("waterTank")) waterTank.readNbt(nbt.getCompound("waterTank"));
+        scanCooldown = Math.max(0, Math.min(200, nbt.getInt("scanCooldown")));
+        if (nbt.contains("waterTank")) {
+            waterTank.readNbt(nbt.getCompound("waterTank"));
+            waterTank.amount = Math.max(0L, Math.min(waterTank.getCapacity(), waterTank.amount));
+            if (waterTank.amount == 0L || waterTank.variant.isBlank()) {
+                waterTank.amount = 0L;
+                waterTank.variant = FluidVariant.blank();
+            }
+        }
         for (int i = 0; i < INVENTORY_SIZE; i++) slots[i] = ItemStack.EMPTY;
         NbtList list = nbt.getList("Items", NbtCompound.COMPOUND_TYPE);
         for (int i = 0; i < list.size(); i++) {

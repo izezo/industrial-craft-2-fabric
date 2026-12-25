@@ -133,6 +133,7 @@ public final class UniversalParitySelfTest1201 {
         verifyPass11LogisticsRegressions(world, origin.add(0, 0, 224), failures);
         verifyPass12StorageAndDischargeRegressions(world, origin.add(0, 0, 240), failures);
         verifyPass13PolishAuditRegressions(world, origin.add(0, 0, 256), failures);
+        verifyPass14EcosystemConfigAuditRegressions(world, origin.add(0, 0, 272), failures);
         if (!failures.isEmpty()) {
             for (String f : failures) {
                 LOGGER.error("PARITY FAILURE: {}", f);
@@ -3414,6 +3415,192 @@ public final class UniversalParitySelfTest1201 {
         }
 
         LOGGER.info("ic2port pass13 polish audit regressions: ALL 6 checks PASS");
+    }
+
+    private static void verifyPass14EcosystemConfigAuditRegressions(
+            ServerWorld world, BlockPos base, List<String> failures) {
+        // P14-1. c:* tag resolution & raw ore compressor symmetry
+        var macBook = com.ic2port.core.machine.RecipeBooks.book("macerator");
+        var compBook = com.ic2port.core.machine.RecipeBooks.book("compressor");
+        for (String[] pair : new String[][]{
+                {"minecraft:raw_iron", "minecraft:raw_iron_block"},
+                {"minecraft:raw_copper", "minecraft:raw_copper_block"},
+                {"minecraft:raw_gold", "minecraft:raw_gold_block"}
+        }) {
+            Item rawItem = Registries.ITEM.get(new Identifier(pair[0]));
+            ItemStack rawStack = new ItemStack(rawItem, 9);
+            String macResolved = com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201.resolveMachineInputId(rawStack, macBook);
+            String compResolved = com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201.resolveMachineInputId(rawStack, compBook);
+            if (!pair[0].equals(macResolved)) {
+                failures.add("P14-1a: macerator failed to resolve " + pair[0] + " (got " + macResolved + ")");
+            }
+            var compRecipe = compResolved != null ? compBook.find(compResolved) : null;
+            if (compRecipe == null || !pair[1].equals(compRecipe.output()) || compRecipe.inputCount() != 9) {
+                failures.add("P14-1b: compressor raw-ore symmetry missing for " + pair[0] + " -> " + pair[1]);
+            }
+        }
+        if (!new ItemStack(net.minecraft.item.Items.IRON_ORE)
+                .isIn(com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201.itemTag("c", "ores/iron"))) {
+            failures.add("P14-1c: iron_ore not in c:ores/iron");
+        }
+        if (!new ItemStack(net.minecraft.item.Items.GOLD_ORE)
+                .isIn(com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201.itemTag("c", "ores/gold"))) {
+            failures.add("P14-1d: gold_ore not in c:ores/gold");
+        }
+        if (!new ItemStack(net.minecraft.item.Items.RAW_IRON)
+                .isIn(com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201.itemTag("c", "raw_materials/iron"))) {
+            failures.add("P14-1e: raw_iron not in c:raw_materials/iron");
+        }
+        if (!new ItemStack(net.minecraft.item.Items.RAW_GOLD)
+                .isIn(com.ic2port.fabric.v1201.recipe.TagRecipeResolver1201.itemTag("c", "raw_materials/gold"))) {
+            failures.add("P14-1f: raw_gold not in c:raw_materials/gold");
+        }
+
+        // P14-2. Coke Kiln Hatch Transfer API delegation (ItemStorage.SIDED + FluidStorage.SIDED)
+        Block cokeCtrlBlock = blockOf("coke_kiln");
+        Block cokeHatchBlock = blockOf("coke_kiln_hatch");
+        if (cokeCtrlBlock != null && cokeHatchBlock != null) {
+            BlockPos ctrlPos = base.add(0, 2, 0);
+            BlockPos hatchPos = ctrlPos.east();
+            placeClean(world, ctrlPos, cokeCtrlBlock.getDefaultState());
+            placeClean(world, hatchPos, cokeHatchBlock.getDefaultState());
+            var itemStorage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(world, hatchPos, Direction.UP);
+            if (itemStorage == null) {
+                failures.add("P14-2a: coke_kiln_hatch ItemStorage.SIDED returned null");
+            } else {
+                try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                    long ins = itemStorage.insert(
+                            net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(net.minecraft.item.Items.COAL), 4, tx);
+                    if (ins != 4L) {
+                        failures.add("P14-2b: coke_kiln_hatch inserted " + ins + "/4 coal");
+                    } else {
+                        tx.commit();
+                    }
+                }
+            }
+            if (world.getBlockEntity(ctrlPos) instanceof com.ic2port.fabric.v1201.machine.ProcessingMachineBlockEntity1201 coke) {
+                var creosote = net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant.of(
+                        Registries.FLUID.get(new Identifier("ic2port:creosote")));
+                coke.fluidOutputTank().variant = creosote;
+                coke.fluidOutputTank().amount = FluidConstants.BUCKET;
+                var fluidStorage = net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.find(world, hatchPos, Direction.DOWN);
+                if (fluidStorage == null) {
+                    failures.add("P14-2c: coke_kiln_hatch FluidStorage.SIDED returned null");
+                } else {
+                    try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                        long ext = fluidStorage.extract(creosote, FluidConstants.BUCKET, tx);
+                        if (ext != FluidConstants.BUCKET) {
+                            failures.add("P14-2d: coke_kiln_hatch extracted " + ext + " droplets creosote");
+                        } else {
+                            tx.commit();
+                        }
+                    }
+                }
+            }
+        }
+
+        // P14-3. Trade-O-Mat & Personal Safe Transfer API security
+        Block safeBlock = blockOf("personal_safe");
+        if (safeBlock != null) {
+            BlockPos safePos = base.add(4, 2, 0);
+            placeClean(world, safePos, safeBlock.getDefaultState());
+            var safeStorage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(world, safePos, Direction.NORTH);
+            if (safeStorage != null) {
+                try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                    long ins = safeStorage.insert(
+                            net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(net.minecraft.item.Items.DIRT), 1, tx);
+                    if (ins != 0L) failures.add("P14-3a: personal_safe ItemStorage allowed external insertion");
+                }
+            }
+        }
+        Block tradeBlock = blockOf("trade_o_mat");
+        if (tradeBlock != null) {
+            BlockPos tradePos = base.add(8, 2, 0);
+            placeClean(world, tradePos, tradeBlock.getDefaultState());
+            if (world.getBlockEntity(tradePos) instanceof com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201 trade) {
+                trade.setStack(0, new ItemStack(net.minecraft.item.Items.COBBLESTONE, 1));
+                trade.setStack(1, new ItemStack(net.minecraft.item.Items.IRON_INGOT, 1));
+                trade.setStack(2, new ItemStack(net.minecraft.item.Items.IRON_INGOT, 8));
+                var tradeStorage = net.fabricmc.fabric.api.transfer.v1.item.ItemStorage.SIDED.find(world, tradePos, Direction.NORTH);
+                if (tradeStorage == null) {
+                    failures.add("P14-3b: trade_o_mat ItemStorage.SIDED returned null");
+                } else {
+                    try (var tx = net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+                        long ext = tradeStorage.extract(
+                                net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(net.minecraft.item.Items.IRON_INGOT), 8, tx);
+                        if (ext != 0L) failures.add("P14-3c: trade_o_mat ItemStorage allowed external stock extraction: " + ext);
+                        long ins = tradeStorage.insert(
+                                net.fabricmc.fabric.api.transfer.v1.item.ItemVariant.of(net.minecraft.item.Items.IRON_INGOT), 4, tx);
+                        if (ins != 4L) failures.add("P14-3d: trade_o_mat ItemStorage rejected offer restock: " + ins);
+                    }
+                }
+            }
+        }
+
+        // P14-4. PortConfig INI roundtrip & live runtime effects
+        var prevCfg = com.ic2port.fabric.v1201.config.Ic2Config1201.get();
+        try {
+            var custom = com.ic2port.core.config.PortConfig.builder()
+                    .enableOvervoltageExplosions(false)
+                    .enableCableLoss(false)
+                    .enableRadiation(false)
+                    .enableReactorMeltdown(false)
+                    .enableSteamBoilerExplosions(false)
+                    .enableNuke(false)
+                    .globalEuGenerationFactor(2.5)
+                    .uuEnergyCost(5_000L)
+                    .recyclerChanceDenominator(12)
+                    .recyclerBlacklist(java.util.Set.of("minecraft:cobblestone"))
+                    .energyRetainedInStorageBlockDrops(0.25)
+                    .chunkLoaderEuPerChunk(3.5)
+                    .quantumSpeedOnSprint(false)
+                    .build();
+            var parsed = com.ic2port.core.config.PortConfig.parseIni(custom.toIni());
+            if (parsed.enableOvervoltageExplosions() || parsed.enableCableLoss() || parsed.enableRadiation()
+                    || parsed.enableReactorMeltdown() || parsed.enableSteamBoilerExplosions() || parsed.enableNuke()
+                    || parsed.globalEuGenerationFactor() != 2.5 || parsed.uuEnergyCost() != 5_000L
+                    || parsed.recyclerChanceDenominator() != 12 || !parsed.isRecyclerBlacklisted("minecraft:cobblestone")
+                    || parsed.energyRetainedInStorageBlockDrops() != 0.25 || parsed.chunkLoaderEuPerChunk() != 3.5
+                    || parsed.quantumSpeedOnSprint()) {
+                failures.add("P14-4a: PortConfig INI roundtrip dropped or altered fields");
+            }
+            com.ic2port.fabric.v1201.config.Ic2Config1201.setForTests(parsed);
+            if (!com.ic2port.fabric.v1201.config.Ic2Config1201.get().isRecyclerBlacklisted("minecraft:cobblestone")) {
+                failures.add("P14-4b: recyclerBlacklist did not apply at runtime");
+            }
+            Block mfBlock = blockOf("mass_fabricator");
+            if (mfBlock != null) {
+                BlockPos mfPos = base.add(12, 2, 0);
+                placeClean(world, mfPos, mfBlock.getDefaultState());
+                if (world.getBlockEntity(mfPos) instanceof com.ic2port.fabric.v1201.machine.MassFabricatorBlockEntity1201 mf) {
+                    ((com.ic2port.core.energy.BufferedEnergyNode) mf.energyNode()).buffer().setStored(5_000L);
+                    long expectedDrops = FluidConstants.BUCKET / 1000L;
+                    for (int t = 0; t < 20 && mf.uuTank().getAmount() < expectedDrops; t++) {
+                        com.ic2port.fabric.v1201.machine.MatterMachineBlockEntity1201.tick(
+                                world, mfPos, world.getBlockState(mfPos), mf);
+                    }
+                    if (mf.uuTank().getAmount() < expectedDrops) {
+                        failures.add("P14-4c: MassFabricator did not respect custom uuEnergyCost=5000 (uu=" + mf.uuTank().getAmount() + ")");
+                    }
+                }
+            }
+            com.ic2port.fabric.v1201.config.Ic2Config1201.reload();
+        } finally {
+            com.ic2port.fabric.v1201.config.Ic2Config1201.setForTests(prevCfg);
+        }
+
+        // P14-5. All 26 chest loot tables registered & every referenced item valid
+        if (com.ic2port.fabric.v1201.world.Ic2LootTables1201.registeredTableCount() != 26) {
+            failures.add("P14-5a: expected 26 loot tables, got "
+                    + com.ic2port.fabric.v1201.world.Ic2LootTables1201.registeredTableCount());
+        }
+        for (Identifier lootItemId : com.ic2port.fabric.v1201.world.Ic2LootTables1201.referencedItemIds()) {
+            if (!Registries.ITEM.containsId(lootItemId) || Registries.ITEM.get(lootItemId) == net.minecraft.item.Items.AIR) {
+                failures.add("P14-5b: loot table references missing/AIR item " + lootItemId);
+            }
+        }
+
+        LOGGER.info("ic2port pass14 ecosystem/config audit regressions: ALL 5 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {

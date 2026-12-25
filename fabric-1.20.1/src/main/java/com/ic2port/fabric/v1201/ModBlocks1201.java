@@ -586,6 +586,18 @@ public final class ModBlocks1201 {
                 (entity, side) -> (side == null || entity.isSafe() || entity.isWirelessTrade() || "teleporter".equals(entity.kind()))
                         ? Storage.empty() : InventoryStorage.of(entity, side),
                 SPECIAL_ENTITY);
+        Block cokeHatch = Registries.BLOCK.get(id("coke_kiln_hatch"));
+        if (cokeHatch != Blocks.AIR) {
+            ItemStorage.SIDED.registerForBlocks((world, pos, state, be, side) -> {
+                if (side == null) return Storage.empty();
+                ProcessingMachineBlockEntity1201 ctrl = CokeKilnHatchBlock1201.findController(world, pos);
+                return ctrl != null ? InventoryStorage.of(ctrl, side) : Storage.empty();
+            }, cokeHatch);
+            FluidStorage.SIDED.registerForBlocks((world, pos, state, be, side) -> {
+                ProcessingMachineBlockEntity1201 ctrl = CokeKilnHatchBlock1201.findController(world, pos);
+                return ctrl != null ? ctrl.fluidStorage(side) : null;
+            }, cokeHatch);
+        }
     }
 
     private static void registerCatalogBlocks() {

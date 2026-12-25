@@ -340,10 +340,17 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
 
     @Override public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
-        if (nbt.contains("buffer")) buffer.readNbt(nbt.getCompound("buffer"));
+        if (nbt.contains("buffer")) {
+            buffer.readNbt(nbt.getCompound("buffer"));
+            buffer.amount = Math.max(0L, Math.min(buffer.getCapacity(), buffer.amount));
+            if (buffer.amount == 0L || buffer.variant.isBlank()) {
+                buffer.amount = 0L;
+                buffer.variant = FluidVariant.blank();
+            }
+        }
         installedPipeId = nbt.getString("pipeId");
         int savedRate = nbt.getInt("pipeRateMb");
-        pipeRateMb = savedRate > 0 ? savedRate : 250;
+        pipeRateMb = savedRate > 0 ? Math.min(8000, savedRate) : 250;
         NbtCompound coverNbt = nbt.getCompound("covers");
         for (int i = 0; i < 6; i++) {
             String t = coverNbt.getString("d" + i);

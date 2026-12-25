@@ -25,7 +25,6 @@ import com.ic2port.fabric.v1201.reactor.ReactorChamberBlock1201;
 import com.ic2port.fabric.v1201.reactor.ReactorChamberBlockEntity1201;
 import com.ic2port.fabric.v1201.reactor.ReactorPortBlock1201;
 import com.ic2port.fabric.v1201.reactor.ReactorPortBlockEntity1201;
-import com.ic2port.fabric.v1201.screen.GuiWidgets1201;
 import com.ic2port.fabric.v1201.special.SpecialMachineBlockEntity1201;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
@@ -278,6 +277,14 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             }
         }
 
+        private static Text fluidAmountTooltip(Fluid fluid, int mb, int maxMb) {
+            if (fluid == null || fluid == Fluids.EMPTY || mb <= 0) {
+                return Text.translatable("tooltip.ic2port.fluid_amount", mb, maxMb);
+            }
+            return Text.translatable("tooltip.ic2port.fluid_named_amount",
+                    fluid.getDefaultState().getBlockState().getBlock().getName(), mb, maxMb);
+        }
+
         private static void putFluid(NbtCompound data, SingleFluidStorage tank) {
             long mb = tank.getAmount() * 1000L / FluidConstants.BUCKET;
             long maxMb = tank.getCapacity() * 1000L / FluidConstants.BUCKET;
@@ -370,7 +377,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                     Identifier parsed = Identifier.tryParse(data.getString("ic2_fluid_id"));
                     if (parsed != null) fluid = Registries.FLUID.get(parsed);
                 }
-                tooltip.add(GuiWidgets1201.fluidAmountTooltip(fluid,
+                tooltip.add(fluidAmountTooltip(fluid,
                         (int) data.getLong("ic2_mb"), (int) data.getLong("ic2_maxMb")));
             }
             if (data.contains("ic2_pipe_rate")) {

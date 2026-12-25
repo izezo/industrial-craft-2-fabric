@@ -7,6 +7,7 @@ import net.minecraft.recipe.RepairItemRecipe;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Prevents vanilla crafting-grid repair from wiping attached Jetpack or electric charge NBT. */
 @Mixin(RepairItemRecipe.class)
 public abstract class RepairItemRecipeMixin {
+    @Unique
     private static boolean ic2port$hasProtectedItem(RecipeInputInventory inventory) {
         for (int i = 0; i < inventory.size(); i++) {
             if (ElectricArmorItem1201.hasProtectedCustomNbt(inventory.getStack(i))) {

@@ -31,9 +31,11 @@ import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.Fluid;
@@ -43,6 +45,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
@@ -91,6 +95,7 @@ public final class FuzzAndStressSelfTest1201 {
         int concurrentClicks = fuzzTwoPlayerConcurrency(world, origin.add(0, 0, 64), rng, failures);
         int fluidChecks = fuzzFluidTransactions(world, origin.add(0, 0, 128), rng, failures);
         int nbtChecks = stressMidOperationNbtRoundtrip(world, origin.add(0, 0, 192), failures);
+        int adversarialChecks = stressAdversarialAndLegacyNbt(world, origin.add(0, 0, 256), failures);
 
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
         if (!failures.isEmpty()) {
@@ -105,8 +110,8 @@ public final class FuzzAndStressSelfTest1201 {
             throw new IllegalStateException("FuzzAndStressSelfTest1201 failed with "
                     + failures.size() + " issue(s): " + failures.get(0));
         }
-        LOGGER.info("ic2port fuzz: ALL SUITES PASS (guiClicks={}, concurrentClicks={}, fluidChecks={}, nbtChecks={}, {} ms)",
-                totalClicks, concurrentClicks, fluidChecks, nbtChecks, elapsedMs);
+        LOGGER.info("ic2port fuzz: ALL SUITES PASS (guiClicks={}, concurrentClicks={}, fluidChecks={}, nbtChecks={}, adversarialChecks={}, {} ms)",
+                totalClicks, concurrentClicks, fluidChecks, nbtChecks, adversarialChecks, elapsedMs);
     }
 
     // -------------------------------------------------------------------------
@@ -349,7 +354,9 @@ public final class FuzzAndStressSelfTest1201 {
     private static int fuzzTwoPlayerConcurrency(ServerWorld world, BlockPos base, Random rng, List<String> failures) {
         String[] sharedIds = {
                 "iridium_storage_box", "nuke", "nuclear_reactor",
-                "industrial_workbench", "batch_crafter", "macerator"
+                "industrial_workbench", "batch_crafter", "macerator",
+                "mfsu", "personal_safe", "miner", "advanced_miner",
+                "crop_harvester", "sorting_machine"
         };
         int clicks = 0;
         for (int idx = 0; idx < sharedIds.length; idx++) {
@@ -359,7 +366,7 @@ public final class FuzzAndStressSelfTest1201 {
                 failures.add("fuzz-2p: missing block " + id);
                 continue;
             }
-            BlockPos pos = base.add(idx * 8, 4, 0);
+            BlockPos pos = base.add((idx % 6) * 8, 4, (idx / 6) * 8);
             clearEntitiesNear(world, pos, 8.0);
             placeClean(world, pos, block.getDefaultState());
             BlockEntity be = world.getBlockEntity(pos);
@@ -372,6 +379,28 @@ public final class FuzzAndStressSelfTest1201 {
             boolean noCraft = "industrial_workbench".equals(id);
             seedPlayerInventory(p1, noCraft);
             seedPlayerInventory(p2, noCraft);
+            if ("mfsu".equals(id)) {
+                ItemStack qHelm = itemStackOf("quantum_helmet", 1);
+                ChargeableItem1201.setCharge(qHelm, 500_000L);
+                p1.equipStack(EquipmentSlot.HEAD, qHelm);
+                ItemStack qChest = itemStackOf("quantum_chestplate", 1);
+                ChargeableItem1201.setCharge(qChest, 1_000_000L);
+                p1.equipStack(EquipmentSlot.CHEST, qChest);
+                backing.setStack(0, itemStackOf("lapotron_crystal", 1));
+                backing.setStack(1, itemStackOf("energy_crystal", 1));
+            }
+            if ("personal_safe".equals(id) && be instanceof SpecialMachineBlockEntity1201 safe) {
+                safe.claim(p1);
+                // First verify unauthorized player cannot open the safe
+                world.getBlockState(pos).onUse(world, p2, Hand.MAIN_HAND,
+                        new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false));
+                if (p2.capturedHandler != null) {
+                    failures.add("fuzz-2p: unauthorized p2 opened personal_safe owned by p1");
+                    p2.capturedHandler.onClosed(p2);
+                    p2.capturedHandler = null;
+                }
+                safe.addAllowedPlayer(p2.getUuid());
+            }
 
             world.getBlockState(pos).onUse(world, p1, Hand.MAIN_HAND,
                     new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false));
@@ -384,7 +413,8 @@ public final class FuzzAndStressSelfTest1201 {
                 continue;
             }
 
-            Map<String, Integer> baseline = snapshotTwoPlayer(p1, h1, p2, h2, backing, pos, world);
+            int realLimit = "sorting_machine".equals(id) ? 9 : backing.size();
+            Map<String, Integer> baseline = snapshotTwoPlayer(p1, h1, p2, h2, backing, realLimit, pos, world);
             for (int step = 0; step < 200; step++) {
                 boolean first = (step & 1) == 0;
                 CapturingPlayer actor = first ? p1 : p2;
@@ -413,7 +443,7 @@ public final class FuzzAndStressSelfTest1201 {
                     failures.add("fuzz-2p: invalid stack count on " + id + " step=" + step + " op=" + op + ": " + countErr);
                     break;
                 }
-                Map<String, Integer> now = snapshotTwoPlayer(p1, h1, p2, h2, backing, pos, world);
+                Map<String, Integer> now = snapshotTwoPlayer(p1, h1, p2, h2, backing, realLimit, pos, world);
                 if (!baseline.equals(now)) {
                     failures.add("fuzz-2p: item conservation violated on " + id + " step=" + step
                             + " player=" + (first ? "p1" : "p2") + " op=" + op
@@ -686,6 +716,454 @@ public final class FuzzAndStressSelfTest1201 {
     }
 
     // -------------------------------------------------------------------------
+    // Suite 5: Adversarial / Empty / Legacy NBT Compatibility Stress
+    // -------------------------------------------------------------------------
+
+    private static int stressAdversarialAndLegacyNbt(ServerWorld world, BlockPos base, List<String> failures) {
+        int checks = 0;
+        int col = 0;
+        NbtCompound hostileNeg = buildHostileNbt(true);
+        NbtCompound hostileMax = buildHostileNbt(false);
+
+        // 5A: Empty & hostile NBT on EVERY registered BlockEntityProvider block
+        for (Block block : ModBlocks1201.ALL_BLOCKS) {
+            if (!(block instanceof BlockEntityProvider provider)) continue;
+            Identifier id = Registries.BLOCK.getId(block);
+            if (!"ic2port".equals(id.getNamespace())) continue;
+            String path = id.getPath();
+            BlockPos pos = base.add((col % 16) * 2, 4, (col / 16) * 2);
+            col++;
+            try {
+                BlockState state = block.getDefaultState();
+                world.getChunk(pos);
+                world.removeBlockEntity(pos);
+                world.setBlockState(pos, state, Block.NOTIFY_LISTENERS);
+                BlockEntity be = world.getBlockEntity(pos);
+                if (be == null) {
+                    be = provider.createBlockEntity(pos, state);
+                    if (be != null) be.setWorld(world);
+                }
+                if (be == null) continue;
+
+                // Pass 1: empty NBT
+                be.readNbt(new NbtCompound());
+                be.createNbt();
+                checks++;
+
+                // Pass 2: hostile negative / NaN / out-of-range NBT
+                be.readNbt(hostileNeg.copy());
+                verifyBlockEntityInvariants(path, world, pos, be, "hostileNeg", failures);
+                be.createNbt();
+                checks++;
+
+                // Pass 3: hostile max / Infinity / huge fluid NBT
+                be.readNbt(hostileMax.copy());
+                verifyBlockEntityInvariants(path, world, pos, be, "hostileMax", failures);
+                be.createNbt();
+                checks++;
+            } catch (Throwable t) {
+                failures.add("stress-adv-nbt: crash on BE " + path + ": " + t
+                        + (t.getCause() != null ? " cause=" + t.getCause() : ""));
+            } finally {
+                world.removeBlockEntity(pos);
+                world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
+        }
+
+        // 5B: Explicit legacy NBT migration checks
+        BlockPos legBase = base.add(0, 8, 48);
+        checks += verifyLegacyNbtMigrations(world, legBase, failures);
+
+        // 5C: Portable & block-item hostile NBT checks
+        checks += verifyPortableItemHostileNbt(world, legBase.add(16, 0, 0), failures);
+
+        LOGGER.info("ic2port fuzz suite 5 (adversarial & legacy NBT): {} checks across {} BE blocks", checks, col);
+        return checks;
+    }
+
+    private static NbtCompound buildHostileNbt(boolean negativeMode) {
+        NbtCompound nbt = new NbtCompound();
+        long badLong = negativeMode ? -99_999L : Long.MAX_VALUE;
+        int badInt = negativeMode ? -50_000 : 999_999;
+        long badFluid = negativeMode ? -50_000L : 999_999_999_999L;
+
+        nbt.putLong("energy", badLong);
+        nbt.putLong("stored", badLong);
+        nbt.putLong("available", badLong);
+        nbt.putLong("consumerStored", badLong);
+        nbt.putLong("invested", badLong);
+        nbt.putLong("amplifier", badLong);
+        nbt.putLong("creditedEu", badLong);
+        nbt.putLong("euPerTrade", badLong);
+        nbt.putLong("lastCycleEu", badLong);
+
+        nbt.putInt("heat", badInt);
+        nbt.putInt("heatBuffer", badInt);
+        nbt.putInt("kinetic", badInt);
+        nbt.putInt("kineticBuffer", badInt);
+        nbt.putInt("kineticOutputRate", badInt);
+        nbt.putInt("progress", badInt);
+        nbt.putInt("auxProgress", badInt);
+        nbt.putInt("recyclerProgress", badInt);
+        nbt.putInt("fermenterCycle", badInt);
+        nbt.putInt("fluidProgress", badInt);
+        nbt.putInt("burnTicks", badInt);
+        nbt.putInt("totalBurnTicks", badInt);
+        nbt.putInt("burningTicks", badInt);
+        nbt.putInt("burningDuration", badInt);
+        nbt.putInt("fluidHeatRate", badInt);
+        nbt.putInt("semifluidRate", badInt);
+        nbt.putInt("machineMode", badInt);
+        nbt.putInt("mode", badInt);
+        nbt.putInt("redstoneMode", badInt);
+        nbt.putInt("selectedSortDir", badInt);
+        nbt.putInt("sortSelDir", badInt);
+        nbt.putInt("defaultDir", badInt);
+        nbt.putInt("rateMb", badInt);
+        nbt.putInt("pipeRateMb", badInt);
+        nbt.putInt("chunkRadius", badInt);
+        nbt.putInt("forcedRadius", badInt);
+        nbt.putInt("scanCooldown", badInt);
+        nbt.putInt("wheat", badInt);
+        nbt.putInt("hops", badInt);
+        nbt.putInt("sugarCane", badInt);
+        nbt.putInt("ageTicks", badInt);
+        nbt.putInt("servings", badInt);
+        nbt.putInt("batchWaterMb", badInt);
+        nbt.putInt("spigotDamage", badInt);
+        nbt.putInt("fertilizerTicks", badInt);
+        nbt.putInt("hydrationTicks", badInt);
+        nbt.putInt("weedExTicks", badInt);
+        nbt.putInt("chambers", badInt);
+        nbt.putInt("tickCounter", badInt);
+        nbt.putInt("fuel", badInt);
+        nbt.putInt("advRadius", badInt);
+        nbt.putInt("target", badInt);
+        nbt.putInt("cursor", badInt);
+        nbt.putInt("cooldown", badInt);
+        nbt.putInt("openers", badInt);
+        nbt.putInt("selected", badInt);
+        nbt.putInt("repairedTotal", badInt);
+        nbt.putInt("speedCounter", badInt);
+
+        nbt.putIntArray("priority", new int[]{999, -5, 42, -1, 100, 7});
+        nbt.putIntArray("profile", new int[]{-10, 99, 0, 1000, -1});
+
+        nbt.putDouble("boilerTemp", negativeMode ? Double.NaN : Double.POSITIVE_INFINITY);
+        nbt.putInt("boilerPressure", badInt);
+        nbt.putInt("boilerRate", badInt);
+        nbt.putInt("boilerCalc", badInt);
+        nbt.putDouble("boilerHeatBuffer", negativeMode ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY);
+
+        NbtCompound badTank = new NbtCompound();
+        NbtCompound badVariant = new NbtCompound();
+        badVariant.putString("fluid", "minecraft:water");
+        badTank.put("variant", badVariant);
+        badTank.putLong("amount", badFluid);
+        for (String tk : new String[]{"tank", "fluidTank", "fluidOutputTank", "fluidByproductTank",
+                "waterTank", "uuTank", "buffer", "coolantTank", "hotCoolantTank"}) {
+            nbt.put(tk, badTank.copy());
+        }
+
+        NbtList badItems = new NbtList();
+        NbtCompound slotNeg = new NbtCompound();
+        slotNeg.putByte("Slot", (byte) -1);
+        slotNeg.putString("id", "minecraft:dirt");
+        slotNeg.putByte("Count", (byte) 1);
+        badItems.add(slotNeg);
+        NbtCompound slotHuge = new NbtCompound();
+        slotHuge.putByte("Slot", (byte) 250);
+        slotHuge.putString("id", "ic2port:nonexistent_item");
+        slotHuge.putByte("Count", (byte) 1);
+        badItems.add(slotHuge);
+        nbt.put("Items", badItems.copy());
+        nbt.put("items", badItems.copy());
+        nbt.put("upgrades", badItems.copy());
+        nbt.put("components", badItems.copy());
+        nbt.put("extras", badItems.copy());
+        nbt.put("filters", badItems.copy());
+        nbt.put("sortFilters", badItems.copy());
+
+        NbtCompound badCrop = new NbtCompound();
+        badCrop.putString("id", "invalid_crop");
+        badCrop.putInt("stage", badInt);
+        badCrop.putInt("growth", badInt);
+        badCrop.putInt("gain", badInt);
+        badCrop.putInt("resistance", badInt);
+        badCrop.putInt("nutrients", badInt);
+        badCrop.putInt("weedLevel", badInt);
+        badCrop.putInt("humidity", badInt);
+        badCrop.putInt("airQuality", badInt);
+        badCrop.putInt("weedExTicks", badInt);
+        nbt.put("crop", badCrop);
+
+        NbtList badPatterns = new NbtList();
+        badPatterns.add(NbtString.of("invalid:item"));
+        badPatterns.add(NbtString.of(""));
+        nbt.put("patterns", badPatterns);
+
+        NbtList badAllowed = new NbtList();
+        badAllowed.add(NbtString.of("not-a-uuid"));
+        nbt.put("allowedPlayers", badAllowed);
+
+        return nbt;
+    }
+
+    private static void verifyBlockEntityInvariants(String path, ServerWorld world, BlockPos pos,
+            BlockEntity be, String mode, List<String> failures) {
+        if (be instanceof StorageBlockEntity1201 st) {
+            long e = st.node().buffer().stored();
+            if (e < 0L || e > st.node().buffer().capacity()) {
+                failures.add("stress-adv-nbt[" + mode + "]: " + path + " energy out of bounds: " + e);
+            }
+        } else if (be instanceof GeneratorBlockEntity1201 gen) {
+            long e = gen.storedEnergy();
+            if (e < 0L || e > gen.energyCapacity()) {
+                failures.add("stress-adv-nbt[" + mode + "]: " + path + " gen energy out of bounds: " + e);
+            }
+            checkTankBounds(path + ".fluidTank", gen.fluidTank().getAmount(), gen.fluidTank().getCapacity(), mode, failures);
+            checkTankBounds(path + ".fluidOutputTank", gen.fluidOutputTank().getAmount(), gen.fluidOutputTank().getCapacity(), mode, failures);
+        } else if (be instanceof LogisticsBlockEntity1201 log) {
+            long e = log.energyNode().stored();
+            if (e < 0L || e > log.energyNode().capacity()) {
+                failures.add("stress-adv-nbt[" + mode + "]: " + path + " log energy out of bounds: " + e);
+            }
+            checkTankBounds(path + ".tank", log.tank().getAmount(), log.tank().getCapacity(), mode, failures);
+        } else if (be instanceof TankBlockEntity1201 tk) {
+            checkTankBounds(path + ".tank", tk.tank.getAmount(), tk.tank.getCapacity(), mode, failures);
+        } else if (be instanceof BarrelBlockEntity1201 br) {
+            checkTankBounds(path + ".waterTank", br.waterTank().getAmount(), br.waterTank().getCapacity(), mode, failures);
+        } else if (be instanceof CropMachineBlockEntity1201 cm) {
+            checkTankBounds(path + ".waterTank", cm.waterTank().getAmount(), cm.waterTank().getCapacity(), mode, failures);
+        } else if (be instanceof PumpBlockEntity1201 pm) {
+            checkTankBounds(path + ".tank", pm.tank().getAmount(), pm.tank().getCapacity(), mode, failures);
+        } else if (be instanceof MassFabricatorBlockEntity1201 mf) {
+            checkTankBounds(path + ".uuTank", mf.uuTank().getAmount(), mf.uuTank().getCapacity(), mode, failures);
+        } else if (be instanceof ReplicatorBlockEntity1201 rp) {
+            checkTankBounds(path + ".uuTank", rp.uuTank().getAmount(), rp.uuTank().getCapacity(), mode, failures);
+        } else if (be instanceof ReactorBlockEntity1201 rx) {
+            if (rx.state().heat() < 0L) {
+                failures.add("stress-adv-nbt[" + mode + "]: " + path + " negative reactor heat: " + rx.state().heat());
+            }
+        }
+        // Generic sided fluid storage check (covers ProcessingMachine, FluidPipe, etc.)
+        for (Direction side : new Direction[]{null, Direction.UP, Direction.DOWN, Direction.NORTH}) {
+            Storage<FluidVariant> storage = FluidStorage.SIDED.find(world, pos, side);
+            if (storage == null) continue;
+            for (StorageView<FluidVariant> view : storage) {
+                long amt = view.getAmount();
+                long cap = view.getCapacity();
+                if (amt < 0L || (cap > 0L && amt > cap)) {
+                    failures.add("stress-adv-nbt[" + mode + "]: " + path + " sided fluid out of bounds: "
+                            + amt + "/" + cap + " side=" + side);
+                }
+            }
+        }
+    }
+
+    private static void checkTankBounds(String label, long amount, long capacity, String mode, List<String> failures) {
+        if (amount < 0L || (capacity > 0L && amount > capacity)) {
+            failures.add("stress-adv-nbt[" + mode + "]: " + label + " amount out of bounds: " + amount + "/" + capacity);
+        }
+    }
+
+    private static int verifyLegacyNbtMigrations(ServerWorld world, BlockPos base, List<String> failures) {
+        int checks = 0;
+
+        // 1. MFE legacy armor slots "item2".."item5"
+        BlockPos mfePos = base;
+        Block mfeBlock = blockOf("mfe");
+        if (mfeBlock != null) {
+            placeClean(world, mfePos, mfeBlock.getDefaultState());
+            BlockEntity be = world.getBlockEntity(mfePos);
+            if (be instanceof StorageBlockEntity1201 mfe) {
+                NbtCompound leg = new NbtCompound();
+                leg.putLong("stored", 123_456L);
+                String[] armorIds = {"quantum_helmet", "quantum_chestplate", "quantum_leggings", "quantum_boots"};
+                for (int i = 0; i < 4; i++) {
+                    ItemStack st = itemStackOf(armorIds[i], 1);
+                    leg.put("item" + (2 + i), st.writeNbt(new NbtCompound()));
+                }
+                mfe.readNbt(leg);
+                CapturingPlayer opener = new CapturingPlayer(world, mfePos, "legacy_mfe_user");
+                mfe.onOpen(opener);
+                int received = 0;
+                for (int i = 0; i < opener.getInventory().size(); i++) {
+                    ItemStack s = opener.getInventory().getStack(i);
+                    if (!s.isEmpty() && Registries.ITEM.getId(s.getItem()).getPath().startsWith("quantum_")) {
+                        received += s.getCount();
+                    }
+                }
+                for (ItemStack d : opener.dropped) {
+                    if (!d.isEmpty() && Registries.ITEM.getId(d.getItem()).getPath().startsWith("quantum_")) {
+                        received += d.getCount();
+                    }
+                }
+                if (received != 4) {
+                    failures.add("stress-legacy: MFE legacyArmor migration delivered " + received + "/4 pieces");
+                }
+                checks++;
+            }
+            world.removeBlockEntity(mfePos);
+            world.setBlockState(mfePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+        }
+
+        // 2. Miner legacy 28-element items list
+        BlockPos minerPos = base.add(4, 0, 0);
+        Block minerBlock = blockOf("miner");
+        if (minerBlock != null) {
+            placeClean(world, minerPos, minerBlock.getDefaultState());
+            BlockEntity be = world.getBlockEntity(minerPos);
+            if (be instanceof MinerBlockEntity1201 miner) {
+                NbtCompound leg = new NbtCompound();
+                leg.putLong("energy", 5000L);
+                NbtList list = new NbtList();
+                for (int i = 0; i < 28; i++) {
+                    ItemStack st = (i == MinerBlockEntity1201.DRILL_SLOT) ? itemStackOf("mining_drill", 1)
+                            : (i == MinerBlockEntity1201.PIPE_SLOT) ? itemStackOf("mining_pipe", 12) : ItemStack.EMPTY;
+                    list.add(st.isEmpty() ? new NbtCompound() : st.writeNbt(new NbtCompound()));
+                }
+                leg.put("items", list);
+                miner.readNbt(leg);
+                if (!miner.getStack(MinerBlockEntity1201.DRILL_SLOT).isOf(ModItems1201.byId("mining_drill"))) {
+                    failures.add("stress-legacy: Miner 28-slot migration lost drill slot");
+                }
+                if (miner.getStack(MinerBlockEntity1201.PIPE_SLOT).getCount() != 12) {
+                    failures.add("stress-legacy: Miner 28-slot migration lost pipe count");
+                }
+                if (!miner.getStack(28).isEmpty()) {
+                    failures.add("stress-legacy: Miner 28-slot migration left slot 28 non-empty");
+                }
+                checks++;
+            }
+            world.removeBlockEntity(minerPos);
+            world.setBlockState(minerPos, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+        }
+
+        // 3. Replicator legacy "uuMatter" int without uuTank
+        BlockPos repPos = base.add(8, 0, 0);
+        Block repBlock = blockOf("replicator");
+        if (repBlock != null) {
+            placeClean(world, repPos, repBlock.getDefaultState());
+            BlockEntity be = world.getBlockEntity(repPos);
+            if (be instanceof ReplicatorBlockEntity1201 rep) {
+                NbtCompound leg = new NbtCompound();
+                leg.putInt("uuMatter", 2500);
+                rep.readNbt(leg);
+                long expected = 2500L * (FluidConstants.BUCKET / 1000L);
+                if (rep.uuTank().getAmount() != expected) {
+                    failures.add("stress-legacy: Replicator uuMatter migration expected " + expected
+                            + " droplets, got " + rep.uuTank().getAmount());
+                }
+                checks++;
+            }
+            world.removeBlockEntity(repPos);
+            world.setBlockState(repPos, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+        }
+
+        // 4. Nuke legacy explosive slots 2..4
+        BlockPos nukePos = base.add(12, 0, 0);
+        Block nukeBlock = blockOf("nuke");
+        if (nukeBlock != null) {
+            placeClean(world, nukePos, nukeBlock.getDefaultState());
+            BlockEntity be = world.getBlockEntity(nukePos);
+            if (be instanceof NukeBlockEntity1201 nuke) {
+                NbtCompound leg = new NbtCompound();
+                NbtList list = new NbtList();
+                for (int s = 2; s <= 4; s++) {
+                    NbtCompound entry = itemStackOf("industrial_tnt", 4).writeNbt(new NbtCompound());
+                    entry.putByte("Slot", (byte) s);
+                    list.add(entry);
+                }
+                leg.put("Items", list);
+                nuke.readNbt(leg);
+                if (nuke.getStack(NukeBlockEntity1201.EXPLOSIVE_SLOT).getCount() != 12) {
+                    failures.add("stress-legacy: Nuke legacy slots 2..4 expected 12 ITNT, got "
+                            + nuke.getStack(NukeBlockEntity1201.EXPLOSIVE_SLOT).getCount());
+                }
+                checks++;
+            }
+            world.removeBlockEntity(nukePos);
+            world.setBlockState(nukePos, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS);
+        }
+        return checks;
+    }
+
+    private static int verifyPortableItemHostileNbt(ServerWorld world, BlockPos pos, List<String> failures) {
+        String[] ids = {
+                "tool_box", "containment_box", "cropnalyzer", "universal_fluid_cell",
+                "crystal_memory", "crop_seed_bag", "mfsu", "iron_tank"
+        };
+        int checks = 0;
+        for (String id : ids) {
+            Item item = ModItems1201.byId(id);
+            if (item == null) {
+                Identifier ident = new Identifier("ic2port", id);
+                if (Registries.ITEM.containsId(ident)) {
+                    Item candidate = Registries.ITEM.get(ident);
+                    if (candidate != Items.AIR) item = candidate;
+                }
+            }
+            if (item == null) {
+                failures.add("stress-adv-item: missing item " + id);
+                continue;
+            }
+            for (boolean hostile : new boolean[]{false, true}) {
+                try {
+                    ItemStack stack = new ItemStack(item);
+                    if (hostile) {
+                        NbtCompound nbt = stack.getOrCreateNbt();
+                        nbt.putLong("energy", -5000L);
+                        nbt.putString("fluid", "invalid:fluid");
+                        nbt.putLong("amount", -999L);
+                        nbt.putString("scanned", "invalid:foo");
+                        nbt.putString("crop", "invalid");
+                        nbt.putInt("growth", -10);
+                        nbt.putInt("gain", 999);
+                        nbt.putInt("resistance", -5);
+                        NbtList badItems = new NbtList();
+                        NbtCompound e = new NbtCompound();
+                        e.putByte("Slot", (byte) -3);
+                        e.putString("id", "invalid:nope");
+                        e.putByte("Count", (byte) 1);
+                        badItems.add(e);
+                        nbt.put("Items", badItems);
+                        nbt.put("BlockEntityTag", buildHostileNbt(true));
+                    }
+                    long ch = ChargeableItem1201.charge(stack);
+                    if (ch < 0L) {
+                        failures.add("stress-adv-item: negative charge on " + id + ": " + ch);
+                    }
+                    if ("universal_fluid_cell".equals(id)) {
+                        FluidVariant fv = FluidCellItem1201.fluid(stack);
+                        if (fv == null) {
+                            failures.add("stress-adv-item: null FluidVariant on universal_fluid_cell");
+                        }
+                        Storage<FluidVariant> st = FluidCellItem1201.storageFor(stack, ContainerItemContext.withConstant(stack));
+                        if (st != null) {
+                            for (StorageView<FluidVariant> v : st) {
+                                if (v.getAmount() < 0L) {
+                                    failures.add("stress-adv-item: negative fluid amount on universal_fluid_cell");
+                                }
+                            }
+                        }
+                    }
+                    if ("tool_box".equals(id) || "containment_box".equals(id) || "cropnalyzer".equals(id)) {
+                        CapturingPlayer p = new CapturingPlayer(world, pos, "adv_item_" + id);
+                        p.setStackInHand(Hand.MAIN_HAND, stack);
+                        item.use(world, p, Hand.MAIN_HAND);
+                        if (p.capturedHandler != null) p.capturedHandler.onClosed(p);
+                    }
+                    checks++;
+                } catch (Throwable t) {
+                    failures.add("stress-adv-item: crash on " + id + " (hostile=" + hostile + "): " + t);
+                }
+            }
+        }
+        return checks;
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
@@ -817,7 +1295,7 @@ public final class FuzzAndStressSelfTest1201 {
     }
 
     private static Map<String, Integer> snapshotTwoPlayer(CapturingPlayer p1, ScreenHandler h1,
-            CapturingPlayer p2, ScreenHandler h2, Inventory backing, BlockPos pos, ServerWorld world) {
+            CapturingPlayer p2, ScreenHandler h2, Inventory backing, int realLimit, BlockPos pos, ServerWorld world) {
         Map<String, Integer> out = new TreeMap<>();
         addInventory(out, p1.getInventory(), 0, p1.getInventory().size(), null);
         addInventory(out, p2.getInventory(), 0, p2.getInventory().size(), null);
@@ -828,7 +1306,7 @@ public final class FuzzAndStressSelfTest1201 {
         for (ItemEntity ie : world.getEntitiesByClass(ItemEntity.class, new Box(pos).expand(6.0), e -> true)) {
             addStack(out, ie.getStack(), null);
         }
-        addInventory(out, backing, 0, backing.size(), null);
+        addInventory(out, backing, 0, realLimit, null);
         return out;
     }
 

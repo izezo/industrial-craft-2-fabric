@@ -977,10 +977,18 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         if (nbt.contains("sortSelDir")) selectedSortDir = Math.max(0, Math.min(5, nbt.getInt("sortSelDir")));
         if (nbt.contains("defaultDir")) defaultDirection = Math.max(0, Math.min(5, nbt.getInt("defaultDir")));
         int[] p = nbt.getIntArray("priority");
-        if (p.length == 6) priorityOrder = p;
+        boolean validPriority = p.length == 6;
+        if (validPriority) {
+            boolean[] seenDir = new boolean[6];
+            for (int v : p) {
+                if (v < 0 || v > 5 || seenDir[v]) { validPriority = false; break; }
+                seenDir[v] = true;
+            }
+        }
+        priorityOrder = validPriority ? p : new int[]{0, 1, 2, 3, 4, 5};
         concentrateMode = nbt.getBoolean("concentrate");
         fluidRegulatorPerSecond = nbt.getBoolean("ratePerSec");
-        if (nbt.contains("rateMb")) regulatorRateMb = Math.max(1, nbt.getInt("rateMb"));
+        if (nbt.contains("rateMb")) regulatorRateMb = Math.max(1, Math.min(8000, nbt.getInt("rateMb")));
         if (nbt.contains("euPerTrade")) euPerTrade = Math.max(1_000L, Math.min(100_000L, nbt.getLong("euPerTrade")));
         creditedEu = Math.max(0, nbt.getLong("creditedEu"));
         chunkRadius = Math.max(0, Math.min(2, nbt.getInt("chunkRadius")));
@@ -991,7 +999,14 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         forcedChunkZ = nbt.getInt("forcedChunkZ");
         forcedRadius = Math.max(0, Math.min(2, nbt.getInt("forcedRadius")));
         owner = nbt.containsUuid("owner") ? nbt.getUuid("owner") : null;
-        if (nbt.contains("tank")) tank.readNbt(nbt.getCompound("tank"));
+        if (nbt.contains("tank")) {
+            tank.readNbt(nbt.getCompound("tank"));
+            tank.amount = Math.max(0L, Math.min(tank.getCapacity(), tank.amount));
+            if (tank.amount == 0L || tank.variant.isBlank()) {
+                tank.amount = 0L;
+                tank.variant = FluidVariant.blank();
+            }
+        }
         NbtList items = nbt.getList("items", 10);
         for (int i = 0; i < SIZE; i++) {
             slots[i] = i < items.size() && !items.getCompound(i).isEmpty()

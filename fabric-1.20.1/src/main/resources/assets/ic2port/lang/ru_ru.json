@@ -1678,7 +1678,7 @@
   "config.ic2port.category.safety": "Сеть и опасность",
   "config.ic2port.category.generators": "Генераторы",
   "config.ic2port.category.worldgen": "Генерация мира",
-  "config.ic2port.category.balance": "Баланс и логистика",
+  "config.ic2port.category.balance": "Баланс и сеть",
   "config.ic2port.reset": "Сбросить",
   "config.ic2port.cancel": "Отмена",
   "config.ic2port.save": "Сохранить",

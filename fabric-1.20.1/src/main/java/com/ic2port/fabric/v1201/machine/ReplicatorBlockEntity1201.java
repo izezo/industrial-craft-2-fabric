@@ -343,6 +343,11 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
         activePatternId = nbt.getString("activePattern");
         if (nbt.contains("uuTank")) {
             uuTank.readNbt(nbt.getCompound("uuTank"));
+            uuTank.amount = Math.max(0L, Math.min(uuTank.getCapacity(), uuTank.amount));
+            if (uuTank.amount == 0L || uuTank.variant.isBlank()) {
+                uuTank.amount = 0L;
+                uuTank.variant = FluidVariant.blank();
+            }
         } else if (nbt.contains("uuMatter")) {
             addUuMatter(Math.max(0, Math.min(16_000, nbt.getInt("uuMatter"))));
         }

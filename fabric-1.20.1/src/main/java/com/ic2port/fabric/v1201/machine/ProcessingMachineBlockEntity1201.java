@@ -2530,10 +2530,10 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         auxOutput = nbt.contains("auxOutput") ? ItemStack.fromNbt(nbt.getCompound("auxOutput")) : ItemStack.EMPTY;
         toolSlot = nbt.contains("toolSlot") ? ItemStack.fromNbt(nbt.getCompound("toolSlot")) : ItemStack.EMPTY;
         dischargeSlot = nbt.contains("discharge") ? ItemStack.fromNbt(nbt.getCompound("discharge")) : ItemStack.EMPTY;
-        machineMode = Math.max(0, nbt.getInt("machineMode"));
+        machineMode = Math.max(0, Math.min(3, nbt.getInt("machineMode")));
         if ("metal_former".equals(machineId)) applyMetalFormerMode();
         else if ("solid_canner".equals(machineId)) machineMode = 2;
-        heat = Math.max(0, nbt.getInt("heat"));
+        heat = Math.max(0, Math.min(100_000, nbt.getInt("heat")));
         auxProgress = Math.max(0, nbt.getInt("auxProgress"));
         auxActiveInput = nbt.contains("auxActiveInput") ? nbt.getString("auxActiveInput") : null;
         recyclerProgress = Math.max(0, nbt.getInt("recyclerProgress"));
@@ -2550,13 +2550,32 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         // the saved charge to the unexpanded capacity.
         applyUpgrades();
         machine.restoreEnergy(nbt.getLong("energy"));
-        if (nbt.contains("fluidTank")) fluidTank.readNbt(nbt.getCompound("fluidTank"));
-        if (nbt.contains("fluidOutputTank")) fluidOutputTank.readNbt(nbt.getCompound("fluidOutputTank"));
-        if (nbt.contains("fluidByproductTank")) fluidByproductTank.readNbt(nbt.getCompound("fluidByproductTank"));
+        if (nbt.contains("fluidTank")) {
+            fluidTank.readNbt(nbt.getCompound("fluidTank"));
+            fluidTank.amount = Math.max(0L, Math.min(fluidTank.getCapacity(), fluidTank.amount));
+            if (fluidTank.amount == 0L || fluidTank.variant.isBlank()) {
+                fluidTank.amount = 0L;
+                fluidTank.variant = FluidVariant.blank();
+            }
+        }
+        if (nbt.contains("fluidOutputTank")) {
+            fluidOutputTank.readNbt(nbt.getCompound("fluidOutputTank"));
+            fluidOutputTank.amount = Math.max(0L, Math.min(fluidOutputTank.getCapacity(), fluidOutputTank.amount));
+            if (fluidOutputTank.amount == 0L || fluidOutputTank.variant.isBlank()) {
+                fluidOutputTank.amount = 0L;
+                fluidOutputTank.variant = FluidVariant.blank();
+            }
+        }
+        if (nbt.contains("fluidByproductTank")) {
+            fluidByproductTank.readNbt(nbt.getCompound("fluidByproductTank"));
+            fluidByproductTank.amount = Math.max(0L, Math.min(fluidByproductTank.getCapacity(), fluidByproductTank.amount));
+            if (fluidByproductTank.amount == 0L || fluidByproductTank.variant.isBlank()) {
+                fluidByproductTank.amount = 0L;
+                fluidByproductTank.variant = FluidVariant.blank();
+            }
+        }
         fluidProgress = Math.max(0, Math.min(20000, nbt.getInt("fluidProgress")));
         cannerFluidId = nbt.getString("cannerFluid");
-        fluidTank.amount = Math.max(0, Math.min(FluidConstants.BUCKET * 4,
-                fluidTank.amount));
         if (nbt.contains("dynamicSmeltInput")) {
             dynamicSmeltInput = ItemStack.fromNbt(nbt.getCompound("dynamicSmeltInput"));
             dynamicSmeltProgress = Math.max(0, nbt.getInt("dynamicSmeltProgress"));

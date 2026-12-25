@@ -37,11 +37,11 @@ public final class SteamBoilerState {
 
     public void restore(double temperature, int pressureSetting, int inputRateMb, int calcification,
                         double heatBuffer, boolean wasDry) {
-        this.temperature = Double.isFinite(temperature) ? Math.max(0.0, temperature) : 20.0;
+        this.temperature = Double.isFinite(temperature) ? Math.max(0.0, Math.min(1000.0, temperature)) : 20.0;
         setPressureSetting(pressureSetting);
         setInputRateMb(inputRateMb);
         this.calcification = Math.max(0, Math.min(MAX_CALCIFICATION, calcification));
-        this.heatBuffer = Double.isFinite(heatBuffer) ? Math.max(0.0, heatBuffer) : 0.0;
+        this.heatBuffer = Double.isFinite(heatBuffer) ? Math.max(0.0, Math.min(100_000.0, heatBuffer)) : 0.0;
         this.wasDry = wasDry;
     }
 

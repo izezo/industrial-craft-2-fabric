@@ -181,11 +181,13 @@ public final class LogisticsScreenHandler1201 extends ScreenHandler implements I
     @Override
     public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
         if (machineKind() == 3 && slotIndex >= 18 && slotIndex < 25) {
-            ItemStack cursor = getCursorStack();
-            if (entity != null) {
-                entity.setSortFilter(selectedSortDir(), slotIndex - 18, cursor);
-            } else {
-                inventory.setStack(slotIndex, cursor.isEmpty() ? ItemStack.EMPTY : cursor.copyWithCount(1));
+            if (actionType == SlotActionType.PICKUP) {
+                ItemStack cursor = getCursorStack();
+                if (entity != null) {
+                    entity.setSortFilter(selectedSortDir(), slotIndex - 18, cursor);
+                } else {
+                    inventory.setStack(slotIndex, cursor.isEmpty() ? ItemStack.EMPTY : cursor.copyWithCount(1));
+                }
             }
             return;
         }

@@ -23,13 +23,13 @@ public final class CropState {
     }
 
     public CropState(String cropId, int growthStage, int growth, int gain, int resistance, int nutrients, int weedLevel) {
-        this.cropId = cropId;
-        this.growthStage = Math.max(0, growthStage);
+        this.cropId = cropId == null ? "" : cropId;
+        this.growthStage = Math.max(0, Math.min(16, growthStage));
         this.growth = Math.max(1, Math.min(31, growth));
         this.gain = Math.max(1, Math.min(31, gain));
         this.resistance = Math.max(1, Math.min(31, resistance));
         this.nutrients = Math.max(0, Math.min(100, nutrients));
-        this.weedLevel = Math.max(0, weedLevel);
+        this.weedLevel = Math.max(0, Math.min(100, weedLevel));
         this.humidity = 50;
         this.airQuality = 50;
         this.weedExTicks = 0;

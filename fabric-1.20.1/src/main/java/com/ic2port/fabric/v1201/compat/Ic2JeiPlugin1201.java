@@ -806,6 +806,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
             @Override public void onClick(IFocusFactory focusFactory, IRecipesGui recipesGui) {
                 base.onClick(focusFactory, recipesGui);
             }
+            @SuppressWarnings("removal")
             @Override public List<Text> getTooltipStrings() {
                 return List.of(infoLine, Text.translatable("tooltip.ic2port.view_recipes").formatted(Formatting.GRAY));
             }
