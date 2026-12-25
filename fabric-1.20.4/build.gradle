@@ -1,0 +1,102 @@
+plugins {
+    id 'fabric-loom' version '1.7.4'
+}
+
+base { archivesName = 'ic2port-fabric-1.20.4' }
+
+if (project.findProperty('ic2portSelfTest') == 'true' || project.findProperty('ic2portFuzzTest') == 'true' || project.findProperty('ic2portPerfBench') == 'true') {
+    loom.runs.server { runDir 'build/selftest-server' }
+}
+
+dependencies {
+    api project(':ic2-core')
+    include project(':ic2-core')
+}
+
+repositories {
+    maven { url = 'https://maven.shedaniel.me/' }
+    maven { url = 'https://api.modrinth.com/maven' }
+    maven { url = 'https://maven.blamejared.com/' }
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
+    maven { url = 'https://maven.nucleoid.xyz/' }
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.20.4'
+    mappings 'net.fabricmc:yarn:1.20.4+build.3:v2'
+    modImplementation 'net.fabricmc:fabric-loader:0.15.11'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.97.3+1.20.4'
+    modCompileOnly 'me.shedaniel:RoughlyEnoughItems-api-fabric:14.1.774'
+    modCompileOnly 'me.shedaniel.cloth:basic-math:0.6.0'
+    modCompileOnly 'dev.architectury:architectury-fabric:11.0.10'
+    modCompileOnly 'maven.modrinth:jei:17.3.1.5'
+    modCompileOnly 'maven.modrinth:jade:13.3.1'
+    modCompileOnly 'com.terraformersmc:modmenu:9.2.0'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    from('../fabric-1.20.1/src/main/resources') {
+        exclude 'fabric.mod.json',
+                'ic2port.mixins.json',
+                'data/ic2port/recipes/reference_shaped_396.json',
+                'data/ic2port/advancements/recipes/reference_shaped_396.json'
+    }
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.register('automationContractTest', JavaExec) {
+    dependsOn testClasses, processResources
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ic2port.fabric.v1204.AutomationContractTest'
+}
+
+tasks.matching { it.name == 'runServer' }.configureEach {
+    standardInput = System.in
+    systemProperty 'ic2port.selftest', project.findProperty('ic2portSelfTest') ?: 'false'
+    systemProperty 'ic2port.fuzztest', project.findProperty('ic2portFuzzTest') ?: 'false'
+    systemProperty 'ic2port.perfbench', project.findProperty('ic2portPerfBench') ?: 'false'
+    if (project.findProperty('ic2portSelfTest') == 'true' || project.findProperty('ic2portFuzzTest') == 'true' || project.findProperty('ic2portPerfBench') == 'true') {
+        def testDirectory = layout.buildDirectory.dir('selftest-server').get().asFile
+        def resultFile = new File(testDirectory, 'result.txt')
+        systemProperty 'ic2port.selftest.result', resultFile.absolutePath
+        doFirst {
+            testDirectory.mkdirs()
+            workingDir testDirectory
+            def acceptedEula = file('run/eula.txt')
+            if (acceptedEula.exists()) new File(testDirectory, 'eula.txt').text = acceptedEula.text
+            new File(testDirectory, 'server.properties').text = 'server-ip=127.0.0.1\nserver-port=0\nlevel-name=world\nview-distance=2\nsimulation-distance=2\n'
+            resultFile.text = 'NOT_RUN'
+        }
+        doLast {
+            if (!resultFile.exists() || resultFile.text.trim() != 'PASS') {
+                throw new GradleException('Dedicated-server self-test failed. See build/selftest-server/logs/latest.log')
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'automationContractTest'
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+    systemProperty 'ic2port.clientselftest', project.findProperty('ic2portClientSelfTest') ?: 'false'
+    if (project.findProperty('ic2portClientSelfTest') == 'true') {
+        def clientTestDir = layout.buildDirectory.dir('selftest-client').get().asFile
+        def clientResultFile = new File(clientTestDir, 'result.txt')
+        systemProperty 'ic2port.clientselftest.result', clientResultFile.absolutePath
+        doFirst {
+            clientTestDir.mkdirs()
+            workingDir clientTestDir
+            clientResultFile.text = 'NOT_RUN'
+        }
+        doLast {
+            if (!clientResultFile.exists() || clientResultFile.text.trim() != 'PASS') {
+                throw new GradleException('Client self-test failed. See build/selftest-client/logs/latest.log')
+            }
+        }
+    }
+}

@@ -1,0 +1,81 @@
+package com.ic2port.fabric.v121.block;
+
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
+import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
+
+/** Temporary spray foam that hardens into construction foam wall or reinforced stone after 30s or sand. */
+public final class ConstructionFoamBlock1201 extends Block {
+    public static final int HARDEN_TICKS = 600;
+
+    public ConstructionFoamBlock1201(AbstractBlock.Settings settings) { super(settings.ticksRandomly()); }
+
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        if (!world.isClient) world.scheduleBlockTick(pos, this, HARDEN_TICKS);
+    }
+
+    
+    @Override
+    protected net.minecraft.util.ItemActionResult onUseWithItem(
+            net.minecraft.item.ItemStack held, BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        return com.ic2port.fabric.v121.util.Use121.toItemResult(onUse(state, world, pos, player, hand, hit));
+    }
+
+    @Override
+    protected ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, BlockHitResult hit) {
+        return onUse(state, world, pos, player, Hand.MAIN_HAND, hit);
+    }
+    public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.isOf(Items.SAND)) {
+            if (!world.isClient) {
+                harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
+                if (!player.getAbilities().creativeMode) held.decrement(1);
+            }
+            return com.ic2port.fabric.v121.util.Use121.success(world.isClient);
+        }
+        return ActionResult.PASS;
+    }
+
+    @Override public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
+    }
+
+    @Override public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        int light = Math.max(world.getLightLevel(pos), world.getLightLevel(pos.up()));
+        if (random.nextInt(16) < 1 + light) {
+            harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
+        }
+    }
+
+    private static boolean isReinforcedFoamOrIronScaffold(BlockState state, World world, BlockPos pos) {
+        return "reinforced_construction_foam".equals(Registries.BLOCK.getId(state.getBlock()).getPath());
+    }
+
+    public static void harden(World world, BlockPos pos, boolean reinforced) {
+        Block target = Registries.BLOCK.get(
+                Identifier.of(reinforced
+                        ? "ic2port:reinforced_stone" : "ic2port:construction_foam_wall"));
+        if (target != Blocks.AIR) {
+            world.setBlockState(pos, target.getDefaultState());
+        }
+    }
+}

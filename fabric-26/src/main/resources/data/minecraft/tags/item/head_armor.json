@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:bronze_helmet",
+    "ic2port:hazmat_helmet",
+    "ic2port:scuba_helmet"
+  ]
+}

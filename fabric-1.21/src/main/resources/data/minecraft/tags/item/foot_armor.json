@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:bronze_boots",
+    "ic2port:hazmat_boots",
+    "ic2port:rubber_boots"
+  ]
+}

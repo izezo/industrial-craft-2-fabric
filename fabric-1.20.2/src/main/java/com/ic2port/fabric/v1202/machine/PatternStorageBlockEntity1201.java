@@ -1,0 +1,191 @@
+package com.ic2port.fabric.v1202.machine;
+
+import com.ic2port.core.recipe.ReplicationRecipes;
+import com.ic2port.fabric.v1202.ModBlocks1201;
+import com.ic2port.fabric.v1202.ModItems1201;
+import com.ic2port.fabric.v1202.network.Ic2Packets1201;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.SidedInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.ItemScatterer;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Stores replication patterns synced from adjacent Scanner or imported from Memory Crystals. */
+public final class PatternStorageBlockEntity1201 extends BlockEntity
+        implements SidedInventory, Ic2Packets1201.MachineActionHandler {
+    public static final int CRYSTAL_SLOT = 0;
+    public static final int SIZE = 2;
+    public static final int ACTION_PREV = 1;
+    public static final int ACTION_NEXT = 2;
+    public static final int ACTION_IMPORT = 3;
+    public static final int ACTION_EXPORT = 4;
+
+    private final List<String> patterns = new ArrayList<>();
+    private final ItemStack[] slots = {ItemStack.EMPTY, ItemStack.EMPTY};
+    private int selectedIndex;
+
+    public PatternStorageBlockEntity1201(BlockPos pos, BlockState state) {
+        super(ModBlocks1201.PATTERN_STORAGE_ENTITY, pos, state);
+    }
+
+    public boolean addPattern(String itemId) {
+        if (itemId == null || itemId.isEmpty() || !ReplicationRecipes.canReplicate(itemId)) return false;
+        if (!patterns.contains(itemId)) {
+            boolean wasEmpty = patterns.isEmpty();
+            patterns.add(itemId);
+            if (wasEmpty) selectedIndex = 0;
+        } else {
+            selectedIndex = patterns.indexOf(itemId);
+        }
+        updateLitState();
+        markDirty();
+        return true;
+    }
+
+    public List<String> patterns() { return Collections.unmodifiableList(patterns); }
+    public int patternCount() { return patterns.size(); }
+    public int selectedIndex() { return patterns.isEmpty() ? 0 : Math.max(0, Math.min(patterns.size() - 1, selectedIndex)); }
+
+    public String selectedPattern() {
+        if (patterns.isEmpty()) return "";
+        if (selectedIndex < 0 || selectedIndex >= patterns.size()) selectedIndex = 0;
+        return patterns.get(selectedIndex);
+    }
+
+    public void selectNext() {
+        if (patterns.isEmpty()) return;
+        selectedIndex = (selectedIndex + 1) % patterns.size();
+        markDirty();
+    }
+
+    public void selectPrev() {
+        if (patterns.isEmpty()) return;
+        selectedIndex = (selectedIndex - 1 + patterns.size()) % patterns.size();
+        markDirty();
+    }
+
+    public boolean importFromCrystal() {
+        ItemStack stack = slots[CRYSTAL_SLOT];
+        if (stack.isEmpty() || !stack.isOf(ModItems1201.MEMORY_CRYSTAL) || stack.getNbt() == null) return false;
+        return addPattern(stack.getNbt().getString("scanned"));
+    }
+
+    public boolean exportToCrystal() {
+        String id = selectedPattern();
+        ItemStack stack = slots[CRYSTAL_SLOT];
+        if (id.isEmpty() || stack.isEmpty() || !stack.isOf(ModItems1201.MEMORY_CRYSTAL)
+                || (stack.getNbt() != null && stack.getNbt().contains("scanned"))
+                || !slots[1].isEmpty()) return false;
+        stack.getOrCreateNbt().putString("scanned", id);
+        slots[1] = stack.copy();
+        slots[CRYSTAL_SLOT] = ItemStack.EMPTY;
+        markDirty();
+        return true;
+    }
+
+    public void updateLitState() {
+        if (world != null && !world.isClient && world.isChunkLoaded(pos)) {
+            BlockState state = world.getBlockState(pos);
+            boolean lit = !patterns.isEmpty();
+            if (state.contains(PatternStorageBlock1201.LIT) && state.get(PatternStorageBlock1201.LIT) != lit) {
+                world.setBlockState(pos, state.with(PatternStorageBlock1201.LIT, lit), Block.NOTIFY_LISTENERS);
+            }
+        }
+    }
+
+    @Override public void handleMachineAction(ServerPlayerEntity player, int actionId, int arg) {
+        switch (actionId) {
+            case ACTION_PREV -> selectPrev();
+            case ACTION_NEXT -> selectNext();
+            case ACTION_IMPORT -> importFromCrystal();
+            case ACTION_EXPORT -> exportToCrystal();
+            default -> { }
+        }
+    }
+
+    public void dropInventory() {
+        if (world == null || world.isClient) return;
+        for (int i = 0; i < SIZE; i++) {
+            if (!slots[i].isEmpty()) ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), slots[i]);
+            slots[i] = ItemStack.EMPTY;
+        }
+    }
+
+    @Override public int[] getAvailableSlots(Direction side) { return new int[]{0, 1}; }
+    @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
+        return slot == CRYSTAL_SLOT && isValid(slot, stack);
+    }
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) { return slot == 1; }
+    @Override public int size() { return SIZE; }
+    @Override public boolean isEmpty() { return slots[0].isEmpty() && slots[1].isEmpty(); }
+    @Override public ItemStack getStack(int slot) { return slot >= 0 && slot < SIZE ? slots[slot] : ItemStack.EMPTY; }
+    @Override public ItemStack removeStack(int slot, int amount) {
+        if (slot < 0 || slot >= SIZE || amount <= 0 || slots[slot].isEmpty()) return ItemStack.EMPTY;
+        ItemStack removed = slots[slot].split(amount);
+        if (slots[slot].isEmpty()) slots[slot] = ItemStack.EMPTY;
+        markDirty();
+        return removed;
+    }
+    @Override public ItemStack removeStack(int slot) {
+        if (slot < 0 || slot >= SIZE) return ItemStack.EMPTY;
+        ItemStack removed = slots[slot];
+        slots[slot] = ItemStack.EMPTY;
+        markDirty();
+        return removed;
+    }
+    @Override public void setStack(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SIZE) return;
+        slots[slot] = stack;
+        markDirty();
+    }
+    @Override public boolean canPlayerUse(PlayerEntity player) {
+        return world != null && world.getBlockEntity(pos) == this
+                && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+    @Override public boolean isValid(int slot, ItemStack stack) {
+        return slot == CRYSTAL_SLOT && !stack.isEmpty() && stack.isOf(ModItems1201.MEMORY_CRYSTAL);
+    }
+    @Override public void clear() {
+        slots[0] = ItemStack.EMPTY;
+        slots[1] = ItemStack.EMPTY;
+        markDirty();
+    }
+
+    @Override protected void writeNbt(NbtCompound nbt) {
+        super.writeNbt(nbt);
+        NbtList list = new NbtList();
+        for (String p : patterns) list.add(NbtString.of(p));
+        nbt.put("patterns", list);
+        nbt.putInt("selected", selectedIndex);
+        for (int i = 0; i < SIZE; i++) {
+            if (!slots[i].isEmpty()) nbt.put("slot" + i, slots[i].writeNbt(new NbtCompound()));
+        }
+    }
+
+    @Override public void readNbt(NbtCompound nbt) {
+        super.readNbt(nbt);
+        patterns.clear();
+        NbtList list = nbt.getList("patterns", NbtElement.STRING_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            String p = list.getString(i);
+            if (!p.isEmpty() && ReplicationRecipes.canReplicate(p)) patterns.add(p);
+        }
+        selectedIndex = patterns.isEmpty() ? 0 : Math.max(0, Math.min(patterns.size() - 1, nbt.getInt("selected")));
+        for (int i = 0; i < SIZE; i++) {
+            slots[i] = nbt.contains("slot" + i) ? ItemStack.fromNbt(nbt.getCompound("slot" + i)) : ItemStack.EMPTY;
+        }
+    }
+}

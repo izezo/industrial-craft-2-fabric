@@ -1,0 +1,136 @@
+{
+  "tables": {
+    "minecraft:chests/trial_chambers/corridor": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "minecraft:copper_ingot", "weight": 12, "minCount": 2, "maxCount": 5 },
+          { "type": "item", "item": "ic2port:tin_ingot", "weight": 10, "minCount": 1, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:rubber", "weight": 10, "minCount": 2, "maxCount": 6 },
+          { "type": "item", "item": "ic2port:copper_cable", "weight": 8, "minCount": 2, "maxCount": 6 },
+          { "type": "item", "item": "ic2port:filled_tin_can", "weight": 8, "minCount": 2, "maxCount": 6 },
+          { "type": "empty", "weight": 45 }
+        ]
+      }
+    ],
+    "minecraft:chests/trial_chambers/entrance": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "minecraft:copper_ingot", "weight": 12, "minCount": 2, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:rubber", "weight": 10, "minCount": 2, "maxCount": 5 },
+          { "type": "item", "item": "ic2port:treetap", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:filled_tin_can", "weight": 8, "minCount": 2, "maxCount": 6 },
+          { "type": "empty", "weight": 45 }
+        ]
+      }
+    ],
+    "minecraft:chests/trial_chambers/intersection": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "minecraft:copper_ingot", "weight": 12, "minCount": 2, "maxCount": 5 },
+          { "type": "item", "item": "ic2port:tin_ingot", "weight": 10, "minCount": 1, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:bronze_ingot", "weight": 8, "minCount": 1, "maxCount": 3 },
+          { "type": "item", "item": "ic2port:electronic_circuit", "weight": 6, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:battery", "weight": 5, "minCount": 1, "maxCount": 1 },
+          { "type": "empty", "weight": 40 }
+        ]
+      }
+    ],
+    "minecraft:chests/trial_chambers/intersection_barrel": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "ic2port:rubber", "weight": 12, "minCount": 2, "maxCount": 6 },
+          { "type": "item", "item": "ic2port:resin", "weight": 10, "minCount": 2, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:filled_tin_can", "weight": 10, "minCount": 3, "maxCount": 8 },
+          { "type": "item", "item": "ic2port:copper_cable", "weight": 8, "minCount": 2, "maxCount": 6 },
+          { "type": "empty", "weight": 40 }
+        ]
+      }
+    ],
+    "minecraft:chests/trial_chambers/supply": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "minecraft:copper_ingot", "weight": 12, "minCount": 2, "maxCount": 5 },
+          { "type": "item", "item": "ic2port:tin_ingot", "weight": 10, "minCount": 1, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:rubber", "weight": 10, "minCount": 2, "maxCount": 6 },
+          { "type": "item", "item": "ic2port:battery", "weight": 6, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:bronze_pickaxe", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "empty", "weight": 40 }
+        ]
+      }
+    ],
+    "minecraft:chests/trial_chambers/reward": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "ic2port:bronze_helmet", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:bronze_chestplate", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:bronze_leggings", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:bronze_boots", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:bronze_sword", "weight": 4, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:electronic_circuit", "weight": 10, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:advanced_alloy", "weight": 8, "minCount": 1, "maxCount": 3 },
+          { "type": "item", "item": "ic2port:overclocker_upgrade", "weight": 5, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:iridium_shard", "weight": 3, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:energy_crystal", "weight": 2, "minCount": 1, "maxCount": 1 },
+          { "type": "empty", "weight": 35 }
+        ]
+      }
+    ],
+    "minecraft:chests/trial_chambers/reward_ominous": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "ic2port:iridium_shard", "weight": 8, "minCount": 2, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:advanced_circuit", "weight": 9, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:energy_crystal", "weight": 7, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:uranium_238", "weight": 8, "minCount": 2, "maxCount": 6 },
+          { "type": "item", "item": "ic2port:overclocker_upgrade", "weight": 6, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:transformer_upgrade", "weight": 5, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:nano_boots", "weight": 1, "minCount": 1, "maxCount": 1 },
+          { "type": "empty", "weight": 25 }
+        ]
+      }
+    ],
+    "minecraft:chests/abandoned_camp_common_chest": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "minecraft:copper_ingot", "weight": 12, "minCount": 2, "maxCount": 5 },
+          { "type": "item", "item": "ic2port:tin_ingot", "weight": 10, "minCount": 1, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:rubber", "weight": 10, "minCount": 2, "maxCount": 6 },
+          { "type": "item", "item": "ic2port:resin", "weight": 8, "minCount": 2, "maxCount": 4 },
+          { "type": "item", "item": "ic2port:treetap", "weight": 5, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:filled_tin_can", "weight": 8, "minCount": 2, "maxCount": 6 },
+          { "type": "empty", "weight": 40 }
+        ]
+      }
+    ],
+    "minecraft:chests/abandoned_camp_secret_chest": [
+      {
+        "minRolls": 1,
+        "maxRolls": 2,
+        "entries": [
+          { "type": "item", "item": "ic2port:electronic_circuit", "weight": 9, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:battery", "weight": 7, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:iridium_shard", "weight": 5, "minCount": 1, "maxCount": 2 },
+          { "type": "item", "item": "ic2port:bronze_sword", "weight": 5, "minCount": 1, "maxCount": 1 },
+          { "type": "item", "item": "ic2port:overclocker_upgrade", "weight": 5, "minCount": 1, "maxCount": 1 },
+          { "type": "empty", "weight": 30 }
+        ]
+      }
+    ]
+  }
+}

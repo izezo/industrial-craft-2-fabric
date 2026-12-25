@@ -9,3 +9,6 @@ pluginManagement {
 rootProject.name = 'industrial-craft-2-fabric'
 include 'ic2-core'
 include 'fabric-1.20.1'
+include 'fabric-1.20.2'
+include 'fabric-1.20.4'
+include 'fabric-1.20.6'

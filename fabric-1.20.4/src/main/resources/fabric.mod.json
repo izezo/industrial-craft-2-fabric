@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "ic2port",
+  "version": "${version}",
+  "name": "Industrial Craft 2",
+  "description": "Unofficial faithful port of IndustrialCraft 2 Experimental (1.12.2) to Fabric 1.20.3-1.20.4.",
+  "authors": ["izezo"],
+  "contact": {
+    "homepage": "https://github.com/izezo/industrial-craft-2-fabric",
+    "sources": "https://github.com/izezo/industrial-craft-2-fabric",
+    "issues": "https://github.com/izezo/industrial-craft-2-fabric/issues"
+  },
+  "icon": "assets/ic2port/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.ic2port.fabric.v1204.Ic2PortFabric1201"],
+    "client": ["com.ic2port.fabric.v1204.Ic2PortFabric1201Client"],
+    "rei_client": ["com.ic2port.fabric.v1204.compat.Ic2ReiPlugin1201"],
+    "jei_mod_plugin": ["com.ic2port.fabric.v1204.compat.Ic2JeiPlugin1201"],
+    "jade": ["com.ic2port.fabric.v1204.compat.Ic2JadePlugin1201"],
+    "modmenu": ["com.ic2port.fabric.v1204.compat.Ic2ModMenuApi1201"]
+  },
+  "mixins": [
+    "ic2port.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": ">=0.97.0+1.20.4",
+    "minecraft": ">=1.20.3 <=1.20.4"
+  }
+}

@@ -1,0 +1,279 @@
+package com.ic2port.fabric.v1206.crop;
+
+import com.ic2port.core.crop.CropRegistry;
+import com.ic2port.core.crop.CropState;
+import com.ic2port.fabric.v1206.ModBlocks1201;
+import com.ic2port.fabric.v1206.ModItems1201;
+import net.minecraft.block.*;
+import net.minecraft.block.entity.*;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.*;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.*;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.*;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.*;
+import net.minecraft.state.property.IntProperty;
+import net.minecraft.state.StateManager;
+import com.ic2port.fabric.v1206.radiation.RadiationStatusEffect1201;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.nbt.NbtCompound;
+
+/** Crop sticks with server-authoritative planting, harvesting and breeding. */
+public final class CropBlock1201 extends BlockWithEntity {
+    public static final com.mojang.serialization.MapCodec<CropBlock1201> CODEC = createCodec(CropBlock1201::new);
+    public static final IntProperty STAGE = IntProperty.of("stage", 0, 7);
+    private static final VoxelShape SHAPE = Block.createCuboidShape(1, 0, 1, 15, 12, 15);
+    public CropBlock1201(Settings settings) {
+        super(settings);
+        setDefaultState(getStateManager().getDefaultState().with(STAGE, 0));
+    }
+    @Override protected com.mojang.serialization.MapCodec<? extends BlockWithEntity> getCodec() { return CODEC; }
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) { builder.add(STAGE); }
+    @Override public BlockRenderType getRenderType(BlockState state) { return BlockRenderType.MODEL; }
+    @Override public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        int height = state.get(STAGE) * 2 + 2;
+        return Block.createCuboidShape(1, 0, 1, 15, height, 15);
+    }
+    @Override public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
+        return world.getBlockState(pos.down()).isOf(Blocks.FARMLAND);
+    }
+    @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighbor,
+            WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        return !canPlaceAt(state, world, pos) ? Blocks.AIR.getDefaultState()
+                : super.getStateForNeighborUpdate(state, direction, neighbor, world, pos, neighborPos);
+    }
+    @Override public boolean emitsRedstonePower(BlockState state) { return true; }
+    @Override public int getWeakRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
+        if (world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop
+                && crop.hasCrop() && "red_wheat".equals(crop.state().cropId()) && crop.state().isMature()) {
+            return 15;
+        }
+        return 0;
+    }
+    @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) { return new CropBlockEntity1201(pos, state); }
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
+        return world.isClient ? null : validateTicker(type, ModBlocks1201.CROP_ENTITY, CropBlockEntity1201::tick);
+    }
+    
+    @Override
+    protected net.minecraft.util.ItemActionResult onUseWithItem(
+            net.minecraft.item.ItemStack held, BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        return switch (onUse(state, world, pos, player, hand, hit)) {
+            case PASS -> net.minecraft.util.ItemActionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            case SUCCESS, SUCCESS_NO_ITEM_USED -> net.minecraft.util.ItemActionResult.SUCCESS;
+            case CONSUME -> net.minecraft.util.ItemActionResult.CONSUME;
+            case CONSUME_PARTIAL -> net.minecraft.util.ItemActionResult.CONSUME_PARTIAL;
+            case FAIL -> net.minecraft.util.ItemActionResult.FAIL;
+        };
+    }
+
+    @Override
+    protected ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, BlockHitResult hit) {
+        return onUse(state, world, pos, player, Hand.MAIN_HAND, hit);
+    }
+    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!(world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop)) return ActionResult.PASS;
+        ItemStack held = player.getStackInHand(hand);
+        if (crop.hasCrop() && held.isOf(ModItems1201.byId("weeding_trowel"))) {
+            if (!world.isClient) {
+                if (crop.state().isWeed()) {
+                    crop.removeCrop();
+                    dropStack(world, pos, new ItemStack(ModItems1201.byId("weed")));
+                } else {
+                    if (crop.state().weedLevel() > 20) {
+                        dropStack(world, pos, new ItemStack(ModItems1201.byId("weed")));
+                    }
+                    crop.state().removeWeeds();
+                }
+                if (!player.isCreative()) held.damage(1, player, net.minecraft.entity.LivingEntity.getSlotForHand(hand));
+                crop.markDirty();
+                syncStage(world, pos);
+            }
+            return ActionResult.success(world.isClient);
+        }
+        if (held.isOf(ModItems1201.byId("weed_ex")) || held.isOf(ModItems1201.byId("weed_ex_spray"))
+                || held.isOf(ModItems1201.byId("weed_ex_cell"))) {
+            boolean isCell = held.isOf(ModItems1201.byId("weed_ex_cell"));
+            if (!world.isClient) {
+                crop.applyWeedEx(6000);
+                if (!player.isCreative()) {
+                    held.decrement(1);
+                    if (isCell) {
+                        Item emptyCell = ModItems1201.byId("empty_cell");
+                        if (emptyCell != null) player.getInventory().offerOrDrop(new ItemStack(emptyCell));
+                    }
+                }
+            }
+            return ActionResult.success(world.isClient);
+        }
+        if (held.isOf(ModItems1201.byId("hydration_cell")) && crop.hasCrop()
+                && !crop.state().isWeed() && !crop.state().isMature()) {
+            if (!world.isClient) {
+                crop.hydrate(6000);
+                if (!player.isCreative()) {
+                    if (held.getDamage() + 1 >= held.getMaxDamage()) {
+                        held.decrement(1);
+                        Item emptyCell = ModItems1201.byId("empty_cell");
+                        if (emptyCell != null) {
+                            player.getInventory().offerOrDrop(new ItemStack(emptyCell));
+                        }
+                    } else {
+                        held.damage(1, player, net.minecraft.entity.LivingEntity.getSlotForHand(hand));
+                    }
+                }
+            }
+            return ActionResult.success(world.isClient);
+        }
+        if (held.isOf(ModItems1201.byId("super_fertilizer")) && crop.hasCrop()
+                && !crop.state().isWeed() && !crop.state().isMature()) {
+            if (!world.isClient) {
+                crop.fertilize(60, 12000);
+                if (!player.isCreative()) held.decrement(1);
+            }
+            return ActionResult.success(world.isClient);
+        }
+        if (held.isOf(ModItems1201.byId("crop_sticks")) && !crop.hasCrop() && !crop.hasCrossStick()) {
+            if (!world.isClient) { crop.setCrossStick(true); if (!player.getAbilities().creativeMode) held.decrement(1); }
+            return ActionResult.success(world.isClient);
+        }
+        if (crop.hasCrop() && !crop.state().isWeed() && !crop.state().isMature()
+                && (held.isOf(Items.BONE_MEAL) || held.isOf(ModItems1201.byId("fertilizer")))) {
+            if (!world.isClient) { crop.fertilize(25, held.isOf(Items.BONE_MEAL) ? 400 : 1200); if (!player.getAbilities().creativeMode) held.decrement(1); }
+            return ActionResult.success(world.isClient);
+        }
+        if (crop.hasCrop() && crop.state().isMature()
+                && !held.isOf(ModItems1201.byId("cropnalyzer"))
+                && !held.isOf(ModItems1201.byId("crop_analyzer"))) {
+            if (!world.isClient) {
+                for (ItemStack drop : crop.harvest()) player.getInventory().offerOrDrop(drop);
+                syncStage(world, pos);
+            }
+            return ActionResult.success(world.isClient);
+        }
+        String species = species(held);
+        if (!crop.hasCrop() && species != null) {
+            if (!world.isClient) {
+                NbtCompound data = com.ic2port.fabric.v1206.util.ItemNbt1206.get(held);
+                int growth = (data != null && data.contains("growth")) ? Math.max(1, data.getInt("growth")) : 1;
+                int gain = (data != null && data.contains("gain")) ? Math.max(1, data.getInt("gain")) : 1;
+                int resistance = (data != null && data.contains("resistance")) ? Math.max(1, data.getInt("resistance")) : 1;
+                crop.setState(new CropState(species, growth, gain, resistance));
+                if (crop.hasCrossStick()) {
+                    Item sticks = ModItems1201.byId("crop_sticks");
+                    if (sticks != null && !player.isCreative()) {
+                        player.getInventory().offerOrDrop(new ItemStack(sticks));
+                    }
+                    crop.setCrossStick(false);
+                }
+                if (!player.isCreative()) held.decrement(1);
+                syncStage(world, pos);
+            }
+            return ActionResult.success(world.isClient);
+        }
+        return ActionResult.PASS;
+    }
+    public static void syncStage(World world, BlockPos pos) {
+        if (world.isClient) return;
+        if (world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop) {
+            BlockState current = world.getBlockState(pos);
+            if (!current.contains(STAGE)) return;
+            int stage = crop.hasCrop() ? Math.min(7, crop.state().growthStage()) : 0;
+            if (current.get(STAGE) != stage) world.setBlockState(pos, current.with(STAGE, stage), Block.NOTIFY_ALL);
+            else if ("red_wheat".equals(crop.hasCrop() ? crop.state().cropId() : "")) {
+                world.updateNeighborsAlways(pos, current.getBlock());
+            }
+        }
+    }
+    public static String species(ItemStack stack) {
+        if (stack.isOf(Items.WHEAT_SEEDS)) return "wheat";
+        if (stack.isOf(Items.MELON_SEEDS)) return "melon";
+        if (stack.isOf(Items.PUMPKIN_SEEDS)) return "pumpkin";
+        if (stack.isOf(Items.SUGAR_CANE)) return "reed";
+        if (stack.isOf(Items.CACTUS)) return "cactus";
+        if (stack.isOf(Items.COCOA_BEANS)) return "cocoa";
+        if (stack.isOf(Items.SWEET_BERRIES)) return "blackthorn";
+        if (stack.isOf(Items.NETHER_WART)) return "nether_wart";
+        if (stack.isOf(Items.CARROT)) return "carrot";
+        if (stack.isOf(Items.POTATO)) return "potato";
+        if (stack.isOf(Items.BROWN_MUSHROOM)) return "brown_mushroom";
+        if (stack.isOf(Items.RED_MUSHROOM)) return "red_mushroom";
+        if (stack.isOf(Items.DANDELION)) return "dandelion";
+        if (stack.isOf(Items.POPPY)) return "rose";
+        if (stack.isOf(Items.ORANGE_TULIP)) return "tulip";
+        if (stack.isOf(Items.PINK_TULIP)) return "carnation";
+        if (stack.isOf(Items.VINE)) return "vine";
+        Identifier id = Registries.ITEM.getId(stack.getItem());
+        if (!id.getNamespace().equals("ic2port")) return null;
+        String path = id.getPath();
+        String species = null;
+        if (path.equals("crop_seed_bag")) species = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack) == null ? "" : com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).getString("crop");
+        else if (path.endsWith("_seed_bag")) species = path.substring(0, path.length() - 9);
+        else if (path.startsWith("crop_seed_") && !path.equals("crop_seed_bag_generic")) species = path.substring(10);
+        else if (path.equals("hops")) species = "hops";
+        else if (path.equals("coffee_beans") || path.equals("coffee")) species = "coffee";
+        else if (path.equals("terra_wart")) species = "terra_wart";
+        else if (path.equals("milk_wart")) species = "milk_wart";
+        else if (path.equals("bobs_yer_uncle_ranks_berry")) species = "bobs_yer_uncle_ranks_berry";
+        else if (path.equals("oil_berry")) species = "oil_berry";
+        if ("redwheat".equals(species)) species = "red_wheat";
+        return CropRegistry.find(species) == null ? null : species;
+    }
+    @Override public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+        if (!world.isClient && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop
+                && (crop.hasCrop() || crop.hasCrossStick())) {
+            if (crop.hasCrop() && "cactus".equals(crop.state().cropId()) && !crop.state().isWeed()
+                    && crop.state().growthStage() >= 2
+                    && entity instanceof LivingEntity) {
+                entity.damage(world.getDamageSources().cactus(), 1.0f);
+            }
+            if (crop.hasCrop() && "venomilia".equals(crop.state().cropId()) && crop.state().isMature()
+                    && entity instanceof LivingEntity living
+                    && !RadiationStatusEffect1201.hasHazmatProtection(living)) {
+                living.addStatusEffect(new StatusEffectInstance(
+                        StatusEffects.POISON, 100, 0));
+            }
+            int res = crop.hasCrop() ? crop.state().resistance() : 0;
+            if (entity instanceof LivingEntity living && !living.isSpectator() && living.isSprinting()
+                    && world.random.nextInt(31) + 1 > res) {
+                boolean allowed;
+                if (living instanceof PlayerEntity pl) {
+                    allowed = pl.canModifyBlocks() && world.canPlayerModifyAt(pl, pos)
+                            && com.ic2port.fabric.v1206.Ic2PortFabric1201.checkBlockBreakPermission(
+                                    world, pl, pos, state, crop);
+                } else {
+                    allowed = !(world instanceof net.minecraft.server.world.ServerWorld sw
+                            && com.ic2port.fabric.v1206.special.SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, pos));
+                }
+                if (allowed) {
+                    if (crop.hasCrop()) {
+                        crop.setState(null);
+                    }
+                    world.breakBlock(pos, true);
+                }
+            }
+        }
+        super.onEntityCollision(state, world, pos, entity);
+    }
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState next, boolean moved) {
+        if (!state.isOf(next.getBlock()) && !world.isClient && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop) {
+            if (crop.hasCrop()) {
+                if (crop.state().isWeed()) {
+                    dropStack(world, pos, new ItemStack(ModItems1201.byId("weed")));
+                } else {
+                    dropStack(world, pos, crop.seedBag());
+                    for (ItemStack drop : crop.harvest()) dropStack(world, pos, drop);
+                }
+            }
+            if (crop.hasCrossStick()) dropStack(world, pos, new ItemStack(ModItems1201.byId("crop_sticks")));
+        }
+        super.onStateReplaced(state, world, pos, next, moved);
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ic2port.fabric.v121.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AnvilScreenHandlerMixin",
+    "BoatEntityMixin",
+    "EntityMixin",
+    "ExplosionMixin",
+    "GrindstoneScreenHandlerMixin",
+    "LivingEntityMixin",
+    "MilkBucketItemMixin",
+    "PlayerEntityMixin",
+    "PlayerInventoryMixin",
+    "RepairItemRecipeMixin",
+    "ServerPlayNetworkHandlerAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

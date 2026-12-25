@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "ic2port:bronze_chestplate",
+    "ic2port:composite_vest",
+    "ic2port:alloy_chestplate",
+    "ic2port:hazmat_chestplate"
+  ]
+}
