@@ -977,7 +977,8 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
     @Override
     public net.minecraft.component.type.AttributeModifiersComponent getAttributeModifiers() {
-        if (spec.baseProtection() <= 0 && spec.baseToughness() <= 0.0f) {
+        if ((spec.baseProtection() <= 0 && spec.baseToughness() <= 0.0f)
+                || spec.id().startsWith("nano_") || spec.id().startsWith("quantum_")) {
             return net.minecraft.component.type.AttributeModifiersComponent.DEFAULT;
         }
         return super.getAttributeModifiers();

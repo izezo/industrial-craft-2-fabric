@@ -54,8 +54,11 @@ public final class ProcessingMachineNode implements EnergyNode {
 
     @Override public VoltageTier tier() { return tier; }
     public VoltageTier effectiveTier() {
+        return effectiveTier(tier, tierBonus);
+    }
+    public static VoltageTier effectiveTier(VoltageTier baseTier, int tierBonus) {
         VoltageTier[] tiers = VoltageTier.values();
-        int index = Math.min(tiers.length - 1, tier.ordinal() + tierBonus);
+        int index = Math.min(tiers.length - 1, baseTier.ordinal() + tierBonus);
         return tiers[index];
     }
     @Override public long packetLimit() {
@@ -177,16 +180,16 @@ public final class ProcessingMachineNode implements EnergyNode {
         this.progress = 0;
     }
 
-    private static long energyForTick(MachineRecipe recipe, int tick) {
-        return energyForTick(recipe, tick, 0);
+    private static long energyForTick(MachineRecipe recipe, int tick, int overclockLevel) {
+        return energyForTick(recipe.energyCost(), recipe.duration(), tick, overclockLevel);
     }
 
-    private static long energyForTick(MachineRecipe recipe, int tick, int overclockLevel) {
-        long basePerTick = recipe.energyCost() / recipe.duration();
+    public static long energyForTick(long energyCost, int duration, int tick, int overclockLevel) {
+        long basePerTick = energyCost / duration;
         if (overclockLevel > 0) {
-            return recipe.energyCost() > 0L ? Math.max(1L, basePerTick) : 0L;
+            return energyCost > 0L ? Math.max(1L, basePerTick) : 0L;
         }
-        long extraTicks = recipe.energyCost() % recipe.duration();
+        long extraTicks = energyCost % duration;
         return basePerTick + (tick < extraTicks ? 1 : 0);
     }
 }

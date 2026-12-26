@@ -49,7 +49,7 @@ public final class ElectricHoeItem1201 extends net.minecraft.world.item.Item {
             ItemStack stack) {
         if (!world.hasChunkAt(pos)) return false;
         BlockState soil = world.getBlockState(pos);
-        if (charge(stack) < ENERGY_PER_TILL || !world.mayInteract(player, pos)
+        if (charge(stack) < ENERGY_PER_TILL
                 || !world.getBlockState(pos.above()).isAir()) return false;
         BlockState result;
         boolean dropRoots = false;
@@ -60,7 +60,7 @@ public final class ElectricHoeItem1201 extends net.minecraft.world.item.Item {
         } else if (soil.is(Blocks.DIRT) || soil.is(Blocks.GRASS_BLOCK)
                 || soil.is(Blocks.DIRT_PATH) || soil.is(Blocks.MYCELIUM)) result = Blocks.FARMLAND.defaultBlockState();
         else return false;
-        if (player != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
                 world, player, pos, soil, world.getBlockEntity(pos))) {
             return false;
         }

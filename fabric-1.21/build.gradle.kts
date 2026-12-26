@@ -14,6 +14,7 @@ val fabricVersion = property("fabric_version").toString()
 val fapiMin = property("fapi_min").toString()
 val reiVersion = property("rei_version").toString()
 val archVersion = property("arch_version").toString()
+val clothConfigVersion = property("cloth_config_version").toString()
 val jadeVersion = property("jade_version").toString()
 val modmenuVersion = property("modmenu_version").toString()
 val jeiVersion = property("jei_version").toString()
@@ -140,7 +141,50 @@ dependencies {
     modCompileOnly("maven.modrinth:jade:$jadeVersion")
     modCompileOnly("com.terraformersmc:modmenu:$modmenuVersion")
     if (hasJei) {
-        modCompileOnly("mezz.jei:jei-$mcVersion-fabric-api:$jeiVersion")
+        if (mcVersion == "1.21.1") {
+            modCompileOnly("mezz.jei:jei-$mcVersion-common-api-intermediary:$jeiVersion") {
+                isTransitive = false
+            }
+            modCompileOnly("mezz.jei:jei-$mcVersion-fabric-api:$jeiVersion") {
+                isTransitive = false
+            }
+        } else {
+            modCompileOnly("mezz.jei:jei-$mcVersion-fabric-api:$jeiVersion")
+        }
+    }
+
+    val compatMode = findProperty("ic2portTestCompatMods")?.toString() ?: "false"
+    val testJei = findProperty("ic2portTestJei")?.toString() == "true" || compatMode == "jei"
+    if (compatMode == "true" || compatMode == "rei" || compatMode == "jei") {
+        modRuntimeOnly("com.terraformersmc:modmenu:$modmenuVersion") {
+            exclude(group = "net.fabricmc", module = "fabric-loader")
+            exclude(group = "net.fabricmc.fabric-api")
+        }
+        modRuntimeOnly("maven.modrinth:jade:$jadeVersion") {
+            exclude(group = "net.fabricmc", module = "fabric-loader")
+            exclude(group = "net.fabricmc.fabric-api")
+        }
+        if (testJei && hasJei && mcVersion != "1.21.8") {
+            modRuntimeOnly("mezz.jei:jei-$mcVersion-fabric:$jeiVersion") {
+                isTransitive = false
+                exclude(group = "net.fabricmc", module = "fabric-loader")
+                exclude(group = "net.fabricmc.fabric-api")
+            }
+        } else {
+            modRuntimeOnly("maven.modrinth:architectury-api:$archVersion") {
+                exclude(group = "net.fabricmc", module = "fabric-loader")
+                exclude(group = "net.fabricmc.fabric-api")
+            }
+            modRuntimeOnly("maven.modrinth:cloth-config:$clothConfigVersion") {
+                exclude(group = "net.fabricmc", module = "fabric-loader")
+                exclude(group = "net.fabricmc.fabric-api")
+            }
+            modRuntimeOnly("me.shedaniel.cloth:basic-math:0.6.1")
+            modRuntimeOnly("maven.modrinth:rei:$reiVersion") {
+                exclude(group = "net.fabricmc", module = "fabric-loader")
+                exclude(group = "net.fabricmc.fabric-api")
+            }
+        }
     }
 }
 
@@ -611,6 +655,9 @@ tasks.named("check") {
 tasks.matching { it.name == "runServer" }.configureEach {
     if (this is JavaExec) {
         standardInput = System.`in`
+        minHeapSize = "128m"
+        maxHeapSize = "896m"
+        jvmArgs("-XX:+UseSerialGC", "-XX:MaxMetaspaceSize=256m", "-XX:ReservedCodeCacheSize=96m")
         systemProperty("ic2port.selftest", findProperty("ic2portSelfTest")?.toString() ?: "false")
         systemProperty("ic2port.fuzztest", findProperty("ic2portFuzzTest")?.toString() ?: "false")
         systemProperty("ic2port.perfbench", findProperty("ic2portPerfBench")?.toString() ?: "false")
@@ -639,6 +686,9 @@ tasks.matching { it.name == "runServer" }.configureEach {
 
 tasks.matching { it.name == "runClient" }.configureEach {
     if (this is JavaExec) {
+        minHeapSize = "128m"
+        maxHeapSize = "1024m"
+        jvmArgs("-XX:+UseSerialGC", "-XX:MaxMetaspaceSize=256m", "-XX:ReservedCodeCacheSize=128m")
         systemProperty("ic2port.clientselftest", findProperty("ic2portClientSelfTest")?.toString() ?: "false")
         if (isClientSelfTest) {
             val clientTestDir = layout.buildDirectory.dir("selftest-client").get().asFile

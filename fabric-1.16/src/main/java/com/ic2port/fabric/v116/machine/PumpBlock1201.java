@@ -1,0 +1,166 @@
+package com.ic2port.fabric.v116.machine;
+
+import com.ic2port.fabric.v116.ModBlocks1201;
+import com.ic2port.fabric.v116.ModItems1201;
+import com.ic2port.fabric.v116.block.ModelBlockWithEntity1201;
+import com.ic2port.fabric.v116.energy.EnergyNetworkHooks1201;
+import com.ic2port.fabric.v116.item.WrenchItem1201;
+import com.ic2port.fabric.v116.fluid.compat.FluidConstants;
+import com.ic2port.fabric.v116.fluid.compat.Transaction;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import com.ic2port.fabric.v116.util.Reg119;
+import net.minecraft.state.StateManager;
+import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.DirectionProperty;
+import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import com.ic2port.fabric.v116.item.FluidCellItem1201;
+import com.ic2port.fabric.v116.item.UtilityToolItem1201;
+import com.ic2port.fabric.v116.screen.EnergyProperties1201;
+import com.ic2port.fabric.v116.screen.PumpScreenHandler1201;
+import net.minecraft.screen.PropertyDelegate;
+import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
+import net.minecraft.util.math.Direction;
+
+/** Fluid Pump block: extracts adjacent/below fluid sources into internal 8-bucket tank & fills cells. */
+public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
+    public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
+    public static final BooleanProperty LIT = Properties.LIT;
+
+    public PumpBlock1201(Settings settings) {
+        super(settings);
+        setDefaultState(getStateManager().getDefaultState().with(FACING, Direction.NORTH).with(LIT, false));
+    }
+
+    @Override protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        builder.add(FACING, LIT);
+    }
+
+    @Override public BlockState getPlacementState(ItemPlacementContext context) {
+        return getDefaultState()
+                .with(FACING, context.getPlayerFacing().getOpposite())
+                .with(LIT, false);
+    }
+
+    @Override public BlockEntity createBlockEntity(net.minecraft.world.BlockView world) {
+        return new PumpBlockEntity1201();
+    }
+
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
+            BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        if (!world.isClient && !oldState.isOf(this)) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
+    @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!com.ic2port.fabric.v116.util.Misc116.isOf(state, newState.getBlock()) && !moved
+                && world.getBlockEntity(pos) instanceof PumpBlockEntity1201) { PumpBlockEntity1201 pump = (PumpBlockEntity1201) (world.getBlockEntity(pos)); 
+            pump.dropInventory();
+        }
+        if (!com.ic2port.fabric.v116.util.Misc116.isOf(state, newState.getBlock())) {
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+        super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos,
+            Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
+    }
+
+
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos,
+            PlayerEntity player, Hand hand, BlockHitResult hit) {
+        if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
+            return ActionResult.PASS;
+        }
+        if (world.isClient) return ActionResult.SUCCESS;
+        if (!(world.getBlockEntity(pos) instanceof PumpBlockEntity1201)) return ActionResult.PASS; PumpBlockEntity1201 pump = (PumpBlockEntity1201) (world.getBlockEntity(pos)); 
+        ItemStack held = player.getStackInHand(hand);
+        if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
+            return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
+        }
+        if (!held.isEmpty() && com.ic2port.fabric.v116.util.Misc116.isOf(held, Items.BUCKET) && !pump.tank().isResourceBlank()
+                && pump.tank().getAmount() >= FluidConstants.BUCKET) {
+            Item bucket = Reg119.FLUID.getId(pump.tank().getResource().getFluid()).toString().equals("ic2port:milk")
+                    ? Items.MILK_BUCKET
+                    : pump.tank().getResource().getFluid().getBucketItem();
+            if (bucket != Items.AIR) {
+                try (Transaction tx = Transaction.openOuter()) {
+                    if (pump.tank().extract(pump.tank().getResource(), FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                        tx.commit();
+                        ItemStack filled = new ItemStack(bucket);
+                        if (!player.abilities.creativeMode) {
+                            held.decrement(1);
+                            if (held.isEmpty()) player.setStackInHand(hand, filled);
+                            else if (!player.inventory.insertStack(filled)) player.dropItem(filled, false);
+                        }
+                        return ActionResult.CONSUME;
+                    }
+                }
+            }
+        }
+        boolean isEmptyCell = !held.isEmpty() && com.ic2port.fabric.v116.util.Misc116.isOf(held, ModItems1201.byId("empty_cell"));
+        boolean isBlankUniversal = !held.isEmpty() && com.ic2port.fabric.v116.util.Misc116.isOf(held, ModItems1201.byId("universal_fluid_cell"))
+                && FluidCellItem1201.fluid(held).isBlank();
+        if (isEmptyCell || isBlankUniversal) {
+            ItemStack cur = pump.getStack(PumpBlockEntity1201.CELL_INPUT_SLOT);
+            int max = Math.min(pump.getMaxCountPerStack(), held.getMaxCount());
+            if (cur.isEmpty() || (com.ic2port.fabric.v116.util.Misc116.canCombine(cur, held) && cur.getCount() < max)) {
+                int move = Math.min(held.getCount(), max - (cur.isEmpty() ? 0 : cur.getCount()));
+                if (move > 0) {
+                    if (cur.isEmpty()) pump.setStack(PumpBlockEntity1201.CELL_INPUT_SLOT, com.ic2port.fabric.v116.util.Misc119.copyWithCount(held, move));
+                    else { cur.increment(move); pump.markDirty(); }
+                    if (!player.abilities.creativeMode) held.decrement(move);
+                    return ActionResult.CONSUME;
+                }
+            }
+        }
+        PropertyDelegate props = new PropertyDelegate() {
+            @Override public int get(int i) {
+                switch (i) {
+    case 0:
+return EnergyProperties1201.low16(pump.energyNode().storedEnergy());
+    case 1:
+return (int) (pump.tank().getAmount() * 1000L / FluidConstants.BUCKET);
+    case 2:
+return 8000;
+    case 3:
+return EnergyProperties1201.high16(pump.energyNode().storedEnergy());
+    case 4:
+return EnergyProperties1201.low16(pump.energyNode().capacity());
+    case 5:
+return EnergyProperties1201.high16(pump.energyNode().capacity());
+    case 6:
+return (pump.hasWorld() && pump.getCachedState().contains(LIT) && pump.getCachedState().get(LIT)) ? 1 : 0;
+    case 7:
+return pump.tank().isResourceBlank() ? -1 : Reg119.FLUID.getRawId(pump.tank().getResource().getFluid());
+    default:
+return 0;
+}
+            }
+            @Override public void set(int i, int v) { }
+            @Override public int size() { return 8; }
+        };
+        player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
+                (syncId, inv, p) -> new PumpScreenHandler1201(syncId, inv, pump, props),
+                com.ic2port.fabric.v116.util.Misc116.nameOf(state.getBlock())));
+        return ActionResult.CONSUME;
+    }
+}

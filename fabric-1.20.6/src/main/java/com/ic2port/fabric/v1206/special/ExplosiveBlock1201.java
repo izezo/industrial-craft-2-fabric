@@ -78,7 +78,10 @@ public class ExplosiveBlock1201 extends Block {
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
         ItemStack held = player.getStackInHand(hand);
         if (!held.isOf(Items.FLINT_AND_STEEL) && !held.isOf(Items.FIRE_CHARGE)) return ActionResult.PASS;
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
+            return ActionResult.FAIL;
+        }
         if (!world.isClient) {
             if (!prime(world, pos, false, player)) return ActionResult.FAIL;
             if (!player.isCreative()) { if (held.isOf(Items.FIRE_CHARGE)) held.decrement(1); else held.damage(1, player, net.minecraft.entity.LivingEntity.getSlotForHand(hand)); }
@@ -89,14 +92,9 @@ public class ExplosiveBlock1201 extends Block {
         if (!projectile.isOnFire()) return;
         BlockPos hitPos = hit.getBlockPos();
         PlayerEntity shooter = projectile.getOwner() instanceof PlayerEntity p ? p : null;
-        if (shooter != null) {
-            if (!shooter.canModifyBlocks() || !world.canPlayerModifyAt(shooter, hitPos)) {
-                return;
-            }
-            if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.checkBlockBreakPermission(
-                    world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
-                return;
-            }
+        if (shooter != null && !com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(
+                world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
+            return;
         }
         prime(world, hitPos, false, shooter);
     }

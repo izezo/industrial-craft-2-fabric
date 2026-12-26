@@ -469,40 +469,26 @@ public final class EnergyNetwork {
                                 PathCost cost = costs.get(sink.id);
                                 if (overvoltageTracking) {
                                     if (sink.node.demand() <= 0) continue;
-                                    long sourceLimit = source.node.packetLimit();
-                                    long sinkLimit = sink.node.inputPacketLimit();
-                                    if (sourceLimit > cost.minTierLimit || sourceLimit > sinkLimit) {
-                                        long available = peekAvailable(source.node, sourceLimit);
-                                        long voltageCheck = (source.role == Role.BUFFER && available > 0) ? sourceLimit : available;
-                                        if (voltageCheck > cost.minTierLimit) {
-                                            overvoltageEvents.add(new OvervoltageEvent(
-                                                    OvervoltageEvent.Kind.CABLE_OVERLOAD,
-                                                    source.id, sink.id, voltageCheck, cost.minTierLimit));
-                                            overloaded = true;
-                                            break;
-                                        }
-                                        if (voltageCheck > sinkLimit) {
-                                            overvoltageEvents.add(new OvervoltageEvent(
-                                                    OvervoltageEvent.Kind.SINK_OVERLOAD,
-                                                    source.id, sink.id, voltageCheck, sinkLimit));
-                                            overloaded = true;
-                                            break;
-                                        }
+                                    if (checkOvervoltage(source, sink, cost, overvoltageEvents)) {
+                                        overloaded = true;
+                                        break;
                                     }
                                 }
                                 long baseLoss = cost.lossMilliEu / 1000;
-                                long loss = lossCharged.contains(sink.id) ? 0L : baseLoss;
+                                boolean alreadyChargedLoss = lossCharged.contains(sink.id);
+                                long loss = alreadyChargedLoss ? 0L : baseLoss;
                                 long alreadyDelivered = deliveredToSink.getOrDefault(sink.id, 0L);
                                 long remainingSinkLimit = sink.node.inputPacketLimit() - alreadyDelivered;
-                                if (remainingSinkLimit <= loss) continue;
+                                long remainingPathLimit = cost.minPacket - alreadyDelivered - (alreadyChargedLoss ? baseLoss : 0L);
+                                long effectiveLimit = Math.min(remainingSinkLimit, remainingPathLimit);
+                                if (effectiveLimit <= loss) continue;
                                 long phaseLimit = packetBudget;
                                 if (passPhase == 0) {
                                     double w = weights.get(sink.id).doubleValue();
                                     long allocated = Math.max(loss + 1, Math.round(initialBudget * w));
                                     phaseLimit = Math.min(packetBudget, allocated);
                                 }
-                                long packet = Math.min(phaseLimit,
-                                        Math.min(remainingSinkLimit, cost.minPacket));
+                                long packet = Math.min(phaseLimit, effectiveLimit);
                                 if (packet <= loss) continue;
                                 long moved = EnergyTransfer.transfer(source.node, sink.node, packet, loss);
                                 if (moved > 0) {
@@ -532,25 +518,9 @@ public final class EnergyNetwork {
 
                             if (overvoltageTracking) {
                                 if (sink.node.demand() <= 0) continue;
-                                long sourceLimit = source.node.packetLimit();
-                                long sinkLimit = sink.node.inputPacketLimit();
-                                if (sourceLimit > cost.minTierLimit || sourceLimit > sinkLimit) {
-                                    long available = peekAvailable(source.node, sourceLimit);
-                                    long voltageCheck = (source.role == Role.BUFFER && available > 0) ? sourceLimit : available;
-                                    if (voltageCheck > cost.minTierLimit) {
-                                        overvoltageEvents.add(new OvervoltageEvent(
-                                                OvervoltageEvent.Kind.CABLE_OVERLOAD,
-                                                source.id, sink.id, voltageCheck, cost.minTierLimit));
-                                        overloaded = true;
-                                        break;
-                                    }
-                                    if (voltageCheck > sinkLimit) {
-                                        overvoltageEvents.add(new OvervoltageEvent(
-                                                OvervoltageEvent.Kind.SINK_OVERLOAD,
-                                                source.id, sink.id, voltageCheck, sinkLimit));
-                                        overloaded = true;
-                                        break;
-                                    }
+                                if (checkOvervoltage(source, sink, cost, overvoltageEvents)) {
+                                    overloaded = true;
+                                    break;
                                 }
                             }
 
@@ -613,6 +583,31 @@ public final class EnergyNetwork {
             adj.put(m.id, list);
         }
         return adj;
+    }
+
+    private static boolean checkOvervoltage(
+            Member source,
+            Member sink,
+            PathCost cost,
+            List<OvervoltageEvent> overvoltageEvents) {
+        long sourceLimit = source.node.packetLimit();
+        long sinkLimit = sink.node.inputPacketLimit();
+        if (sourceLimit <= cost.minTierLimit && sourceLimit <= sinkLimit) return false;
+        long available = peekAvailable(source.node, sourceLimit);
+        long voltageCheck = (source.role == Role.BUFFER && available > 0) ? sourceLimit : available;
+        if (voltageCheck > cost.minTierLimit) {
+            overvoltageEvents.add(new OvervoltageEvent(
+                    OvervoltageEvent.Kind.CABLE_OVERLOAD,
+                    source.id, sink.id, voltageCheck, cost.minTierLimit));
+            return true;
+        }
+        if (voltageCheck > sinkLimit) {
+            overvoltageEvents.add(new OvervoltageEvent(
+                    OvervoltageEvent.Kind.SINK_OVERLOAD,
+                    source.id, sink.id, voltageCheck, sinkLimit));
+            return true;
+        }
+        return false;
     }
 
     private static long peekAvailable(EnergyNode node, long maxAmount) {

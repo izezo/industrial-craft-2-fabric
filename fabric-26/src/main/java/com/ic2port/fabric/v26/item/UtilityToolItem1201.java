@@ -326,9 +326,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                     continue;
                 }
                 BlockState state = world.getBlockState(target);
-                if (player != null && (!player.mayBuild() || !world.mayInteract(player, target)
-                        || !com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                                world, player, target, state, world.getBlockEntity(target)))) {
+                if (player != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                        world, player, target, state, world.getBlockEntity(target))) {
                     remaining.add(entry);
                     continue;
                 }
@@ -355,9 +354,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
         BlockPos target = new BlockPos(com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "linkX"), com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "linkY"), com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "linkZ"));
         if (!world.hasChunkAt(target)) return 0;
         BlockState state = world.getBlockState(target);
-        if (player != null && (!player.mayBuild() || !world.mayInteract(player, target)
-                || !com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                        world, player, target, state, world.getBlockEntity(target)))) {
+        if (player != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, player, target, state, world.getBlockEntity(target))) {
             return 0;
         }
         if (state.getBlock() instanceof ExplosiveBlock1201 exp && exp.prime(world, target, false, player)) {

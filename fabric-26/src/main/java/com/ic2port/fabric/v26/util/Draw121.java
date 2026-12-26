@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /** Cross-version DrawContext helpers across MC 1.21.x. */
+@net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
 public final class Draw121 {
     private Draw121() { }
 

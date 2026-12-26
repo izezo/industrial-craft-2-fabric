@@ -43,9 +43,12 @@ public final class ConstructionFoamBlock1201 extends Block {
     }
     public InteractionResult onUse(BlockState state, Level world, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
         ItemStack held = player.getItemInHand(hand);
         if (!held.isEmpty() && held.is(Items.SAND)) {
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                    world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
+                return InteractionResult.FAIL;
+            }
             if (!world.isClientSide()) {
                 harden(world, pos, isReinforcedFoamOrIronScaffold(state, world, pos));
                 if (!player.getAbilities().instabuild) held.shrink(1);

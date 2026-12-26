@@ -220,20 +220,20 @@ public final class Ic2PortFabric1201Client implements ClientModInitializer {
                 (state, world, pos, tintIndex) -> FoliageColors.getBirchColor(),
                 leaves);
         ColorProviderRegistry.ITEM.register(
-                (stack, tintIndex) -> FoliageColors.getBirchColor(),
+                (stack, tintIndex) -> 0xFF000000 | FoliageColors.getBirchColor(),
                 leaves.asItem());
         var uCell = ModItems1201.byId("universal_fluid_cell");
         if (uCell != null) {
             ColorProviderRegistry.ITEM.register((stack, tintIndex) -> {
-                if (tintIndex != 1) return 0xFFFFFF;
+                if (tintIndex != 1) return 0xFFFFFFFF;
                 var fv = FluidCellItem1201.fluid(stack);
-                if (fv.isBlank()) return 0xFFFFFF;
-                if (fv.isOf(Fluids.WATER)) return 0x3F76E4;
-                if (fv.isOf(Fluids.LAVA)) return 0xE86A17;
+                if (fv.isBlank()) return 0xFFFFFFFF;
+                if (fv.isOf(Fluids.WATER)) return 0xFF3F76E4;
+                if (fv.isOf(Fluids.LAVA)) return 0xFFE86A17;
                 if (fv.getFluid() instanceof Ic2FluidType1201 type) {
-                    return type.getColor();
+                    return 0xFF000000 | type.getColor();
                 }
-                return 0xFFFFFF;
+                return 0xFFFFFFFF;
             }, uCell);
         }
     }

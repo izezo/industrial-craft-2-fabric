@@ -269,6 +269,70 @@ public final class EnergyNetworkTest {
                         && dA.buffer().stored() == 32 && dB.buffer().stored() == 0,
                 "bidirectional directed links preserve both da -> db and db -> da in topology");
 
+        // weightedSplit phase-1 redistribution must still respect per-path minPacket across both phases.
+        BufferedEnergyNode hvLimitedSrc = new BufferedEnergyNode(VoltageTier.HV, 1000);
+        hvLimitedSrc.buffer().insert(512);
+        BufferedEnergyNode limitedSink = new BufferedEnergyNode(VoltageTier.HV, 1000);
+        BufferedEnergyNode fullHighSink = new BufferedEnergyNode(VoltageTier.HV, 100);
+        fullHighSink.buffer().insert(100);
+        EnergyNetwork pathCapNet = new EnergyNetwork();
+        pathCapNet.register("src", hvLimitedSrc, EnergyNetwork.Role.PRODUCER);
+        pathCapNet.register("cap_sink", limitedSink, EnergyNetwork.Role.CONSUMER);
+        pathCapNet.register("full_sink", fullHighSink, EnergyNetwork.Role.CONSUMER);
+        pathCapNet.connect("src", "cap_sink", EnergyNetwork.Link.mixed(1000L, 128L, 128L, 1));
+        pathCapNet.connect("src", "full_sink", EnergyNetwork.Link.mixed(5000L, 512L, 512L, 5));
+        pathCapNet.tick();
+        check(limitedSink.buffer().stored() <= 127L,
+                "weightedSplit respects path minPacket (128 EU including 1 EU loss) across both phases");
+
+        // Boundary 1: minPacket == baseLoss + 1 (32 == 31 + 1) delivers 1 EU on s1 while s2 takes 10 EU (conserving 128 EU).
+        BufferedEnergyNode b1Src = new BufferedEnergyNode(VoltageTier.MV, 1000);
+        b1Src.buffer().insert(128);
+        BufferedEnergyNode b1S1 = new BufferedEnergyNode(VoltageTier.MV, 1000);
+        BufferedEnergyNode b1S2 = new BufferedEnergyNode(VoltageTier.MV, 10);
+        EnergyNetwork b1Net = new EnergyNetwork();
+        b1Net.register("src", b1Src, EnergyNetwork.Role.PRODUCER);
+        b1Net.register("s1", b1S1, EnergyNetwork.Role.CONSUMER);
+        b1Net.register("s2", b1S2, EnergyNetwork.Role.CONSUMER);
+        b1Net.connect("src", "s1", EnergyNetwork.Link.mixed(31_000L, 32L, 128L, 1));
+        b1Net.connect("src", "s2", EnergyNetwork.Link.mixed(1_000L, 128L, 128L, 1));
+        EnergyNetwork.TickResult b1Res = b1Net.tick();
+        check(b1S2.buffer().stored() == 10L && b1S1.buffer().stored() == 1L
+                        && b1Src.buffer().stored() == 85L && b1Res.accepted() == 11L,
+                "weightedSplit minPacket == baseLoss + 1 delivers 1 EU and preserves EU conservation");
+
+        // Boundary 2: minPacket == baseLoss (32 == 32) skips s1 with 0 EU burned and routes cleanly to s2.
+        BufferedEnergyNode b2Src = new BufferedEnergyNode(VoltageTier.MV, 1000);
+        b2Src.buffer().insert(128);
+        BufferedEnergyNode b2S1 = new BufferedEnergyNode(VoltageTier.MV, 1000);
+        BufferedEnergyNode b2S2 = new BufferedEnergyNode(VoltageTier.MV, 10);
+        EnergyNetwork b2Net = new EnergyNetwork();
+        b2Net.register("src", b2Src, EnergyNetwork.Role.PRODUCER);
+        b2Net.register("s1", b2S1, EnergyNetwork.Role.CONSUMER);
+        b2Net.register("s2", b2S2, EnergyNetwork.Role.CONSUMER);
+        b2Net.connect("src", "s1", EnergyNetwork.Link.mixed(32_000L, 32L, 128L, 1));
+        b2Net.connect("src", "s2", EnergyNetwork.Link.mixed(1_000L, 128L, 128L, 1));
+        EnergyNetwork.TickResult b2Res = b2Net.tick();
+        check(b2S1.buffer().stored() == 0L && b2S2.buffer().stored() == 10L
+                        && b2Src.buffer().stored() == 117L && b2Res.accepted() == 10L,
+                "weightedSplit minPacket == baseLoss burns 0 EU on s1 and preserves remainder at source");
+
+        // Boundary 3: Phase-0 partial fill (s1 cap 50) + phase-1 remainder routing to s2 (cap 1000) with exact EU conservation.
+        BufferedEnergyNode b3Src = new BufferedEnergyNode(VoltageTier.MV, 1000);
+        b3Src.buffer().insert(128);
+        BufferedEnergyNode b3S1 = new BufferedEnergyNode(VoltageTier.MV, 50);
+        BufferedEnergyNode b3S2 = new BufferedEnergyNode(VoltageTier.MV, 1000);
+        EnergyNetwork b3Net = new EnergyNetwork();
+        b3Net.register("src", b3Src, EnergyNetwork.Role.PRODUCER);
+        b3Net.register("s1", b3S1, EnergyNetwork.Role.CONSUMER);
+        b3Net.register("s2", b3S2, EnergyNetwork.Role.CONSUMER);
+        b3Net.connect("src", "s1", EnergyNetwork.Link.mixed(1_000L, 128L, 128L, 1));
+        b3Net.connect("src", "s2", EnergyNetwork.Link.mixed(3_000L, 128L, 128L, 3));
+        EnergyNetwork.TickResult b3Res = b3Net.tick();
+        check(b3S1.buffer().stored() == 50L && b3S2.buffer().stored() == 74L
+                        && b3Src.buffer().stored() == 0L && b3Res.accepted() == 124L,
+                "weightedSplit phase-0 partial fill + phase-1 remainder conserves exact 128 EU (124 delivered + 4 loss)");
+
         System.out.println("EnergyNetworkTest: OK");
     }
 

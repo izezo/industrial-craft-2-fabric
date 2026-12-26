@@ -2354,7 +2354,7 @@ public final class ClientSelfTest1201 {
             check(I18n.hasTranslation(fk), "missing fluid translation key: " + fk);
         }
         check(ClientSelfTest1201.class.getClassLoader()
-                        .getResource("com/ic2port/fabric/v1201/compat/Ic2ModMenuApi1201.class") != null,
+                        .getResource("com/ic2port/fabric/v1204/compat/Ic2ModMenuApi1201.class") != null,
                 "optional ModMenu entrypoint class bytecode present without hard runtime dep");
     }
 }

@@ -97,16 +97,13 @@ public final class ScaffoldBlock1201 extends Block implements SimpleWaterloggedB
             while (scan.getY() < world.getMaxY() && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
                 scan = scan.above();
             }
-            if (scan.getY() < world.getMaxY() && !world.mayInteract(player, scan)) {
-                return InteractionResult.FAIL;
-            }
             BlockState scanState = world.getBlockState(scan);
             if (scan.getY() < world.getMaxY() && (scanState.isAir() || scanState.is(Blocks.WATER))) {
+                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                        world, player, scan, scanState, world.isClientSide() ? null : world.getBlockEntity(scan))) {
+                    return InteractionResult.FAIL;
+                }
                 if (!world.isClientSide()) {
-                    if (!com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                            world, player, scan, scanState, world.getBlockEntity(scan))) {
-                        return InteractionResult.FAIL;
-                    }
                     boolean water = world.getFluidState(scan).getType() == Fluids.WATER;
                     world.setBlock(scan, state.getBlock().defaultBlockState().setValue(WATERLOGGED, water), Block.UPDATE_ALL);
                     if (!player.getAbilities().instabuild) held.shrink(1);
@@ -125,6 +122,10 @@ public final class ScaffoldBlock1201 extends Block implements SimpleWaterloggedB
         if (reinforcedId == null) return InteractionResult.PASS;
         Block target = BuiltInRegistries.BLOCK.getValue(Identifier.parse(reinforcedId));
         if (target == Blocks.AIR) return InteractionResult.PASS;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
+            return InteractionResult.FAIL;
+        }
         if (!world.isClientSide()) {
             world.setBlock(pos, target.defaultBlockState().setValue(WATERLOGGED, state.getValue(WATERLOGGED)), Block.UPDATE_ALL);
             if (!player.getAbilities().instabuild) held.shrink(1);

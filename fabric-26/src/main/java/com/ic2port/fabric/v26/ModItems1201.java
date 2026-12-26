@@ -172,10 +172,11 @@ public final class ModItems1201 {
                 String targetPath = "mfe".equals(blockPath) ? "mfsu"
                         : ("chargepad_mfe".equals(blockPath) ? "chargepad_mfsu" : null);
                 if (targetPath == null) return InteractionResult.PASS;
-                if (world.isClientSide()) return InteractionResult.SUCCESS;
-                if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos))) {
+                if (player != null && !Ic2PortFabric1201.canModifyWorld(
+                        world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
                     return InteractionResult.FAIL;
                 }
+                if (world.isClientSide()) return InteractionResult.SUCCESS;
                 if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 oldStorage) {
                     CompoundTag saved = oldStorage.saveWithoutMetadata(world.registryAccess());
                     var mfsuBlock = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(Ic2PortFabric1201.MOD_ID, targetPath));
@@ -373,7 +374,8 @@ public final class ModItems1201 {
                                 BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
                         if (nextPath == null) return InteractionResult.PASS;
                         var player = context.getPlayer();
-                        if (player != null && (!player.mayBuild() || !world.mayInteract(player, pos))) {
+                        if (player != null && !Ic2PortFabric1201.canModifyWorld(
+                                world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
                             return InteractionResult.FAIL;
                         }
                         if (world.isClientSide()) return InteractionResult.SUCCESS;

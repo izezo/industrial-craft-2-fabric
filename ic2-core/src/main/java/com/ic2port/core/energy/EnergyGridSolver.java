@@ -138,14 +138,12 @@ public final class EnergyGridSolver {
         voltage[srcIdx] = 1.0;
 
         boolean[] isSink = new boolean[n];
-        List<Integer> sinkIndices = new ArrayList<Integer>(reachableSinkIds.size());
         for (int i = 0; i < reachableSinkIds.size(); i++) {
             Integer idx = indexOf.get(reachableSinkIds.get(i));
             if (idx != null && idx.intValue() != srcIdx) {
                 isFixed[idx.intValue()] = true;
                 isSink[idx.intValue()] = true;
                 voltage[idx.intValue()] = 0.0;
-                sinkIndices.add(idx);
             }
         }
 

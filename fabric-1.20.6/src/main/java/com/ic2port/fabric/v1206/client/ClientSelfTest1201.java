@@ -2207,8 +2207,8 @@ public final class ClientSelfTest1201 {
 
     private static int countSampleColors(NativeImage img) {
         Set<Integer> colors = new HashSet<>();
-        int stepX = Math.max(1, img.getWidth() / 40);
-        int stepY = Math.max(1, img.getHeight() / 40);
+        int stepX = Math.max(1, img.getWidth() / 120);
+        int stepY = Math.max(1, img.getHeight() / 120);
         for (int y = 0; y < img.getHeight(); y += stepY) {
             for (int x = 0; x < img.getWidth(); x += stepX) {
                 colors.add(img.getColor(x, y));
@@ -2354,7 +2354,7 @@ public final class ClientSelfTest1201 {
             check(I18n.hasTranslation(fk), "missing fluid translation key: " + fk);
         }
         check(ClientSelfTest1201.class.getClassLoader()
-                        .getResource("com/ic2port/fabric/v1201/compat/Ic2ModMenuApi1201.class") != null,
+                        .getResource("com/ic2port/fabric/v1206/compat/Ic2ModMenuApi1201.class") != null,
                 "optional ModMenu entrypoint class bytecode present without hard runtime dep");
     }
 }

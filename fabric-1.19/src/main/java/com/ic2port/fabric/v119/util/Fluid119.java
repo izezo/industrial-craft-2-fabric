@@ -1,0 +1,100 @@
+package com.ic2port.fabric.v119.util;
+
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.util.Hand;
+//? if <1.19 {
+/*import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleVariantStorage;*/
+//?}
+
+/**
+ * Compatibility helpers for Fabric Transfer API v1 across 1.18.2 (1.6.x) and 1.19.x (2.x+).
+ */
+public final class Fluid119 {
+    private Fluid119() { }
+
+    //? if <1.19 {
+    /*public abstract static class SingleFluidStorage extends SingleVariantStorage<FluidVariant> {
+        @Override
+        protected FluidVariant getBlankVariant() {
+            return FluidVariant.blank();
+        }
+
+        @Override
+        protected long getCapacity(FluidVariant variant) {
+            return getCapacity();
+        }
+
+        public abstract long getCapacity();
+
+        public void writeNbt(NbtCompound nbt) {
+            nbt.put("variant", variant.toNbt());
+            nbt.putLong("amount", amount);
+        }
+
+        public void readNbt(NbtCompound nbt) {
+            variant = FluidVariant.fromNbt(nbt.getCompound("variant"));
+            amount = nbt.getLong("amount");
+            if (amount <= 0L || variant.isBlank()) {
+                variant = FluidVariant.blank();
+                amount = 0L;
+            }
+        }
+
+        public static SingleFluidStorage withFixedCapacity(long capacity, Runnable onChange) {
+            return new SingleFluidStorage() {
+                @Override
+                public long getCapacity() {
+                    return capacity;
+                }
+
+                @Override
+                protected void onFinalCommit() {
+                    if (onChange != null) onChange.run();
+                }
+            };
+        }
+    }
+
+    public static boolean interactWithFluidStorage(Storage<FluidVariant> storage, PlayerEntity player, Hand hand) {
+        if (storage == null || player == null) return false;
+        Storage<FluidVariant> handStorage = FluidStorage.ITEM.find(
+                player.getStackInHand(hand), ContainerItemContext.ofPlayerHand(player, hand));
+        if (handStorage == null) return false;
+        if (StorageUtil.move(handStorage, storage, f -> true, Long.MAX_VALUE, null) > 0L) {
+            return true;
+        }
+        return StorageUtil.move(storage, handStorage, f -> true, Long.MAX_VALUE, null) > 0L;
+    }
+
+    public static Iterable<StorageView<FluidVariant>> views(Storage<FluidVariant> storage, TransactionContext tx) {
+        if (storage == null) return java.util.Collections.emptyList();
+        if (tx != null) {
+            java.util.List<StorageView<FluidVariant>> list = new java.util.ArrayList<>();
+            for (StorageView<FluidVariant> v : storage.iterable(tx)) {
+                list.add(v);
+            }
+            return list;
+        }
+        try (Transaction t = Transaction.openOuter()) {
+            java.util.List<StorageView<FluidVariant>> list = new java.util.ArrayList<>();
+            for (StorageView<FluidVariant> v : storage.iterable(t)) {
+                list.add(v);
+            }
+            return list;
+        }
+    }*/
+    //?} else {
+    public static Iterable<StorageView<FluidVariant>> views(Storage<FluidVariant> storage, TransactionContext tx) {
+        return storage == null ? java.util.Collections.emptyList() : storage;
+    }
+    //?}
+}

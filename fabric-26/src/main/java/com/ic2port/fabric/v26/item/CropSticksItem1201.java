@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v26.item;
 
+import com.ic2port.fabric.v26.Ic2PortFabric1201;
 import com.ic2port.fabric.v26.crop.CropBlock1201;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,9 +36,11 @@ public final class CropSticksItem1201 extends Item {
         // Check if clicking on farmland
         if (targetState.is(Blocks.FARMLAND)) {
             BlockPos abovePos = pos.above();
-            if (context.getClickedFace() == Direction.UP && player != null
-                    && player.mayBuild() && world.mayInteract(player, abovePos)
+            if (context.getClickedFace() == Direction.UP
                     && world.getBlockState(abovePos).canBeReplaced()) {
+                if (!Ic2PortFabric1201.canModifyWorld(world, player, abovePos)) {
+                    return InteractionResult.FAIL;
+                }
                 if (world.isClientSide()) return InteractionResult.SUCCESS;
                 // Place crop block
                 world.setBlockAndUpdate(abovePos, cropBlock.defaultBlockState());

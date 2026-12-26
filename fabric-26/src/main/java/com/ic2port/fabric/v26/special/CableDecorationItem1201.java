@@ -116,6 +116,9 @@ public final class CableDecorationItem1201 extends Item {
         }
         if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
         if (obscurator && world.getBlockEntity(pos) instanceof CfWallBlockEntity1201 wallBe) {
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, targetState, wallBe)) {
+                return InteractionResult.FAIL;
+            }
             if (player.isShiftKeyDown()) {
                 if (wallBe.cover == null) return InteractionResult.PASS;
                 wallBe.cover = null;
@@ -134,6 +137,9 @@ public final class CableDecorationItem1201 extends Item {
             return InteractionResult.CONSUME;
         }
         if (isCable && world.getBlockEntity(pos) instanceof CableAppearance1201 cable) {
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, targetState, cable)) {
+                return InteractionResult.FAIL;
+            }
             if (!obscurator) {
                 if (!canPaintCable) return InteractionResult.PASS;
                 if (cable.foamed) {
@@ -171,6 +177,10 @@ public final class CableDecorationItem1201 extends Item {
             return InteractionResult.CONSUME;
         }
         if (!obscurator && isCfWall) {
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                    world, player, pos, targetState, world.getBlockEntity(pos))) {
+                return InteractionResult.FAIL;
+            }
             String itemPath = BuiltInRegistries.ITEM.getKey(context.getItemInHand().getItem()).getPath();
             String nextWallId = itemPath.startsWith("painter_")
                     ? "ic2port:construction_foam_wall_" + itemPath.substring("painter_".length())

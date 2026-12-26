@@ -51,7 +51,8 @@ public final class CraftingToolItem1201 extends Item {
         String nextPath = stripInsulationPath(cablePath);
         if (nextPath == null) return ActionResult.PASS;
         PlayerEntity player = context.getPlayer();
-        if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
+        if (player != null && !com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
             return ActionResult.FAIL;
         }
         if (world.isClient) return ActionResult.SUCCESS;

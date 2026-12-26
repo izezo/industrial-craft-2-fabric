@@ -197,9 +197,7 @@ public final class FluidCellItem1201 extends Item {
     }
 
     private static boolean canModifyBlockEvent(World world, PlayerEntity player, BlockPos pos) {
-        if (player == null) return true;
-        return com.ic2port.fabric.v1204.Ic2PortFabric1201.checkBlockBreakPermission(
-                world, player, pos, world.getBlockState(pos), world.getBlockEntity(pos));
+        return player == null || com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, pos);
     }
 
     private static boolean drainSourceBlock(World world, BlockPos pos) {

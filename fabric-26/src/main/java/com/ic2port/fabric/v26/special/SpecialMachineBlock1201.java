@@ -115,22 +115,25 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 machine)) return InteractionResult.PASS;
-        machine.claim(player);
         boolean adminWrench = player.isCreative() && com.ic2port.fabric.v26.util.World121.hasOpPermission(player)
                 && player.isShiftKeyDown() && held.getItem() instanceof WrenchItem1201;
-        if (machine.isSafe() && !machine.canAccessSafe(player) && !adminWrench) { player.sendOverlayMessage(Component.translatable("message.ic2port.locked")); return InteractionResult.CONSUME; }
+        if (machine.isSafe() && machine.ownerUuid() != null && !machine.canAccessSafe(player) && !adminWrench) {
+            player.sendOverlayMessage(Component.translatable("message.ic2port.locked"));
+            return InteractionResult.CONSUME;
+        }
         if (held.getItem() instanceof WrenchItem1201) {
             if (machine.isSafe() || machine.isTrade() || machine.isWirelessTrade()) {
                 boolean isElectric = held.getItem() instanceof ElectricWrenchItem1201;
-                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, false)) {
+                boolean useLossless = isElectric && player.isShiftKeyDown() && ElectricWrenchItem1201.isLossless(held);
+                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, useLossless)) {
                     return InteractionResult.PASS;
                 }
+                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                        world, player, pos, state, machine)) {
+                    return InteractionResult.FAIL;
+                }
+                machine.claim(player);
                 if (player.isShiftKeyDown() && (machine.ownedBy(player) || (player.isCreative() && com.ic2port.fabric.v26.util.World121.hasOpPermission(player)))) {
-                    if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
-                    if (!com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                            world, player, pos, state, machine)) {
-                        return InteractionResult.FAIL;
-                    }
                     ItemStack packed = new ItemStack(this);
                     if (machine.isSafe()) {
                         com.ic2port.fabric.v26.util.ItemNbt1206.setBlockEntityNbt(packed, ModBlocks1201.SPECIAL_ENTITY, machine.saveWithoutMetadata(world.registryAccess()));
@@ -139,7 +142,6 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                     }
                     machine.clearContent(); world.destroyBlock(pos, false, player); Block.popResource(world, pos, packed);
                 } else if (!player.isShiftKeyDown() && machine.ownedBy(player) && state.hasProperty(FACING)) {
-                    if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
                     Direction current = state.getValue(FACING);
                     Direction hitSide = hit != null ? hit.getDirection() : null;
                     Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
@@ -151,11 +153,19 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                 }
                 world.playSound(null, pos, ModSounds1201.WRENCH,
                         SoundSource.BLOCKS, 0.7f, 1.0f);
-                if (isElectric) ElectricWrenchItem1201.consumeUse(held, false);
+                if (isElectric) ElectricWrenchItem1201.consumeUse(held, useLossless);
                 else if (!player.isCreative()) held.hurtAndBreak(1, player, com.ic2port.fabric.v26.util.World121.slotForHand(hand));
                 return InteractionResult.CONSUME;
             }
             return WrenchItem1201.wrench(world, pos, player, held, hit != null ? hit.getDirection() : null);
+        }
+        if (machine.ownerUuid() == null && com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, machine)) {
+            machine.claim(player);
+        }
+        if (machine.isSafe() && !machine.canAccessSafe(player)) {
+            player.sendOverlayMessage(Component.translatable("message.ic2port.locked"));
+            return InteractionResult.CONSUME;
         }
         if (machine.kind().equals("teleporter")) {
             if (!machine.teleport(player)) player.sendOverlayMessage(Component.translatable("message.ic2port.teleporter_status",

@@ -106,16 +106,13 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
             while (scan.getY() < world.getTopY() && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
                 scan = scan.up();
             }
-            if (scan.getY() < world.getTopY() && !world.canPlayerModifyAt(player, scan)) {
-                return ActionResult.FAIL;
-            }
             BlockState scanState = world.getBlockState(scan);
             if (scan.getY() < world.getTopY() && (scanState.isAir() || scanState.isOf(Blocks.WATER))) {
+                if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(
+                        world, player, scan, scanState, world.isClient ? null : world.getBlockEntity(scan))) {
+                    return ActionResult.FAIL;
+                }
                 if (!world.isClient) {
-                    if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.checkBlockBreakPermission(
-                            world, player, scan, scanState, world.getBlockEntity(scan))) {
-                        return ActionResult.FAIL;
-                    }
                     boolean water = world.getFluidState(scan).getFluid() == Fluids.WATER;
                     world.setBlockState(scan, state.getBlock().getDefaultState().with(WATERLOGGED, water), Block.NOTIFY_ALL);
                     if (!player.getAbilities().creativeMode) held.decrement(1);
@@ -134,6 +131,10 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
         if (reinforcedId == null) return ActionResult.PASS;
         Block target = Registries.BLOCK.get(new Identifier(reinforcedId));
         if (target == Blocks.AIR) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
+            return ActionResult.FAIL;
+        }
         if (!world.isClient) {
             world.setBlockState(pos, target.getDefaultState().with(WATERLOGGED, state.get(WATERLOGGED)), Block.NOTIFY_ALL);
             if (!player.getAbilities().creativeMode) held.decrement(1);

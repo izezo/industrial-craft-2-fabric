@@ -167,11 +167,7 @@ public final class ElectricToolItem1201 extends Item
                             context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside());
                     var placeCtx = new BlockPlaceContext(world, player, context.getHand(), torch, hit);
                     BlockPos placePos = placeCtx.getClickedPos();
-                    if (!player.mayBuild() || !world.mayInteract(player, placePos)) {
-                        return InteractionResult.FAIL;
-                    }
-                    if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                            world, player, placePos, world.getBlockState(placePos), world.getBlockEntity(placePos))) {
+                    if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, placePos)) {
                         return InteractionResult.FAIL;
                     }
                     var res = ((BlockItem) Items.TORCH).place(placeCtx);
@@ -181,12 +177,17 @@ public final class ElectricToolItem1201 extends Item
             return InteractionResult.PASS;
         }
         if (!isHoe()) return super.useOn(context);
+        return tryUseHoe(context, spec);
+    }
+
+    public static InteractionResult tryUseHoe(UseOnContext context, ToolCatalog.ToolSpec spec) {
+        if (context == null || spec == null || !spec.id().contains("hoe")) return InteractionResult.PASS;
         Player player = context.getPlayer();
         Level world = context.getLevel();
         BlockPos pos = context.getClickedPos();
+        ItemStack stack = context.getItemInHand();
         if (player == null || context.getClickedFace() == Direction.DOWN
-                || !player.mayBuild() || !world.mayInteract(player, pos)
-                || charge(context.getItemInHand()) < spec.energyPerUse()
+                || charge(stack) < spec.energyPerUse()
                 || !world.getBlockState(pos.above()).isAir()) return InteractionResult.PASS;
         BlockState state = world.getBlockState(pos);
         BlockState tilled;
@@ -194,9 +195,14 @@ public final class ElectricToolItem1201 extends Item
                 || state.is(Blocks.DIRT_PATH)) tilled = Blocks.FARMLAND.defaultBlockState();
         else if (state.is(Blocks.COARSE_DIRT)) tilled = Blocks.DIRT.defaultBlockState();
         else return InteractionResult.PASS;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
+            return InteractionResult.FAIL;
+        }
         if (!world.isClientSide()) {
             world.setBlock(pos, tilled, 3);
-            consume(context.getItemInHand(), player);
+            long stored = charge(stack);
+            if (stored >= spec.energyPerUse()) setCharge(stack, stored - spec.energyPerUse());
             //? if <26.3 {
             world.playSound(null, pos, SoundEvents.HOE_TILL,
             //? } else {

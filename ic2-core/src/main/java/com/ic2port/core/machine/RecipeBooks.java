@@ -33,8 +33,8 @@ public final class RecipeBooks {
         RecipeBook thermalCentrifuge = loadWithExtras("thermal_centrifuge", Collections.<MachineRecipe>emptyList());
         register("thermal_centrifuge", thermalCentrifuge.all().isEmpty() ? thermalCentrifugeFallback() : thermalCentrifuge);
         register("metal_former_cutting", loadWithExtras("metal_former_cutting", Collections.<MachineRecipe>emptyList()));
-        register("metal_former_extruding", loadWithExtras("metal_former_extruding", extraMetalFormerExtruding()));
-        register("metal_former_rolling", loadWithExtras("metal_former_rolling", extraMetalFormerRolling()));
+        register("metal_former_extruding", loadWithExtras("metal_former_extruding", Collections.<MachineRecipe>emptyList()));
+        register("metal_former_rolling", loadWithExtras("metal_former_rolling", Collections.<MachineRecipe>emptyList()));
         register("metal_former", BOOKS.get("metal_former_rolling"));
         register("block_cutter", loadWithExtras("block_cutter", Collections.<MachineRecipe>emptyList()));
         register("recycler", recycler());
@@ -146,16 +146,6 @@ public final class RecipeBooks {
         return list;
     }
 
-    private static List<MachineRecipe> extraMetalFormerRolling() {
-        List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        return list;
-    }
-
-    private static List<MachineRecipe> extraMetalFormerExtruding() {
-        List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        return list;
-    }
-
     private static List<MachineRecipe> extraExtractor() {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
         list.add(recipe("ic2port:sticky_resin", "ic2port:rubber", 3, 600, 300));
@@ -217,15 +207,6 @@ public final class RecipeBooks {
                 {"ic2port:purified_uranium", "ic2port:uranium_dust"},
         };
         for (String[] row : rows) list.add(recipe(row[0], row[1], 1, 600, 200));
-        return new RecipeBook(list);
-    }
-
-    private static RecipeBook loadBlastFurnaceFallback() {
-        List<MachineRecipe> list = new ArrayList<MachineRecipe>();
-        list.add(new MachineRecipe("minecraft:iron_ingot", 1, "ic2port:steel_ingot", 1, 0, 200, 100, 0, 1));
-        list.add(new MachineRecipe("ic2port:crushed_iron", 1, "ic2port:steel_ingot", 1, 0, 200, 100, 0, 1));
-        list.add(new MachineRecipe("ic2port:purified_iron", 1, "ic2port:steel_ingot", 1, 0, 200, 100, 0, 1));
-        list.add(new MachineRecipe("ic2port:iron_dust", 1, "ic2port:steel_ingot", 1, 0, 200, 100, 0, 1));
         return new RecipeBook(list);
     }
 

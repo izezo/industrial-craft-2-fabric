@@ -32,6 +32,30 @@ dependencies {
     modCompileOnly 'maven.modrinth:jei:17.3.1.5'
     modCompileOnly 'maven.modrinth:jade:13.3.1'
     modCompileOnly 'com.terraformersmc:modmenu:9.2.0'
+
+    def compatMode = findProperty('ic2portTestCompatMods')?.toString() ?: 'false'
+    def testJei = findProperty('ic2portTestJei')?.toString() == 'true' || compatMode == 'jei'
+    if (compatMode == 'true' || compatMode == 'rei' || compatMode == 'jei') {
+        modRuntimeOnly('com.terraformersmc:modmenu:9.2.0') {
+            exclude group: 'net.fabricmc', module: 'fabric-loader'
+            exclude group: 'net.fabricmc.fabric-api'
+        }
+        modRuntimeOnly('maven.modrinth:jade:13.3.1') {
+            exclude group: 'net.fabricmc', module: 'fabric-loader'
+            exclude group: 'net.fabricmc.fabric-api'
+        }
+        if (testJei) {
+            modRuntimeOnly('maven.modrinth:jei:17.3.1.5') {
+                exclude group: 'net.fabricmc', module: 'fabric-loader'
+                exclude group: 'net.fabricmc.fabric-api'
+            }
+        } else {
+            modRuntimeOnly('me.shedaniel:RoughlyEnoughItems-fabric:14.1.774') {
+                exclude group: 'net.fabricmc', module: 'fabric-loader'
+                exclude group: 'net.fabricmc.fabric-api'
+            }
+        }
+    }
 }
 
 processResources {
@@ -54,7 +78,12 @@ tasks.register('automationContractTest', JavaExec) {
 }
 
 tasks.matching { it.name == 'runServer' }.configureEach {
-    standardInput = System.in
+    if (it instanceof JavaExec) {
+        standardInput = System.in
+        minHeapSize = '128m'
+        maxHeapSize = '896m'
+        jvmArgs '-XX:+UseSerialGC', '-XX:MaxMetaspaceSize=256m', '-XX:ReservedCodeCacheSize=96m'
+    }
     systemProperty 'ic2port.selftest', project.findProperty('ic2portSelfTest') ?: 'false'
     systemProperty 'ic2port.fuzztest', project.findProperty('ic2portFuzzTest') ?: 'false'
     systemProperty 'ic2port.perfbench', project.findProperty('ic2portPerfBench') ?: 'false'
@@ -83,6 +112,11 @@ tasks.named('check') {
 }
 
 tasks.matching { it.name == 'runClient' }.configureEach {
+    if (it instanceof JavaExec) {
+        minHeapSize = '128m'
+        maxHeapSize = '1024m'
+        jvmArgs '-XX:+UseSerialGC', '-XX:MaxMetaspaceSize=256m', '-XX:ReservedCodeCacheSize=128m'
+    }
     systemProperty 'ic2port.clientselftest', project.findProperty('ic2portClientSelfTest') ?: 'false'
     if (project.findProperty('ic2portClientSelfTest') == 'true') {
         def clientTestDir = layout.buildDirectory.dir('selftest-client').get().asFile

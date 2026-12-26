@@ -36,12 +36,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 import com.ic2port.fabric.v26.Ic2Advancements1201;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
 /** Server-owned special machine state. Values are local gameplay baselines. */
 public final class SpecialMachineBlockEntity1201 extends BlockEntity implements WorldlyContainer, EnergyNodeProvider1201 {
+    private static final long RELAY_CACHE_TTL_TICKS = 20L;
+    private record CachedRelayLink(BlockPos relayPos, long cachedAtTick, long expiresAtTick) { }
     private final NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
     public final BufferedEnergyNode energy;
     private static final EnergyNode INACTIVE = new EnergyNode() {
@@ -53,6 +57,8 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     };
     private UUID owner;
     private final Set<UUID> allowedPlayers = new HashSet<>();
+    private final Map<UUID, CachedRelayLink> linkedRelayCache = new HashMap<>();
+    private int relayScanCount;
     private BlockPos target;
     private int cursor;
     private int cooldown;
@@ -78,8 +84,17 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (uuid != null && allowedPlayers.add(uuid)) setChanged();
     }
     public void claim(Player player) { if (owner == null && player != null) { owner = player.getUUID(); setChanged(); } }
-    public void link(BlockPos destination) { target = destination == null ? null : destination.immutable(); setChanged(); }
+    public void link(BlockPos destination) {
+        target = destination == null ? null : destination.immutable();
+        linkedRelayCache.clear();
+        setChanged();
+    }
     public BlockPos target() { return target; }
+    public int relayScanCount() { return relayScanCount; }
+    @Override public void setRemoved() {
+        super.setRemoved();
+        linkedRelayCache.clear();
+    }
     public boolean isOpen() { return openers > 0; }
     @Override public void startOpen(net.minecraft.world.entity.ContainerUser user) {
         onOpenSafe();
@@ -358,9 +373,38 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     private boolean isLinkedByPlayer(Player player) {
         if (!isTrade() || level == null || player == null || com.ic2port.fabric.v26.util.World121.entityWorld(player) != level) return false;
         BlockPos p = player.blockPosition();
+        long now = level.getGameTime();
+        UUID playerId = player.getUUID();
+        CachedRelayLink cached = linkedRelayCache.get(playerId);
+        if (cached != null) {
+            if (now >= cached.cachedAtTick() && now < cached.expiresAtTick()) {
+                BlockPos rp = cached.relayPos();
+                if (rp != null
+                        && Math.abs(p.getX() - rp.getX()) <= 8
+                        && Math.abs(p.getY() - rp.getY()) <= 4
+                        && Math.abs(p.getZ() - rp.getZ()) <= 8
+                        && level.hasChunkAt(rp)
+                        && level.getBlockEntity(rp) instanceof SpecialMachineBlockEntity1201 relay
+                        && !relay.isRemoved()
+                        && relay.isWirelessTrade()
+                        && worldPosition.equals(relay.target())) {
+                    return true;
+                }
+            }
+            linkedRelayCache.remove(playerId);
+        }
+        relayScanCount++;
         for (BlockPos near : BlockPos.betweenClosed(p.offset(-8, -4, -8), p.offset(8, 4, 8))) {
             if (level.hasChunkAt(near) && level.getBlockEntity(near) instanceof SpecialMachineBlockEntity1201 relay
-                    && relay.isWirelessTrade() && worldPosition.equals(relay.target())) {
+                    && !relay.isRemoved() && relay.isWirelessTrade() && worldPosition.equals(relay.target())) {
+                if (linkedRelayCache.size() >= 32) {
+                    linkedRelayCache.entrySet().removeIf(
+                            e -> now < e.getValue().cachedAtTick() || now >= e.getValue().expiresAtTick());
+                    if (linkedRelayCache.size() >= 64) {
+                        linkedRelayCache.clear();
+                    }
+                }
+                linkedRelayCache.put(playerId, new CachedRelayLink(near.immutable(), now, now + RELAY_CACHE_TTL_TICKS));
                 return true;
             }
         }

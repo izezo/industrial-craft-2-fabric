@@ -136,7 +136,8 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
         if (!(held.getItem() instanceof WrenchItem1201)) {
             return super.interact(player, hand, location);
         }
-        if (!player.mayBuild() || !com.ic2port.fabric.v26.util.World121.entityWorld(this).mayInteract(player, blockPosition())) {
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                com.ic2port.fabric.v26.util.World121.entityWorld(this), player, blockPosition())) {
             return InteractionResult.FAIL;
         }
         if (held.getItem() instanceof ElectricWrenchItem1201
@@ -203,10 +204,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                                 if (st.isAir()) continue;
                                 var be = world.getBlockEntity(p);
                                 if (underwaterActor != null) {
-                                    if (!underwaterActor.mayBuild() || !(world instanceof ServerLevel swm && underwaterActor.mayInteract(swm, p))) {
-                                        continue;
-                                    }
-                                    if (!com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
+                                    if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
                                             world, underwaterActor, p, st, be)) {
                                         continue;
                                     }
@@ -372,9 +370,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
             if (st.isAir()) continue;
             var be = world.getBlockEntity(p);
             if (actor != null) {
-                if (!actor.mayBuild() || !(world instanceof ServerLevel swm && actor.mayInteract(swm, p))) continue;
-                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                        world, actor, p, st, be)) {
+                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, actor, p, st, be)) {
                     continue;
                 }
             } else if (world instanceof ServerLevel sw

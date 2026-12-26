@@ -79,6 +79,27 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         }
     }
 
+    /** Centralized player world-modification guard: checks non-null player, canModifyBlocks, canPlayerModifyAt, and server-side claim veto. */
+    public static boolean canModifyWorld(World world,
+            @org.jetbrains.annotations.Nullable net.minecraft.entity.player.PlayerEntity player,
+            BlockPos pos) {
+        if (world == null || player == null || pos == null) return false;
+        return canModifyWorld(world, player, pos, world.getBlockState(pos),
+                world.isClient ? null : world.getBlockEntity(pos));
+    }
+
+    public static boolean canModifyWorld(World world,
+            @org.jetbrains.annotations.Nullable net.minecraft.entity.player.PlayerEntity player,
+            BlockPos pos, net.minecraft.block.BlockState state,
+            @org.jetbrains.annotations.Nullable net.minecraft.block.entity.BlockEntity entity) {
+        if (world == null || player == null || pos == null) return false;
+        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return false;
+        if (!world.isClient) {
+            return checkBlockBreakPermission(world, player, pos, state, entity);
+        }
+        return true;
+    }
+
     public void onInitialize() {
         Ic2Config1201.initialize();
         ModSounds1201.initialize();

@@ -87,7 +87,10 @@ public class ExplosiveBlock1201 extends Block {
     public InteractionResult onUse(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         ItemStack held = player.getItemInHand(hand);
         if (!held.is(Items.FLINT_AND_STEEL) && !held.is(Items.FIRE_CHARGE)) return InteractionResult.PASS;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
+            return InteractionResult.FAIL;
+        }
         if (!world.isClientSide()) {
             if (!prime(world, pos, false, player)) return InteractionResult.FAIL;
             if (!player.isCreative()) { if (held.is(Items.FIRE_CHARGE)) held.shrink(1); else held.hurtAndBreak(1, player, com.ic2port.fabric.v26.util.World121.slotForHand(hand)); }
@@ -98,14 +101,9 @@ public class ExplosiveBlock1201 extends Block {
         if (!projectile.isOnFire()) return;
         BlockPos hitPos = hit.getBlockPos();
         Player shooter = projectile.getOwner() instanceof Player p ? p : null;
-        if (shooter != null) {
-            if (!shooter.mayBuild() || !world.mayInteract(shooter, hitPos)) {
-                return;
-            }
-            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                    world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
-                return;
-            }
+        if (shooter != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
+            return;
         }
         prime(world, hitPos, false, shooter);
     }

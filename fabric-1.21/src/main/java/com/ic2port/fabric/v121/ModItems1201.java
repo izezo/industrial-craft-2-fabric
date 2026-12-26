@@ -205,10 +205,11 @@ public final class ModItems1201 {
                 String targetPath = "mfe".equals(blockPath) ? "mfsu"
                         : ("chargepad_mfe".equals(blockPath) ? "chargepad_mfsu" : null);
                 if (targetPath == null) return ActionResult.PASS;
-                if (world.isClient) return ActionResult.SUCCESS;
-                if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
+                if (player != null && !Ic2PortFabric1201.canModifyWorld(
+                        world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
                     return ActionResult.FAIL;
                 }
+                if (world.isClient) return ActionResult.SUCCESS;
                 if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 oldStorage) {
                     NbtCompound saved = oldStorage.createNbt(world.getRegistryManager());
                     var mfsuBlock = Registries.BLOCK.get(Identifier.of(Ic2PortFabric1201.MOD_ID, targetPath));
@@ -426,7 +427,8 @@ public final class ModItems1201 {
                                 Registries.BLOCK.getId(state.getBlock()).getPath());
                         if (nextPath == null) return ActionResult.PASS;
                         var player = context.getPlayer();
-                        if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
+                        if (player != null && !Ic2PortFabric1201.canModifyWorld(
+                                world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
                             return ActionResult.FAIL;
                         }
                         if (world.isClient) return ActionResult.SUCCESS;

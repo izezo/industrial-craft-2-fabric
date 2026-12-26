@@ -178,10 +178,9 @@ public final class ChainsawItem1201 extends net.minecraft.world.item.Item
                     for (BlockPos logPos : tree) {
                         if (broken + 1 >= maxByEnergy) break;
                         if (logPos.equals(pos)) continue;
-                        if (owner != null && (!owner.mayBuild() || !world.mayInteract(owner, logPos))) continue;
                         BlockState logState = world.getBlockState(logPos);
                         if (!logState.is(BlockTags.LOGS)) continue;
-                        if (owner != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
+                        if (owner != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
                                 world, owner, logPos, logState, world.getBlockEntity(logPos))) {
                             continue;
                         }

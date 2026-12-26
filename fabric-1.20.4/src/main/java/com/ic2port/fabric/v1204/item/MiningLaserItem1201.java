@@ -202,6 +202,7 @@ public final class MiningLaserItem1201 extends Item
         float dmg = mode.mobDamage;
         int fireSeconds = Math.max(1, (int) dmg * (mode == LaserMode.SUPER_HEAT ? 2 : 1));
         boolean hitEntity = false;
+        LivingEntity firstEntity = null;
         Vec3d firstEntityHit = null;
         double firstEntityDistSq = Double.MAX_VALUE;
         for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, searchBox,
@@ -212,6 +213,7 @@ public final class MiningLaserItem1201 extends Item
                 double dSq = start.squaredDistanceTo(hitOpt.get());
                 if (dSq < firstEntityDistSq) {
                     firstEntityDistSq = dSq;
+                    firstEntity = victim;
                     firstEntityHit = hitOpt.get();
                 }
                 boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
@@ -226,7 +228,9 @@ public final class MiningLaserItem1201 extends Item
 
         if (mode == LaserMode.EXPLOSIVE && hitEntity && firstEntityHit != null) {
             BlockPos expPos = BlockPos.ofFloored(firstEntityHit);
-            if (player.canModifyAt(world, expPos)) {
+            if (com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, expPos)
+                    && (firstEntity == null || expPos.equals(firstEntity.getBlockPos())
+                    || com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, firstEntity.getBlockPos()))) {
                 ExplosiveEntity1201.createDropRateExplosion(
                         world, player, firstEntityHit.x, firstEntityHit.y, firstEntityHit.z, 4.0f, 0.85f, 1.0f);
             }
@@ -279,7 +283,9 @@ public final class MiningLaserItem1201 extends Item
             }
         }
         if (mode == LaserMode.EXPLOSIVE) {
-            if (player.canModifyAt(world, target)) {
+            BlockState targetState = world.getBlockState(target);
+            if (com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(
+                    world, player, target, targetState, world.getBlockEntity(target))) {
                 ExplosiveEntity1201.createDropRateExplosion(
                         world, player, target.getX() + .5, target.getY() + .5, target.getZ() + .5,
                         4.0f, 0.85f, 1.0f);
@@ -287,10 +293,10 @@ public final class MiningLaserItem1201 extends Item
             return;
         }
         for (BlockPos pos : targets) {
-            if (!world.isChunkLoaded(pos) || !player.canModifyAt(world, pos)) continue;
+            if (!world.isChunkLoaded(pos)) continue;
             BlockState state = world.getBlockState(pos);
             if (state.isAir()) continue;
-            if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.checkBlockBreakPermission(
+            if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(
                     world, player, pos, state, world.getBlockEntity(pos))) {
                 if (mode == LaserMode.SCATTER || mode == LaserMode.THREE_BY_THREE) continue;
                 break;

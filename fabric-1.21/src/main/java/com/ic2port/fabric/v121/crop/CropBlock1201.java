@@ -82,8 +82,10 @@ public final class CropBlock1201 extends BlockWithEntity {
         return onUse(state, world, pos, player, Hand.MAIN_HAND, hit);
     }
     public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop)) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, crop)) {
+            return ActionResult.FAIL;
+        }
         ItemStack held = player.getStackInHand(hand);
         if (crop.hasCrop() && held.isOf(ModItems1201.byId("weeding_trowel"))) {
             if (!world.isClient) {
@@ -289,9 +291,8 @@ public final class CropBlock1201 extends BlockWithEntity {
                     && world.random.nextInt(31) + 1 > res) {
                 boolean allowed;
                 if (living instanceof PlayerEntity pl) {
-                    allowed = pl.canModifyBlocks() && world.canPlayerModifyAt(pl, pos)
-                            && com.ic2port.fabric.v121.Ic2PortFabric1201.checkBlockBreakPermission(
-                                    world, pl, pos, state, crop);
+                    allowed = com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(
+                            world, pl, pos, state, crop);
                 } else {
                     allowed = !(world instanceof net.minecraft.server.world.ServerWorld sw
                             && com.ic2port.fabric.v121.special.SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, pos));

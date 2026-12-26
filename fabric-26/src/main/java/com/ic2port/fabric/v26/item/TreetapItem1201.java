@@ -1,9 +1,11 @@
 package com.ic2port.fabric.v26.item;
 
+import com.ic2port.fabric.v26.Ic2PortFabric1201;
 import com.ic2port.fabric.v26.ModItems1201;
 import com.ic2port.fabric.v26.Ic2Advancements1201;
 import com.ic2port.fabric.v26.ModSounds1201;
 import com.ic2port.fabric.v26.world.RubberLogBlock1201;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,10 +38,10 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
+        Level world = context.getLevel();
+        BlockPos pos = context.getClickedPos();
         Player player = context.getPlayer();
-        if (player == null || !player.mayBuild() || !context.getLevel().mayInteract(player, context.getClickedPos()))
-            return InteractionResult.FAIL;
-        BlockState state = context.getLevel().getBlockState(context.getClickedPos());
+        BlockState state = world.getBlockState(pos);
         if (context.getClickedFace().getAxis().isVertical()) return InteractionResult.PASS;
         boolean isWet = state.is(BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:rubber_log_wet")));
         boolean isDry = state.is(BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:rubber_log_dry")));
@@ -47,6 +49,10 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
         if (state.hasProperty(RubberLogBlock1201.FACING)
                 && context.getClickedFace() != state.getValue(RubberLogBlock1201.FACING)) {
             return InteractionResult.PASS;
+        }
+        if (!Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
+            return InteractionResult.FAIL;
         }
         ItemStack stack = context.getItemInHand();
         if (electric && charge(stack) < 50) return InteractionResult.FAIL;

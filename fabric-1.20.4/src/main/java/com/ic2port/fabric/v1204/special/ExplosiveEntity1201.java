@@ -132,7 +132,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
         if (!(held.getItem() instanceof WrenchItem1201)) {
             return super.interact(player, hand);
         }
-        if (!player.canModifyBlocks() || !getWorld().canPlayerModifyAt(player, getBlockPos())) {
+        if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(getWorld(), player, getBlockPos())) {
             return ActionResult.FAIL;
         }
         if (held.getItem() instanceof ElectricWrenchItem1201
@@ -199,10 +199,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
                                 if (st.isAir()) continue;
                                 var be = world.getBlockEntity(p);
                                 if (underwaterActor != null) {
-                                    if (!underwaterActor.canModifyBlocks() || !underwaterActor.canModifyAt(world, p)) {
-                                        continue;
-                                    }
-                                    if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.checkBlockBreakPermission(
+                                    if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(
                                             world, underwaterActor, p, st, be)) {
                                         continue;
                                     }
@@ -364,9 +361,7 @@ public final class ExplosiveEntity1201 extends TntEntity {
             if (st.isAir()) continue;
             var be = world.getBlockEntity(p);
             if (actor != null) {
-                if (!actor.canModifyBlocks() || !actor.canModifyAt(world, p)) continue;
-                if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.checkBlockBreakPermission(
-                        world, actor, p, st, be)) {
+                if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, actor, p, st, be)) {
                     continue;
                 }
             } else if (world instanceof ServerWorld sw

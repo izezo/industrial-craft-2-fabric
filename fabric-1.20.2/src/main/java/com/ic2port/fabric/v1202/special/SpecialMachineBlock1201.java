@@ -83,19 +83,28 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         if (world.isClient) return ActionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 machine)) return ActionResult.PASS;
-        machine.claim(player);
+        boolean isWrench = held.getItem() instanceof WrenchItem1201;
         boolean adminWrench = player.isCreative() && player.hasPermissionLevel(2)
-                && player.isSneaking() && held.getItem() instanceof WrenchItem1201;
-        if (machine.isSafe() && !machine.canAccessSafe(player) && !adminWrench) { player.sendMessage(Text.translatable("message.ic2port.locked"), true); return ActionResult.CONSUME; }
-        if (held.getItem() instanceof WrenchItem1201) {
+                && player.isSneaking() && isWrench;
+        if (machine.ownerUuid() == null
+                && com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, machine)) {
+            machine.claim(player);
+        }
+        if (machine.isSafe() && !machine.canAccessSafe(player) && !adminWrench) {
+            player.sendMessage(Text.translatable("message.ic2port.locked"), true);
+            return ActionResult.CONSUME;
+        }
+        if (isWrench) {
             if (machine.isSafe() || machine.isTrade() || machine.isWirelessTrade()) {
                 boolean isElectric = held.getItem() instanceof ElectricWrenchItem1201;
-                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, false)) {
-                    return ActionResult.PASS;
+                boolean useLossless = isElectric && player.isSneaking() && ElectricWrenchItem1201.isLossless(held);
+                if (isElectric && !ElectricWrenchItem1201.hasCharge(held, useLossless)) {
+                    player.sendMessage(Text.translatable(
+                            "message.ic2port.wrench_needs_eu", ElectricWrenchItem1201.costFor(held, useLossless)), true);
+                    return ActionResult.CONSUME;
                 }
                 if (player.isSneaking() && (machine.ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
-                    if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
-                    if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.checkBlockBreakPermission(
+                    if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(
                             world, player, pos, state, machine)) {
                         return ActionResult.FAIL;
                     }
@@ -107,7 +116,10 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                     }
                     machine.clear(); world.breakBlock(pos, false, player); Block.dropStack(world, pos, packed);
                 } else if (!player.isSneaking() && machine.ownedBy(player) && state.contains(FACING)) {
-                    if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+                    if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(
+                            world, player, pos, state, machine)) {
+                        return ActionResult.FAIL;
+                    }
                     Direction current = state.get(FACING);
                     Direction hitSide = hit != null ? hit.getSide() : null;
                     Direction next = (hitSide != null && hitSide.getAxis().isHorizontal() && hitSide != current)
@@ -119,7 +131,7 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                 }
                 world.playSound(null, pos, ModSounds1201.WRENCH,
                         SoundCategory.BLOCKS, 0.7f, 1.0f);
-                if (isElectric) ElectricWrenchItem1201.consumeUse(held, false);
+                if (isElectric) ElectricWrenchItem1201.consumeUse(held, useLossless);
                 else if (!player.isCreative()) held.damage(1, player, p -> p.sendToolBreakStatus(hand));
                 return ActionResult.CONSUME;
             }

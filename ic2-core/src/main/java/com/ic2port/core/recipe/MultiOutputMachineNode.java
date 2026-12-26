@@ -54,9 +54,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
 
     @Override public VoltageTier tier() { return tier; }
     public VoltageTier effectiveTier() {
-        VoltageTier[] tiers = VoltageTier.values();
-        int index = Math.min(tiers.length - 1, tier.ordinal() + tierBonus);
-        return tiers[index];
+        return ProcessingMachineNode.effectiveTier(tier, tierBonus);
     }
     @Override public long packetLimit() {
         return effectiveTier().packetLimit();
@@ -143,16 +141,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
     public MultiOutputRecipeBook recipes() { return recipes; }
     public MultiOutputRecipe activeRecipe() { return activeRecipe; }
 
-    private static long energyForTick(MultiOutputRecipe recipe, int tick) {
-        return energyForTick(recipe, tick, 0);
-    }
-
     private static long energyForTick(MultiOutputRecipe recipe, int tick, int overclockLevel) {
-        long basePerTick = recipe.energyCost() / recipe.duration();
-        if (overclockLevel > 0) {
-            return recipe.energyCost() > 0L ? Math.max(1L, basePerTick) : 0L;
-        }
-        long extraTicks = recipe.energyCost() % recipe.duration();
-        return basePerTick + (tick < extraTicks ? 1 : 0);
+        return ProcessingMachineNode.energyForTick(recipe.energyCost(), recipe.duration(), tick, overclockLevel);
     }
 }

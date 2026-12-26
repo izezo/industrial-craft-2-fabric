@@ -137,6 +137,9 @@ public class WrenchItem1201 extends Item {
         if (!canAct) {
             return InteractionResult.PASS;
         }
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, entity)) {
+            return InteractionResult.FAIL;
+        }
         boolean isElectric = wrench.getItem() instanceof ElectricWrenchItem1201;
         boolean useLossless = isElectric && player.isShiftKeyDown() && ElectricWrenchItem1201.isLossless(wrench);
         if (isElectric && !ElectricWrenchItem1201.hasCharge(wrench, useLossless)) {
@@ -224,8 +227,7 @@ public class WrenchItem1201 extends Item {
                 && ModBlocks1201.transformerId(state) == null) {
             return InteractionResult.PASS;
         }
-        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                world, player, pos, state, entity)) {
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, entity)) {
             return InteractionResult.FAIL;
         }
         ItemStack drop = new ItemStack(block);

@@ -77,10 +77,7 @@ public final class CFSprayerItem1201 extends Item {
     }
 
     private static boolean canModifyWithEvents(Level world, Player player, BlockPos pos) {
-        if (player == null) return true;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return false;
-        return com.ic2port.fabric.v26.Ic2PortFabric1201.checkBlockBreakPermission(
-                world, player, pos, world.getBlockState(pos), world.getBlockEntity(pos));
+        return player == null || com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos);
     }
 
     @Override

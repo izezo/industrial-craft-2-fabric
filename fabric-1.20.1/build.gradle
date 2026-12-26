@@ -15,6 +15,7 @@ dependencies {
 
 repositories {
     maven { url = 'https://maven.shedaniel.me/' }
+    maven { url = 'https://maven.architectury.dev/' }
     maven { url = 'https://api.modrinth.com/maven' }
     maven { url = 'https://maven.blamejared.com/' }
     maven { url = 'https://maven.terraformersmc.com/releases/' }
@@ -23,12 +24,38 @@ repositories {
 dependencies {
     minecraft 'com.mojang:minecraft:1.20.1'
     mappings 'net.fabricmc:yarn:1.20.1+build.10:v2'
-    modImplementation 'net.fabricmc:fabric-loader:0.15.11'
+    modImplementation 'net.fabricmc:fabric-loader:0.16.14'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.2+1.20.1'
     modCompileOnly 'me.shedaniel:RoughlyEnoughItems-api-fabric:12.1.725'
-    modCompileOnly 'mezz.jei:jei-1.20.1-fabric-api:15.20.0.135'
+    modCompileOnly('mezz.jei:jei-1.20.1-common-api-intermediary:15.20.0.135') { transitive = false }
+    modCompileOnly('mezz.jei:jei-1.20.1-fabric-api:15.20.0.135') { transitive = false }
     modCompileOnly 'maven.modrinth:jade:11.12.3+fabric'
     modCompileOnly 'com.terraformersmc:modmenu:7.2.2'
+
+    def compatMode = findProperty('ic2portTestCompatMods')?.toString() ?: 'false'
+    def testJei = findProperty('ic2portTestJei')?.toString() == 'true' || compatMode == 'jei'
+    if (compatMode == 'true' || compatMode == 'rei' || compatMode == 'jei') {
+        modRuntimeOnly('com.terraformersmc:modmenu:7.2.2') {
+            exclude group: 'net.fabricmc', module: 'fabric-loader'
+            exclude group: 'net.fabricmc.fabric-api'
+        }
+        modRuntimeOnly('maven.modrinth:jade:11.12.3+fabric') {
+            exclude group: 'net.fabricmc', module: 'fabric-loader'
+            exclude group: 'net.fabricmc.fabric-api'
+        }
+        if (testJei) {
+            modRuntimeOnly('mezz.jei:jei-1.20.1-fabric:15.20.0.135') {
+                transitive = false
+                exclude group: 'net.fabricmc', module: 'fabric-loader'
+                exclude group: 'net.fabricmc.fabric-api'
+            }
+        } else {
+            modRuntimeOnly('me.shedaniel:RoughlyEnoughItems-fabric:12.1.725') {
+                exclude group: 'net.fabricmc', module: 'fabric-loader'
+                exclude group: 'net.fabricmc.fabric-api'
+            }
+        }
+    }
 }
 
 processResources {
@@ -47,7 +74,12 @@ tasks.register('automationContractTest', JavaExec) {
 // Keep the dedicated server attached to the terminal so it does not shut down
 // on stdin EOF during local checks.
 tasks.matching { it.name == 'runServer' }.configureEach {
-    standardInput = System.in
+    if (it instanceof JavaExec) {
+        standardInput = System.in
+        minHeapSize = '128m'
+        maxHeapSize = '896m'
+        jvmArgs '-XX:+UseSerialGC', '-XX:MaxMetaspaceSize=256m', '-XX:ReservedCodeCacheSize=96m'
+    }
     systemProperty 'ic2port.selftest', project.findProperty('ic2portSelfTest') ?: 'false'
     systemProperty 'ic2port.fuzztest', project.findProperty('ic2portFuzzTest') ?: 'false'
     systemProperty 'ic2port.perfbench', project.findProperty('ic2portPerfBench') ?: 'false'
@@ -77,6 +109,11 @@ tasks.named('check') {
 }
 
 tasks.matching { it.name == 'runClient' }.configureEach {
+    if (it instanceof JavaExec) {
+        minHeapSize = '128m'
+        maxHeapSize = '1024m'
+        jvmArgs '-XX:+UseSerialGC', '-XX:MaxMetaspaceSize=256m', '-XX:ReservedCodeCacheSize=128m'
+    }
     systemProperty 'ic2port.clientselftest', project.findProperty('ic2portClientSelfTest') ?: 'false'
     if (project.findProperty('ic2portClientSelfTest') == 'true') {
         def clientTestDir = layout.buildDirectory.dir('selftest-client').get().asFile

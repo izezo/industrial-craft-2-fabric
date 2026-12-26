@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v1204.item;
 
+import com.ic2port.fabric.v1204.Ic2PortFabric1201;
 import com.ic2port.fabric.v1204.ModItems1201;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -18,6 +19,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 
@@ -35,9 +37,11 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
 
     @Override public ActionResult useOnBlock(ItemUsageContext context) {
         PlayerEntity player = context.getPlayer();
-        if (player == null || !player.canModifyBlocks() || !context.getWorld().canPlayerModifyAt(player, context.getBlockPos()))
+        World world = context.getWorld();
+        BlockPos pos = context.getBlockPos();
+        if (player == null || !player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))
             return ActionResult.FAIL;
-        BlockState state = context.getWorld().getBlockState(context.getBlockPos());
+        BlockState state = world.getBlockState(pos);
         if (context.getSide().getAxis().isVertical()) return ActionResult.PASS;
         boolean isWet = state.isOf(Registries.BLOCK.get(new Identifier("ic2port:rubber_log_wet")));
         boolean isDry = state.isOf(Registries.BLOCK.get(new Identifier("ic2port:rubber_log_dry")));
@@ -45,6 +49,10 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
         if (state.contains(RubberLogBlock1201.FACING)
                 && context.getSide() != state.get(RubberLogBlock1201.FACING)) {
             return ActionResult.PASS;
+        }
+        if (!Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
+            return ActionResult.FAIL;
         }
         ItemStack stack = context.getStack();
         if (electric && charge(stack) < 50) return ActionResult.FAIL;

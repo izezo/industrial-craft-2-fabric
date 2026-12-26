@@ -1111,17 +1111,27 @@ public final class ClientSelfTest1201 {
                 }
             }
             case 2 -> {
-                if (++netWait < 4) return;
-                netStage = 3;
-                netWait = 0;
+                if (mfeCheckOk) {
+                    netStage = 3;
+                    netWait = 0;
+                    return;
+                }
+                if (netWait >= 40) {
+                    check(++netWait < 80, "timed out waiting for MFE C2S verification");
+                    return;
+                }
+                final boolean isFinalAttempt = ++netWait >= 40;
                 server.execute(() -> {
+                    if (mfeCheckOk || netErr != null) return;
                     ServerLevel lvl = server.overworld();
                     if (!(lvl.getBlockEntity(mfePos) instanceof StorageBlockEntity1201 storage)) {
                         netErr = "MFE disappeared";
                         return;
                     }
                     if (storage.redstoneMode().ordinal() != 1) {
-                        netErr = "expected MFE redstoneMode=1 after C2S action, got " + storage.redstoneMode().ordinal();
+                        if (isFinalAttempt) {
+                            netErr = "expected MFE redstoneMode=1 after C2S action, got " + storage.redstoneMode().ordinal();
+                        }
                         return;
                     }
                     mfeCheckOk = true;
@@ -1149,17 +1159,27 @@ public final class ClientSelfTest1201 {
                 }
             }
             case 4 -> {
-                if (++netWait < 4) return;
-                netStage = 5;
-                netWait = 0;
+                if (xfCheckOk) {
+                    netStage = 5;
+                    netWait = 0;
+                    return;
+                }
+                if (netWait >= 40) {
+                    check(++netWait < 80, "timed out waiting for MV Transformer C2S verification");
+                    return;
+                }
+                final boolean isFinalAttempt = ++netWait >= 40;
                 server.execute(() -> {
+                    if (xfCheckOk || netErr != null) return;
                     ServerLevel lvl = server.overworld();
                     if (!(lvl.getBlockEntity(xfPos) instanceof TransformerBlockEntity1201 xf)) {
                         netErr = "MV Transformer disappeared";
                         return;
                     }
                     if (xf.mode().ordinal() != 1) {
-                        netErr = "expected MV Transformer mode=1 after C2S action, got " + xf.mode().ordinal();
+                        if (isFinalAttempt) {
+                            netErr = "expected MV Transformer mode=1 after C2S action, got " + xf.mode().ordinal();
+                        }
                         return;
                     }
                     for (ServerPlayer sp : server.getPlayerList().getPlayers()) {

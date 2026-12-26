@@ -54,15 +54,15 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
 
     @Override
     public void register(IWailaCommonRegistration registration) {
-        registration.registerBlockDataProvider(Provider.INSTANCE, BlockEntity.class);
+        registration.registerBlockDataProvider(ServerProvider.INSTANCE, BlockEntity.class);
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(Provider.INSTANCE, Block.class);
+        registration.registerBlockComponent(ClientProvider.INSTANCE, Block.class);
     }
 
-    private enum Provider implements IBlockComponentProvider, IServerDataProvider<BlockAccessor> {
+    private enum ServerProvider implements IServerDataProvider<BlockAccessor> {
         INSTANCE;
 
         @Override public Identifier getUid() { return UID; }
@@ -277,14 +277,6 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             }
         }
 
-        private static Text fluidAmountTooltip(Fluid fluid, int mb, int maxMb) {
-            if (fluid == null || fluid == Fluids.EMPTY || mb <= 0) {
-                return Text.translatable("tooltip.ic2port.fluid_amount", mb, maxMb);
-            }
-            return Text.translatable("tooltip.ic2port.fluid_named_amount",
-                    fluid.getDefaultState().getBlockState().getBlock().getName(), mb, maxMb);
-        }
-
         private static void putFluid(NbtCompound data, SingleFluidStorage tank) {
             long mb = tank.getAmount() * 1000L / FluidConstants.BUCKET;
             long maxMb = tank.getCapacity() * 1000L / FluidConstants.BUCKET;
@@ -293,6 +285,20 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
             if (!tank.isResourceBlank()) {
                 data.putString("ic2_fluid_id", Registries.FLUID.getId(tank.variant.getFluid()).toString());
             }
+        }
+    }
+
+    private enum ClientProvider implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override public Identifier getUid() { return UID; }
+
+        private static Text fluidAmountTooltip(Fluid fluid, int mb, int maxMb) {
+            if (fluid == null || fluid == Fluids.EMPTY || mb <= 0) {
+                return Text.translatable("tooltip.ic2port.fluid_amount", mb, maxMb);
+            }
+            return Text.translatable("tooltip.ic2port.fluid_named_amount",
+                    fluid.getDefaultState().getBlockState().getBlock().getName(), mb, maxMb);
         }
 
         @Override

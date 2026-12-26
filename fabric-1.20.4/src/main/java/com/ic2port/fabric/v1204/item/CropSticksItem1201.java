@@ -35,9 +35,11 @@ public final class CropSticksItem1201 extends Item {
         // Check if clicking on farmland
         if (targetState.isOf(Blocks.FARMLAND)) {
             BlockPos abovePos = pos.up();
-            if (context.getSide() == Direction.UP && player != null
-                    && player.canModifyBlocks() && world.canPlayerModifyAt(player, abovePos)
+            if (context.getSide() == Direction.UP
                     && world.getBlockState(abovePos).isReplaceable()) {
+                if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, abovePos)) {
+                    return ActionResult.FAIL;
+                }
                 if (world.isClient) return ActionResult.SUCCESS;
                 // Place crop block
                 world.setBlockState(abovePos, cropBlock.getDefaultState());

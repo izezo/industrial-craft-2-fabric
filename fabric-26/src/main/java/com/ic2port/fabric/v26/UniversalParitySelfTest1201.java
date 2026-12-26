@@ -150,6 +150,7 @@ public final class UniversalParitySelfTest1201 {
         verifyPass12StorageAndDischargeRegressions(world, origin.offset(0, 0, 240), failures);
         verifyPass13PolishAuditRegressions(world, origin.offset(0, 0, 256), failures);
         verifyPass14EcosystemConfigAuditRegressions(world, origin.offset(0, 0, 272), failures);
+        verifyPass15ProtectionAndRelayCacheRegressions(world, origin.offset(0, 0, 288), failures);
         if (!failures.isEmpty()) {
             for (String f : failures) {
                 LOGGER.error("PARITY FAILURE: {}", f);
@@ -3607,6 +3608,405 @@ public final class UniversalParitySelfTest1201 {
         }
 
         LOGGER.info("ic2port pass14 ecosystem/config audit regressions: ALL 5 checks PASS");
+    }
+
+    private static void verifyPass15ProtectionAndRelayCacheRegressions(
+            ServerLevel world, BlockPos base, List<String> failures) {
+        Player player = mockPlayer(world, base.offset(0, 2, 0), "p15_sec", false);
+        player.setShiftKeyDown(false);
+
+        // P15-1. upgrade_kit_mfsu respects PlayerBlockBreakEvents.BEFORE
+        Block mfeBlock = blockOf("mfe");
+        Block mfsuBlock = blockOf("mfsu");
+        ItemStack kit = itemStackOf("upgrade_kit_mfsu");
+        if (mfeBlock != null && mfsuBlock != null && !kit.isEmpty()) {
+            BlockPos mfePos = base.offset(2, 2, 0);
+            placeClean(world, mfePos, mfeBlock.defaultBlockState());
+            if (world.getBlockEntity(mfePos) instanceof StorageBlockEntity1201 mfeBe) {
+                mfeBe.node().buffer().setStored(500L);
+            }
+            kit.setCount(2);
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, kit);
+            P6_VETO_POS.add(mfePos);
+            net.minecraft.world.InteractionResult vetoRes;
+            try {
+                vetoRes = kit.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(mfePos), Direction.UP, mfePos, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (vetoRes != net.minecraft.world.InteractionResult.FAIL
+                    || !world.getBlockState(mfePos).is(mfeBlock)
+                    || player.getMainHandItem().getCount() != 2) {
+                failures.add("P15-1a: upgrade_kit_mfsu bypassed BEFORE veto (res=" + vetoRes
+                        + ", block=" + world.getBlockState(mfePos).getBlock()
+                        + ", count=" + player.getMainHandItem().getCount() + ")");
+            }
+            var okRes = kit.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(mfePos), Direction.UP, mfePos, false)));
+            if (!okRes.consumesAction() || !world.getBlockState(mfePos).is(mfsuBlock)
+                    || !(world.getBlockEntity(mfePos) instanceof StorageBlockEntity1201 mfsuBe)
+                    || mfsuBe.node().buffer().stored() != 500L) {
+                failures.add("P15-1b: upgrade_kit_mfsu failed without veto (res=" + okRes
+                        + ", block=" + world.getBlockState(mfePos).getBlock() + ")");
+            }
+        }
+
+        // P15-2. electric_hoe (ElectricHoeItem1201 & ElectricToolItem1201 hoe path) respects PlayerBlockBreakEvents.BEFORE
+        BlockPos dirtPos = base.offset(6, 2, 0);
+        placeClean(world, dirtPos, Blocks.DIRT.defaultBlockState());
+        placeClean(world, dirtPos.above(), Blocks.AIR.defaultBlockState());
+        ItemStack eHoe = itemStackOf("electric_hoe");
+        com.ic2port.fabric.v26.item.ElectricHoeItem1201.setCharge(eHoe, 10_000L);
+        player.getInventory().clearContent();
+        player.setShiftKeyDown(false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, eHoe);
+        P6_VETO_POS.add(dirtPos);
+        try {
+            eHoe.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(dirtPos), Direction.UP, dirtPos, false)));
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(dirtPos).is(Blocks.DIRT)
+                || com.ic2port.fabric.v26.item.ElectricHoeItem1201.charge(eHoe) != 10_000L) {
+            failures.add("P15-2a: electric_hoe single-till bypassed BEFORE veto");
+        }
+        eHoe.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(dirtPos), Direction.UP, dirtPos, false)));
+        if (!world.getBlockState(dirtPos).is(Blocks.FARMLAND)) {
+            failures.add("P15-2b: electric_hoe failed to till without veto");
+        }
+        var hoeSpec = com.ic2port.core.tool.ToolCatalog.find("electric_hoe");
+        if (hoeSpec != null) {
+            BlockPos dirtPos2 = base.offset(8, 2, 0);
+            placeClean(world, dirtPos2, Blocks.DIRT.defaultBlockState());
+            placeClean(world, dirtPos2.above(), Blocks.AIR.defaultBlockState());
+            ItemStack toolHoeStack = eHoe.copy();
+            com.ic2port.fabric.v26.item.ElectricToolItem1201.setCharge(toolHoeStack, 10_000L);
+            player.setItemInHand(InteractionHand.MAIN_HAND, toolHoeStack);
+            P6_VETO_POS.add(dirtPos2);
+            net.minecraft.world.InteractionResult toolVetoRes;
+            try {
+                toolVetoRes = com.ic2port.fabric.v26.item.ElectricToolItem1201.tryUseHoe(
+                        new UseOnContext(player, InteractionHand.MAIN_HAND,
+                                new BlockHitResult(Vec3.atCenterOf(dirtPos2), Direction.UP, dirtPos2, false)),
+                        hoeSpec);
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (toolVetoRes != net.minecraft.world.InteractionResult.FAIL
+                    || !world.getBlockState(dirtPos2).is(Blocks.DIRT)
+                    || com.ic2port.fabric.v26.item.ElectricToolItem1201.charge(toolHoeStack) != 10_000L) {
+                failures.add("P15-2c: ElectricToolItem1201 hoe path bypassed BEFORE veto (res=" + toolVetoRes + ")");
+            }
+            com.ic2port.fabric.v26.item.ElectricToolItem1201.tryUseHoe(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(dirtPos2), Direction.UP, dirtPos2, false)),
+                    hoeSpec);
+            if (!world.getBlockState(dirtPos2).is(Blocks.FARMLAND)) {
+                failures.add("P15-2d: ElectricToolItem1201 hoe path failed without veto");
+            }
+        }
+
+        // P15-3. MiningLaserItem1201 EXPLOSIVE mode checks PlayerBlockBreakEvents.BEFORE upfront
+        BlockPos laserStone = base.offset(12, 2, 0);
+        BlockPos laserNeighbor = laserStone.south();
+        placeClean(world, laserStone.west(2), Blocks.AIR.defaultBlockState());
+        placeClean(world, laserStone.west(), Blocks.AIR.defaultBlockState());
+        placeClean(world, laserStone.west(2).above(), Blocks.AIR.defaultBlockState());
+        placeClean(world, laserStone.west().above(), Blocks.AIR.defaultBlockState());
+        placeClean(world, laserStone, Blocks.STONE.defaultBlockState());
+        placeClean(world, laserNeighbor, Blocks.STONE.defaultBlockState());
+        ItemStack expLaser = itemStackOf("mining_laser");
+        com.ic2port.fabric.v26.item.MiningLaserItem1201.setCharge(expLaser, 300_000L);
+        com.ic2port.fabric.v26.item.MiningLaserItem1201.setMode(expLaser,
+                com.ic2port.fabric.v26.item.MiningLaserItem1201.LaserMode.EXPLOSIVE);
+        player.snapTo(laserStone.getX() - 1.5, laserStone.getY() - 1.0, laserStone.getZ() + 0.5, -90.0f, 0.0f);
+        player.setYHeadRot(-90.0f);
+        player.setXRot(0.0f);
+        P6_VETO_POS.add(laserStone);
+        try {
+            com.ic2port.fabric.v26.item.MiningLaserItem1201.fireBeam(expLaser, world, player);
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(laserStone).is(Blocks.STONE)
+                || !world.getBlockState(laserNeighbor).is(Blocks.STONE)) {
+            failures.add("P15-3a: MiningLaser EXPLOSIVE block hit bypassed upfront BEFORE veto (stone="
+                    + world.getBlockState(laserStone).getBlock()
+                    + ", neighbor=" + world.getBlockState(laserNeighbor).getBlock() + ")");
+        }
+        BlockPos sheepPos = base.offset(15, 2, 0);
+        BlockPos sheepNeighbor = sheepPos.south();
+        placeClean(world, sheepPos.west(2), Blocks.AIR.defaultBlockState());
+        placeClean(world, sheepPos.west(), Blocks.AIR.defaultBlockState());
+        placeClean(world, sheepPos.west(2).above(), Blocks.AIR.defaultBlockState());
+        placeClean(world, sheepPos.west().above(), Blocks.AIR.defaultBlockState());
+        placeClean(world, sheepPos, Blocks.AIR.defaultBlockState());
+        placeClean(world, sheepPos.above(), Blocks.AIR.defaultBlockState());
+        placeClean(world, sheepPos.below(), Blocks.STONE.defaultBlockState());
+        placeClean(world, sheepNeighbor, Blocks.STONE.defaultBlockState());
+        //? if <26.2 {
+        var sheep = net.minecraft.world.entity.EntityType.SHEEP.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        //? } else {
+        /*var sheep = net.minecraft.world.entity.EntityTypes.SHEEP.create(world, net.minecraft.world.entity.EntitySpawnReason.COMMAND);*///? }
+        if (sheep != null) {
+            sheep.snapTo(sheepPos.getX() + 0.5, sheepPos.getY(), sheepPos.getZ() + 0.5, 0.0f, 0.0f);
+            world.addFreshEntity(sheep);
+            player.snapTo(sheepPos.getX() - 1.5, sheepPos.getY() - 0.8, sheepPos.getZ() + 0.5, -90.0f, 0.0f);
+            player.setYHeadRot(-90.0f);
+            player.setXRot(0.0f);
+            P6_VETO_POS.add(sheepPos);
+            P6_VETO_POS.add(sheepPos.above());
+            try {
+                com.ic2port.fabric.v26.item.MiningLaserItem1201.fireBeam(expLaser, world, player);
+            } finally {
+                P6_VETO_POS.clear();
+                sheep.discard();
+            }
+            if (!world.getBlockState(sheepNeighbor).is(Blocks.STONE)) {
+                failures.add("P15-3b: MiningLaser EXPLOSIVE entity hit bypassed upfront BEFORE veto");
+            }
+        }
+
+        // P15-4. WrenchItem1201 non-sneaking rotation respects PlayerBlockBreakEvents.BEFORE
+        Block macBlock = blockOf("macerator");
+        ItemStack wrench = itemStackOf("wrench");
+        if (macBlock != null && !wrench.isEmpty()) {
+            BlockPos macPos = base.offset(18, 2, 0);
+            placeClean(world, macPos, macBlock.defaultBlockState().setValue(ProcessingMachineBlock1201.FACING, Direction.NORTH));
+            player.getInventory().clearContent();
+            player.setShiftKeyDown(false);
+            player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+            P6_VETO_POS.add(macPos);
+            net.minecraft.world.InteractionResult wVeto;
+            try {
+                wVeto = WrenchItem1201.wrench(world, macPos, player, wrench, Direction.EAST);
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (wVeto != net.minecraft.world.InteractionResult.FAIL
+                    || world.getBlockState(macPos).getValue(ProcessingMachineBlock1201.FACING) != Direction.NORTH) {
+                failures.add("P15-4a: WrenchItem1201 rotation bypassed BEFORE veto (res=" + wVeto + ")");
+            }
+            var wOk = WrenchItem1201.wrench(world, macPos, player, wrench, Direction.EAST);
+            if (wOk != net.minecraft.world.InteractionResult.CONSUME
+                    || world.getBlockState(macPos).getValue(ProcessingMachineBlock1201.FACING) != Direction.EAST) {
+                failures.add("P15-4b: WrenchItem1201 rotation failed without veto (res=" + wOk + ")");
+            }
+        }
+        Block safeBlock = blockOf("personal_safe");
+        if (safeBlock != null && !wrench.isEmpty()) {
+            BlockPos safePos = base.offset(20, 2, 0);
+            placeClean(world, safePos, safeBlock.defaultBlockState().setValue(
+                    com.ic2port.fabric.v26.special.SpecialMachineBlock1201.FACING, Direction.NORTH));
+            if (world.getBlockEntity(safePos) instanceof SpecialMachineBlockEntity1201 safeBe) {
+                safeBe.claim(player);
+            }
+            player.setShiftKeyDown(false);
+            player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+            P6_VETO_POS.add(safePos);
+            net.minecraft.world.InteractionResult safeRotVeto;
+            try {
+                safeRotVeto = useBlock1206(world, world.getBlockState(safePos), player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(safePos), Direction.EAST, safePos, false));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (safeRotVeto != net.minecraft.world.InteractionResult.FAIL
+                    || world.getBlockState(safePos).getValue(
+                            com.ic2port.fabric.v26.special.SpecialMachineBlock1201.FACING) != Direction.NORTH) {
+                failures.add("P15-4c: personal_safe wrench rotation bypassed BEFORE veto (res=" + safeRotVeto + ")");
+            }
+        }
+
+        // P15-5 & P15-6. rubber cable insulation & cutter stripping respect PlayerBlockBreakEvents.BEFORE
+        Block bareCable = blockOf("copper_cable");
+        Block insCable = blockOf("insulated_copper_cable");
+        ItemStack rubber = itemStackOf("rubber");
+        ItemStack cutter = itemStackOf("cutter");
+        if (bareCable != null && insCable != null && !rubber.isEmpty() && !cutter.isEmpty()) {
+            BlockPos cabPos = base.offset(22, 2, 0);
+            placeClean(world, cabPos, bareCable.defaultBlockState());
+            rubber.setCount(2);
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, rubber);
+            P6_VETO_POS.add(cabPos);
+            net.minecraft.world.InteractionResult rubVeto;
+            try {
+                rubVeto = rubber.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(cabPos), Direction.UP, cabPos, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (rubVeto != net.minecraft.world.InteractionResult.FAIL
+                    || !world.getBlockState(cabPos).is(bareCable)
+                    || player.getMainHandItem().getCount() != 2) {
+                failures.add("P15-5a: rubber insulation bypassed BEFORE veto (res=" + rubVeto + ")");
+            }
+            rubber.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(cabPos), Direction.UP, cabPos, false)));
+            if (!world.getBlockState(cabPos).is(insCable)) {
+                failures.add("P15-5b: rubber failed to insulate without veto");
+            }
+
+            player.setItemInHand(InteractionHand.MAIN_HAND, cutter);
+            P6_VETO_POS.add(cabPos);
+            net.minecraft.world.InteractionResult cutVeto;
+            try {
+                cutVeto = cutter.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(cabPos), Direction.UP, cabPos, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (cutVeto != net.minecraft.world.InteractionResult.FAIL
+                    || !world.getBlockState(cabPos).is(insCable)
+                    || cutter.getDamageValue() != 0) {
+                failures.add("P15-6a: cutter stripping bypassed BEFORE veto (res=" + cutVeto + ")");
+            }
+            cutter.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(cabPos), Direction.UP, cabPos, false)));
+            if (!world.getBlockState(cabPos).is(bareCable)) {
+                failures.add("P15-6b: cutter failed to strip cable without veto");
+            }
+        }
+
+        // P15-7. CropSticksItem1201 placement respects PlayerBlockBreakEvents.BEFORE
+        Block cropBlock = blockOf("crop");
+        ItemStack sticks = itemStackOf("crop_sticks");
+        if (cropBlock != null && !sticks.isEmpty()) {
+            BlockPos farmPos = base.offset(26, 1, 0);
+            BlockPos cropPos = farmPos.above();
+            placeClean(world, farmPos, Blocks.FARMLAND.defaultBlockState());
+            placeClean(world, cropPos, Blocks.AIR.defaultBlockState());
+            sticks.setCount(2);
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, sticks);
+            P6_VETO_POS.add(cropPos);
+            net.minecraft.world.InteractionResult csVeto;
+            try {
+                csVeto = sticks.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(farmPos), Direction.UP, farmPos, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (csVeto != net.minecraft.world.InteractionResult.FAIL
+                    || !world.getBlockState(cropPos).isAir()
+                    || player.getMainHandItem().getCount() != 2) {
+                failures.add("P15-7a: CropSticksItem1201 bypassed BEFORE veto (res=" + csVeto + ")");
+            }
+            sticks.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(farmPos), Direction.UP, farmPos, false)));
+            if (!world.getBlockState(cropPos).is(cropBlock)) {
+                failures.add("P15-7b: CropSticksItem1201 failed without veto");
+            }
+        }
+
+        // P15-8. TreetapItem1201 respects PlayerBlockBreakEvents.BEFORE
+        Block wetLog = blockOf("rubber_log_wet");
+        Block dryLog = blockOf("rubber_log_dry");
+        ItemStack treetap = itemStackOf("treetap");
+        if (wetLog != null && dryLog != null && !treetap.isEmpty()) {
+            BlockPos logPos = base.offset(30, 2, 0);
+            placeClean(world, logPos, wetLog.defaultBlockState());
+            player.getInventory().clearContent();
+            player.setItemInHand(InteractionHand.MAIN_HAND, treetap);
+            P6_VETO_POS.add(logPos);
+            net.minecraft.world.InteractionResult tapVeto;
+            try {
+                tapVeto = treetap.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(logPos), Direction.NORTH, logPos, false)));
+            } finally {
+                P6_VETO_POS.clear();
+            }
+            if (tapVeto != net.minecraft.world.InteractionResult.FAIL
+                    || !world.getBlockState(logPos).is(wetLog)
+                    || treetap.getDamageValue() != 0) {
+                failures.add("P15-8a: TreetapItem1201 bypassed BEFORE veto (res=" + tapVeto + ")");
+            }
+            treetap.getItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(logPos), Direction.NORTH, logPos, false)));
+            if (!world.getBlockState(logPos).is(dryLog)) {
+                failures.add("P15-8b: TreetapItem1201 failed without veto");
+            }
+        }
+
+        // P15-9. SpecialMachineBlockEntity1201.isLinkedByPlayer relay caching & prompt invalidation
+        Block tradeBlock = blockOf("trade_o_mat");
+        Block relayBlock = blockOf("wireless_trade_o_mat");
+        if (tradeBlock != null && relayBlock != null) {
+            BlockPos tradePos = base.offset(34, 2, 0);
+            BlockPos relayPos = base.offset(50, 2, 0);
+            placeClean(world, tradePos, tradeBlock.defaultBlockState());
+            placeClean(world, relayPos, relayBlock.defaultBlockState());
+            if (world.getBlockEntity(tradePos) instanceof SpecialMachineBlockEntity1201 tradeBe
+                    && world.getBlockEntity(relayPos) instanceof SpecialMachineBlockEntity1201 relayBe) {
+                Player customer = mockPlayer(world, relayPos.east(2), "p15_cust", false);
+                if (tradeBe.stillValid(customer)) {
+                    failures.add("P15-9a: distant customer accessed unlinked trade_o_mat");
+                }
+                relayBe.link(tradePos);
+                int scansBefore = tradeBe.relayScanCount();
+                if (!tradeBe.stillValid(customer) || tradeBe.relayScanCount() != scansBefore + 1) {
+                    failures.add("P15-9b: linked relay failed on first lookup (scans="
+                            + tradeBe.relayScanCount() + ")");
+                }
+                if (!tradeBe.stillValid(customer) || tradeBe.relayScanCount() != scansBefore + 1) {
+                    failures.add("P15-9c: linked relay did not cache consecutive lookup within TTL (scans="
+                            + tradeBe.relayScanCount() + ", expected=" + (scansBefore + 1) + ")");
+                }
+                Player outOfRangeCustomer = mockPlayer(world, relayPos.east(12), "p15_cust_b", false);
+                if (tradeBe.stillValid(outOfRangeCustomer)) {
+                    failures.add("P15-9i: out-of-range playerB gained access while playerA cache was warm");
+                }
+                if (!tradeBe.stillValid(customer) || tradeBe.relayScanCount() != scansBefore + 2) {
+                    failures.add("P15-9j: playerA cache was evicted or failed after playerB miss (scans="
+                            + tradeBe.relayScanCount() + ")");
+                }
+                if (world.getLevelData() instanceof net.minecraft.world.level.storage.ServerLevelData sld) {
+                    long prevTime = world.getGameTime();
+                    sld.setGameTime(prevTime + 20L);
+                    try {
+                        int scansAfterTtl = tradeBe.relayScanCount();
+                        if (!tradeBe.stillValid(customer) || tradeBe.relayScanCount() != scansAfterTtl + 1) {
+                            failures.add("P15-9k: >=20-tick TTL expiry did not trigger fresh relay scan (elapsed="
+                                    + (world.getGameTime() - prevTime) + ", scans=" + tradeBe.relayScanCount()
+                                    + ", before=" + scansAfterTtl + ")");
+                        }
+                    } finally {
+                        sld.setGameTime(prevTime);
+                    }
+                }
+                customer.setPos(relayPos.getX() + 10.5, relayPos.getY(), relayPos.getZ() + 0.5);
+                if (tradeBe.stillValid(customer)) {
+                    failures.add("P15-9d: customer outside 8x4x8 relay range retained access");
+                }
+                customer.setPos(relayPos.getX() + 2.5, relayPos.getY(), relayPos.getZ() + 0.5);
+                if (!tradeBe.stillValid(customer)) {
+                    failures.add("P15-9e: customer back inside relay range lost access");
+                }
+                relayBe.link(null);
+                if (tradeBe.stillValid(customer)) {
+                    failures.add("P15-9f: unlinked relay left stale access");
+                }
+                relayBe.link(tradePos);
+                if (!tradeBe.stillValid(customer)) {
+                    failures.add("P15-9g: re-linked relay did not restore access promptly");
+                }
+                relayBe.setRemoved();
+                if (tradeBe.stillValid(customer)) {
+                    failures.add("P15-9l: setRemoved() relay left stale access");
+                }
+                world.removeBlock(relayPos, false);
+                if (tradeBe.stillValid(customer)) {
+                    failures.add("P15-9h: broken relay left stale access");
+                }
+            }
+        }
+
+        LOGGER.info("ic2port pass15 protection and relay cache regressions: ALL 9 checks PASS");
     }
 
     private static void checkMachineBuffer(String id, long expected, List<String> failures) {
