@@ -36,6 +36,7 @@ public final class CropSticksItem1201 extends Item {
         if (targetState.isOf(Blocks.FARMLAND)) {
             BlockPos abovePos = pos.up();
             if (context.getSide() == Direction.UP
+                    && abovePos.getY() >= 0 && abovePos.getY() < world.getHeight()
                     && world.getBlockState(abovePos).getMaterial().isReplaceable()) {
                 if (!Ic2PortFabric1201.canModifyWorld(world, player, abovePos)) {
                     return ActionResult.FAIL;
@@ -44,7 +45,7 @@ public final class CropSticksItem1201 extends Item {
                 // Place crop block
                 world.setBlockState(abovePos, cropBlock.getDefaultState());
                 world.playSound(null, abovePos, SoundEvents.BLOCK_WOOD_PLACE, SoundCategory.BLOCKS, 0.8f, 1.0f);
-                if (!player.isCreative()) {
+                if (player == null || !player.isCreative()) {
                     context.getStack().decrement(1);
                 }
                 return ActionResult.SUCCESS;

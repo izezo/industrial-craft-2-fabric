@@ -83,6 +83,7 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201,
     private static final Identifier ELECTRIC_TEX = Identifier.fromNamespaceAndPath(Ic2PortFabric1201.MOD_ID, "textures/entity/boat_electric.png");
 
     private final BoatModel model;
+    private final BoatModel electricModel;
     private final net.minecraft.client.model.Model.Simple waterPatchModel;
 
     public static final class State extends net.minecraft.client.renderer.entity.state.BoatRenderState {
@@ -93,6 +94,10 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201,
         super(context);
         this.shadowRadius = 0.8f;
         this.model = new BoatModel(context.bakeLayer(ModelLayers.OAK_BOAT));
+        net.minecraft.client.model.geom.ModelPart elecRoot = context.bakeLayer(ModelLayers.OAK_BOAT);
+        if (elecRoot.hasChild("left_paddle")) elecRoot.getChild("left_paddle").visible = false;
+        if (elecRoot.hasChild("right_paddle")) elecRoot.getChild("right_paddle").visible = false;
+        this.electricModel = new BoatModel(elecRoot);
         this.waterPatchModel = new net.minecraft.client.model.Model.Simple(
                 context.bakeLayer(ModelLayers.BOAT_WATER_PATCH),
                 id -> net.minecraft.client.renderer.rendertype.RenderTypes.waterMask());
@@ -137,13 +142,15 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201,
         Identifier tex = Ic2BoatEntity1201.KIND_CARBON.equals(state.kind) ? CARBON_TEX
                 : Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? ELECTRIC_TEX : RUBBER_TEX;
         //? if <26.3 {
-        queue.submitModel(model, state, matrices, model.renderType(tex), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor, null);
+        BoatModel activeModel = Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? electricModel : model;
+        queue.submitModel(activeModel, state, matrices, activeModel.renderType(tex), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor, null);
         if (!state.isUnderWater) {
             queue.submitModel(waterPatchModel, net.minecraft.util.Unit.INSTANCE, matrices,
                     waterPatchModel.renderType(tex), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor, null);
         }
         //? } else {
-        /*queue.submitModel(model, state, matrices, model.renderType(tex), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        /*BoatModel activeModel = Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? electricModel : model;
+        queue.submitModel(activeModel, state, matrices, activeModel.renderType(tex), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
         if (!state.isUnderWater) {
             queue.submitModel(waterPatchModel, net.minecraft.util.Unit.INSTANCE, matrices,
                     waterPatchModel.renderType(tex), state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);

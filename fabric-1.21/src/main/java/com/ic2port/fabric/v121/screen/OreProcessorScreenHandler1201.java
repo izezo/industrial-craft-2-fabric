@@ -34,6 +34,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     private final int outputCount;
     private final String machineId;
     private final MachineGuiLayout1201.Layout layout;
+    private final net.minecraft.world.World viewerWorld;
 
     public OreProcessorScreenHandler1201(int syncId, PlayerInventory playerInventory) {
         this(syncId, playerInventory, new SimpleInventory(MACHINE_SLOTS),
@@ -50,7 +51,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     }
 
     private static PropertyDelegate defaultPropsFor(String machineId) {
-        ArrayPropertyDelegate d = new ArrayPropertyDelegate(17);
+        ArrayPropertyDelegate d = new ArrayPropertyDelegate(19);
         d.set(11, ProcessingMachineBlockEntity1201.auxSlotFlagsFor(machineId));
         return d;
     }
@@ -83,6 +84,11 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         this.machineId = machineId == null || machineId.isEmpty() ? (outputCount == 3 ? "ore_washer" : "macerator") : machineId;
         this.layout = MachineGuiLayout1201.forId(this.machineId);
         this.machineSlots = outputCount == 1 ? MACHINE_SLOTS : (1 + outputCount + 4 + 1);
+        //? if <1.21.9 {
+        this.viewerWorld = playerInventory.player != null ? playerInventory.player.getWorld() : null;
+        //? } else {
+        /*this.viewerWorld = playerInventory.player != null ? playerInventory.player.getEntityWorld() : null;*/
+        //? }
         int minInv = outputCount == 1 ? 10 : 9;
         checkSize(inventory, minInv);
         checkDataCount(properties, 4);
@@ -149,10 +155,18 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
                 ? Math.max(1L, EnergyProperties1201.read32(properties, 9, 10))
                 : 4000L;
     }
-    public int progress() { return properties.get(1); }
-    public int duration() { return properties.get(2); }
+    public int progress() {
+        return properties.size() > 18
+                ? (int) EnergyProperties1201.read32(properties, 1, 17)
+                : (properties.get(1) & 0xFFFF);
+    }
+    public int duration() {
+        return properties.size() > 18
+                ? (int) EnergyProperties1201.read32(properties, 2, 18)
+                : (properties.get(2) & 0xFFFF);
+    }
     public int overclock() { return properties.get(3); }
-    public int heat() { return properties.size() > 4 ? properties.get(4) : 0; }
+    public int heat() { return properties.size() > 4 ? (properties.get(4) & 0xFFFF) : 0; }
     public int machineMode() { return properties.size() > 5 && outputCount == 1 ? properties.get(5) : 0; }
     public int inputFluidMb() {
         return properties.size() > 6 ? properties.get(6) : 0;
@@ -161,10 +175,10 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
     public int outputCount() { return outputCount; }
     public int auxSlotFlags() { return outputCount == 1 && properties.size() > 11 ? properties.get(11) : 0; }
     public int maxHeat() { return properties.size() > 12 && properties.get(12) > 0 ? properties.get(12) : 5000; }
-    public int inputFluidRawId() { return properties.size() > 13 ? properties.get(13) : 0; }
-    public int outputFluidRawId() { return properties.size() > 14 ? properties.get(14) : 0; }
+    public int inputFluidRawId() { return properties.size() > 13 ? (properties.get(13) & 0xFFFF) : 0; }
+    public int outputFluidRawId() { return properties.size() > 14 ? (properties.get(14) & 0xFFFF) : 0; }
     public int byproductFluidMb() { return properties.size() > 15 ? properties.get(15) : 0; }
-    public int byproductFluidRawId() { return properties.size() > 16 ? properties.get(16) : 0; }
+    public int byproductFluidRawId() { return properties.size() > 16 ? (properties.get(16) & 0xFFFF) : 0; }
 
     @Override
     public void handleScreenAction(ServerPlayerEntity player, int actionId, int arg) {
@@ -257,7 +271,27 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         inventory.onClose(player);
     }
 
-    private static final class DischargeSlot extends Slot {
+    private boolean canClientDischargeTier(ItemStack stack) {
+        if (ChargeableItem1201.capacityOf(stack) <= 0L) return true;
+        com.ic2port.core.machine.MachineSpec spec = com.ic2port.core.machine.MachineCatalog.find(machineId);
+        int baseLevel = spec != null ? spec.tier().level() : com.ic2port.core.energy.VoltageTier.LV.level();
+        int transformers = 0;
+        for (int i = 0; i < 4; i++) {
+            int idx = 1 + outputCount + i;
+            if (idx >= slots.size()) continue;
+            ItemStack upg = slots.get(idx).getStack();
+            if (upg.isEmpty()) continue;
+            com.ic2port.core.machine.UpgradeCatalog.UpgradeSpec us =
+                    com.ic2port.core.machine.UpgradeCatalog.find(Registries.ITEM.getId(upg.getItem()).getPath());
+            if (us != null && us.type() == com.ic2port.core.machine.UpgradeCatalog.Type.TRANSFORMER) {
+                transformers += upg.getCount();
+            }
+        }
+        int maxLevel = Math.min(com.ic2port.core.energy.VoltageTier.IV.level(), baseLevel + Math.min(4, transformers));
+        return ChargeableItem1201.tierOf(stack).level() <= maxLevel;
+    }
+
+    private final class DischargeSlot extends Slot {
         private final BooleanSupplier enabled;
         DischargeSlot(Inventory inventory, int index, int x, int y, BooleanSupplier enabled) {
             super(inventory, index, x, y);
@@ -266,7 +300,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         @Override public boolean isEnabled() { return enabled.getAsBoolean(); }
         @Override public boolean canInsert(ItemStack stack) {
             return isEnabled() && ChargeableItem1201.isDischargeable(stack)
-                    && (inventory instanceof SimpleInventory || inventory.isValid(getIndex(), stack));
+                    && (inventory instanceof SimpleInventory ? canClientDischargeTier(stack) : inventory.isValid(getIndex(), stack));
         }
     }
 
@@ -290,15 +324,10 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         @Override public boolean canInsert(ItemStack stack) {
             if (!isEnabled()) return false;
             if (inventory instanceof SimpleInventory) {
-                if ("blast_furnace".equals(machineId)
-                        && (stack.isOf(ModItems1201.byId("air_cell"))
-                        || stack.isOf(ModItems1201.byId("compressed_air_cell")))) {
-                    return false;
-                }
-                if ("uu_assembly_bench".equals(machineId)
-                        && (stack.isOf(ModItems1201.MEMORY_CRYSTAL)
-                        || stack.isOf(ModItems1201.PATTERN_STORAGE))) {
-                    return false;
+                if (outputCount == 1) {
+                    com.ic2port.core.machine.MachineSpec spec = com.ic2port.core.machine.MachineCatalog.find(machineId);
+                    return ProcessingMachineBlockEntity1201.isValidClientInput(
+                            machineId, stack, spec != null ? spec.recipes() : null, viewerWorld);
                 }
                 return !stack.isEmpty();
             }
@@ -351,7 +380,15 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
                         return stack.isOf(ModItems1201.MEMORY_CRYSTAL)
                                 || stack.isOf(ModItems1201.PATTERN_STORAGE);
                     }
-                    return true;
+                    if ("canner".equals(machineId) || "solid_canner".equals(machineId)) {
+                        return ProcessingMachineBlockEntity1201.isCannerAuxInput(machineId, stack);
+                    }
+                    if ("induction_furnace".equals(machineId)) {
+                        com.ic2port.core.machine.MachineSpec spec = com.ic2port.core.machine.MachineCatalog.find(machineId);
+                        return ProcessingMachineBlockEntity1201.isValidClientInput(
+                                "electric_furnace", stack, spec != null ? spec.recipes() : null, viewerWorld);
+                    }
+                    return false;
                 }
             }
             return inventory.isValid(getIndex(), stack);

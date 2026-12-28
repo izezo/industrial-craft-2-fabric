@@ -96,6 +96,11 @@ public abstract class SingleFluidStorage implements Storage<FluidVariant>, Stora
     }
 
     public void readNbt(NbtCompound nbt) {
+        if (nbt == null) {
+            variant = FluidVariant.blank();
+            amount = 0L;
+            return;
+        }
         variant = FluidVariant.fromNbt(nbt.getCompound("variant"));
         amount = nbt.getLong("amount");
         if (amount <= 0L || variant.isBlank()) {

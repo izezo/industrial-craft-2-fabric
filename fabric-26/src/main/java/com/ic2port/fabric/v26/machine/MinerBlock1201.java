@@ -104,6 +104,7 @@ public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
             return InteractionResult.PASS;
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof MinerBlockEntity1201 miner)) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -154,5 +155,12 @@ public final class MinerBlock1201 extends ModelBlockWithEntity1201 {
             }
         });
         return InteractionResult.CONSUME;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

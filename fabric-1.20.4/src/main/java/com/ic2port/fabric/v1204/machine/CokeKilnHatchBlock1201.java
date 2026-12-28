@@ -32,7 +32,8 @@ public final class CokeKilnHatchBlock1201 extends Block {
                     BlockPos p = pos.add(dx, dy, dz);
                     if (!world.isChunkLoaded(p)) continue;
                     if (world.getBlockEntity(p) instanceof ProcessingMachineBlockEntity1201 machine
-                            && "coke_kiln".equals(machine.machineId())) {
+                            && "coke_kiln".equals(machine.machineId())
+                            && ProcessingMachineBlockEntity1201.isPartOfAssembledCokeKiln(world, p, pos)) {
                         return machine;
                     }
                 }
@@ -46,10 +47,12 @@ public final class CokeKilnHatchBlock1201 extends Block {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (world.isClient) return ActionResult.SUCCESS;
+        if (world.isClient) return findController(world, pos) != null ? ActionResult.SUCCESS : ActionResult.PASS;
         Block controller = Registries.BLOCK.get(new Identifier("ic2port:coke_kiln"));
         ProcessingMachineBlockEntity1201 machine = findController(world, pos);
         if (machine != null) {
+            if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))
+                    || !com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, machine.getPos(), world.getBlockState(machine.getPos()), machine)) return ActionResult.FAIL;
             player.openHandledScreen(new ExtendedScreenHandlerFactory() {
                 @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) {
                     buf.writeString("coke_kiln");

@@ -137,6 +137,7 @@ public final class GuideBookScreen1201 extends Screen {
                 .dimensions(x + VIS_X_OFF + VIS_W - 22, y + 201, 22, 16).build());
 
         rebuildSearchHits();
+        sidebarScroll = Math.max(0, sidebarScroll);
         updateNavButtons();
     }
 
@@ -241,6 +242,8 @@ public final class GuideBookScreen1201 extends Screen {
                     if (idx >= entryCount) break;
                     int rowY = y + 30 + r * ROW_H;
                     if (mouseY >= rowY && mouseY < rowY + 20) {
+                        if (searchField != null) searchField.setFocused(false);
+                        setFocused(null);
                         if (isSearchActive()) {
                             SearchHit hit = searchHits.get(idx);
                             select(hit.chapter(), hit.page());
@@ -303,9 +306,11 @@ public final class GuideBookScreen1201 extends Screen {
         return false;
     }
 
+    private ItemStack lastHoveredItem = ItemStack.EMPTY;
+
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.renderBackground(context, mouseX, mouseY, delta);
         int x = (width - PANEL_W) / 2;
         int y = (height - PANEL_H) / 2;
 
@@ -334,7 +339,7 @@ public final class GuideBookScreen1201 extends Screen {
         int visY = y + VIS_Y_OFF;
         context.fill(visX, visY, visX + VIS_W, visY + VIS_H, 0xFF9C9584);
         context.fill(visX + 1, visY + 1, visX + VIS_W - 1, visY + VIS_H - 1, 0xFFDFD9C8);
-        ItemStack hoveredItem = renderVisual(context, pg.visual(), visX, visY, mouseX, mouseY);
+        lastHoveredItem = renderVisual(context, pg.visual(), visX, visY, mouseX, mouseY);
 
         // Body text box (no enableScissor — clean line-sliced paging)
         int bodyX = x + BODY_X_OFF;
@@ -366,6 +371,12 @@ public final class GuideBookScreen1201 extends Screen {
         OriginalGui1201.drawFittedTitle(context, textRenderer, counter,
                 visX + 26 + (188 - cw) / 2, y + 205, 180, 0xFF30353D);
 
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        int x = (width - PANEL_W) / 2;
+        int y = (height - PANEL_H) / 2;
         super.render(context, mouseX, mouseY, delta);
 
         // Search placeholder overlay when unfocused and empty
@@ -374,8 +385,8 @@ public final class GuideBookScreen1201 extends Screen {
                     x + 221, y + 10, 140, 0xFF7D8592);
         }
 
-        if (!hoveredItem.isEmpty()) {
-            context.drawItemTooltip(textRenderer, hoveredItem, mouseX, mouseY);
+        if (!lastHoveredItem.isEmpty()) {
+            context.drawItemTooltip(textRenderer, lastHoveredItem, mouseX, mouseY);
         }
     }
 

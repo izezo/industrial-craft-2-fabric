@@ -66,7 +66,6 @@ public final class StorageBoxScreen1201 extends HandledScreen<StorageBoxScreenHa
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         updatePageButtons();
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         drawMouseoverTooltip(context, mouseX, mouseY);
     }

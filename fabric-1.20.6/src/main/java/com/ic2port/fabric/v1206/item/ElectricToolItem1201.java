@@ -41,7 +41,7 @@ public final class ElectricToolItem1201 extends Item
     private final long capacity;
 
     public ElectricToolItem1201(Settings settings, ToolCatalog.ToolSpec spec) {
-        super(settings.maxCount(1).maxDamage(-1));
+        super(settings.maxCount(1));
         this.spec = spec;
         this.capacity = spec.capacity();
     }

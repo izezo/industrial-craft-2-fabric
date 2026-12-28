@@ -26,10 +26,24 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import java.util.Set;
 
-public class ExplosiveBlock1201 extends Block {
+public class ExplosiveBlock1201 extends Block implements SimpleWaterloggedBlock {
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty WATERLOGGED = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+    static final ThreadLocal<java.util.UUID> CHAIN_PLACER = new ThreadLocal<>();
     private final float power;
     private final int fuse;
-    public ExplosiveBlock1201(Properties settings, float power, int fuse) { super(settings); this.power = power; this.fuse = fuse; }
+    public ExplosiveBlock1201(Properties settings, float power, int fuse) { super(settings); this.power = power; this.fuse = fuse;
+        registerDefaultState(getStateDefinition().any().setValue(WATERLOGGED, false)); }
+    @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) { builder.add(WATERLOGGED); }
+    @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+        return defaultBlockState().setValue(WATERLOGGED, ctx.getLevel().getFluidState(ctx.getClickedPos()).is(net.minecraft.world.level.material.Fluids.WATER)); }
+    @Override public net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+        //? if <26.4 {
+        return state.getValue(WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : super.getFluidState(state); }
+        //? } else {
+        /*return state.getValue(WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource() : super.getFluidState(state); }*///? }
+    @Override protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader world, net.minecraft.world.level.ScheduledTickAccess tickView, BlockPos pos, Direction dir, BlockPos neighborPos, BlockState neighbor, net.minecraft.util.RandomSource random) {
+        if (state.getValue(WATERLOGGED)) tickView.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(world));
+        return super.updateShape(state, world, tickView, pos, dir, neighborPos, neighbor, random); }
     public static boolean supports(String id) { return Set.of("dynamite", "fluid_dynamite", "itnt", "industrial_tnt", "nuke").contains(id); }
     public static ExplosiveEntity1201 spawn(Level world, Vec3 position, Vec3 velocity, float power, int fuse, boolean sticky) {
         return spawn(world, position, velocity, power, fuse, sticky, sticky, false);
@@ -65,12 +79,28 @@ public class ExplosiveBlock1201 extends Block {
         if (actor != null) entity.setPlacer(actor);
         return true;
     }
-    @Override public void onPlace(BlockState state, Level world, BlockPos pos, BlockState old, boolean notify) { if (!old.is(this) && world.hasNeighborSignal(pos)) prime(world, pos, false); }
+    public static boolean hasClaimModLoaded() {
+        net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        return loader.isModLoaded("flan") || loader.isModLoaded("goml")
+                || loader.isModLoaded("openpartiesandclaims") || loader.isModLoaded("ftbchunks")
+                || loader.isModLoaded("cadmus") || loader.isModLoaded("yet_another_world_protector")
+                || loader.isModLoaded("yawp");
+    }
+    public static boolean canModifyWithoutActor(Level world, BlockPos pos) {
+        if (world == null || pos == null) return false;
+        if (hasClaimModLoaded()) return false;
+        if (world instanceof net.minecraft.server.level.ServerLevel sw
+                && SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, pos)) {
+            return false;
+        }
+        return true;
+    }
+    @Override public void onPlace(BlockState state, Level world, BlockPos pos, BlockState old, boolean notify) { if (!world.isClientSide() && !old.is(this) && world.hasNeighborSignal(pos) && canModifyWithoutActor(world, pos)) prime(world, pos, false); }
     @Override public void neighborChanged(BlockState state, Level world, BlockPos pos, Block source, net.minecraft.world.level.redstone.Orientation wireOrientation, boolean notify) {
         super.neighborChanged(state, world, pos, source, wireOrientation, notify);
         ic2port$neighborUpdate(state, world, pos, source, pos, notify);
     }
-    private void ic2port$neighborUpdate(BlockState state, Level world, BlockPos pos, Block source, BlockPos from, boolean notify) { if (world.hasNeighborSignal(pos)) prime(world, pos, false); }
+    private void ic2port$neighborUpdate(BlockState state, Level world, BlockPos pos, Block source, BlockPos from, boolean notify) { if (!world.isClientSide() && world.hasNeighborSignal(pos) && canModifyWithoutActor(world, pos)) prime(world, pos, false); }
     
     @Override
     protected net.minecraft.world.InteractionResult useItemOn(
@@ -101,6 +131,7 @@ public class ExplosiveBlock1201 extends Block {
         if (!projectile.isOnFire()) return;
         BlockPos hitPos = hit.getBlockPos();
         Player shooter = projectile.getOwner() instanceof Player p ? p : null;
+        if (shooter == null) return;
         if (shooter != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
                 world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
             return;
@@ -112,5 +143,7 @@ public class ExplosiveBlock1201 extends Block {
         ExplosiveEntity1201 entity = spawn(world, Vec3.atBottomCenterOf(pos), Vec3.ZERO, power,
                 10 + world.getRandom().nextInt(20), false, false, isFluidDynamite());
         entity.setBlockKind(blockKind());
+            java.util.UUID chainPlacer = CHAIN_PLACER.get();
+            if (chainPlacer != null) entity.setPlacerUuid(chainPlacer);
     }
 }

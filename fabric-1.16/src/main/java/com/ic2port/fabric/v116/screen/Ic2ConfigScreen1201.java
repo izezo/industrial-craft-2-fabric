@@ -42,14 +42,17 @@ public final class Ic2ConfigScreen1201 extends Screen {
     private final Text label;
     private final ClickableWidget control;
     private final int baseY;
-    private OptionRow(Text label, ClickableWidget control, int baseY) {
+    private final String tooltipKey;
+    private OptionRow(Text label, ClickableWidget control, int baseY, String tooltipKey) {
         this.label = label;
         this.control = control;
         this.baseY = baseY;
+        this.tooltipKey = tooltipKey;
     }
     public Text label() { return this.label; }
     public ClickableWidget control() { return this.control; }
     public int baseY() { return this.baseY; }
+    public String tooltipKey() { return this.tooltipKey; }
     @Override public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof OptionRow)) return false;
@@ -95,7 +98,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         rows.clear();
         tabButtons.clear();
 
-        panelWidth = Math.min(460, Math.max(300, width - 32));
+        panelWidth = Math.min(460, Math.max(300, width - 16));
         panelLeft = (width - panelWidth) / 2;
 
         // Top category tabs
@@ -105,7 +108,12 @@ public final class Ic2ConfigScreen1201 extends Screen {
         for (int i = 0; i < cats.length; i++) {
             Category cat = cats[i];
             int x = panelLeft + i * (tabW + tabGap);
-            ButtonWidget tab = com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable(cat.translationKey()), b -> selectCategory(cat))
+            String fullLabel = com.ic2port.fabric.v116.util.Text119.translatable(cat.translationKey()).getString();
+            int maxLabelW = Math.max(12, tabW - 6);
+            String shownLabel = textRenderer.getWidth(fullLabel) > maxLabelW
+                    ? textRenderer.trimToWidth(fullLabel, Math.max(4, maxLabelW - textRenderer.getWidth(".."))) + ".."
+                    : fullLabel;
+            ButtonWidget tab = com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.literal(shownLabel), b -> selectCategory(cat))
                     .dimensions(x, 26, tabW, 20)
                     .build();
             tab.active = cat != activeCategory;
@@ -130,7 +138,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         int startX = (width - totalFooterW) / 2;
 
         addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable("config.ic2port.reset"), b -> {
-            this.draft = PortConfig.defaults().toBuilder();
+            this.draft = PortConfig.defaults().toBuilder().recyclerBlacklist(this.draft.build().recyclerBlacklist());
             this.scrollOffset = 0;
             /*? >=1.19 {*//*clearAndInit();*//*?} else {*/buttons.clear(); children.clear(); init();/*?}*/
         }).dimensions(startX, footerY, btnW, 20).build());
@@ -257,7 +265,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
                     setter.accept(val[0]);
                 });
         addButton(btn);
-        rows.add(new OptionRow(baseText, btn, baseY));
+        rows.add(new OptionRow(baseText, btn, baseY, baseKey + ".tooltip"));
     }
 
     private void addDoubleSlider(String keySuffix, double initial, double min, double max, double step,
@@ -272,7 +280,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         /*slider.setTooltip(com.ic2port.fabric.v116.util.Btn119.tooltipOf(com.ic2port.fabric.v116.util.Text119.translatable(baseKey + ".tooltip")));
         *///?}
         addButton(slider);
-        rows.add(new OptionRow(com.ic2port.fabric.v116.util.Text119.translatable(baseKey), slider, baseY));
+        rows.add(new OptionRow(com.ic2port.fabric.v116.util.Text119.translatable(baseKey), slider, baseY, baseKey + ".tooltip"));
     }
 
     private int maxScroll() {
@@ -290,7 +298,10 @@ public final class Ic2ConfigScreen1201 extends Screen {
         for (OptionRow row : rows) {
             int y = listTop + 4 + row.baseY() - scroll;
             row.control().y = y + 2;
-            row.control().visible = (y + ROW_H) > listTop && y < listBottom;
+            boolean vis = (y + ROW_H) > listTop && y < listBottom;
+            row.control().visible = vis;
+            row.control().active = vis;
+            if (!vis && getFocused() == row.control()) setFocused(null);
         }
     }
 
@@ -322,6 +333,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
                 return true;
             }
         }
+        setFocused(null);
         return false;
     }
 
@@ -353,16 +365,21 @@ public final class Ic2ConfigScreen1201 extends Screen {
         boolean inList = mouseY >= listTop && mouseY < listBottom;
         int rowMouseX = inList ? mouseX : -1;
         int rowMouseY = inList ? mouseY : -1;
-        context.enableScissor(panelLeft + 1, listTop + 1, panelLeft + panelWidth - 1, listBottom - 1);
-        for (OptionRow row : rows) {
-            int y = listTop + 4 + row.baseY() - scroll;
-            if (y + ROW_H <= listTop || y >= listBottom) continue;
-            context.fill(panelLeft + 4, y, panelLeft + panelWidth - 10, y + ROW_H, 0x33222222);
-            OriginalGui1201.drawFittedTitle(context, textRenderer, row.label(),
-                    panelLeft + 10, y + 8, labelMaxW, 0xEAEAEA);
-            row.control().render(context.getMatrices(), rowMouseX, rowMouseY, delta);
+        if (listBottom > listTop + 2) {
+            context.enableScissor(panelLeft + 1, listTop + 1, panelLeft + panelWidth - 1, listBottom - 1);
+            try {
+            for (OptionRow row : rows) {
+                int y = listTop + 4 + row.baseY() - scroll;
+                if (y + ROW_H <= listTop || y >= listBottom) continue;
+                context.fill(panelLeft + 4, y, panelLeft + panelWidth - 10, y + ROW_H, 0x33222222);
+                OriginalGui1201.drawFittedTitle(context, textRenderer, row.label(),
+                        panelLeft + 10, y + 8, labelMaxW, 0xEAEAEA);
+                row.control().render(context.getMatrices(), rowMouseX, rowMouseY, delta);
+            }
+            } finally {
+                context.disableScissor();
+            }
         }
-        context.disableScissor();
 
         // Scrollbar
         int maxS = maxScroll();
@@ -376,6 +393,18 @@ public final class Ic2ConfigScreen1201 extends Screen {
         }
 
         super.render(context.getMatrices(), mouseX, mouseY, delta);
+
+        if (inList) {
+            for (OptionRow row : rows) {
+                int y = listTop + 4 + row.baseY() - scroll;
+                if (y + ROW_H <= listTop || y >= listBottom) continue;
+                if (mouseX >= panelLeft + 4 && mouseX < panelLeft + panelWidth - 10
+                        && mouseY >= y && mouseY < y + ROW_H) {
+                    context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable(row.tooltipKey()), mouseX, mouseY);
+                    break;
+                }
+            }
+        }
     }
 
     public void close() {

@@ -245,7 +245,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             }
         }
         energy.setTierBonus(Math.min(4, transformers));
-        energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
+        energy.setCapacityBonus(Math.min(64L, storage) * 10_000L);
         redstoneInverter = inverter;
         fluidEjector = ejectFluid;
         fluidEjectorRange = advEjectFluid ? 2 : 1;
@@ -256,7 +256,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     @Override protected int matterStored() { return (int) (uuTank.getAmount() / DROPLETS_PER_MB); }
     @Override protected int outputSlot() { return OUTPUT_SLOT; }
     @Override protected String[] inventoryKeys() {
-        return new String[]{"scrap", "output", "cellInput", "up0", "up1", "up2", "up3"};
+        return new String[]{"scrap", "cellInput", "output", "up0", "up1", "up2", "up3"};
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
@@ -289,6 +289,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     }
     @Override protected void writeNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         super.writeNbt(nbt, registryLookup);
+        nbt.putInt("nbtV", 2);
         nbt.putLong("invested", invested);
         nbt.putLong("amplifier", amplifierRemaining);
         NbtCompound tNbt = new NbtCompound();
@@ -297,6 +298,11 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     }
     @Override public void readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
         super.readNbt(nbt, registryLookup);
+        if (nbt.getInt("nbtV") < 2) {
+            ItemStack tmp = inventory[CELL_INPUT_SLOT];
+            inventory[CELL_INPUT_SLOT] = inventory[OUTPUT_SLOT];
+            inventory[OUTPUT_SLOT] = tmp;
+        }
         applyUpgrades();
         energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), nbt.getLong("energy"))));
         invested = Math.max(0, nbt.getLong("invested"));

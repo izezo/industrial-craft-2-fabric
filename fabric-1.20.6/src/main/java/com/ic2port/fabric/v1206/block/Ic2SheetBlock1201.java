@@ -37,7 +37,7 @@ public final class Ic2SheetBlock1201 extends Block implements Waterloggable {
     private final String sheetId;
 
     public Ic2SheetBlock1201(String sheetId, Settings settings) {
-        super(settings);
+        super(settings.pistonBehavior(net.minecraft.block.piston.PistonBehavior.DESTROY));
         this.sheetId = sheetId;
         setDefaultState(getStateManager().getDefaultState().with(WATERLOGGED, false));
     }
@@ -59,8 +59,16 @@ public final class Ic2SheetBlock1201 extends Block implements Waterloggable {
     }
 
     @Override
+    public boolean canPlaceAt(BlockState state, net.minecraft.world.WorldView world, BlockPos pos) {
+        return !world.isAir(pos.down());
+    }
+
+    @Override
     public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
             WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (!state.canPlaceAt(world, pos)) {
+            return net.minecraft.block.Blocks.AIR.getDefaultState();
+        }
         if (state.get(WATERLOGGED)) {
             world.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
         }

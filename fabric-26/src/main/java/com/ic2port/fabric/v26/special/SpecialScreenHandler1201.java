@@ -96,6 +96,7 @@ public final class SpecialScreenHandler1201 extends AbstractContainerMenu {
                             return slot >= 0 && slot < 14;
                         }
                     }
+                    if (isSafe() && !stack.getItem().canFitInsideContainerItems()) return false;
                     return container.canPlaceItem(slot, stack);
                 }
                 @Override public boolean mayPickup(Player player) { return !isCustomer(); }

@@ -50,7 +50,7 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
         }
 
         BlockPos below = origin.down();
-        if (origin.getY() <= world.getBottomY() + 1 || origin.getY() + 10 >= world.getTopY()) {
+        if (origin.getY() <= world.getBottomY() + 1 || origin.getY() + 10 >= topYExclusive(world)) {
             return false;
         }
         BlockState soil = world.getBlockState(below);
@@ -61,13 +61,13 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
         int trunkHeight = 4 + random.nextInt(3); // 4..6 blocks trunk
         int spireHeight = 2 + random.nextInt(2); // 2..3 blocks top spire
         int totalHeight = trunkHeight + 2 + spireHeight;
-        if (origin.getY() + totalHeight + 1 >= world.getTopY()) {
+        if (origin.getY() + totalHeight + 1 >= topYExclusive(world)) {
             return false;
         }
 
         // Verify clear vertical column & canopy clearance
         for (int y = 0; y <= totalHeight; y++) {
-            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 2 ? 1 : 2);
+            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 3 ? 1 : (y <= trunkHeight - 1 ? 2 : 1));
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     BlockPos check = origin.add(dx, y, dz);
@@ -139,7 +139,15 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
         return true;
     }
 
+    private static int topYExclusive(net.minecraft.world.HeightLimitView world) {
+        //? if <1.21.2 {
+        return world.getTopY();
+        //? } else {
+        /*return world.getTopYInclusive() + 1;*/
+        //? }
+    }
+
     private static boolean canReplace(BlockState state) {
-        return state.isAir() || state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.REPLACEABLE);
+        return state.getFluidState().isEmpty() && (state.isAir() || state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.REPLACEABLE));
     }
 }

@@ -64,6 +64,15 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
         return true;
     }
 
+    @Override public void onPlaced(World world, BlockPos pos, BlockState state,
+            @org.jetbrains.annotations.Nullable net.minecraft.entity.LivingEntity placer, ItemStack itemStack) {
+        super.onPlaced(world, pos, state, placer, itemStack);
+        if (!world.isClient && placer instanceof PlayerEntity p
+                && world.getBlockEntity(pos) instanceof ReactorBlockEntity1201 reactor) {
+            reactor.setOwnerUuid(p.getUuid());
+        }
+    }
+
     @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new ReactorBlockEntity1201(pos, state);
     }
@@ -112,7 +121,7 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof ReactorBlockEntity1201)) return ActionResult.PASS;
         ReactorBlockEntity1201 reactor = (ReactorBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getStackInHand(hand);
@@ -154,5 +163,12 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.CONSUME;
         }
         return ActionResult.PASS;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

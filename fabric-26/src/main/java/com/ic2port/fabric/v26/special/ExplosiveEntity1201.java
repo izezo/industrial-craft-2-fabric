@@ -77,7 +77,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
     }
 
     public void configure(float strength, int fuse, boolean stickyFlag, boolean stuckFlag, boolean underwaterFlag) {
-        power = strength;
+        power = Float.isFinite(strength) ? Math.max(0.0f, strength) : 0.0f;
         setFuse(fuse);
         sticky = stickyFlag;
         stuck = stuckFlag;
@@ -107,7 +107,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
     public UUID placerUuid() { return placerUuid; }
     public void setPlacerUuid(@org.jetbrains.annotations.Nullable UUID uuid) { this.placerUuid = uuid; }
     public void setPlacer(@org.jetbrains.annotations.Nullable Player player) {
-        this.placerRef = player;
+        this.placerRef = (player instanceof net.minecraft.server.level.ServerPlayer) ? null : player;
         this.placerUuid = player == null ? null : player.getUUID();
     }
     @org.jetbrains.annotations.Nullable
@@ -176,11 +176,17 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                 if (radiationRange > 0 && Ic2Config1201.get().enableRadiation()) {
                     double radRadius = Math.min(128.0, radiationRange);
                     AABB radBox = getBoundingBox().inflate(radRadius);
+                    Player radActor = resolvePlacer(world);
+                    boolean radHasPlacer = placerUuid != null;
                     for (LivingEntity living : world.getEntitiesOfClass(LivingEntity.class, radBox, e -> e.isAlive())) {
                         double distSq = living.distanceToSqr(this);
                         if (distSq > radRadius * radRadius) continue;
                         if (living instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
                         if (RadiationStatusEffect1201.hasHazmatProtection(living)) {
+                            continue;
+                        }
+                        BlockPos livingPos = living.blockPosition();
+                        if (!canAffectPositionForExplosion(world, radActor, radHasPlacer, livingPos, world.getBlockState(livingPos), world.getBlockEntity(livingPos))) {
                             continue;
                         }
                         int durationTicks = Math.max(200,
@@ -194,6 +200,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                     int rad = Math.max(2, (int) Math.ceil(power + 1.0f));
                     BlockPos center = blockPosition();
                     Player underwaterActor = resolvePlacer(world);
+                    boolean underwaterHasPlacer = placerUuid != null;
                     for (int dx = -rad; dx <= rad; dx++) {
                         for (int dy = -rad; dy <= rad; dy++) {
                             for (int dz = -rad; dz <= rad; dz++) {
@@ -203,13 +210,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                                 var st = world.getBlockState(p);
                                 if (st.isAir()) continue;
                                 var be = world.getBlockEntity(p);
-                                if (underwaterActor != null) {
-                                    if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
-                                            world, underwaterActor, p, st, be)) {
-                                        continue;
-                                    }
-                                } else if (world instanceof ServerLevel sw
-                                        && SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, p)) {
+                                if (!canAffectPositionForExplosion(world, underwaterActor, underwaterHasPlacer, p, st, be)) {
                                     continue;
                                 }
                                 if (be instanceof SpecialMachineBlockEntity1201 special
@@ -226,7 +227,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                                     world.setBlock(p, Blocks.AIR.defaultBlockState(),
                                             Block.UPDATE_ALL);
                                 } else if (hardness >= 0 && blastRes <= Math.max(15.0f, power * 4.0f)
-                                        && (!st.getFluidState().isEmpty() || hardness <= 4.0f)) {
+                                        && hardness <= 4.0f) { /* LOW-FDYN */
                                     world.destroyBlock(p, true, this);
                                 }
                             }
@@ -239,7 +240,7 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                 } else if (blockKind() == KIND_DYNAMITE || blockKind() == KIND_FLUID_DYNAMITE) {
                     createDropRateExplosion(world, this, getX(), getY() + .0625, getZ(), power, 1.0f, 1.0f);
                 } else {
-                    world.explode(this, getX(), getY() + .0625, getZ(), power, Level.ExplosionInteraction.TNT);
+                    createProtectedExplosion(world, this, getX(), getY() + .0625, getZ(), power, Math.min(1.0f, 1.0f / Math.max(1.0f, power)), 1.0f, false);
                 }
             }
             return;
@@ -277,6 +278,31 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
     /** Custom explosion handler with exact block drop chance (iTNT=90%, Explosive Laser=85%) and entity damage scaling. */
     public static void createDropRateExplosion(Level world, Entity source, double x, double y, double z,
             float power, float dropChance, float entityDamageScale) {
+        createProtectedExplosion(world, source, x, y, z, power, dropChance, entityDamageScale, false);
+    }
+
+    private static boolean canAffectPositionForExplosion(Level world,
+            @org.jetbrains.annotations.Nullable Player actor, boolean hasKnownPlacerUuid,
+            BlockPos pos, net.minecraft.world.level.block.state.BlockState st,
+            @org.jetbrains.annotations.Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (actor != null) {
+            return com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, actor, pos, st, be);
+        }
+        if (hasKnownPlacerUuid) return false;
+        return ExplosiveBlock1201.canModifyWithoutActor(world, pos);
+    }
+
+    /** Protected explosion handler enforcing WorldBorder, spawn protection, safe/trade/energy_o_mat blocks, and claim veto. */
+    public static void createProtectedExplosion(Level world, Entity source, double x, double y, double z,
+            float power, float dropChance, float entityDamageScale, boolean createFire) {
+        createProtectedExplosion(world, source, null, x, y, z, power, dropChance, entityDamageScale, createFire);
+    }
+
+    /** Protected explosion handler with optional explicit owner UUID for claim veto (e.g. reactor meltdown). */
+    public static void createProtectedExplosion(Level world, Entity source,
+            @org.jetbrains.annotations.Nullable UUID explicitOwnerUuid,
+            double x, double y, double z,
+            float power, float dropChance, float entityDamageScale, boolean createFire) {
         if (world.isClientSide()) return;
         world.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE.value(),
                 SoundSource.BLOCKS, 4.0f,
@@ -284,17 +310,30 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
         if (world instanceof ServerLevel sw) {
             sw.sendParticles(ParticleTypes.EXPLOSION_EMITTER, x, y, z, 1, 1.0, 0.0, 0.0, 0.0);
         }
+        UUID effectivePlacerUuid = explicitOwnerUuid != null ? explicitOwnerUuid
+                : (source instanceof ExplosiveEntity1201 se ? se.placerUuid() : null);
+        Player actor = source instanceof Player p ? p
+                : (source instanceof ExplosiveEntity1201 exp ? exp.resolvePlacer(world) : null);
+        if (actor == null && explicitOwnerUuid != null && world instanceof ServerLevel swOwner && swOwner.getServer() != null) {
+            actor = swOwner.getServer().getPlayerList().getPlayer(explicitOwnerUuid);
+        }
+        boolean hasKnownPlacerUuid = effectivePlacerUuid != null;
         double dmgRadius = power * 2.0;
         AABB box = new AABB(
                 x - dmgRadius, y - dmgRadius, z - dmgRadius,
                 x + dmgRadius, y + dmgRadius, z + dmgRadius);
-        var dmgSrc = world.damageSources().explosion(source, source instanceof LivingEntity l ? l : null);
+        LivingEntity expAttacker = source instanceof LivingEntity l ? l : actor; /* BUG-40 */
+        var dmgSrc = world.damageSources().explosion(source, expAttacker);
         Vec3 origin = new Vec3(x, y, z);
         var explosionCtx = new net.minecraft.world.level.ServerExplosion(
                 (ServerLevel) world, source, null, null, origin, power, false,
                 net.minecraft.world.level.Explosion.BlockInteraction.KEEP);
         for (Entity entity : world.getEntities(source, box)) {
             if (entity.ignoreExplosion(explosionCtx)) continue;
+            BlockPos entityPos = entity.blockPosition();
+            if (!canAffectPositionForExplosion(world, actor, hasKnownPlacerUuid, entityPos, world.getBlockState(entityPos), world.getBlockEntity(entityPos))) {
+                continue;
+            }
             double dist = Math.sqrt(entity.distanceToSqr(x, y, z)) / dmgRadius;
             if (dist <= 1.0) {
                 // Simple wall-occlusion check matching vanilla explosion resistance shielding
@@ -363,18 +402,11 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                 }
             }
         }
-        Player actor = source instanceof Player p ? p
-                : (source instanceof ExplosiveEntity1201 exp ? exp.resolvePlacer(world) : null);
         for (BlockPos p : affected) {
             var st = world.getBlockState(p);
             if (st.isAir()) continue;
             var be = world.getBlockEntity(p);
-            if (actor != null) {
-                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, actor, p, st, be)) {
-                    continue;
-                }
-            } else if (world instanceof ServerLevel sw
-                    && SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, p)) {
+            if (!canAffectPositionForExplosion(world, actor, hasKnownPlacerUuid, p, st, be)) {
                 continue;
             }
             if (st.getBlock() instanceof ExplosiveBlock1201 exp) {
@@ -383,13 +415,23 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
                     NukeBlock1201.prepareChainDetonation(world, p);
                 }
                 world.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                if (world instanceof ServerLevel swExp) exp.wasExploded(swExp, p, null);
+                if (world instanceof ServerLevel swExp) {
+                    java.util.UUID chainUuid = effectivePlacerUuid != null ? effectivePlacerUuid : (actor != null ? actor.getUUID() : null);
+                    java.util.UUID prevChain = ExplosiveBlock1201.CHAIN_PLACER.get();
+                    ExplosiveBlock1201.CHAIN_PLACER.set(chainUuid);
+                    try {
+                        exp.wasExploded(swExp, p, null);
+                    } finally {
+                        if (prevChain != null) ExplosiveBlock1201.CHAIN_PLACER.set(prevChain);
+                        else ExplosiveBlock1201.CHAIN_PLACER.remove();
+                    }
+                }
                 continue;
             }
             if (st.is(Blocks.TNT)) {
                 world.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 var primed = new net.minecraft.world.entity.item.PrimedTnt(world, p.getX() + 0.5, p.getY(), p.getZ() + 0.5,
-                        source instanceof LivingEntity l ? l : null);
+                        expAttacker);
                 primed.setFuse((short) (world.getRandom().nextInt(20) + 10));
                 world.addFreshEntity(primed);
                 continue;
@@ -404,6 +446,9 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
             } else {
                 world.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
+            if (createFire && world.getRandom().nextInt(3) == 0 && world.getBlockState(p).isAir() && Blocks.FIRE.defaultBlockState().canSurvive(world, p)) {
+                world.setBlock(p, Blocks.FIRE.defaultBlockState(), Block.UPDATE_ALL);
+            }
         }
     }
 
@@ -413,8 +458,8 @@ public final class ExplosiveEntity1201 extends PrimedTnt {
     }
     private void readIc2EntityNbt(CompoundTag nbt) {blockKind = nbt.contains("blockKind") ? com.ic2port.fabric.v26.util.Nbt121.getByte(nbt, "blockKind") : KIND_ITNT;
         float cap = blockKind == KIND_NUKE ? Ic2Config1201.get().nukeExplosionPowerLimit() : 64.0f;
-        power = nbt.contains("power")
-                ? Math.max(0.0f, Math.min(cap, com.ic2port.fabric.v26.util.Nbt121.getFloat(nbt, "power"))) : 4.0f;
+        float rawPower = nbt.contains("power") ? com.ic2port.fabric.v26.util.Nbt121.getFloat(nbt, "power") : 4.0f;
+        power = Float.isFinite(rawPower) ? Math.max(0.0f, Math.min(cap, rawPower)) : 0.0f;
         sticky = com.ic2port.fabric.v26.util.Nbt121.getBoolean(nbt, "sticky");
         stuck = nbt.contains("stuck") ? com.ic2port.fabric.v26.util.Nbt121.getBoolean(nbt, "stuck") : sticky;
         underwater = com.ic2port.fabric.v26.util.Nbt121.getBoolean(nbt, "underwater");

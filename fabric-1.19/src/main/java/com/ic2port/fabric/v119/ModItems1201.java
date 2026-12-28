@@ -192,6 +192,7 @@ public final class ModItems1201 {
                                 ? state.get(StorageBlock1201.FACING)
                                 : Direction.NORTH;
                         oldStorage.clear();
+                        oldStorage.clearLegacyArmor();
                         world.setBlockState(pos, mfsuBlock.getDefaultState()
                                 .with(StorageBlock1201.FACING, facing));
                         if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 newStorage) {
@@ -389,6 +390,10 @@ public final class ModItems1201 {
                             return ActionResult.FAIL;
                         }
                         if (world.isClient) return ActionResult.SUCCESS;
+                        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v119.special.CableAppearance1201 app
+                                && (app.foamed || app.cover != null)) {
+                            return ActionResult.PASS;
+                        }
                         if (!CraftingToolItem1201.swapCableVariant(world, pos, nextPath)) {
                             return ActionResult.PASS;
                         }

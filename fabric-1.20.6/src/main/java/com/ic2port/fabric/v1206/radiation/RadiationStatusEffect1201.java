@@ -170,14 +170,17 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         if (stack.getItem() instanceof ContainmentBoxItem1201) return null;
         int[] direct = radiationProfile(stack);
         if (direct != null) return direct;
+        net.minecraft.nbt.NbtCompound customData = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack);
         if (stack.getItem() instanceof UtilityToolItem1201 tool
                 && tool.kind() == UtilityToolItem1201.Kind.TOOLBOX
-                && com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack) != null && com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).contains("toolbox")) {
-            NbtList list = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).getList("toolbox", 10);
+                && customData != null && customData.contains("toolbox")) {
+            NbtList list = customData.getList("toolbox", 10);
+            int limit = Math.min(list.size(), 9);
             int[] best = null;
-            for (int i = 0; i < list.size(); i++) {
-                if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(list.getCompound(i)), depth + 1));
+            for (int i = 0; i < limit; i++) {
+                net.minecraft.nbt.NbtCompound entry = list.getCompound(i);
+                if (!entry.isEmpty()) {
+                    best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(entry), depth + 1));
                 }
             }
             return best;
@@ -185,28 +188,68 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         String p = itemPath(stack);
         boolean isSafeOrShulker = "personal_safe".equals(p) || "personal_chest".equals(p)
                 || (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof ShulkerBoxBlock);
-        if (isSafeOrShulker && com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack) != null && com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).contains("BlockEntityTag")) {
-            var beTag = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).getCompound("BlockEntityTag");
-            if (beTag.contains("Items")) {
-                NbtList list = beTag.getList("Items", 10);
+        if (isSafeOrShulker) {
+            net.minecraft.component.type.ContainerComponent container = stack.get(net.minecraft.component.DataComponentTypes.CONTAINER);
+            if (container != null) {
                 int[] best = null;
-                for (int i = 0; i < list.size(); i++) {
-                    if (!list.getCompound(i).isEmpty()) {
-                        best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(list.getCompound(i)), depth + 1));
+                for (ItemStack inner : container.iterateNonEmpty()) {
+                    best = strongerProfile(best, profileRecursive(inner, depth + 1));
+                }
+                if (best != null) return best;
+            }
+            net.minecraft.component.type.NbtComponent beComp = stack.get(net.minecraft.component.DataComponentTypes.BLOCK_ENTITY_DATA);
+            if (beComp != null) {
+                net.minecraft.nbt.NbtCompound beTag = beComp.copyNbt();
+                if (beTag.contains("Items")) {
+                    NbtList list = beTag.getList("Items", 10);
+                    int limit = Math.min(list.size(), 64);
+                    int[] best = null;
+                    for (int i = 0; i < limit; i++) {
+                        net.minecraft.nbt.NbtCompound entry = list.getCompound(i);
+                        if (!entry.isEmpty()) {
+                            best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(entry), depth + 1));
+                        }
+                    }
+                    if (best != null) return best;
+                }
+            }
+            if (customData != null && customData.contains("BlockEntityTag")) {
+                var beTag = customData.getCompound("BlockEntityTag");
+                if (beTag.contains("Items")) {
+                    NbtList list = beTag.getList("Items", 10);
+                    int limit = Math.min(list.size(), 64);
+                    int[] best = null;
+                    for (int i = 0; i < limit; i++) {
+                        net.minecraft.nbt.NbtCompound entry = list.getCompound(i);
+                        if (!entry.isEmpty()) {
+                            best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(entry), depth + 1));
+                        }
+                    }
+                    return best;
+                }
+            }
+        }
+        if (stack.isOf(Items.BUNDLE) || stack.contains(net.minecraft.component.DataComponentTypes.BUNDLE_CONTENTS)) {
+            net.minecraft.component.type.BundleContentsComponent bundle = stack.get(net.minecraft.component.DataComponentTypes.BUNDLE_CONTENTS);
+            if (bundle != null) {
+                int[] best = null;
+                for (ItemStack inner : bundle.iterate()) {
+                    best = strongerProfile(best, profileRecursive(inner, depth + 1));
+                }
+                return best;
+            }
+            if (customData != null && customData.contains("Items")) {
+                NbtList list = customData.getList("Items", 10);
+                int limit = Math.min(list.size(), 64);
+                int[] best = null;
+                for (int i = 0; i < limit; i++) {
+                    net.minecraft.nbt.NbtCompound entry = list.getCompound(i);
+                    if (!entry.isEmpty()) {
+                        best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(entry), depth + 1));
                     }
                 }
                 return best;
             }
-        }
-        if (stack.isOf(Items.BUNDLE) && com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack) != null && com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).contains("Items")) {
-            NbtList list = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).getList("Items", 10);
-            int[] best = null;
-            for (int i = 0; i < list.size(); i++) {
-                if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, profileRecursive(com.ic2port.fabric.v1206.util.ItemNbt1206.decodeItem(list.getCompound(i)), depth + 1));
-                }
-            }
-            return best;
         }
         return null;
     }

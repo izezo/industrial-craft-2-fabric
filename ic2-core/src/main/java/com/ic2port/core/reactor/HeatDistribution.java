@@ -19,19 +19,32 @@ public final class HeatDistribution {
     /** Phase 1: Distribute fuel rod heat in row-major order into adjacent acceptors (or hull). */
     public static void distributeFuelHeat(ReactorLayout layout, ReactorState state, boolean fluidMode) {
         if (layout == null || state == null) return;
-        boolean moxOverheated = fluidMode && state.maxHeat() > 0 && state.heat() * 2 >= state.maxHeat();
+        long maxHeat = state.maxHeat();
+        boolean moxOverheated = fluidMode && maxHeat > 0 && state.heat() >= (maxHeat - maxHeat / 2L);
         for (int row = 0; row < ReactorLayout.ROWS; row++) {
             for (int col = 0; col < layout.activeColumns(); col++) {
                 int slot = row * ReactorLayout.COLUMNS + col;
                 String id = layout.get(slot);
                 ReactorComponents.Component component = ReactorComponents.find(id);
-                if (component == null || component.kind() != ReactorComponents.Kind.FUEL) continue;
+                if (component == null || (component.kind() != ReactorComponents.Kind.FUEL
+                        && component.kind() != ReactorComponents.Kind.HEATER)) continue;
                 ComponentState rodState = layout.getState(slot);
-                if (rodState != null && rodState.broken()) continue;
+                if (rodState != null && rodState.broken()) {
+                    clearIfMelted(layout, slot, component, rodState);
+                    continue;
+                }
 
-                int p = layout.pulseCount(slot, component);
-                long moxFactor = (moxOverheated && id.contains("mox_fuel_rod")) ? 2L : 1L;
-                long rodHeat = 2L * Math.max(1, component.cells()) * p * (p + 1L) * moxFactor;
+                long rodHeat;
+                if (component.kind() == ReactorComponents.Kind.HEATER) {
+                    rodHeat = Math.max(0L, component.heatPerTick());
+                    if (rodState != null && component.maxDamage() > 0) {
+                        rodState.addDamage(1);
+                    }
+                } else {
+                    int p = layout.pulseCount(slot, component);
+                    long moxFactor = (moxOverheated && id.contains("mox_fuel_rod")) ? 2L : 1L;
+                    rodHeat = 2L * Math.max(1, component.cells()) * p * (p + 1L) * moxFactor;
+                }
                 if (rodHeat <= 0) continue;
 
                 List<ComponentState> acceptors = new ArrayList<ComponentState>(4);
@@ -53,7 +66,7 @@ public final class HeatDistribution {
                 }
 
                 if (acceptors.isEmpty()) {
-                    state.addHeat(rodHeat);
+                    state.addFuelHeat(rodHeat);
                     continue;
                 }
 
@@ -76,7 +89,9 @@ public final class HeatDistribution {
                         seen++;
                         if (share <= 0L) continue;
                         long cap = target.maxStoredHeat();
-                        long room = cap > 0 ? Math.max(0L, cap - (target.storedHeat() + target.damage())) : 0L;
+                        long room = cap <= 0L || target.damage() >= cap
+                                ? 0L
+                                : Math.max(0L, (cap - target.damage()) - target.storedHeat());
                         long absorbed = Math.min(share, room);
                         if (absorbed > 0) {
                             target.addHeat(absorbed);
@@ -93,7 +108,7 @@ public final class HeatDistribution {
                     if (absorbedThisPass <= 0L) break;
                 }
                 if (remaining > 0) {
-                    state.addHeat(remaining);
+                    state.addFuelHeat(remaining);
                 }
             }
         }
@@ -111,6 +126,7 @@ public final class HeatDistribution {
         long emittedHeat = 0L;
 
         // Exchangers equalize heat percentages with adjacent components and the reactor hull.
+        java.util.Set<Integer> exchangedPairs = new java.util.HashSet<Integer>();
         for (int row = 0; row < ReactorLayout.ROWS; row++) {
             for (int col = 0; col < layout.activeColumns(); col++) {
                 int slot = row * ReactorLayout.COLUMNS + col;
@@ -128,56 +144,67 @@ public final class HeatDistribution {
                 long sideRate = exchangerSideRate(id);
                 long hullRate = exchangerHullRate(id);
 
-                for (int[] offset : CARDINAL_OFFSETS) {
-                    int nc = col + offset[0];
-                    int nr = row + offset[1];
-                    if (nc < 0 || nc >= layout.activeColumns() || nr < 0 || nr >= ReactorLayout.ROWS) continue;
-                    int adjSlot = nr * ReactorLayout.COLUMNS + nc;
-                    ReactorComponents.Component adjComp = ReactorComponents.find(layout.get(adjSlot));
-                    ComponentState adjState = layout.getState(adjSlot);
-                    if (adjComp == null || adjState == null || adjState.maxStoredHeat() <= 0
-                            || (adjComp.kind() != ReactorComponents.Kind.VENT
-                                    && adjComp.kind() != ReactorComponents.Kind.EXCHANGER
-                                    && adjComp.kind() != ReactorComponents.Kind.COOLANT)) continue;
-                    if (adjState.broken()) {
-                        clearIfMelted(layout, adjSlot, adjComp, adjState);
-                        continue;
-                    }
-
-                    long adjCap = adjState.maxStoredHeat();
-                    double selfPct = (double) exchangerState.storedHeat() / (double) selfCap;
-                    double adjPct = (double) adjState.storedHeat() / (double) adjCap;
-                    double targetPct = (double) (exchangerState.storedHeat() + adjState.storedHeat())
-                            / (double) (selfCap + adjCap);
-                    if (Math.abs(selfPct - adjPct) < 1e-6) continue;
-
-                    long delta = Math.round(Math.abs(targetPct - selfPct) * selfCap);
-                    delta = Math.min(sideRate, delta);
-                    if (delta <= 0L) continue;
-                    if (adjPct > selfPct) {
-                        long selfRoom = Math.max(0L, selfCap - exchangerState.storedHeat() - exchangerState.damage());
-                        delta = Math.min(delta, Math.min(adjState.storedHeat(), selfRoom));
-                        if (delta > 0) {
-                            adjState.addHeat(-delta);
-                            exchangerState.addHeat(delta);
-                        }
-                    } else {
-                        long adjRoom = Math.max(0L, adjCap - adjState.storedHeat() - adjState.damage());
-                        delta = Math.min(delta, Math.min(exchangerState.storedHeat(), adjRoom));
-                        if (delta > 0) {
-                            exchangerState.addHeat(-delta);
-                            adjState.addHeat(delta);
+                if (sideRate > 0) {
+                    for (int[] offset : CARDINAL_OFFSETS) {
+                        int nc = col + offset[0];
+                        int nr = row + offset[1];
+                        if (nc < 0 || nc >= layout.activeColumns() || nr < 0 || nr >= ReactorLayout.ROWS) continue;
+                        int adjSlot = nr * ReactorLayout.COLUMNS + nc;
+                        ReactorComponents.Component adjComp = ReactorComponents.find(layout.get(adjSlot));
+                        ComponentState adjState = layout.getState(adjSlot);
+                        if (adjComp == null || adjState == null || adjState.maxStoredHeat() <= 0
+                                || (adjComp.kind() != ReactorComponents.Kind.VENT
+                                        && adjComp.kind() != ReactorComponents.Kind.EXCHANGER
+                                        && adjComp.kind() != ReactorComponents.Kind.COOLANT)) continue;
+                        if (adjState.broken()) {
                             clearIfMelted(layout, adjSlot, adjComp, adjState);
+                            continue;
                         }
+
+                        long adjCap = adjState.maxStoredHeat();
+                        long adjRate = adjComp.kind() == ReactorComponents.Kind.EXCHANGER
+                                ? exchangerSideRate(adjComp.id()) : 0L;
+                        long effectiveSideRate = Math.max(sideRate, adjRate);
+                        int pairKey = Math.min(slot, adjSlot) * 64 + Math.max(slot, adjSlot);
+                        if (!exchangedPairs.add(pairKey)) continue;
+                        double selfPct = (double) exchangerState.storedHeat() / (double) selfCap;
+                        double adjPct = (double) adjState.storedHeat() / (double) adjCap;
+                        double targetPct = ((double) exchangerState.storedHeat() + (double) adjState.storedHeat())
+                                / ((double) selfCap + (double) adjCap);
+                        if (Math.abs(selfPct - adjPct) < 1e-6) continue;
+
+                        long delta = Math.round(Math.abs(targetPct - selfPct) * selfCap);
+                        delta = Math.min(effectiveSideRate, delta);
+                        if (delta <= 0L) continue;
+                        if (adjPct > selfPct) {
+                            long selfRoom = exchangerState.damage() >= selfCap
+                                    ? 0L
+                                    : Math.max(0L, (selfCap - exchangerState.damage()) - exchangerState.storedHeat());
+                            delta = Math.min(delta, Math.min(adjState.storedHeat(), selfRoom));
+                            if (delta > 0) {
+                                adjState.addHeat(-delta);
+                                exchangerState.addHeat(delta);
+                            }
+                        } else {
+                            long adjRoom = adjState.damage() >= adjCap
+                                    ? 0L
+                                    : Math.max(0L, (adjCap - adjState.damage()) - adjState.storedHeat());
+                            delta = Math.min(delta, Math.min(exchangerState.storedHeat(), adjRoom));
+                            if (delta > 0) {
+                                exchangerState.addHeat(-delta);
+                                adjState.addHeat(delta);
+                                clearIfMelted(layout, adjSlot, adjComp, adjState);
+                            }
+                        }
+                        if (exchangerState.broken()) break;
                     }
-                    if (exchangerState.broken()) break;
                 }
 
                 if (!exchangerState.broken() && hullRate > 0) {
                     double selfPct = (double) exchangerState.storedHeat() / (double) selfCap;
-                    double hullPct = (double) state.heat() / (double) maxHullHeat;
-                    double targetPct = (double) (exchangerState.storedHeat() + state.heat())
-                            / (double) (selfCap + maxHullHeat);
+                    double hullPct = Math.min(1.0, (double) state.heat() / (double) maxHullHeat);
+                    double targetPct = Math.min(1.0, ((double) exchangerState.storedHeat() + (double) state.heat())
+                            / ((double) selfCap + (double) maxHullHeat));
                     if (Math.abs(selfPct - hullPct) >= 1e-6) {
                         if (selfPct > hullPct && exchangerState.storedHeat() > 0) {
                             long delta = Math.round((selfPct - targetPct) * selfCap);
@@ -189,7 +216,9 @@ public final class HeatDistribution {
                                 }
                             }
                         } else if (hullPct > selfPct && state.heat() > 0) {
-                            long selfRoom = Math.max(0L, selfCap - exchangerState.storedHeat() - exchangerState.damage());
+                            long selfRoom = exchangerState.damage() >= selfCap
+                                    ? 0L
+                                    : Math.max(0L, (selfCap - exchangerState.damage()) - exchangerState.storedHeat());
                             long delta = Math.round((targetPct - selfPct) * selfCap);
                             delta = Math.min(hullRate, Math.min(delta, Math.min(state.heat(), selfRoom)));
                             if (delta > 0) {
@@ -231,7 +260,7 @@ public final class HeatDistribution {
                             ReactorComponents.Component adjComp = ReactorComponents.find(layout.get(adjSlot));
                             if (adjComp == null || adjComp.kind() == ReactorComponents.Kind.CONDENSATOR) continue;
                             ComponentState adj = layout.getState(adjSlot);
-                            if (adj != null && adj.storedHeat() > 0) {
+                            if (adj != null && !adj.broken() && adj.storedHeat() > 0) {
                                 long cooled = Math.min(4L, adj.storedHeat());
                                 adj.addHeat(-cooled);
                                 emittedHeat += cooled;
@@ -245,6 +274,10 @@ public final class HeatDistribution {
                         long pull = "overclocked_heat_vent".equals(id) ? 36L : 5L;
                         long pulled = state.cool(Math.min(pull, state.heat()));
                         ventState.addHeat(pulled);
+                        if (ventState.broken()) {
+                            layout.clear(slot);
+                            continue;
+                        }
                     }
 
                     long selfRemoved = Math.min(ventCool, ventState.storedHeat());
@@ -266,7 +299,8 @@ public final class HeatDistribution {
         ReactorComponents.Kind kind = comp.kind();
         if (kind == ReactorComponents.Kind.VENT
                 || kind == ReactorComponents.Kind.EXCHANGER
-                || kind == ReactorComponents.Kind.COOLANT) {
+                || kind == ReactorComponents.Kind.COOLANT
+                || kind == ReactorComponents.Kind.HEATER) {
             layout.clear(slot);
         }
     }

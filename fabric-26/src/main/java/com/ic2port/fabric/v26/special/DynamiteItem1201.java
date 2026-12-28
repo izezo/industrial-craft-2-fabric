@@ -55,7 +55,7 @@ public final class DynamiteItem1201 extends Item {
         Level world = context.getLevel();
         Player player = context.getPlayer();
         var placePos = context.getClickedPos().relative(context.getClickedFace());
-        if (player != null && (!player.mayBuild() || !world.mayInteract(player, placePos))) {
+        if (player != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, placePos)) {
             return InteractionResult.FAIL;
         }
         if (player != null && player.getCooldowns().isOnCooldown(context.getItemInHand())) {

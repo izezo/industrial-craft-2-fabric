@@ -614,11 +614,11 @@ public final class ModBlocks1201 {
             if (def.id().equals("iron_furnace")) {
                 block = new IronFurnaceBlock1201(AbstractBlock.Settings.copy(Blocks.FURNACE));
             } else if (def.id().equals("reinforced_glass")) {
-                block = new GlassBlock(AbstractBlock.Settings.copy(Blocks.GLASS).strength(3.0f, 1200.0f).requiresTool());
+                block = new GlassBlock(AbstractBlock.Settings.copy(Blocks.GLASS).strength(3.0f, 1200.0f).requiresTool().pistonBehavior(net.minecraft.block.piston.PistonBehavior.BLOCK));
             } else if (def.id().equals("reinforced_glass_pane")) {
-                block = new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).strength(3.0f, 1200.0f).requiresTool());
+                block = new PaneBlock(AbstractBlock.Settings.copy(Blocks.GLASS_PANE).strength(3.0f, 1200.0f).requiresTool().pistonBehavior(net.minecraft.block.piston.PistonBehavior.BLOCK));
             } else if (def.id().equals("reinforced_door")) {
-                block = new DoorBlock(AbstractBlock.Settings.copy(Blocks.IRON_DOOR).strength(50.0f, 1200.0f), BlockSetType.IRON);
+                block = new DoorBlock(AbstractBlock.Settings.copy(Blocks.IRON_DOOR).strength(50.0f, 1200.0f).pistonBehavior(net.minecraft.block.piston.PistonBehavior.BLOCK), BlockSetType.IRON);
             } else if (def.id().equals("luminator")) {
                 block = LuminatorBlock1201.create(false, AbstractBlock.Settings.create().strength(.5f).sounds(BlockSoundGroup.GLASS));
                 LUMINATOR_BLOCKS.add(block);
@@ -628,7 +628,7 @@ public final class ModBlocks1201 {
             } else if (def.id().equals("mining_pipe")) {
                 block = new MiningPipeBlock1201(metalSettings(def.hardness()).nonOpaque());
             } else if (def.id().equals("coke_kiln_hatch")) {
-                block = new CokeKilnHatchBlock1201(metalSettings(def.hardness()).requiresTool());
+                block = new CokeKilnHatchBlock1201(metalSettings(def.hardness()).requiresTool().pistonBehavior(net.minecraft.block.piston.PistonBehavior.BLOCK));
             } else if (def.id().equals("teleporter") || def.id().equals("terraformer") || def.id().equals("personal_chest")
                     || def.id().equals("wireless_trade_o_mat") || def.id().equals("trading_terminal")) {
                 boolean isSafe = def.id().equals("personal_chest");
@@ -661,10 +661,10 @@ public final class ModBlocks1201 {
                 block = new FluidPipeBlock1201(metalSettings(def.hardness()).nonOpaque());
                 FLUID_PIPE_BLOCKS.add(block);
             } else if (def.id().equals("reinforced_stone")) {
-                block = new Block(AbstractBlock.Settings.create().strength(50.0f, 1200.0f).requiresTool());
+                block = new Block(AbstractBlock.Settings.create().strength(50.0f, 1200.0f).requiresTool().pistonBehavior(net.minecraft.block.piston.PistonBehavior.BLOCK));
             } else if (def.id().equals("reinforced_construction_foam")) {
                 block = new ConstructionFoamBlock1201(
-                        AbstractBlock.Settings.create().strength(0.01f, 0.5f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision());
+                        AbstractBlock.Settings.create().strength(0.01f, 0.5f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision().solid());
             } else if (def.id().equals("nuke")) {
                 block = new NukeBlock1201(metalSettings(def.hardness()));
                 NUKE_BLOCKS.add(block);
@@ -691,7 +691,7 @@ public final class ModBlocks1201 {
                 long buckets = def.id().startsWith("bronze") ? 32 : def.id().startsWith("iron") ? 64
                         : def.id().startsWith("steel") ? 128 : def.id().startsWith("iridium") ? 1024 : 128;
                 block = new TankBlock1201(
-                        metalSettings(def.hardness()).requiresTool().nonOpaque(), buckets);
+                        metalSettings(def.hardness()).requiresTool().nonOpaque().suffocates((s, w, p) -> false), buckets);
                 TANK_BLOCKS.add(block);
             } else if (def.id().equals("reactor_chamber")) {
                 block = new ReactorChamberBlock1201(metalSettings(def.hardness()).requiresTool());
@@ -716,10 +716,10 @@ public final class ModBlocks1201 {
                 MAGNETIZER_BLOCKS.add(block);
             } else if (def.id().equals("construction_foam")) {
                 block = new ConstructionFoamBlock1201(
-                        AbstractBlock.Settings.create().strength(0.2f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision());
+                        AbstractBlock.Settings.create().strength(0.2f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision().solid());
             } else if (def.id().equals("construction_foam_wall") || def.id().startsWith("construction_foam_wall_")) {
                 block = new CfWallBlock1201(
-                        AbstractBlock.Settings.create().strength(3.0f, 10.0f).sounds(BlockSoundGroup.STONE));
+                        AbstractBlock.Settings.create().strength(3.0f, 10.0f).sounds(BlockSoundGroup.STONE).requiresTool());
                 CF_WALL_BLOCKS.add(block);
             } else if (def.id().equals("barrel")) {
                 block = new BarrelBlock1201(
@@ -739,7 +739,7 @@ public final class ModBlocks1201 {
                     settings.sounds(BlockSoundGroup.METAL);
                 }
                 if (def.id().equals("reactor_vessel")) {
-                    settings.strength(40.0f, 150.0f);
+                    settings.strength(40.0f, 150.0f).pistonBehavior(net.minecraft.block.piston.PistonBehavior.BLOCK);
                 }
                 if (def.id().equals("machine") || def.id().equals("advanced_machine")
                         || def.id().equals("reactor_vessel") || def.id().equals("refractory_bricks")

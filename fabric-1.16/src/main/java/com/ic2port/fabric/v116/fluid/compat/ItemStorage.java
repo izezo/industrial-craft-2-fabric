@@ -7,8 +7,8 @@ import net.minecraft.inventory.SidedInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
-import java.util.Collections;
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 /** Minimal 1.16.5 ItemStorage backed directly by vanilla SidedInventory / Inventory. */
 public final class ItemStorage {
@@ -19,7 +19,8 @@ public final class ItemStorage {
 
     static {
         SIDED.registerFallback((world, pos, state, be, side) -> {
-            if (be instanceof SidedInventory && side != null) {
+            if (be instanceof SidedInventory) {
+                if (side == null) return null;
                 int[] available = ((SidedInventory) be).getAvailableSlots(side);
                 if (available == null || available.length == 0) {
                     return null;
@@ -105,7 +106,9 @@ public final class ItemStorage {
                 int take = (int) Math.min(cur.getCount(), remaining);
                 final ItemStack prev = cur.copy();
                 if (tx != null) tx.addCloseCallback((t, r) -> { if (r.wasAborted()) inv.setStack(slot, prev); });
-                ItemStack ns = cur.copy(); ns.decrement(take); inv.setStack(slot, ns);
+                ItemStack ns = cur.copy();
+                ns.decrement(take);
+                inv.setStack(slot, ns.isEmpty() ? ItemStack.EMPTY : ns);
                 remaining -= take;
             }
             long transferred = maxAmount - remaining;
@@ -121,12 +124,75 @@ public final class ItemStorage {
             return transferred;
         }
 
-        @Override public Iterator<StorageView<ItemVariant>> iterator() { return Collections.emptyIterator(); }
+        @Override
+        public Iterator<StorageView<ItemVariant>> iterator() {
+            final int[] slotIds = slots();
+            return new Iterator<StorageView<ItemVariant>>() {
+                private int index = 0;
+
+                @Override
+                public boolean hasNext() {
+                    return index < slotIds.length;
+                }
+
+                @Override
+                public StorageView<ItemVariant> next() {
+                    if (index >= slotIds.length) throw new NoSuchElementException();
+                    final int slot = slotIds[index++];
+                    return new StorageView<ItemVariant>() {
+                        @Override
+                        public long extract(ItemVariant resource, long maxAmount, TransactionContext tx) {
+                            if (resource == null || resource.isBlank() || maxAmount <= 0L) return 0L;
+                            ItemStack cur = inv.getStack(slot);
+                            if (cur.isEmpty() || !com.ic2port.fabric.v116.util.Misc116.canCombine(cur, resource.toStack(1))) return 0L;
+                            if (sided != null && !sided.canExtract(slot, cur, side)) return 0L;
+                            int take = (int) Math.min(cur.getCount(), maxAmount);
+                            if (take <= 0) return 0L;
+                            final ItemStack prev = cur.copy();
+                            if (tx != null) tx.addCloseCallback((t, r) -> { if (r.wasAborted()) inv.setStack(slot, prev); });
+                            ItemStack ns = cur.copy();
+                            ns.decrement(take);
+                            inv.setStack(slot, ns.isEmpty() ? ItemStack.EMPTY : ns);
+                            if (tx == null) {
+                                inv.markDirty();
+                            } else {
+                                tx.addOuterCloseCallback(r -> { if (r.wasCommitted()) inv.markDirty(); });
+                            }
+                            return take;
+                        }
+
+                        @Override
+                        public boolean isResourceBlank() {
+                            return inv.getStack(slot).isEmpty();
+                        }
+
+                        @Override
+                        public ItemVariant getResource() {
+                            return ItemVariant.of(inv.getStack(slot));
+                        }
+
+                        @Override
+                        public long getAmount() {
+                            ItemStack cur = inv.getStack(slot);
+                            return cur.isEmpty() ? 0L : cur.getCount();
+                        }
+
+                        @Override
+                        public long getCapacity() {
+                            ItemStack cur = inv.getStack(slot);
+                            int max = inv.getMaxCountPerStack();
+                            return cur.isEmpty() ? max : Math.min(max, cur.getMaxCount());
+                        }
+                    };
+                }
+            };
+        }
     }
 
     public static Storage<ItemVariant> of(Inventory inv, Direction side) {
         if (inv == null) return Storage.empty();
-        if (inv instanceof SidedInventory && side != null) {
+        if (inv instanceof SidedInventory) {
+            if (side == null) return Storage.empty();
             int[] available = ((SidedInventory) inv).getAvailableSlots(side);
             if (available == null || available.length == 0) return Storage.empty();
             return new InvStorage(inv, (SidedInventory) inv, side);

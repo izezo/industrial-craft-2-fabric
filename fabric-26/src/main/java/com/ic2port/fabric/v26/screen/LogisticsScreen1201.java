@@ -28,6 +28,8 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
     private Button sortFaceBtn;
     private Button sortDefBtn;
     private Button rateUnitBtn;
+    private final Button[] rateDeltaBtns = new Button[8];
+    private static final String[] RATE_TIPS = {"-1000", "-100", "-10", "-1", "+1", "+10", "+100", "+1000"};
 
     public LogisticsScreen1201(LogisticsScreenHandler1201 handler, Inventory inventory, Component title) {
         super(handler, inventory, title, handler.panelWidth(), handler.panelHeight());
@@ -106,15 +108,15 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
                     .bounds(x + 8, y + 19, 48, 13).build());
             int[] deltas = {-1000, -100, -10, -1, 1, 10, 100, 1000};
             String[] labels = {"--", "-", "-10", "-1", "+1", "+10", "+", "++"};
-            String[] tips = {"-1000", "-100", "-10", "-1", "+1", "+10", "+100", "+1000"};
             int[] bx = {6, 26, 43, 66, 86, 105, 129, 148};
             int[] bw = {19, 16, 22, 19, 19, 23, 18, 21};
+            Component unitTip = Component.translatable(menu.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
             for (int i = 0; i < 8; i++) {
                 int d = deltas[i];
-                addRenderableWidget(Button.builder(Component.literal(labels[i]), btn ->
+                rateDeltaBtns[i] = addRenderableWidget(Button.builder(Component.literal(labels[i]), btn ->
                         Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_SET_RATE,
                                 Math.max(1, Math.min(8000, menu.regulatorRateMb() + d))))
-                        .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tips[i] + " mB")))
+                        .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(RATE_TIPS[i] + " ").append(unitTip)))
                         .bounds(x + bx[i], y + 86, bw[i], 13).build());
             }
         } else if ("fluid_distributor".equals(key)) {
@@ -133,6 +135,9 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
             addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
                     .bounds(x + 12, y + 26, 52, 14).build());
+            addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.prio_short"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_CYCLE_PRIORITY, -1))
+                    .bounds(x + 68, y + 26, 36, 14).build());
         } else if ("weighted_fluid_distributor".equals(key)) {
             addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
@@ -145,6 +150,9 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_SET_RATE,
                             Math.min(8000, menu.regulatorRateMb() + 100)))
                     .bounds(x + 100, y + 26, 32, 14).build());
+            addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.prio_short"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_CYCLE_PRIORITY, -1))
+                    .bounds(x + 135, y + 26, 30, 14).build());
         } else if ("chunk_loader".equals(key)) {
             addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
@@ -257,7 +265,7 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
                 OriginalGui1201.drawFittedTitle(context, font,
                         Component.literal(modeShort), 107, 46, 39, 0xFF60FF60);
                 OriginalGui1201.drawFittedTitle(context, font,
-                        Component.literal(menu.regulatorRateMb() + " mB/t"), 96, 72, 61, 0xFF60FF60);
+                        Component.literal(menu.regulatorRateMb() + " ").append(Component.translatable("screen.ic2port.rate_mbt")), 96, 72, 61, 0xFF60FF60);
                 context.text(font, playerInventoryTitle, 8, 91, 0xFF404040, false);
             }
             case "weighted_item_distributor" -> {
@@ -269,7 +277,7 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
                 String modeShort = Component.translatable(menu.concentrateMode()
                         ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short").getString();
                 OriginalGui1201.drawFittedTitle(context, font,
-                        Component.literal(modeShort + " (" + menu.regulatorRateMb() + " mB/t)"), 12, 48, 152, 0xFF404040);
+                        Component.literal(modeShort + " (" + menu.regulatorRateMb() + " ").append(Component.translatable("screen.ic2port.rate_mbt")).append(")"), 12, 48, 152, 0xFF404040);
             }
             case "chunk_loader" -> {
                 int side = menu.chunkRadius() * 2 + 1;
@@ -293,8 +301,13 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
             sortDefBtn.setMessage(Component.translatable("screen.ic2port.sort_def", dirShort(menu.defaultSortDir())));
         }
         if (rateUnitBtn != null) {
-            rateUnitBtn.setMessage(Component.translatable(
-                    menu.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt"));
+            Component unitTip = Component.translatable(menu.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
+            rateUnitBtn.setMessage(unitTip);
+            for (int i = 0; i < rateDeltaBtns.length; i++) {
+                if (rateDeltaBtns[i] != null) {
+                    rateDeltaBtns[i].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(RATE_TIPS[i] + " ").append(unitTip)));
+                }
+            }
         }
         //? if <26.4 {
         super.extractRenderState(context, mouseX, mouseY, delta);

@@ -102,6 +102,9 @@ public final class TransformerScreen1201 extends AbstractContainerScreen<Transfo
         super.extractRenderState(context, mouseX, mouseY, delta);
         //? } else {
         /*super.extractRenderState(context);*///? }
+        if (!menu.getCarried().isEmpty()) {
+            return;
+        }
         if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 16, topPos + 32, 16, 16)) {
             context.setTooltipForNextFrame(font,
                     Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.capacity()),

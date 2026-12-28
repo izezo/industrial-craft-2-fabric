@@ -2996,7 +2996,7 @@ public final class SelfTest1201 {
                 br.waterFluidStorage().insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET, tx);
                 tx.commit();
             }
-            check(br.ageTicks() == 0 && br.servings() == 0, "barrel piped water resets aging and servings");
+            check(br.ageTicks() == BarrelBlockEntity1201.MATURE_TICKS, "barrel piped water preserves brew aging when ingredients present");
             br.setSpigotInstalled(true, 10);
             NbtCompound brNbt = br.createNbt();
             br.readNbt(brNbt);

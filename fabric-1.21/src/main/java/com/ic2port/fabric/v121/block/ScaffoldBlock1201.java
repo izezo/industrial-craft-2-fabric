@@ -41,6 +41,16 @@ import net.minecraft.block.Blocks;
 public final class ScaffoldBlock1201 extends Block implements Waterloggable {
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     private static final VoxelShape COLLISION_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+    private static final int MAX_SUPPORT_CHECKS = 4096;
+
+    private static int topYExclusive(World world) {
+        //? if <1.21.2 {
+        return world.getTopY();
+        //? } else {
+        /*return world.getTopYInclusive() + 1;*/
+        //? }
+    }
 
     public ScaffoldBlock1201(Settings settings) {
         super(settings);
@@ -104,11 +114,12 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
         if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         if (!player.isSneaking() && held.getItem() instanceof BlockItem bi && bi.getBlock() == state.getBlock()) {
             BlockPos scan = pos.up();
-            while (scan.getY() < world.getTopY() && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
+            int topY = topYExclusive(world);
+            while (scan.getY() < topY && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
                 scan = scan.up();
             }
             BlockState scanState = world.getBlockState(scan);
-            if (scan.getY() < world.getTopY() && (scanState.isAir() || scanState.isOf(Blocks.WATER))) {
+            if (scan.getY() < topY && (scanState.isAir() || scanState.isOf(Blocks.WATER))) {
                 if (!com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(
                         world, player, scan, scanState, world.isClient ? null : world.getBlockEntity(scan))) {
                     return ActionResult.FAIL;
@@ -185,9 +196,10 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
         queue.add(new SupportNode(origin, maxRadius));
         bestRem.put(origin.asLong(), maxRadius);
         int checked = 0;
-        while (!queue.isEmpty() && checked < 2048) {
+        while (!queue.isEmpty() && checked < MAX_SUPPORT_CHECKS) {
             SupportNode node = queue.poll();
             BlockPos cur = node.pos;
+            if (node.rem < bestRem.getOrDefault(cur.asLong(), -1)) continue;
             checked++;
             BlockPos d = cur.down();
             if (world.isChunkLoaded(d)) {
@@ -206,7 +218,7 @@ public final class ScaffoldBlock1201 extends Block implements Waterloggable {
                 return true;
             }
             if (node.rem <= 0) continue;
-            for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            for (Direction dir : HORIZONTAL) {
                 BlockPos next = cur.offset(dir);
                 if (!world.isChunkLoaded(next)) return true;
                 BlockState nState = world.getBlockState(next);

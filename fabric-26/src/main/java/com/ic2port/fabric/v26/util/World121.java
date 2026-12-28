@@ -104,6 +104,7 @@ public final class World121 {
         else entity.setInvulnerableTime(ticks);*///? }
     }
 
+    @net.fabricmc.api.Environment(net.fabricmc.api.EnvType.CLIENT)
     public static void rotatePose(com.mojang.blaze3d.vertex.PoseStack matrices, org.joml.Quaternionfc q) {
         //? if <26.3 {
         matrices.mulPose(q);
@@ -134,7 +135,7 @@ public final class World121 {
 
     public static int dyeColorRgb(net.minecraft.world.item.DyeColor color) {
         //? if <26.4 {
-        return color.getMapColor().col;
+        return color == net.minecraft.world.item.DyeColor.WHITE ? 0xF9FFFE : color.getMapColor().col;
         //? } else {
         /*return switch (color) {
             case WHITE -> 0xF9FFFE;

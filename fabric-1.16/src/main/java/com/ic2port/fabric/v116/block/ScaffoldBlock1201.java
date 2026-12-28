@@ -41,6 +41,8 @@ import net.minecraft.block.Blocks;
 public final class ScaffoldBlock1201 extends Block implements Waterloggable {
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     private static final VoxelShape COLLISION_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+    private static final int MAX_SUPPORT_CHECKS = 4096;
 
     public ScaffoldBlock1201(Settings settings) {
         super(settings);
@@ -159,9 +161,10 @@ return 0;
         queue.add(new SupportNode(origin, maxRadius));
         bestRem.put(origin.asLong(), maxRadius);
         int checked = 0;
-        while (!queue.isEmpty() && checked < 2048) {
+        while (!queue.isEmpty() && checked < MAX_SUPPORT_CHECKS) {
             SupportNode node = queue.poll();
             BlockPos cur = node.pos;
+            if (node.rem < bestRem.getOrDefault(cur.asLong(), -1)) continue;
             checked++;
             BlockPos d = cur.down();
             if (world.isChunkLoaded(d)) {
@@ -180,7 +183,7 @@ return 0;
                 return true;
             }
             if (node.rem <= 0) continue;
-            for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            for (Direction dir : HORIZONTAL) {
                 BlockPos next = cur.offset(dir);
                 if (!world.isChunkLoaded(next)) return true;
                 BlockState nState = world.getBlockState(next);

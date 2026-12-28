@@ -130,7 +130,9 @@ public final class ClientSelfTest1201 {
             LOGGER.error("ic2port client selftest: FAIL", t);
             try {
                 Files.writeString(Path.of(resultPath), "FAIL: " + t.getMessage() + "\n");
-            } catch (Exception ignored) { }
+            } catch (Exception e) {
+                LOGGER.warn("ic2port client selftest: failed to write result file {}", resultPath, e);
+            }
         } finally {
             client.scheduleStop();
         }

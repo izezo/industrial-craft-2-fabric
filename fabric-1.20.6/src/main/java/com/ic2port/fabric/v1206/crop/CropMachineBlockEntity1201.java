@@ -40,9 +40,13 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
     public static final int INVENTORY_SIZE = 16;
     public static final int HARVESTER_DISCHARGE_SLOT = 15;
     private static final int[] ALL_SLOTS;
+    private static final int[] HARVESTER_OUTPUT_SLOTS;
+    private static final int[] DISCHARGE_ONLY_SLOTS = { HARVESTER_DISCHARGE_SLOT };
     static {
         ALL_SLOTS = new int[INVENTORY_SIZE];
         for (int i = 0; i < INVENTORY_SIZE; i++) ALL_SLOTS[i] = i;
+        HARVESTER_OUTPUT_SLOTS = new int[HARVESTER_DISCHARGE_SLOT];
+        for (int i = 0; i < HARVESTER_DISCHARGE_SLOT; i++) HARVESTER_OUTPUT_SLOTS[i] = i;
     }
 
     private final ItemStack[] slots = new ItemStack[INVENTORY_SIZE];
@@ -50,11 +54,20 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
             4 * FluidConstants.BUCKET, this::markDirty);
     private final MinerBlockEntity1201.BufferedEnergyNode energyBuffer;
     private int scanCooldown;
+    private java.util.UUID owner;
 
     public CropMachineBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.CROP_MACHINE_ENTITY, pos, state);
         for (int i = 0; i < INVENTORY_SIZE; i++) slots[i] = ItemStack.EMPTY;
         this.energyBuffer = new MinerBlockEntity1201.BufferedEnergyNode(VoltageTier.LV, 4_000L);
+    }
+
+    public java.util.UUID ownerUuid() { return owner; }
+    public void claim(PlayerEntity player) {
+        if (owner == null && player != null) {
+            owner = player.getUuid();
+            markDirty();
+        }
     }
 
     public boolean isCropMatron() {
@@ -144,13 +157,26 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
                 && world.getWorldBorder().contains(targetPos) && world.canSetBlock(targetPos);
     }
 
+    private boolean canAffect(World world, BlockPos targetPos) {
+        if (!canAffectPosition(world, targetPos)) return false;
+        if (owner != null && world instanceof net.minecraft.server.world.ServerWorld serverWorld) {
+            PlayerEntity ownerPlayer = serverWorld.getServer().getPlayerManager().getPlayer(owner);
+            if (ownerPlayer != null) {
+                return com.ic2port.fabric.v1206.Ic2PortFabric1201.checkBlockBreakPermission(
+                        serverWorld, ownerPlayer, targetPos,
+                        serverWorld.getBlockState(targetPos), serverWorld.getBlockEntity(targetPos));
+            }
+        }
+        return true;
+    }
+
     private boolean tickHarvester(World world, BlockPos origin) {
         boolean worked = false;
         for (int dx = -4; dx <= 4; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos targetPos = origin.add(dx, dy, dz);
-                    if (!canAffectPosition(world, targetPos)) continue;
+                    if (!canAffect(world, targetPos)) continue;
                     if (!(world.getBlockEntity(targetPos) instanceof CropBlockEntity1201 crop)) continue;
                     if (!crop.hasCrop() || !crop.state().isMature() || crop.state().isWeed()) continue;
                     if (!tryConsume(100)) return worked;
@@ -175,7 +201,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos targetPos = origin.add(dx, dy, dz);
-                    if (!canAffectPosition(world, targetPos)) continue;
+                    if (!canAffect(world, targetPos)) continue;
                     if (!(world.getBlockEntity(targetPos) instanceof CropBlockEntity1201 crop)) continue;
                     if (crop.hasCrop() && !crop.state().isWeed() && !crop.state().isMature()
                             && crop.fertilizerTicks() <= 20 && energyBuffer.stored() >= 32) {
@@ -184,33 +210,41 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
                         if (!fert.isEmpty()) {
                             tryConsume(32);
                             boolean isSuper = fert.isOf(ModItems1201.byId("super_fertilizer"));
-                            crop.fertilize(isSuper ? 60 : 25, isSuper ? 12000 : 1200);
+                            boolean isBoneMeal = fert.isOf(Items.BONE_MEAL);
+                            crop.fertilize(isSuper ? 60 : 25, isSuper ? 12000 : (isBoneMeal ? 400 : 1200));
                             worked = true;
                         }
                     }
-                    if (crop.hasCrop() && !crop.state().isWeed() && crop.hydrationTicks() <= 20
+                    if (crop.hasCrop() && !crop.state().isWeed() && !crop.state().isMature() && crop.hydrationTicks() <= 20
                             && energyBuffer.stored() >= 32) {
-                        if (tryUseWater(250)) {
+                        int hydr = tryUseWaterAmount(250); /* LOW-HYDR */
+                        if (hydr > 0) {
                             tryConsume(32);
-                            crop.hydrate(1200);
+                            crop.hydrate(hydr);
                             worked = true;
                         }
                     }
                     if (((crop.hasCrop() && !crop.state().isWeed()) || (!crop.hasCrop() && crop.hasCrossStick()))
                             && crop.weedExTicks() <= 20
                             && energyBuffer.stored() >= 32) {
-                        ItemStack weedEx = consumeSupplyItem("weed_ex_spray", "weed_ex", null);
-                        if (weedEx.isEmpty()) weedEx = consumeSupplyItem("weed_ex_cell", null, null);
+                        ItemStack weedEx = consumeWeedExItem();
                         if (!weedEx.isEmpty()) {
-                            if (weedEx.isOf(ModItems1201.byId("weed_ex_cell"))) {
-                                Item emptyCell = ModItems1201.byId("empty_cell");
-                                if (emptyCell != null) {
-                                    int rem = pushToAdjacentOrSelf(world, origin, new ItemStack(emptyCell));
-                                    if (rem > 0) Block.dropStack(world, origin.up(), new ItemStack(emptyCell, rem));
+                            boolean isCell = weedEx.isOf(ModItems1201.byId("weed_ex_cell"));
+                            boolean isUniCell = !isCell && com.ic2port.fabric.v1206.item.FluidCellItem1201.isUniversalCell(weedEx)
+                                    && isWeedExFluid(com.ic2port.fabric.v1206.item.FluidCellItem1201.fluid(weedEx));
+                            int duration = isUniCell
+                                    ? Math.min(6000, Math.max(60, com.ic2port.fabric.v1206.item.FluidCellItem1201.amountMb(weedEx) * 6))
+                                    : 6000;
+                            if (isCell || isUniCell) {
+                                Item retCell = isUniCell ? weedEx.getItem() : ModItems1201.byId("universal_fluid_cell");
+                                if (retCell == null) retCell = ModItems1201.byId("empty_cell");
+                                if (retCell != null) {
+                                    int rem = pushToAdjacentOrSelf(world, origin, new ItemStack(retCell));
+                                    if (rem > 0) Block.dropStack(world, origin.up(), new ItemStack(retCell, rem));
                                 }
                             }
                             tryConsume(32);
-                            crop.applyWeedEx(1200);
+                            crop.applyWeedEx(duration);
                             worked = true;
                         }
                     }
@@ -220,13 +254,14 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         return worked;
     }
 
-    private boolean tryUseWater(long millibuckets) {
+    private boolean tryUseWater(long millibuckets) { return tryUseWaterAmount(millibuckets) > 0; }
+    private int tryUseWaterAmount(long millibuckets) {
         long needed = millibuckets * FluidConstants.BUCKET / 1000L;
         if (waterTank.getResource().getFluid() == Fluids.WATER && waterTank.getAmount() >= needed) {
             try (Transaction tx = Transaction.openOuter()) {
                 if (waterTank.extract(FluidVariant.of(Fluids.WATER), needed, tx) == needed) {
                     tx.commit();
-                    return true;
+                    return 1200;
                 }
             }
         }
@@ -238,18 +273,58 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
                     if (s.isDamageable()) {
                         s.setDamage(s.getDamage() + 1);
                         if (s.getDamage() >= s.getMaxDamage()) {
+                            slots[i] = ItemStack.EMPTY;
                             Item emptyCell = ModItems1201.byId("empty_cell");
-                            slots[i] = emptyCell != null ? new ItemStack(emptyCell) : ItemStack.EMPTY;
+                            if (emptyCell != null && world != null) {
+                                int rem = pushToAdjacentOrSelf(world, pos, new ItemStack(emptyCell));
+                                if (rem > 0) Block.dropStack(world, pos.up(), new ItemStack(emptyCell, rem));
+                            }
                         }
                     } else {
                         s.split(1);
                     }
                     markDirty();
-                    return true;
+                    return 6000;
                 }
             }
         }
-        return false;
+        return 0;
+    }
+
+    private static boolean isWeedExFluid(FluidVariant variant) {
+        if (variant == null || variant.isBlank()) return false;
+        net.minecraft.util.Identifier id = net.minecraft.registry.Registries.FLUID.getId(variant.getFluid());
+        return id != null && "ic2port".equals(id.getNamespace()) && "weed_ex".equals(id.getPath());
+    }
+
+    private static boolean isWeedExSupply(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.isOf(ModItems1201.byId("weed_ex"))
+                || stack.isOf(ModItems1201.byId("weed_ex_spray"))
+                || stack.isOf(ModItems1201.byId("weed_ex_cell"))) {
+            return true;
+        }
+        return com.ic2port.fabric.v1206.item.FluidCellItem1201.isUniversalCell(stack)
+                && isWeedExFluid(com.ic2port.fabric.v1206.item.FluidCellItem1201.fluid(stack))
+                && com.ic2port.fabric.v1206.item.FluidCellItem1201.amountMb(stack) > 0;
+    }
+
+    private ItemStack consumeWeedExItem() {
+        ItemStack out = consumeSupplyItem("weed_ex_spray", "weed_ex", null);
+        if (!out.isEmpty()) return out;
+        out = consumeSupplyItem("weed_ex_cell", null, null);
+        if (!out.isEmpty()) return out;
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            ItemStack s = slots[i];
+            if (!s.isEmpty() && com.ic2port.fabric.v1206.item.FluidCellItem1201.isUniversalCell(s)
+                    && isWeedExFluid(com.ic2port.fabric.v1206.item.FluidCellItem1201.fluid(s))
+                    && com.ic2port.fabric.v1206.item.FluidCellItem1201.amountMb(s) > 0) {
+                ItemStack split = s.split(1);
+                markDirty();
+                return split;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     public static boolean isSupplyItem(ItemStack stack) {
@@ -258,9 +333,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
                 || stack.isOf(ModItems1201.byId("super_fertilizer"))
                 || stack.isOf(Items.BONE_MEAL)
                 || stack.isOf(ModItems1201.byId("hydration_cell"))
-                || stack.isOf(ModItems1201.byId("weed_ex"))
-                || stack.isOf(ModItems1201.byId("weed_ex_spray"))
-                || stack.isOf(ModItems1201.byId("weed_ex_cell"));
+                || isWeedExSupply(stack);
     }
 
     public boolean acceptsSupply(ItemStack stack) {
@@ -298,7 +371,10 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         }
         ItemStack copy = stack.copy();
         copy.setCount(remaining);
-        boolean allowEmptyCell = isCropMatron() && copy.isOf(ModItems1201.byId("empty_cell"));
+        boolean allowEmptyCell = isCropMatron()
+                && (copy.isOf(ModItems1201.byId("empty_cell"))
+                || (com.ic2port.fabric.v1206.item.FluidCellItem1201.isUniversalCell(copy)
+                && com.ic2port.fabric.v1206.item.FluidCellItem1201.fluid(copy).isBlank()));
         return insertIntoTargetInventory(this, null, copy, allowEmptyCell);
     }
 
@@ -363,6 +439,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         super.writeNbt(nbt, registryLookup);
         nbt.putLong("energy", energyBuffer.stored());
         nbt.putInt("scanCooldown", scanCooldown);
+        if (owner != null) nbt.putString("owner", owner.toString());
         NbtCompound tankNbt = new NbtCompound();
         waterTank.writeNbt(tankNbt, registryLookup);
         nbt.put("waterTank", tankNbt);
@@ -383,6 +460,10 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         super.readNbt(nbt, registryLookup);
         energyBuffer.restore(nbt.getLong("energy"));
         scanCooldown = Math.max(0, Math.min(200, nbt.getInt("scanCooldown")));
+        owner = null;
+        if (nbt.contains("owner")) {
+            try { owner = java.util.UUID.fromString(nbt.getString("owner")); } catch (IllegalArgumentException ignored) { }
+        }
         if (nbt.contains("waterTank")) {
             waterTank.readNbt(nbt.getCompound("waterTank"), registryLookup);
             waterTank.amount = Math.max(0L, Math.min(waterTank.getCapacity(), waterTank.amount));
@@ -400,13 +481,23 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         }
     }
 
-    @Override public int[] getAvailableSlots(Direction side) { return ALL_SLOTS; }
+    @Override public int[] getAvailableSlots(Direction side) {
+        if (isCropMatron()) return ALL_SLOTS;
+        if (side == Direction.DOWN) return ALL_SLOTS;
+        if (side == Direction.UP) return DISCHARGE_ONLY_SLOTS;
+        return HARVESTER_OUTPUT_SLOTS;
+    }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
+        if (dir == Direction.DOWN) return false;
         if (isCropMatron()) return acceptsSupply(stack);
-        return dir != Direction.DOWN && slot == HARVESTER_DISCHARGE_SLOT && isValid(slot, stack);
+        return slot == HARVESTER_DISCHARGE_SLOT && isValid(slot, stack);
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
-        if (isCropMatron()) return stack.isOf(ModItems1201.byId("empty_cell"));
+        if (isCropMatron()) {
+            return stack.isOf(ModItems1201.byId("empty_cell"))
+                    || (com.ic2port.fabric.v1206.item.FluidCellItem1201.isUniversalCell(stack)
+                    && com.ic2port.fabric.v1206.item.FluidCellItem1201.fluid(stack).isBlank());
+        }
         if (slot == HARVESTER_DISCHARGE_SLOT) {
             return ChargeableItem1201.consumableEnergyOf(stack) == 0L && ChargeableItem1201.charge(stack) == 0L;
         }

@@ -333,6 +333,60 @@ public final class EnergyNetworkTest {
                         && b3Src.buffer().stored() == 0L && b3Res.accepted() == 124L,
                 "weightedSplit phase-0 partial fill + phase-1 remainder conserves exact 128 EU (124 delivered + 4 loss)");
 
+        // MED-2 regression: step-up TransformerNode never emits partial sub-packets.
+        TransformerNode atomicTx = new TransformerNode(TransformerCatalog.find("lv_transformer"));
+        atomicTx.setStepUp(true);
+        atomicTx.buffer().insert(128);
+        check(atomicTx.offer(64) == 0 && atomicTx.buffer().stored() == 128,
+                "step-up TransformerNode rejects sub-packet extraction");
+        check(atomicTx.offer(128) == 128 && atomicTx.buffer().stored() == 0,
+                "step-up TransformerNode emits full packet atomically");
+
+        // HIGH-2 regression: directed edges are not reversed and blocked nodes do not conduct in EnergyGridSolver.
+        EnergyGridSolver solver = new EnergyGridSolver();
+        java.util.List<String> gNodes = java.util.Arrays.asList("src", "mid", "sinkA", "sinkB", "blocked");
+        java.util.Map<String, java.util.List<EnergyGridSolver.Edge>> gAdj = new java.util.HashMap<String, java.util.List<EnergyGridSolver.Edge>>();
+        gAdj.put("src", java.util.Arrays.asList(
+                new EnergyGridSolver.Edge("mid", 100L, false),
+                new EnergyGridSolver.Edge("blocked", 100L, false)));
+        gAdj.put("mid", java.util.Arrays.asList(
+                new EnergyGridSolver.Edge("sinkA", 100L, true),
+                new EnergyGridSolver.Edge("sinkB", 1000L, true)));
+        gAdj.put("blocked", java.util.Collections.singletonList(
+                new EnergyGridSolver.Edge("sinkB", 10L, false)));
+        gAdj.put("sinkA", java.util.Collections.singletonList(
+                new EnergyGridSolver.Edge("sinkB", 10L, true)));
+        java.util.Map<String, Double> gWeights = solver.sinkWeights(
+                1L, "src", gNodes, gAdj,
+                java.util.Arrays.asList("sinkA", "sinkB"),
+                java.util.Collections.singleton("blocked"));
+        check(gWeights.get("sinkA") > gWeights.get("sinkB") * 5.0,
+                "EnergyGridSolver excludes blocked nodes and does not reverse directed edges");
+
+        // MED-4 regression: weightedSplit detects overvoltage before draining source into higher-weight safe sink.
+        GeneratorNode ovSplitGen = new GeneratorNode(VoltageTier.HV, 512, 512);
+        BufferedEnergyNode safeHvSink = new BufferedEnergyNode(VoltageTier.HV, 1000);
+        BufferedEnergyNode unsafeLvSink = new BufferedEnergyNode(VoltageTier.LV, 1000);
+        EnergyNetwork ovSplitNet = new EnergyNetwork();
+        ovSplitNet.setOvervoltageTracking(true);
+        ovSplitNet.register("src", ovSplitGen, EnergyNetwork.Role.PRODUCER);
+        ovSplitNet.register("safe_hv", safeHvSink, EnergyNetwork.Role.CONSUMER);
+        ovSplitNet.register("unsafe_lv", unsafeLvSink, EnergyNetwork.Role.CONSUMER);
+        ovSplitNet.connect("src", "safe_hv", EnergyNetwork.Link.cable(CableTypes.GLASS_FIBER, 1));
+        ovSplitNet.connect("src", "unsafe_lv", EnergyNetwork.Link.cable(CableTypes.COPPER, 5));
+        ovSplitGen.tick();
+        EnergyNetwork.TickResult ovSplitRes = ovSplitNet.tick();
+        check(ovSplitRes.overvoltageEvents().size() == 1 && ovSplitRes.accepted() == 0
+                        && safeHvSink.buffer().stored() == 0 && unsafeLvSink.buffer().stored() == 0,
+                "weightedSplit flags overvoltage before delivering EU to safe sink");
+
+        // LOW-1 regression: SteamBoilerState caps dry temperature and returns 0 when heatBuffer is full.
+        SteamBoilerState dryBoiler = new SteamBoilerState();
+        for (int i = 0; i < 3000; i++) dryBoiler.tick(1200, 0, false);
+        check(dryBoiler.temperature() <= 1000.0, "dry boiler temperature capped at 1000C");
+        dryBoiler.restore(150.0, 0, 10, 0, 2000.0, false);
+        check(dryBoiler.maxUsefulHeatInputHu(100) == 0, "full heatBuffer requests 0 hU");
+
         System.out.println("EnergyNetworkTest: OK");
     }
 

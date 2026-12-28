@@ -69,6 +69,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity implements Sided
     public static final int ACTION_WB_CRAFT = 6;
     public static final int ACTION_WB_CRAFT_ALL = 7;
     public static final int ACTION_WB_CLEAR = 8;
+    public static final int ACTION_CYCLE_PRIORITY = 9;
     private static final Map<ServerWorld, Map<Long, Integer>> FORCED_CHUNK_REFS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -84,6 +85,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity implements Sided
     private int defaultDirection = Direction.DOWN.ordinal();
     private int[] priorityOrder = {0, 1, 2, 3, 4, 5};
     private int roundRobinIndex;
+    private int lastFluidInputSide = -1;
+    private int lastFluidInputTicks;
     private boolean concentrateMode;
     private boolean fluidRegulatorPerSecond;
     private int regulatorRateMb = 1000;
@@ -198,7 +201,27 @@ public final class LogisticsBlockEntity1201 extends BlockEntity implements Sided
                     : FilteringStorage.insertOnlyOf(tank);
         }
         if ("weighted_fluid_distributor".equals(machineId)) {
-            return FilteringStorage.insertOnlyOf(tank);
+            final Storage<FluidVariant> insertOnly = FilteringStorage.insertOnlyOf(tank);
+            if (side == null) return insertOnly;
+            return new Storage<FluidVariant>() {
+                @Override public boolean supportsInsertion() { return insertOnly.supportsInsertion(); }
+                @Override public boolean supportsExtraction() { return false; }
+                @Override public long getVersion() { return insertOnly.getVersion(); }
+                @Override public java.util.Iterator<com.ic2port.fabric.v116.fluid.compat.StorageView<FluidVariant>> iterator() { return insertOnly.iterator(); }
+                @Override public long insert(FluidVariant resource, long maxAmount, com.ic2port.fabric.v116.fluid.compat.TransactionContext tx) {
+                    long moved = insertOnly.insert(resource, maxAmount, tx);
+                    if (moved > 0L && tx != null) {
+                        tx.addOuterCloseCallback(res -> {
+                            if (res.wasCommitted()) {
+                                lastFluidInputSide = side.ordinal();
+                                lastFluidInputTicks = 20;
+                            }
+                        });
+                    }
+                    return moved;
+                }
+                @Override public long extract(FluidVariant resource, long maxAmount, com.ic2port.fabric.v116.fluid.compat.TransactionContext tx) { return 0L; }
+            };
         }
         return null;
     }
@@ -238,6 +261,12 @@ return false;
             markDirty();
         } else if (actionId == ACTION_CYCLE_DEF_FACE && "sorting_machine".equals(machineId)) {
             defaultDirection = (arg >= 0 && arg < 6) ? arg : (defaultDirection + 1) % 6;
+            markDirty();
+        } else if (actionId == ACTION_CYCLE_PRIORITY
+                && ("weighted_item_distributor".equals(machineId) || "weighted_fluid_distributor".equals(machineId))) {
+            int first = priorityOrder[0];
+            System.arraycopy(priorityOrder, 1, priorityOrder, 0, 5);
+            priorityOrder[5] = first;
             markDirty();
         } else if (actionId == ACTION_SET_EU_TRADE && "energy_o_mat".equals(machineId)
                 && (ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
@@ -397,7 +426,7 @@ return false;
                 }
             }
             if (!rem.isEmpty()) {
-                player.inventory.offerOrDrop(world, rem);
+                com.ic2port.fabric.v116.util.Misc116.offerOrDrop(player.inventory, rem);
             }
             slots[i] = ItemStack.EMPTY;
         }
@@ -415,9 +444,11 @@ return false;
             return false;
         }
         ItemStack paidCopy = com.ic2port.fabric.v116.util.Misc119.copyWithCount(payment, price.getCount());
-        if (!player.abilities.creativeMode) payment.decrement(price.getCount());
-        if (revenue.isEmpty()) slots[1] = paidCopy;
-        else revenue.increment(price.getCount());
+        if (!player.abilities.creativeMode) { /* LOW-EOM */
+            payment.decrement(price.getCount());
+            if (revenue.isEmpty()) slots[1] = paidCopy;
+            else revenue.increment(price.getCount());
+        }
         creditedEu += euPerTrade;
         markDirty();
         return true;
@@ -429,6 +460,7 @@ return false;
         long prevEnergy = entity.energyNode.stored();
         long prevFluid = entity.tank.getAmount();
         long prevCredit = entity.creditedEu;
+        if (entity.lastFluidInputTicks > 0 && --entity.lastFluidInputTicks == 0) entity.lastFluidInputSide = -1;
         int prevCooldown = entity.cooldown;
         boolean active = ((java.util.function.Supplier<Boolean>) (() -> { switch (entity.machineId) {
             case "item_buffer":
@@ -483,12 +515,12 @@ return false;
             outer:
             for (int d = 0; d < 6; d++) {
                 for (int f = 0; f < 7; f++) {
-                    if (!sortFilters[d][f].isEmpty() && ItemStack.areItemsEqual(sortFilters[d][f], s)) {
+                    if (!sortFilters[d][f].isEmpty() && ItemStack.areItemsEqual(sortFilters[d][f], s) && ItemStack.areTagsEqual(sortFilters[d][f], s)) {
                         target = Direction.byId(d);
                         break outer;
                     }
                 }
-                if (!directionFilters[d].isEmpty() && ItemStack.areItemsEqual(directionFilters[d], s)) {
+                if (!directionFilters[d].isEmpty() && ItemStack.areItemsEqual(directionFilters[d], s) && ItemStack.areTagsEqual(directionFilters[d], s)) {
                     target = Direction.byId(d);
                     break;
                 }
@@ -502,6 +534,16 @@ return false;
         return moved;
     }
 
+    private boolean isFeedingHopper(World world, Direction dir) {
+        if (dir == null) return false;
+        BlockPos adjPos = pos.offset(dir);
+        if (!world.isChunkLoaded(adjPos)) return false;
+        BlockState adjState = world.getBlockState(adjPos);
+        return adjState.getBlock() instanceof net.minecraft.block.HopperBlock
+                && adjState.contains(net.minecraft.block.HopperBlock.FACING)
+                && adjState.get(net.minecraft.block.HopperBlock.FACING) == dir.getOpposite();
+    }
+
     private boolean tickWeightedItemDistributor(World world) {
         boolean moved = false;
         for (int i = 0; i < 9; i++) {
@@ -509,6 +551,7 @@ return false;
             if (concentrateMode) {
                 for (int idx = 0; idx < 6; idx++) {
                     Direction dir = Direction.byId(priorityOrder[idx]);
+                    if (isFeedingHopper(world, dir)) continue;
                     if (insertIntoNeighbor(world, dir, i) > 0) {
                         moved = true;
                         break;
@@ -518,6 +561,7 @@ return false;
                 for (int step = 0; step < 6; step++) {
                     int idx = (roundRobinIndex + step) % 6;
                     Direction dir = Direction.byId(priorityOrder[idx]);
+                    if (isFeedingHopper(world, dir)) continue;
                     if (insertIntoNeighbor(world, dir, i) > 0) {
                         roundRobinIndex = (idx + 1) % 6;
                         moved = true;
@@ -533,15 +577,32 @@ return false;
         if (tank.isResourceBlank() || tank.getAmount() <= 0) return false;
         Direction face = facing(state);
         FluidVariant res = tank.getResource();
-        long rateCap = regulatorRateMb * FluidConstants.BUCKET / 1000L;
+        long totalBudget = Math.min(tank.getAmount(), (long) regulatorRateMb * FluidConstants.BUCKET / 1000L);
+        if (totalBudget <= 0L) return false;
         boolean moved = false;
         if (concentrateMode) {
-            moved |= pushFluidTo(world, face, res, Math.min(tank.getAmount(), rateCap)) > 0;
+            moved |= pushFluidTo(world, face, res, totalBudget) > 0;
         } else {
-            long perSide = Math.min(FluidConstants.BUCKET, rateCap);
+            java.util.List<Direction> outputs = new java.util.ArrayList<Direction>(5);
             for (Direction d : Direction.values()) {
                 if (d == face) continue;
-                moved |= pushFluidTo(world, d, res, perSide) > 0;
+                BlockPos adjPos = pos.offset(d);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                Storage<FluidVariant> target = FluidStorage.SIDED.find(world, adjPos, d.getOpposite());
+                if (target != null && target.supportsInsertion()
+                        && StorageUtil.simulateInsert(target, res, totalBudget, null) > 0L) {
+                    outputs.add(d);
+                }
+            }
+            if (!outputs.isEmpty()) {
+                long baseShare = totalBudget / outputs.size();
+                long remainder = totalBudget % outputs.size();
+                for (int i = 0; i < outputs.size(); i++) {
+                    long share = baseShare + (i < remainder ? 1L : 0L);
+                    if (share > 0L) {
+                        moved |= pushFluidTo(world, outputs.get(i), res, share) > 0;
+                    }
+                }
             }
         }
         return moved;
@@ -573,12 +634,15 @@ return false;
         long rateCap = Math.min(tank.getAmount(), regulatorRateMb * FluidConstants.BUCKET / 1000L);
         if (concentrateMode) {
             for (int ord : priorityOrder) {
+                if (ord == lastFluidInputSide) continue;
                 if (pushFluidTo(world, Direction.byId(ord), res, rateCap) > 0) return true;
             }
         } else {
             for (int step = 0; step < 6; step++) {
                 int idx = (roundRobinIndex + step) % 6;
-                if (pushFluidTo(world, Direction.byId(priorityOrder[idx]), res, rateCap) > 0) {
+                int ord = priorityOrder[idx];
+                if (ord == lastFluidInputSide) continue;
+                if (pushFluidTo(world, Direction.byId(ord), res, rateCap) > 0) {
                     roundRobinIndex = (idx + 1) % 6;
                     return true;
                 }
@@ -588,7 +652,7 @@ return false;
     }
 
     private long pushFluidTo(World world, Direction dir, FluidVariant variant, long amount) {
-        if (amount <= 0 || variant == null || variant.isBlank()) return 0;
+        if (dir == null || amount <= 0 || variant == null || variant.isBlank()) return 0;
         BlockPos adjPos = pos.offset(dir);
         if (!world.isChunkLoaded(adjPos)) return 0;
         com.ic2port.fabric.v116.fluid.compat.Storage<com.ic2port.fabric.v116.fluid.compat.FluidVariant> target = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
@@ -695,8 +759,9 @@ return false;
     private boolean tickChunkLoader(World world) {
         if (!(world instanceof ServerWorld)) return false; ServerWorld serverWorld = (ServerWorld) (world); 
         int side = chunkRadius * 2 + 1;
-        long cost = Math.max(1L, Math.round(side * side * Ic2Config1201.get().chunkLoaderEuPerChunk()));
-        if (energyNode.tryConsume(cost)) {
+        double euPerChunk = Ic2Config1201.get().chunkLoaderEuPerChunk();
+        long cost = euPerChunk <= 0.0 ? 0L : Math.max(1L, Math.round(side * side * euPerChunk));
+        if (cost == 0L || energyNode.tryConsume(cost)) {
             ChunkPos cp = new ChunkPos(pos);
             if (!chunksForced || forcedChunkX != cp.x || forcedChunkZ != cp.z || forcedRadius != chunkRadius) {
                 releaseForcedChunks();
@@ -721,7 +786,7 @@ return false;
             }
             return true;
         }
-        if (pendingForcedCleanup) {
+        if (pendingForcedCleanup && serverWorld.getTime() >= 20L) {
             pendingForcedCleanup = false;
             java.util.Map<Long, Integer> refs = FORCED_CHUNK_REFS.get(serverWorld);
             for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
@@ -847,9 +912,21 @@ return false;
         return !"energy_o_mat".equals(machineId) || (hasWorld() && side != facing(getCachedState()));
     }
 
+    private boolean matchesBatchTemplate(ItemStack candidate) {
+        if (candidate.isEmpty()) return false;
+        for (int t = 0; t < 9; t++) {
+            if (slots[t].isEmpty()) continue;
+            boolean matches = slots[t].isDamageable()
+                    ? com.ic2port.fabric.v116.util.Misc116.isOf(candidate, slots[t].getItem())
+                    : (ItemStack.areItemsEqual(candidate, slots[t]) && ItemStack.areTagsEqual(candidate, slots[t]));
+            if (matches) return true;
+        }
+        return false;
+    }
+
     @Override public int[] getAvailableSlots(Direction side) {
         if ("batch_crafter".equals(machineId)) {
-            if (side == Direction.DOWN) return new int[]{18};
+            if (side == Direction.DOWN) return new int[]{18, 9, 10, 11, 12, 13, 14, 15, 16, 17};
             return new int[]{9, 10, 11, 12, 13, 14, 15, 16, 17};
         }
         if ("energy_o_mat".equals(machineId)
@@ -891,7 +968,10 @@ return false;
         return slot >= 0 && slot < SIZE;
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
-        if ("batch_crafter".equals(machineId)) return slot == 18;
+        if ("batch_crafter".equals(machineId)) {
+            if (slot == 18) return true;
+            return slot >= 9 && slot < 18 && !stack.isEmpty() && !matchesBatchTemplate(stack);
+        }
         if ("energy_o_mat".equals(machineId)
                 || "fluid_regulator".equals(machineId)
                 || "fluid_distributor".equals(machineId)

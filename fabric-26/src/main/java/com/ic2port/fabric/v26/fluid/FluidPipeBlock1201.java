@@ -78,6 +78,13 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 implement
         return withConnections(defaultBlockState(), context.getLevel(), context.getClickedPos()).setValue(WATERLOGGED, water);
     }
 
+    @Override public void setPlacedBy(Level world, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(world, pos, state, placer, stack);
+        if (!world.isClientSide() && placer instanceof Player p && world.getBlockEntity(pos) instanceof FluidPipeBlockEntity1201 pipe) {
+            pipe.claim(p);
+        }
+    }
+
     @Override public FluidState getFluidState(BlockState state) {
         return state.getValue(WATERLOGGED) ? com.ic2port.fabric.v26.util.World121.waterSource() : super.getFluidState(state);
     }
@@ -142,10 +149,11 @@ public final class FluidPipeBlock1201 extends ModelBlockWithEntity1201 implement
         }
         ItemStack held = player.getItemInHand(hand);
         if (held.isEmpty()) return InteractionResult.PASS;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         Direction targetSide = resolveArmDirection(state, pos, hit);
         String path = BuiltInRegistries.ITEM.getKey(held.getItem()).getPath();
         if ("crowbar".equals(path)) {
+            if (!pipe.hasAnyPumpCover() && pipe.installedPipeId().isEmpty()) return InteractionResult.PASS;
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             String removed = pipe.removeCoverOrUpgrade(targetSide);
             if (removed == null) return InteractionResult.PASS;

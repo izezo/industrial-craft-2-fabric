@@ -48,6 +48,7 @@ public final class Ic2BoatItem1201 extends Item {
                             e -> e.isAlive() && e.collides()).isEmpty()) {
                 return TypedActionResult.fail(stack);
             }
+            if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, user, new net.minecraft.util.math.BlockPos(pos))) return TypedActionResult.fail(stack); /* LOW-BOAT */
             world.spawnEntity(boat);
             if (!user.abilities.creativeMode) {
                 stack.decrement(1);

@@ -20,17 +20,45 @@ public interface ContainerItemContext {
             @Override public ItemStack getItemStack() { return player.getStackInHand(hand); }
             @Override public long exchange(ItemStack newStack, long maxAmount, TransactionContext tx) {
                 if (maxAmount <= 0L) return 0L;
-                final ItemStack prev = player.getStackInHand(hand).copy();
+                final ItemStack cur = player.getStackInHand(hand);
+                if (cur.isEmpty() || cur.getCount() < maxAmount) return 0L;
+                final ItemStack prev = cur.copy();
+                if (cur.getCount() == maxAmount) {
+                    if (tx != null) {
+                        tx.addCloseCallback((t, r) -> {
+                            if (r.wasAborted()) player.setStackInHand(hand, prev);
+                        });
+                        tx.addOuterCloseCallback(r -> {
+                            if (r.wasCommitted()) player.inventory.markDirty();
+                        });
+                    }
+                    player.setStackInHand(hand, newStack == null ? ItemStack.EMPTY : newStack);
+                    if (tx == null) {
+                        player.inventory.markDirty();
+                    }
+                    return maxAmount;
+                }
+                final ItemStack rem = cur.copy();
+                rem.decrement((int) maxAmount);
+                final ItemStack toGive = newStack == null ? ItemStack.EMPTY : newStack.copy();
                 if (tx != null) {
                     tx.addCloseCallback((t, r) -> {
                         if (r.wasAborted()) player.setStackInHand(hand, prev);
                     });
                     tx.addOuterCloseCallback(r -> {
-                        if (r.wasCommitted()) player.inventory.markDirty();
+                        if (r.wasCommitted()) {
+                            if (!toGive.isEmpty()) {
+                                com.ic2port.fabric.v116.util.Misc116.offerOrDrop(player.inventory, toGive);
+                            }
+                            player.inventory.markDirty();
+                        }
                     });
                 }
-                player.setStackInHand(hand, newStack);
+                player.setStackInHand(hand, rem);
                 if (tx == null) {
+                    if (!toGive.isEmpty()) {
+                        com.ic2port.fabric.v116.util.Misc116.offerOrDrop(player.inventory, toGive);
+                    }
                     player.inventory.markDirty();
                 }
                 return maxAmount;
@@ -44,20 +72,25 @@ public interface ContainerItemContext {
             @Override public ItemStack getItemStack() { return holder[0]; }
             @Override public long exchange(ItemStack newStack, long maxAmount, TransactionContext tx) {
                 if (maxAmount <= 0L) return 0L;
-                final ItemStack prev = holder[0].copy();
+                final ItemStack cur = holder[0];
+                if (cur.isEmpty() || cur.getCount() != maxAmount) return 0L;
+                final ItemStack prev = cur.copy();
                 if (tx != null) {
                     tx.addCloseCallback((t, r) -> {
                         if (r.wasAborted()) holder[0] = prev;
                     });
                 }
-                holder[0] = newStack;
+                holder[0] = newStack == null ? ItemStack.EMPTY : newStack;
                 return maxAmount;
             }
         };
     }
 
-    static ContainerItemContext withConstant(ItemStack stack) {
-        return withInitial(stack);
+    static ContainerItemContext withConstant(final ItemStack stack) {
+        return new ContainerItemContext() {
+            @Override public ItemStack getItemStack() { return stack == null ? ItemStack.EMPTY : stack.copy(); }
+            @Override public long exchange(ItemStack newStack, long maxAmount, TransactionContext tx) { return 0L; }
+        };
     }
 
     static ContainerItemContext ofSingleSlot(final SingleStackStorage slot) {
@@ -65,13 +98,15 @@ public interface ContainerItemContext {
             @Override public ItemStack getItemStack() { return slot.getStack(); }
             @Override public long exchange(ItemStack newStack, long maxAmount, TransactionContext tx) {
                 if (maxAmount <= 0L) return 0L;
-                final ItemStack prev = slot.getStack().copy();
+                final ItemStack cur = slot.getStack();
+                if (cur.isEmpty() || cur.getCount() != maxAmount) return 0L;
+                final ItemStack prev = cur.copy();
                 if (tx != null) {
                     tx.addCloseCallback((t, r) -> {
                         if (r.wasAborted()) slot.setStack(prev);
                     });
                 }
-                slot.setStack(newStack);
+                slot.setStack(newStack == null ? ItemStack.EMPTY : newStack);
                 return maxAmount;
             }
         };
@@ -82,7 +117,9 @@ public interface ContainerItemContext {
             @Override public ItemStack getItemStack() { return inv.getStack(slot); }
             @Override public long exchange(ItemStack newStack, long maxAmount, TransactionContext tx) {
                 if (maxAmount <= 0L) return 0L;
-                final ItemStack prev = inv.getStack(slot).copy();
+                final ItemStack cur = inv.getStack(slot);
+                if (cur.isEmpty() || cur.getCount() != maxAmount) return 0L;
+                final ItemStack prev = cur.copy();
                 if (tx != null) {
                     tx.addCloseCallback((t, r) -> {
                         if (r.wasAborted()) inv.setStack(slot, prev);
@@ -91,7 +128,7 @@ public interface ContainerItemContext {
                         if (r.wasCommitted()) inv.markDirty();
                     });
                 }
-                inv.setStack(slot, newStack);
+                inv.setStack(slot, newStack == null ? ItemStack.EMPTY : newStack);
                 if (tx == null) {
                     inv.markDirty();
                 }

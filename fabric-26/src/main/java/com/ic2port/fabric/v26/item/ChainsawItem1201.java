@@ -85,7 +85,19 @@ public final class ChainsawItem1201 extends net.minecraft.world.item.Item
         com.ic2port.fabric.v26.util.ItemNbt1206.putLong(stack, "charge", clamped);
         if (stack.getItem() instanceof ChainsawItem1201 item) {
             double dmg = clamped >= ENERGY_PER_HIT ? item.chargedAttackDamage : 0.0;
-            stack.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, createChargedAttributes(dmg));
+            var baseComp = createChargedAttributes(dmg); /* BUG-49 */
+        var curComp = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+        if (curComp != null && !curComp.modifiers().isEmpty()) {
+            var mb = net.minecraft.world.item.component.ItemAttributeModifiers.builder();
+            for (var e : curComp.modifiers()) {
+                var eid = e.modifier().id();
+                if (!eid.equals(BASE_ATTACK_DAMAGE_ID) && !eid.equals(BASE_ATTACK_SPEED_ID)) mb.add(e.attribute(), e.modifier(), e.slot());
+            }
+            for (var e : baseComp.modifiers()) mb.add(e.attribute(), e.modifier(), e.slot());
+            stack.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, mb.build());
+        } else {
+            stack.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, baseComp);
+        }
         }
     }
 
@@ -124,6 +136,10 @@ public final class ChainsawItem1201 extends net.minecraft.world.item.Item
         if (!isShearMode(stack) || charge(stack) < energyPerBlock) return InteractionResult.PASS;
         if (entity instanceof Shearable shearable && shearable.readyForShearing()) {
             if (!com.ic2port.fabric.v26.util.World121.entityWorld(user).isClientSide()) {
+                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                        com.ic2port.fabric.v26.util.World121.entityWorld(user), user, entity.blockPosition())) {
+                    return InteractionResult.FAIL;
+                }
                 if (com.ic2port.fabric.v26.util.World121.entityWorld(user) instanceof net.minecraft.server.level.ServerLevel sw) {
                     shearable.shear(sw, SoundSource.PLAYERS, stack);
                 }
@@ -172,7 +188,7 @@ public final class ChainsawItem1201 extends net.minecraft.world.item.Item
             if (stored >= energyPerBlock) {
                 List<BlockPos> tree = findTree(world, pos);
                 int maxByEnergy = (int) Math.min((long) MAX_TREE_SIZE, stored / Math.max(1L, energyPerBlock));
-                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE) {
+                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE && hasAdjacentLeaves(world, tree)) {
                     int broken = 0;
                     Player owner = miner instanceof Player p ? p : null;
                     for (BlockPos logPos : tree) {
@@ -276,7 +292,7 @@ public final class ChainsawItem1201 extends net.minecraft.world.item.Item
     public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) { }
 
     @Override public boolean canDestroyBlock(ItemStack stack, BlockState state, Level world, BlockPos pos, LivingEntity miner) {
-        return true;
+        return miner == null || !(miner instanceof net.minecraft.world.entity.player.Player p && p.isCreative()); /* BUG-52 */
     }
 
 
@@ -305,5 +321,15 @@ public final class ChainsawItem1201 extends net.minecraft.world.item.Item
         tooltip.add(Component.translatable("tooltip.ic2port.tier", tier.label()));
         tooltip.add(Component.translatable("message.ic2port.chainsaw_shear",
                 Component.translatable(isShearMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+    }
+
+    private static boolean hasAdjacentLeaves(Level world, List<BlockPos> tree) {
+        for (BlockPos logPos : tree) {
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos adj = logPos.relative(d);
+                if (world.isLoaded(adj) && world.getBlockState(adj).is(BlockTags.LEAVES)) return true;
+            }
+        }
+        return false;
     }
 }

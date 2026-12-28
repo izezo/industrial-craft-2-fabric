@@ -152,6 +152,9 @@ public final class ChainsawItem1201 extends SwordItem
         if (!isShearMode(stack) || charge(stack) < energyPerBlock) return ActionResult.PASS;
         if (entity instanceof Shearable && ((Shearable) (entity)).isShearable()) { Shearable shearable = (Shearable) (entity); 
             if (!user.world.isClient) {
+                if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(user.world, user, entity.getBlockPos())) {
+                    return ActionResult.FAIL;
+                }
                 shearable.sheared(SoundCategory.PLAYERS);
                 setCharge(stack, charge(stack) - energyPerBlock);
             }
@@ -189,7 +192,7 @@ public final class ChainsawItem1201 extends SwordItem
             if (stored >= energyPerBlock) {
                 List<BlockPos> tree = findTree(world, pos);
                 int maxByEnergy = (int) Math.min((long) MAX_TREE_SIZE, stored / Math.max(1L, energyPerBlock));
-                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE) {
+                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE && hasAdjacentLeaves(world, tree)) {
                     int broken = 0;
                     PlayerEntity owner = miner instanceof PlayerEntity ? (PlayerEntity) miner : null;
                     for (BlockPos logPos : tree) {
@@ -291,7 +294,7 @@ public final class ChainsawItem1201 extends SwordItem
     }
 
     @Override public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
-        return true;
+        return miner == null || !miner.isCreative(); /* BUG-52 */
     }
 
     @Override public boolean canRepair(ItemStack stack, ItemStack ingredient) {
@@ -317,5 +320,15 @@ public final class ChainsawItem1201 extends SwordItem
         tooltip.add(com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.tier", tier.label()));
         tooltip.add(com.ic2port.fabric.v116.util.Text119.translatable("message.ic2port.chainsaw_shear",
                 com.ic2port.fabric.v116.util.Text119.translatable(isShearMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+    }
+
+    private static boolean hasAdjacentLeaves(World world, List<BlockPos> tree) {
+        for (BlockPos logPos : tree) {
+            for (net.minecraft.util.math.Direction d : net.minecraft.util.math.Direction.values()) {
+                BlockPos adj = logPos.offset(d);
+                if (world.isChunkLoaded(adj) && world.getBlockState(adj).isIn(BlockTags.LEAVES)) return true;
+            }
+        }
+        return false;
     }
 }

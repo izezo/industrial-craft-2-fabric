@@ -104,8 +104,14 @@ public final class ModFluids1201 {
                                         if (!world.isClientSide()) {
                                             ElectricArmorItem1201.addFuel(target, 1000);
                                             if (!user.getAbilities().instabuild) {
-                                                return com.ic2port.fabric.v26.util.Res121.success(
-                                                        new ItemStack(Items.BUCKET), false);
+                                                ItemStack emptyBucket = new ItemStack(Items.BUCKET);
+                                                st.shrink(1);
+                                                if (st.isEmpty()) {
+                                                    user.setItemInHand(hand, emptyBucket);
+                                                } else if (!user.getInventory().add(emptyBucket)) {
+                                                    com.ic2port.fabric.v26.util.World121.dropItem(user, emptyBucket, false);
+                                                }
+                                                return com.ic2port.fabric.v26.util.Res121.success(user.getItemInHand(hand), false);
                                             }
                                         }
                                         return com.ic2port.fabric.v26.util.Res121.success(st, world.isClientSide());

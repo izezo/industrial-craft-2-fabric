@@ -173,6 +173,7 @@ public final class Draw119 {
         }
     }
 
+    /** {@code data} is ignored on MC 1.16.5 because {@code TooltipData} was added in 1.17. */
     public void drawTooltip(TextRenderer tr, List<Text> lines, Optional<?> data, int x, int y) {
         drawTooltip(tr, lines, x, y);
     }

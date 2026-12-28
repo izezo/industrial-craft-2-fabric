@@ -47,7 +47,7 @@ public abstract class PlayerInventoryMixin {
         PlayerEntity player = (PlayerEntity) (Object) this;
         if ((ic2port$preBreakJetpackEu < 0L && ic2port$preBreakJetpackFuel < 0)
                 || player.getWorld().isClient) return;
-        if (player.getEquippedStack(EquipmentSlot.CHEST).isEmpty()) {
+        if (player.getEquippedStack(EquipmentSlot.CHEST).isEmpty() && !JetpackSalvageGuard.consumeSalvaged()) {
             Item jetpackItem = ModItems1201.byId(ic2port$preBreakJetpackElectric ? "electric_jetpack" : "jetpack");
             if (jetpackItem != null) {
                 ItemStack salvaged = new ItemStack(jetpackItem);

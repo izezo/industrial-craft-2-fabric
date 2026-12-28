@@ -69,7 +69,7 @@ public final class RubberTreeFeature1201 extends Feature<NoneFeatureConfiguratio
         }
 
         BlockPos below = origin.below();
-        if (origin.getY() <= world.getMinY() + 1 || origin.getY() + 10 >= world.getMaxY()) {
+        if (origin.getY() <= world.getMinY() + 1 || origin.getY() + 10 >= (world.getMaxY() + 1)) {
             return false;
         }
         BlockState soil = world.getBlockState(below);
@@ -80,13 +80,13 @@ public final class RubberTreeFeature1201 extends Feature<NoneFeatureConfiguratio
         int trunkHeight = 4 + random.nextInt(3); // 4..6 blocks trunk
         int spireHeight = 2 + random.nextInt(2); // 2..3 blocks top spire
         int totalHeight = trunkHeight + 2 + spireHeight;
-        if (origin.getY() + totalHeight + 1 >= world.getMaxY()) {
+        if (origin.getY() + totalHeight + 1 >= (world.getMaxY() + 1)) {
             return false;
         }
 
         // Verify clear vertical column & canopy clearance
         for (int y = 0; y <= totalHeight; y++) {
-            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 2 ? 1 : 2);
+            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 3 ? 1 : (y <= trunkHeight - 1 ? 2 : 1));
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     BlockPos check = origin.offset(dx, y, dz);
@@ -159,6 +159,6 @@ public final class RubberTreeFeature1201 extends Feature<NoneFeatureConfiguratio
     }
 
     private static boolean canReplace(BlockState state) {
-        return state.isAir() || state.is(BlockTags.LEAVES) || state.is(BlockTags.REPLACEABLE);
+        return state.getFluidState().isEmpty() && (state.isAir() || state.is(BlockTags.LEAVES) || state.is(BlockTags.REPLACEABLE));
     }
 }

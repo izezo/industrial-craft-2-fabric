@@ -76,11 +76,14 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
     private boolean cachedFluidChecked;
     private boolean lastPowered;
     private long lastCycleEuPerTick;
+    private long lastFluidOutputPerTick;
+    @org.jetbrains.annotations.Nullable
+    private java.util.UUID ownerUuid;
     private final PropertyDelegate properties = new PropertyDelegate() {
         @Override public int get(int index) {
             double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
             long outRate = (!lastPowered || state.melted()) ? 0L
-                    : (fluidReactor ? state.lastFluidHeat() : Math.round(lastCycleEuPerTick * mult));
+                    : (fluidReactor ? lastFluidOutputPerTick : Math.round(lastCycleEuPerTick * mult));
             switch (index) {
     case 0:
 return EnergyProperties1201.low16(state.heat());
@@ -135,6 +138,9 @@ return 0;
         if (newChambers < prevChambers) {
             entity.dropDeactivatedColumnComponents(newChambers);
         }
+        if (newChambers != prevChambers) {
+            entity.cachedFluidChecked = false;
+        }
         entity.chambers = newChambers;
         entity.layout.setChambers(entity.chambers);
         if (!entity.cachedFluidChecked || world.getTime() % 20L == 0L) {
@@ -144,6 +150,13 @@ return 0;
                 entity.cachedFluidChecked = true;
             }
         }
+        if (entity.fluidReactor && !prevFluid) {
+            entity.lastCycleEuPerTick = 0L;
+            entity.node.restore(0L);
+            entity.node.setPacketTier(VoltageTier.LV);
+        } else if (!entity.fluidReactor && prevFluid) {
+            entity.lastFluidOutputPerTick = 0L;
+        }
         entity.state.setFluidMode(entity.fluidReactor);
 
         boolean powered = isReactorPowered(world, pos, entity.fluidReactor);
@@ -151,6 +164,7 @@ return 0;
         boolean stepped = false;
         if (entity.layout.fuelRodCount() == 0 || entity.state.melted()) {
             entity.lastCycleEuPerTick = 0L;
+            entity.lastFluidOutputPerTick = 0L;
         }
         if (powered) {
             if (entity.tickCounter == 0) {
@@ -162,6 +176,11 @@ return 0;
                 double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
                 entity.node.setPacketTier(ReactorNode.tierForOutput(Math.round(entity.lastCycleEuPerTick * mult)));
                 entity.node.depositPerTickEu(entity.lastCycleEuPerTick, mult);
+            }
+        } else {
+            entity.lastFluidOutputPerTick = 0L;
+            if (world.getTime() % 20L == 0L && entity.state.heat() > 0L && Ic2Config1201.get().enableReactorMeltdown()) {
+                entity.applyHullHeatEffects(world, pos);
             }
         }
         if (blockState.contains(ReactorBlock1201.LIT)) {
@@ -225,12 +244,12 @@ return 0;
             long availMb = availDroplets / DROPLETS_PER_MB;
             cooled = availMb > 0L;
             node.tick(cooled, Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor());
+            long convertedMb = 0L;
             if (cooled && state.lastFluidHeat() > 0) {
                 // lastFluidHeat() is hU/t; liquid_heat_exchanger yields 10 hU/mB, so 2 mB per hU/t per 20-tick cycle.
                 long desiredMb = state.lastFluidHeat() * 2L;
                 long targetMb = Math.min(availMb, desiredMb);
                 long conv = targetMb * DROPLETS_PER_MB;
-                long convertedMb = 0L;
                 if (conv > 0L) {
                     try (Transaction tx = Transaction.openOuter()) {
                         if (coolantTank.extract(coolantTank.getResource(), conv, tx) == conv
@@ -243,10 +262,12 @@ return 0;
                 long uncooled = Math.max(0L, (desiredMb - convertedMb + 3L) / 4L);
                 if (uncooled > 0L) state.addHeat(uncooled);
             }
+            lastFluidOutputPerTick = cooled ? (convertedMb / 2L) : 0L;
             if (state.heat() >= state.maxHeat() && !state.melted()) {
                 state.restore(state.maxHeat(), 0, true);
             }
         } else {
+            lastFluidOutputPerTick = 0L;
             cooled = true;
             lastCycleEuPerTick = state.tick(cooled);
             double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
@@ -259,12 +280,37 @@ return 0;
         }
     }
 
+    @org.jetbrains.annotations.Nullable
+    public java.util.UUID ownerUuid() { return ownerUuid; }
+    public void setOwnerUuid(@org.jetbrains.annotations.Nullable java.util.UUID uuid) {
+        this.ownerUuid = uuid;
+        markDirty();
+    }
+
     public static boolean canHeatAffectPosition(World world, BlockPos targetPos) {
         if (world instanceof net.minecraft.server.world.ServerWorld) { net.minecraft.server.world.ServerWorld serverWorld = (net.minecraft.server.world.ServerWorld) (world); 
             return com.ic2port.fabric.v116.machine.MinerBlockEntity1201.canMinePosition(serverWorld, targetPos);
         }
         return world.isInBuildLimit(targetPos) && world.isChunkLoaded(targetPos)
                 && world.getWorldBorder().contains(targetPos) && world.canSetBlock(targetPos);
+    }
+
+    public static boolean canHeatAffectPosition(World world, BlockPos targetPos,
+            @org.jetbrains.annotations.Nullable java.util.UUID ownerUuid) {
+        if (!canHeatAffectPosition(world, targetPos)) return false;
+        if (world instanceof net.minecraft.server.world.ServerWorld) {
+            net.minecraft.server.world.ServerWorld sw = (net.minecraft.server.world.ServerWorld) world;
+            if (ownerUuid != null && sw.getServer() != null) {
+                PlayerEntity owner = sw.getServer().getPlayerManager().getPlayer(ownerUuid);
+                if (owner != null) {
+                    return com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(
+                            sw, owner, targetPos, sw.getBlockState(targetPos), sw.getBlockEntity(targetPos));
+                }
+                return !com.ic2port.fabric.v116.special.ExplosiveBlock1201.hasClaimModLoaded();
+            }
+            return com.ic2port.fabric.v116.special.ExplosiveBlock1201.canModifyWithoutActor(sw, targetPos);
+        }
+        return true;
     }
 
     public static boolean isProtectedFromHeatMelt(World world, BlockPos targetPos) {
@@ -284,7 +330,7 @@ return 0;
             boolean evaporated = false;
             for (Direction d : Direction.values()) {
                 BlockPos adj = pos.offset(d);
-                if (canHeatAffectPosition(world, adj) && world.getBlockState(adj).isOf(Blocks.WATER)) {
+                if (canHeatAffectPosition(world, adj, ownerUuid) && world.getBlockState(adj).isOf(Blocks.WATER)) {
                     world.setBlockState(adj, Blocks.AIR.getDefaultState(), 3);
                     evaporated = true;
                 }
@@ -297,7 +343,7 @@ return 0;
         if (ratio >= 0.50) {
             boolean radEnabled = Ic2Config1201.get().enableRadiation();
             List<LivingEntity> entities = world.getEntitiesByClass(LivingEntity.class,
-                    new Box(pos).expand(8.0), e -> !RadiationStatusEffect1201.hasHazmatProtection(e));
+                    new Box(pos).expand(8.0), e -> !e.isSpectator() && !(e instanceof net.minecraft.entity.player.PlayerEntity && ((net.minecraft.entity.player.PlayerEntity) e).isCreative()) && !RadiationStatusEffect1201.hasHazmatProtection(e));
             for (LivingEntity e : entities) {
                 if (radEnabled) {
                     e.addStatusEffect(new StatusEffectInstance(RadiationStatusEffect1201.RADIATION, 100, 0));
@@ -310,13 +356,13 @@ return 0;
         }
         if (ratio >= 0.70) {
             int dx = world.random.nextInt(5) - 2;
-            int dy = world.random.nextInt(4) - 2;
+            int dy = world.random.nextInt(5) - 2;
             int dz = world.random.nextInt(5) - 2;
             if (fluidReactor && Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && Math.abs(dz) <= 1) {
                 return;
             }
             BlockPos melt = pos.add(dx, dy, dz);
-            if (canHeatAffectPosition(world, melt)) {
+            if (canHeatAffectPosition(world, melt, ownerUuid)) {
                 BlockState s = world.getBlockState(melt);
                 BlockEntity meltBe = world.getBlockEntity(melt);
                 String meltPath = Reg119.BLOCK.getId(s.getBlock()).getPath();
@@ -332,6 +378,7 @@ return 0;
                         && !"reactor_vessel".equals(meltPath)
                         && !"reinforced_stone".equals(meltPath)
                         && !"reinforced_glass".equals(meltPath)
+                        && !"reinforced_glass_pane".equals(meltPath)
                         && !"reinforced_door".equals(meltPath)) {
                     world.setBlockState(melt, Blocks.LAVA.getDefaultState(), 3);
                 }
@@ -340,8 +387,8 @@ return 0;
     }
 
     private void triggerMeltdown(World world, BlockPos pos) {
-        exploded = true;
         if (Ic2Config1201.get().enableReactorMeltdown()) {
+            exploded = true;
             double reduction = layout.explosionMultiplier();
             int totalCells = 0;
             int activeCols = Math.max(3, Math.min(ReactorLayout.COLUMNS, 3 + chambers));
@@ -352,19 +399,26 @@ return 0;
                     totalCells += Math.max(1, comp.cells());
                 }
             }
-            float power = (float) Math.max(2.0,
-                    Math.min(Ic2Config1201.get().explosionPowerLimit(), (10.0 + totalCells) * reduction));
+            double limit = Ic2Config1201.get().explosionPowerLimit();
+            float power = limit <= 0.0 ? 0.0f
+                    : (float) Math.min(limit, Math.max(2.0, (10.0 + totalCells) * reduction));
             for (int slot = 0; slot < SLOTS; slot++) layout.clear(slot);
             world.removeBlock(pos, false);
             if (Ic2Config1201.get().enableRadiation()) {
                 List<LivingEntity> victims = world.getEntitiesByClass(LivingEntity.class,
-                        new Box(pos).expand(16.0), e -> !RadiationStatusEffect1201.hasHazmatProtection(e));
+                        new Box(pos).expand(16.0), e -> !e.isSpectator()
+                                && !(e instanceof PlayerEntity && ((PlayerEntity) e).isCreative())
+                                && !RadiationStatusEffect1201.hasHazmatProtection(e));
                 for (LivingEntity victim : victims) {
+                    if (!canHeatAffectPosition(world, victim.getBlockPos(), ownerUuid)) continue;
                     victim.addStatusEffect(new StatusEffectInstance(RadiationStatusEffect1201.RADIATION, 600, 1));
                 }
             }
-            world.createExplosion(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                    power, true, net.minecraft.world.explosion.Explosion.DestructionType.DESTROY);
+            if (power > 0.0f) {
+                com.ic2port.fabric.v116.special.ExplosiveEntity1201.createProtectedExplosion(
+                        world, null, ownerUuid, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                        power, Math.min(1.0f, 1.0f / Math.max(1.0f, power)), 1.0f, true);
+            }
         } else {
             BlockState bs = world.getBlockState(pos);
             if (bs.contains(ReactorBlock1201.LIT) && bs.get(ReactorBlock1201.LIT)) {
@@ -426,6 +480,21 @@ return 0;
                         hasFluidPort = true;
                     } else if (!bs.isOf(vessel) && !bs.isOf(redPort) && !bs.isOf(hatch)) {
                         return Boolean.FALSE;
+                    }
+                }
+            }
+        }
+        if (hasFluidPort) {
+            for (int ox = -4; ox <= 4; ox++) {
+                for (int oy = -4; oy <= 4; oy++) {
+                    for (int oz = -4; oz <= 4; oz++) {
+                        if (ox == 0 && oy == 0 && oz == 0) continue;
+                        BlockPos other = pos.add(ox, oy, oz);
+                        if (!world.isChunkLoaded(other)) return null;
+                        if (world.getBlockEntity(other) instanceof ReactorBlockEntity1201
+                                && ((ReactorBlockEntity1201) world.getBlockEntity(other)).isFluidReactor()) {
+                            return Boolean.FALSE;
+                        }
                     }
                 }
             }
@@ -533,6 +602,7 @@ return 0;
         nbt.putBoolean("fluidReactor", fluidReactor);
         nbt.putBoolean("exploded", exploded);
         nbt.putLong("lastCycleEu", lastCycleEuPerTick);
+        if (ownerUuid != null) nbt.putUuid("owner", ownerUuid);
         NbtCompound cNbt = new NbtCompound();
         coolantTank.writeNbt(cNbt);
         nbt.put("coolantTank", cNbt);
@@ -592,18 +662,29 @@ return 0;
         state.setFluidMode(fluidReactor);
         exploded = nbt.getBoolean("exploded");
         lastCycleEuPerTick = Math.max(0L, nbt.getLong("lastCycleEu"));
+        ownerUuid = nbt.containsUuid("owner") ? nbt.getUuid("owner") : null;
         if (!fluidReactor) {
             double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
             node.setPacketTier(lastCycleEuPerTick > 0L
                     ? ReactorNode.tierForOutput(Math.round(lastCycleEuPerTick * mult)) : VoltageTier.LV);
+        } else {
+            node.setPacketTier(VoltageTier.LV);
         }
         if (nbt.contains("coolantTank")) {
             coolantTank.readNbt(nbt.getCompound("coolantTank"));
             coolantTank.amount = Math.max(0L, Math.min(FluidConstants.BUCKET * 10, coolantTank.amount));
+            if (coolantTank.amount == 0L || coolantTank.variant.isBlank()) {
+                coolantTank.amount = 0L;
+                coolantTank.variant = FluidVariant.blank();
+            }
         }
         if (nbt.contains("hotCoolantTank")) {
             hotCoolantTank.readNbt(nbt.getCompound("hotCoolantTank"));
             hotCoolantTank.amount = Math.max(0L, Math.min(FluidConstants.BUCKET * 10, hotCoolantTank.amount));
+            if (hotCoolantTank.amount == 0L || hotCoolantTank.variant.isBlank()) {
+                hotCoolantTank.amount = 0L;
+                hotCoolantTank.variant = FluidVariant.blank();
+            }
         }
         try {
             state.restore(nbt.getLong("heat"), nbt.getInt("fuel"), nbt.getBoolean("melted"));
@@ -612,7 +693,12 @@ return 0;
         }
     }
 
-    @Override public NbtCompound toInitialChunkDataNbt() { return writeNbt(new NbtCompound()); }
+    @Override public NbtCompound toInitialChunkDataNbt() {
+        NbtCompound tag = new NbtCompound();
+        tag.putInt("chambers", chambers);
+        tag.putBoolean("fluidReactor", fluidReactor);
+        return tag;
+    }
     @Override public BlockEntityUpdateS2CPacket toUpdatePacket() {
         return new BlockEntityUpdateS2CPacket(this.pos, 0, this.toInitialChunkDataNbt());
     }
@@ -674,8 +760,8 @@ return 0;
         layout.set(slot, id);
         ComponentState cs = layout.getState(slot);
         if (cs != null && stack.getTag() != null) {
-            cs.restore(Math.max(0, stack.getTag().getInt("reactorDamage")),
-                    Math.max(0L, stack.getTag().getLong("reactorHeat")));
+            cs.restore(Math.max(0, Math.min(1_000_000, stack.getTag().getInt("reactorDamage"))),
+                    Math.max(0L, Math.min(1_000_000L, stack.getTag().getLong("reactorHeat"))));
         }
         markDirty();
     }

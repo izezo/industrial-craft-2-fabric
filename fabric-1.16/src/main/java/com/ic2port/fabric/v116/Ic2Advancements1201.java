@@ -124,11 +124,13 @@ public final class Ic2Advancements1201 {
             net.minecraft.entity.damage.DamageSource source) {
             if (entity instanceof CreeperEntity
                     && source.getAttacker() instanceof ServerPlayerEntity
+                    && source.getSource() == source.getAttacker()
                     && ((ServerPlayerEntity) (source.getAttacker())).getMainHandStack().getItem() instanceof ChainsawItem1201) { ServerPlayerEntity sp = (ServerPlayerEntity) (source.getAttacker()); 
                 grant(sp, "kill_creeper_chainsaw");
             }
             if (entity instanceof EnderDragonEntity
                     && source.getAttacker() instanceof ServerPlayerEntity
+                    && source.getSource() == source.getAttacker()
                     && ((ServerPlayerEntity) (source.getAttacker())).getMainHandStack().getItem() instanceof MiningLaserItem1201) { ServerPlayerEntity sp = (ServerPlayerEntity) (source.getAttacker()); 
                 grant(sp, "kill_dragon_mining_laser");
             }

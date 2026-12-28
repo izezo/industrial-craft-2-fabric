@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ic2port.fabric.v115.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "AnvilContainerMixin",
+    "BoatEntityMixin",
+    "DefaultResourcePackMixin",
+    "EnderDragonEntityMixin",
+    "EntityMixin",
+    "ExplosionMixin",
+    "GrindstoneContainerMixin",
+    "LivingEntityMixin",
+    "MilkBucketItemMixin",
+    "ModdedToolsVanillaBlocksToolHandlerMixin",
+    "PlayerEntityMixin",
+    "PlayerInventoryMixin",
+    "RecipeManagerMixin",
+    "RepairItemRecipeMixin",
+    "ServerPlayNetworkHandlerAccessor",
+    "WitherEntityMixin",
+    "ItemStackMixin"
+  ],
+  "client": [
+    "WorldRendererMixin",
+    "ArmorFeatureRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

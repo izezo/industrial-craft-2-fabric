@@ -67,7 +67,7 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
 
         // Verify clear vertical column & canopy clearance
         for (int y = 0; y <= totalHeight; y++) {
-            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 2 ? 1 : 2);
+            int radius = y == 0 || y >= trunkHeight + 2 ? 0 : (y <= trunkHeight - 3 ? 1 : (y <= trunkHeight - 1 ? 2 : 1));
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     BlockPos check = origin.add(dx, y, dz);
@@ -140,6 +140,6 @@ public final class RubberTreeFeature1201 extends Feature<DefaultFeatureConfig> {
     }
 
     private static boolean canReplace(BlockState state) {
-        return state.isAir() || state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.REPLACEABLE);
+        return state.getFluidState().isEmpty() && (state.isAir() || state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.REPLACEABLE));
     }
 }

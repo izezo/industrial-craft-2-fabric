@@ -16,40 +16,28 @@
       "y": 270
     },
     "axis=x,facing=north": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270,
-      "y": 90
+      "model": "ic2port:block/rubber_log_wet_x_north"
     },
     "axis=x,facing=east": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270,
-      "y": 90
+      "model": "ic2port:block/rubber_log_wet_x_east"
     },
     "axis=x,facing=south": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270,
-      "y": 90
+      "model": "ic2port:block/rubber_log_wet_x_south"
     },
     "axis=x,facing=west": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270,
-      "y": 90
+      "model": "ic2port:block/rubber_log_wet_x_west"
     },
     "axis=z,facing=north": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270
+      "model": "ic2port:block/rubber_log_wet_z_north"
     },
     "axis=z,facing=east": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270
+      "model": "ic2port:block/rubber_log_wet_z_east"
     },
     "axis=z,facing=south": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270
+      "model": "ic2port:block/rubber_log_wet_z_south"
     },
     "axis=z,facing=west": {
-      "model": "ic2port:block/rubber_log_wet",
-      "x": 270
+      "model": "ic2port:block/rubber_log_wet_z_west"
     }
   }
 }

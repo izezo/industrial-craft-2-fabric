@@ -49,13 +49,10 @@ stonecutter {
         replace("TypedActionResult.consume(", "com.ic2port.fabric.v121.util.Res121.consume(")
         replace("import net.minecraft.util.TypedActionResult;", "/* removed 1.21.2-tar */")
         replace(".getTopY()", ".getTopYInclusive()")
-        replace(".getPrecipitation(pos)", ".getPrecipitation(pos, 63)")
-        replace(".getPrecipitation(pos.up())", ".getPrecipitation(pos.up(), 63)")
-        replace(".getPrecipitation(p)", ".getPrecipitation(p, 63)")
+        replace(".getPrecipitation(pos)", ".getPrecipitation(pos, world.getSeaLevel())")
+        replace(".getPrecipitation(pos.up())", ".getPrecipitation(pos.up(), world.getSeaLevel())")
+        replace(".getPrecipitation(p)", ".getPrecipitation(p, world.getSeaLevel())")
         replace("Registries.BLOCK.getReadOnlyWrapper()", "Registries.BLOCK")
-        replace("player.dropItem(stack, false)", "player.dropItem(stack, false, false)")
-        replace("player.dropItem(book, false)", "player.dropItem(book, false, false)")
-        replace("user.dropItem(empty, false)", "user.dropItem(empty, false, false)")
         replace(".isOpaqueFullCube(world, renderCheckPos)", ".isOpaqueFullCube() /* rcp */")
         replace(".isOpaqueFullCube(world, check)", ".isOpaqueFullCube() /* chk */")
         replace(".isOpaqueFullCube(world, hubFront)", ".isOpaqueFullCube() /* hfr */")
@@ -84,9 +81,24 @@ stonecutter {
         replace("import net.minecraft.item.PickaxeItem;", "/* removed 1.21.5-pick */")
         replace(".getInventory().main", ".getInventory().getMainStacks()")
         replace("Direction.byId(", "Direction.byIndex(")
-        replace("getFireworkColor()", "getMapColor().color")
         replace("new PlayerInventory(null)", "new PlayerInventory(null, new net.minecraft.entity.EntityEquipment())")
         replace("RecipeType<?>", "mezz.jei.api.recipe.types.IRecipeType<?>")
+    }
+    replacements.regex(eval(current.version, ">=1.21.2")) {
+        replace(
+            "\\.dropItem\\(((?:[^,()]|\\((?:[^()]|\\([^()]*\\))*\\))+),\\s*false\\)",
+            ".dropItem($1, false, false)",
+            "\\.dropItem\\(((?:[^,()]|\\((?:[^()]|\\([^()]*\\))*\\))+),\\s*false,\\s*false\\)",
+            ".dropItem($1, false)"
+        )
+    }
+    replacements.regex(eval(current.version, ">=1.21.5")) {
+        replace(
+            "([A-Za-z0-9_$]+(?:\\([^()]*\\))?(?:\\.[A-Za-z0-9_$]+(?:\\([^()]*\\))?)*)\\.getFireworkColor\\(\\)",
+            "($1.getEntityColor() & 0xFFFFFF)",
+            "\\(([A-Za-z0-9_$]+(?:\\([^()]*\\))?(?:\\.[A-Za-z0-9_$]+(?:\\([^()]*\\))?)*)\\.getEntityColor\\(\\)\\s*&\\s*0xFFFFFF\\)",
+            "$1.getFireworkColor()"
+        )
     }
     replacements.string(eval(current.version, ">=1.21.9")) {
         replace(".isClient", ".isClient()")
@@ -160,10 +172,15 @@ dependencies {
             exclude(group = "net.fabricmc", module = "fabric-loader")
             exclude(group = "net.fabricmc.fabric-api")
         }
-        modRuntimeOnly("maven.modrinth:jade:$jadeVersion") {
-            exclude(group = "net.fabricmc", module = "fabric-loader")
-            exclude(group = "net.fabricmc.fabric-api")
+        // Jade 21.1.6+fabric (latest on Modrinth for 1.21.11) crashes in GuiGraphicsMixin -> DrawContext on startup.
+        if (mcVersion != "1.21.11") {
+            modRuntimeOnly("maven.modrinth:jade:$jadeVersion") {
+                exclude(group = "net.fabricmc", module = "fabric-loader")
+                exclude(group = "net.fabricmc.fabric-api")
+            }
         }
+        // JEI runtime is skipped on 1.21.8 (modCompileOnly still targets jei-1.21.8-fabric-api:24.2.0.6);
+        // compat runtime tests fall back to REI until a verified 1.21.8 Fabric JEI runtime jar is pinned.
         if (testJei && hasJei && mcVersion != "1.21.8") {
             modRuntimeOnly("mezz.jei:jei-$mcVersion-fabric:$jeiVersion") {
                 isTransitive = false
@@ -240,7 +257,15 @@ fun rewriteLootPredicates(node: Any?): Boolean {
             if (pred is MutableMap<*, *>) {
                 val pmap = pred as MutableMap<String, Any?>
                 if (pmap.containsKey("enchantments") && pmap["enchantments"] is List<*>) {
-                    val ench = pmap.remove("enchantments")
+                    val ench = pmap.remove("enchantments") as List<*>
+                    for (entry in ench) {
+                        if (entry is MutableMap<*, *>) {
+                            val emap = entry as MutableMap<String, Any?>
+                            if (emap.containsKey("enchantment") && !emap.containsKey("enchantments")) {
+                                emap["enchantments"] = emap.remove("enchantment")
+                            }
+                        }
+                    }
                     val sub = (pmap["predicates"] as? MutableMap<String, Any?>) ?: linkedMapOf()
                     sub["minecraft:enchantments"] = ench
                     pmap["predicates"] = sub
@@ -440,8 +465,17 @@ val generate121Data = tasks.register("generate121Data") {
         if (use1214ItemModels && srcItemModels.exists()) {
             val outItems = File(outRoot, "assets/ic2port/items")
             outItems.mkdirs()
+            val regFile = File(srcResourcesDir, "../../../build/selftest-server/registered-items.txt")
+            val regIds: Set<String>? = if (regFile.exists()) {
+                regFile.readLines(Charsets.UTF_8)
+                    .mapNotNull { it.trim().takeIf { s -> s.startsWith("ic2port:") }?.substringAfter(':') }
+                    .toSet()
+            } else null
             srcItemModels.listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
                 val id = f.nameWithoutExtension
+                if (regIds != null && id !in regIds && !id.startsWith("universal_fluid_cell") && !id.startsWith("crystal_memory")) {
+                    return@forEach
+                }
                 val baseModel = "ic2port:item/$id"
                 val baseNode: MutableMap<String, Any?> = linkedMapOf(
                     "type" to "minecraft:model",
@@ -521,7 +555,8 @@ val generate121Data = tasks.register("generate121Data") {
                             }
                         }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    logger.warn("Failed to parse item model overrides for {}: {}", f.name, e.message)
                 }
                 File(outItems, "$id.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(modelDef)), Charsets.UTF_8)
             }
@@ -607,11 +642,20 @@ tasks.processResources {
         exclude("assets/ic2port/models/block/dynamite.json")
         exclude("assets/ic2port/models/block/fluid_dynamite.json")
         exclude("assets/ic2port/lang/en_us.json")
+        if (use1212Equipment) {
+            exclude("assets/ic2port/textures/models/armor/*.png")
+        }
         exclude("assets/ic2port/lang/ru_ru.json")
     }
     from(generatedDataDir)
 
     val jeiLine = if (hasJei) """    "jei_mod_plugin": ["com.ic2port.fabric.v121.compat.Ic2JeiPlugin1201"],""" else ""
+    val breaksBlock = if (mcVersion == "1.21.11") {
+        "  \"breaks\": {\n    \"jade\": \"<=21.1.6+fabric\"\n  },"
+    } else {
+        ""
+    }
+    inputs.property("mc_version", mcVersion)
     inputs.property("use1214ItemModels", use1214ItemModels)
     filesMatching("fabric.mod.json") {
         expand(
@@ -620,9 +664,16 @@ tasks.processResources {
             "loader_version" to loaderVersion,
             "fapi_min" to fapiMin
         )
-        if (hasJei) {
+        if (hasJei || breaksBlock.isNotEmpty()) {
             filter { line ->
-                if (line.contains("\"rei_client\"")) "$line\n$jeiLine" else line
+                var out = line
+                if (hasJei && line.contains("\"rei_client\"")) {
+                    out = "$out\n$jeiLine"
+                }
+                if (breaksBlock.isNotEmpty() && line.contains("\"depends\"")) {
+                    out = "$breaksBlock\n$out"
+                }
+                out
             }
         }
     }

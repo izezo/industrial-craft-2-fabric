@@ -73,7 +73,21 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
     @Override public boolean hasComparatorOutput(BlockState state) { return true; }
 
     @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
-        return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
+        if (world.getBlockEntity(pos) instanceof MultiOutputMachineBlockEntity1201 m) {
+            int[] slots = {
+                    MultiOutputMachineBlockEntity1201.INPUT_SLOT,
+                    MultiOutputMachineBlockEntity1201.PRIMARY_OUTPUT,
+                    MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_1,
+                    MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_2
+            };
+            float fill = 0f;
+            for (int slot : slots) {
+                ItemStack s = m.getStack(slot);
+                if (!s.isEmpty()) fill += (float) s.getCount() / Math.max(1, s.getMaxCount());
+            }
+            return fill <= 0f ? 0 : Math.min(15, 1 + (int) Math.floor(fill / slots.length * 14f));
+        }
+        return 0;
     }
 
     @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
@@ -115,6 +129,7 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
         }
         if (world.isClient) return ActionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof MultiOutputMachineBlockEntity1201)) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v119.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         MultiOutputMachineBlockEntity1201 machine = (MultiOutputMachineBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -231,5 +246,12 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
                 ? state.get(FACING).rotateYCounterclockwise()
                 : state.get(FACING).rotateYClockwise();
         world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_LISTENERS);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

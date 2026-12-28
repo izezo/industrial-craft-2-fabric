@@ -14,9 +14,13 @@
     "PlayerEntityMixin",
     "PlayerInventoryMixin",
     "RepairItemRecipeMixin",
-    "ServerPlayNetworkHandlerAccessor"
+    "ServerPlayNetworkHandlerAccessor",
+    "ItemStackMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "client": [
+    "ArmorFeatureRendererMixin"
+  ]
 }

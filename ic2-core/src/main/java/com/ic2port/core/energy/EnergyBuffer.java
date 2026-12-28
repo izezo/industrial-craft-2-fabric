@@ -60,6 +60,14 @@ public final class EnergyBuffer {
         capacity = newCapacity;
     }
 
+    /** Ensures the buffer capacity is at least {@code minCapacity} without shrinking. */
+    public void ensureCapacity(long minCapacity) {
+        if (minCapacity <= 0) {
+            throw new IllegalArgumentException("capacity must be positive");
+        }
+        if (minCapacity > capacity) capacity = minCapacity;
+    }
+
     /** Sets the buffer capacity and clamps stored energy when shrinking. */
     public void setCapacity(long newCapacity) {
         if (newCapacity <= 0) {

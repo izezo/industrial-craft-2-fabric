@@ -44,6 +44,7 @@ public final class StorageBoxBlock1201 extends ModelBlockWithEntity1201 {
             if (world.isClient) return player.isSneaking() ? ActionResult.SUCCESS : ActionResult.PASS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
+        if (!world.isClient && !com.ic2port.fabric.v1201.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory factory) {
             player.openHandledScreen(factory);
         }

@@ -33,6 +33,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
     private int fertilizerTicks;
     private int hydrationTicks;
     private int weedExTicks;
+    private boolean suppressDrops;
     private final Random random = new Random();
 
     public CropBlockEntity1201(BlockPos pos, BlockState blockState) {
@@ -47,6 +48,9 @@ public final class CropBlockEntity1201 extends BlockEntity {
             level.sendBlockUpdated(worldPosition, s, s, Block.UPDATE_CLIENTS);
         }
     }
+    public void syncState() { syncToClients(); }
+    public boolean shouldSuppressDrops() { return suppressDrops; }
+    public void setSuppressDrops(boolean suppress) { this.suppressDrops = suppress; }
 
     public CropState state() { return state; }
     public void setState(CropState state) {
@@ -60,7 +64,14 @@ public final class CropBlockEntity1201 extends BlockEntity {
     }
     public boolean hasCrop() { return state != null; }
     public boolean hasCrossStick() { return hasCrossStick; }
-    public void setCrossStick(boolean value) { this.hasCrossStick = value; setChanged(); syncToClients(); }
+    public void setCrossStick(boolean value) { this.hasCrossStick = value;
+        if (level != null && !level.isClientSide()) {
+            BlockState st = level.getBlockState(worldPosition);
+            if (st.getBlock() instanceof CropBlock1201 && st.getValue(CropBlock1201.CROSS) != value) {
+                level.setBlock(worldPosition, st.setValue(CropBlock1201.CROSS, value), 3);
+            }
+        }
+        setChanged(); syncToClients(); }
     public int fertilizerTicks() { return fertilizerTicks; }
     public int hydrationTicks() { return hydrationTicks; }
     public int weedExTicks() { return weedExTicks; }
@@ -88,27 +99,51 @@ public final class CropBlockEntity1201 extends BlockEntity {
     public static void tick(Level world, BlockPos pos, BlockState blockState, CropBlockEntity1201 entity) {
         if (world.isClientSide() || world.getGameTime() % 20 != 0) return;
 
-        if (entity.weedExTicks > 0) entity.weedExTicks = Math.max(0, entity.weedExTicks - 20);
-        if (entity.hydrationTicks > 0) entity.hydrationTicks = Math.max(0, entity.hydrationTicks - 20);
+        boolean dirty = false;
+        if (entity.weedExTicks > 0) {
+            entity.weedExTicks = Math.max(0, entity.weedExTicks - 20);
+            dirty = true;
+        }
+        if (entity.hydrationTicks > 0) {
+            entity.hydrationTicks = Math.max(0, entity.hydrationTicks - 20);
+            dirty = true;
+        }
 
-        int lightLevel = world.getMaxLocalRawBrightness(pos.above());
+        int lightLevel = Math.max(world.getMaxLocalRawBrightness(pos), world.getMaxLocalRawBrightness(pos.above()));
         int envHumidity = computeHumidity(world, pos, entity.hydrationTicks > 0);
         int envAirQuality = computeAirQuality(world, pos);
         if (entity.state != null) {
             boolean wasWeed = entity.state.isWeed();
             boolean wasMature = entity.state.isMature();
+            int prevNutrients = entity.state.nutrients();
+            int prevWeed = entity.state.weedLevel();
+            int prevHumidity = entity.state.humidity();
+            int prevAir = entity.state.airQuality();
+            int prevWeedEx = entity.state.weedExTicks();
             boolean soilOk = hasRequiredUnderSoil(world, pos, entity.state.cropId(), entity.state.growthStage());
             boolean grew = entity.state.tick(entity.fertilizerTicks > 0, lightLevel, envHumidity, envAirQuality, soilOk);
-            if (entity.fertilizerTicks > 0) entity.fertilizerTicks = Math.max(0, entity.fertilizerTicks - 20);
+            if (entity.fertilizerTicks > 0) {
+                entity.fertilizerTicks = Math.max(0, entity.fertilizerTicks - 20);
+                dirty = true;
+            }
             if (entity.state.isWeed() && entity.random.nextInt(100) < 20) {
                 entity.spreadWeeds(world, pos);
             }
-            // Nutrients and weeds also change on ticks without a growth stage.
-            entity.setChanged();
+            if (grew || entity.state.nutrients() != prevNutrients || entity.state.weedLevel() != prevWeed
+                    || entity.state.humidity() != prevHumidity || entity.state.airQuality() != prevAir
+                    || entity.state.weedExTicks() != prevWeedEx) {
+                dirty = true;
+            }
+            if (dirty) entity.setChanged();
             if (grew) CropBlock1201.syncStage(world, pos);
+            if (wasWeed != entity.state.isWeed() || wasMature != entity.state.isMature()) {
+                com.ic2port.fabric.v26.util.World121.updateNeighborsAlways(world, pos, blockState.getBlock());
+            }
             if (grew || wasWeed != entity.state.isWeed() || wasMature != entity.state.isMature()) {
                 entity.syncToClients();
             }
+        } else if (dirty) {
+            entity.setChanged();
         }
 
         // Cross-breeding check (every 20 ticks; Weed-EX suppresses weeds, not cross-breeding)
@@ -155,7 +190,9 @@ public final class CropBlockEntity1201 extends BlockEntity {
         for (int dy = 2; dy <= 4; dy++) {
             Block b = world.getBlockState(pos.below(dy)).getBlock();
             String path = BuiltInRegistries.BLOCK.getKey(b).getPath();
-            if (path.contains(needle) && (path.contains("ore") || path.contains("block"))) {
+            if (path.contains(needle) && (path.contains("ore") || path.contains("block")
+                    || ("cyprium".equals(cropId) && (path.contains("oxidized_copper") || path.contains("weathered_copper")
+                    || path.contains("exposed_copper") || path.contains("cut_copper"))))) {
                 return true;
             }
         }
@@ -251,9 +288,13 @@ public final class CropBlockEntity1201 extends BlockEntity {
      * Remove the crop entirely.
      */
     public void removeCrop() {
+        boolean wasRedWheat = state != null && "red_wheat".equals(state.cropId());
         state = null;
         setChanged();
-        if (level != null) CropBlock1201.syncStage(level, worldPosition);
+        if (level != null) {
+            CropBlock1201.syncStage(level, worldPosition);
+            if (wasRedWheat) com.ic2port.fabric.v26.util.World121.updateNeighborsAlways(level, worldPosition, getBlockState().getBlock());
+        }
         syncToClients();
     }
 
@@ -265,6 +306,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
             data.putInt("growth", state.growth());
             data.putInt("gain", state.gain());
             data.putInt("resistance", state.resistance());
+            if (state.scanLevel() > 0) data.putInt("scan", state.scanLevel());
         });
         return seed;
     }
@@ -299,6 +341,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
             cropNbt.putInt("humidity", state.humidity());
             cropNbt.putInt("airQuality", state.airQuality());
             cropNbt.putInt("weedExTicks", state.weedExTicks());
+            cropNbt.putInt("scan", state.scanLevel());
             nbt.put("crop", cropNbt);
         }
     }
@@ -328,6 +371,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
             state.setEnvironment(com.ic2port.fabric.v26.util.Nbt121.getInt(cropNbt, "humidity"), 0, com.ic2port.fabric.v26.util.Nbt121.getInt(cropNbt, "airQuality"));
             if (com.ic2port.fabric.v26.util.Nbt121.getInt(cropNbt, "weedExTicks") > 0) state.restoreWeedExTicks(com.ic2port.fabric.v26.util.Nbt121.getInt(cropNbt, "weedExTicks"));
             if (weedExTicks > state.weedExTicks()) state.restoreWeedExTicks(weedExTicks);
+            state.setScanLevel(com.ic2port.fabric.v26.util.Nbt121.getInt(cropNbt, "scan"));
         } else {
             state = null;
         }

@@ -1,6 +1,9 @@
 {
   "variants": {
-    "": {
+    "waterlogged=false": {
+      "model": "ic2port:block/nuke"
+    },
+    "waterlogged=true": {
       "model": "ic2port:block/nuke"
     }
   }

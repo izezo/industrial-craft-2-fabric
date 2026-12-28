@@ -46,4 +46,11 @@ public final class RubberLogBlock1201 extends RotatedPillarBlock {
                     .setValue(FACING, state.getValue(FACING)), Block.UPDATE_ALL);
         }
     }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return super.rotate(state, rotation).setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
 }

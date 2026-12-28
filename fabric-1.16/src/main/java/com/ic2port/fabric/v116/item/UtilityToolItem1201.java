@@ -102,6 +102,7 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                 msg.append(com.ic2port.fabric.v116.util.Text119.literal(")"));
             }
             user.sendMessage(msg, true);
+            user.getItemCooldownManager().set(this, 10);
             return TypedActionResult.success(stack);
         }
         if (kind == Kind.TOOLBOX) {
@@ -121,7 +122,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                                 ItemStack swapped = ItemStack.EMPTY;
                                 if (button >= 0 && button < 9) swapped = playerInv.getStack(button);
                                 else if (button == 40) swapped = clicker.getOffHandStack();
-                                if (swapped == stack || (swapped.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) swapped.getItem()).kind == Kind.TOOLBOX)) {
+                                if (swapped == stack || (swapped.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) swapped.getItem()).kind == Kind.TOOLBOX)
+                                        || (slotIndex < 9 && !swapped.isEmpty() && net.minecraft.block.Block.getBlockFromItem(swapped.getItem()) instanceof net.minecraft.block.ShulkerBoxBlock)) {
                                     return ItemStack.EMPTY;
                                 }
                             }
@@ -130,13 +132,15 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                             }
                             if (actionType == SlotActionType.QUICK_CRAFT) {
                                 ItemStack cursor = clicker.inventory.getCursorStack();
-                                if (!cursor.isEmpty() && cursor.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) (cursor.getItem())).kind == Kind.TOOLBOX) {
+                                if (!cursor.isEmpty() && ((cursor.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) (cursor.getItem())).kind == Kind.TOOLBOX)
+                                        || net.minecraft.block.Block.getBlockFromItem(cursor.getItem()) instanceof net.minecraft.block.ShulkerBoxBlock)) {
                                     return ItemStack.EMPTY;
                                 }
                             }
                             if (slotIndex >= 0 && slotIndex < 9) {
                                 ItemStack cursor = clicker.inventory.getCursorStack();
-                                if (!cursor.isEmpty() && cursor.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) (cursor.getItem())).kind == Kind.TOOLBOX) {
+                                if (!cursor.isEmpty() && ((cursor.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) (cursor.getItem())).kind == Kind.TOOLBOX)
+                                        || net.minecraft.block.Block.getBlockFromItem(cursor.getItem()) instanceof net.minecraft.block.ShulkerBoxBlock)) {
                                     return ItemStack.EMPTY;
                                 }
                             }
@@ -147,7 +151,8 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                         public ItemStack transferSlot(PlayerEntity player, int index) {
                             if (index >= 9 && index < this.slots.size()) {
                                 ItemStack s = this.slots.get(index).getStack();
-                                if (s == stack || (s.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) s.getItem()).kind == Kind.TOOLBOX)) {
+                                if (s == stack || (s.getItem() instanceof UtilityToolItem1201 && ((UtilityToolItem1201) s.getItem()).kind == Kind.TOOLBOX)
+                                        || (!s.isEmpty() && net.minecraft.block.Block.getBlockFromItem(s.getItem()) instanceof net.minecraft.block.ShulkerBoxBlock)) {
                                     return ItemStack.EMPTY;
                                 }
                             }
@@ -161,6 +166,7 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
             int triggered = triggerRemote(world, user, stack);
             user.sendMessage(com.ic2port.fabric.v116.util.Text119.translatable(triggered > 0
                     ? "message.ic2port.remote_detonated" : "message.ic2port.remote_unlinked"), true);
+            if (triggered > 0) user.getItemCooldownManager().set(this, 10);
             return triggered > 0 ? TypedActionResult.success(stack) : TypedActionResult.fail(stack);
         }
         return super.use(world, user, hand);
@@ -217,6 +223,9 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                     long stored = -1L, cap = -1L;
                     if (node instanceof BufferedEnergyNode) { BufferedEnergyNode buffered = (BufferedEnergyNode) (node); 
                         stored = buffered.buffer().stored(); cap = buffered.buffer().capacity();
+                    } else if (node instanceof com.ic2port.fabric.v116.machine.LogisticsBlockEntity1201.BufferedEnergyNode) {
+                        com.ic2port.fabric.v116.machine.LogisticsBlockEntity1201.BufferedEnergyNode lb = (com.ic2port.fabric.v116.machine.LogisticsBlockEntity1201.BufferedEnergyNode) node;
+                        stored = lb.stored(); cap = lb.capacity();
                     } else if (node instanceof MinerBlockEntity1201.BufferedEnergyNode) { MinerBlockEntity1201.BufferedEnergyNode mb = (MinerBlockEntity1201.BufferedEnergyNode) (node); 
                         stored = mb.stored(); cap = mb.capacity();
                     } else if (node instanceof StorageNode) { StorageNode sn = (StorageNode) (node); 
@@ -242,7 +251,7 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
             return ActionResult.PASS;
         }
         if (kind == Kind.DYNAMITE_REMOTE && world.getBlockState(pos).getBlock() instanceof ExplosiveBlock1201) {
-            if (player != null && (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos))) {
+            if (player != null && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos)) {
                 return ActionResult.FAIL;
             }
             linkTarget(context.getStack(), world, pos);
@@ -259,9 +268,10 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
     public static Map<Block, Integer> scanOreBreakdown(World world, BlockPos center, int radius) {
         Map<Block, Integer> counts = new HashMap<>();
         int bottom = 0;
+        int startY = Math.min(center.getY(), 255);
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
-                for (int y = center.getY(); y >= bottom; y--) {
+                for (int y = startY; y >= bottom; y--) {
                     BlockPos p = new BlockPos(center.getX() + dx, y, center.getZ() + dz);
                     if (!world.isChunkLoaded(p)) break;
                     BlockState bs = world.getBlockState(p);
@@ -289,6 +299,7 @@ public final class UtilityToolItem1201 extends ChargeableItem1201 {
                 return;
             }
         }
+        if (coords.size() >= 64) return;
         NbtCompound entry = new NbtCompound();
         entry.putInt("x", pos.getX());
         entry.putInt("y", pos.getY());

@@ -159,7 +159,9 @@ public final class ClientSelfTest1201 {
             LOGGER.error("ic2port client selftest: FAIL", t);
             try {
                 com.ic2port.fabric.v116.util.Col116.writeString(java.nio.file.Paths.get(resultPath), "FAIL: " + t.getMessage() + "\n");
-            } catch (Exception ignored) { }
+            } catch (Exception e) {
+                LOGGER.warn("ic2port client selftest: failed to write result file {}", resultPath, e);
+            }
         } finally {
             client.scheduleStop();
         }
@@ -2175,6 +2177,85 @@ return 7;
             RenderSystem.popMatrix();
             RenderSystem.matrixMode(org.lwjgl.opengl.GL11.GL_PROJECTION); RenderSystem.popMatrix(); RenderSystem.matrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
         }
+        // CRIT-1: ArmorFeatureRenderer.getArmorTexture must resolve IC2 armor textures without InvalidIdentifierException.
+        {
+            net.minecraft.client.render.entity.feature.ArmorFeatureRenderer<?, ?, ?> armorFeature = null;
+            Object playerRenderer = null;
+            Object dispatcher = client.getEntityRenderDispatcher();
+            for (java.lang.reflect.Field df : dispatcher.getClass().getDeclaredFields()) {
+                if (!java.util.Map.class.isAssignableFrom(df.getType())) continue;
+                df.setAccessible(true);
+                Object mapObj = df.get(dispatcher);
+                if (mapObj instanceof java.util.Map<?, ?>) {
+                    Object candidate = ((java.util.Map<?, ?>) mapObj).get("default");
+                    if (candidate != null) {
+                        playerRenderer = candidate;
+                        break;
+                    }
+                }
+            }
+            if (playerRenderer != null) {
+                for (Class<?> cls = playerRenderer.getClass(); cls != null && armorFeature == null; cls = cls.getSuperclass()) {
+                    for (java.lang.reflect.Field field : cls.getDeclaredFields()) {
+                        if (!java.util.List.class.isAssignableFrom(field.getType())) continue;
+                        field.setAccessible(true);
+                        Object val = field.get(playerRenderer);
+                        if (val instanceof java.util.List<?>) {
+                            for (Object feat : (java.util.List<?>) val) {
+                                if (feat instanceof net.minecraft.client.render.entity.feature.ArmorFeatureRenderer) {
+                                    armorFeature = (net.minecraft.client.render.entity.feature.ArmorFeatureRenderer<?, ?, ?>) feat;
+                                    break;
+                                }
+                            }
+                        }
+                        if (armorFeature != null) break;
+                    }
+                }
+            }
+            if (armorFeature == null) {
+                throw new AssertionError("CRIT-1: could not locate ArmorFeatureRenderer on default player renderer");
+            }
+            java.lang.reflect.Method texMethod = null;
+            for (java.lang.reflect.Method m : net.minecraft.client.render.entity.feature.ArmorFeatureRenderer.class.getDeclaredMethods()) {
+                Class<?>[] pt = m.getParameterTypes();
+                if (m.getReturnType() == Identifier.class && pt.length >= 2
+                        && pt[0] == ArmorItem.class && pt[1] == boolean.class) {
+                    texMethod = m;
+                    break;
+                }
+            }
+            if (texMethod == null) {
+                throw new AssertionError("CRIT-1: could not locate ArmorFeatureRenderer.getArmorTexture method");
+            }
+            texMethod.setAccessible(true);
+            String[][] critCases = {
+                {"bronze_chestplate", "bronze", "1"},
+                {"nano_chestplate", "nano", "1"},
+                {"quantum_leggings", "quantum", "2"},
+                {"jetpack", "jetpack", "1"}
+            };
+            for (String[] tc : critCases) {
+                Item armorItem = ModItems1201.byId(tc[0]);
+                if (!(armorItem instanceof ArmorItem)) {
+                    throw new AssertionError("CRIT-1: missing ArmorItem " + tc[0]);
+                }
+                boolean legs = "2".equals(tc[2]);
+                Object res = texMethod.getParameterCount() == 2
+                        ? texMethod.invoke(armorFeature, (ArmorItem) armorItem, legs)
+                        : texMethod.invoke(armorFeature, (ArmorItem) armorItem, legs, (String) null);
+                Identifier texId = (Identifier) res;
+                Identifier expected = new Identifier("ic2port", "textures/models/armor/" + tc[1] + "_layer_" + tc[2] + ".png");
+                if (!expected.equals(texId)) {
+                    throw new AssertionError("CRIT-1: getArmorTexture(" + tc[0] + ") returned " + texId + " expected " + expected);
+                }
+                boolean present;
+                try (net.minecraft.resource.Resource _r = client.getResourceManager().getResource(texId)) { present = _r != null; } catch (Exception _ignored) { present = false; }
+                if (!present) {
+                    throw new AssertionError("CRIT-1: missing armor texture resource " + texId);
+                }
+            }
+        }
+
     }
 
     private static void renderHeroBerSheet(MinecraftClient client, Framebuffer sheetFb, Path outPath) throws Exception {
@@ -2444,11 +2525,19 @@ return 7;
         throw new NoSuchMethodException(cls.getName() + "." + name);
     }
 
+    private static java.lang.reflect.Method findMethodOrFallback(Class<?> cls, String name, String fallback, Class<?>... params) throws NoSuchMethodException {
+        try {
+            return findMethod(cls, name, params);
+        } catch (NoSuchMethodException ignored) {
+            return findMethod(cls, fallback, params);
+        }
+    }
+
     private static void renderHandledScreenOffline(HandledScreen<?> screen, Draw119 ctx,
             MinecraftClient client, int panelX, int panelY, int mx, int my, float delta) throws Exception {
         MatrixStack matrices = ctx.getMatrices();
         screen.renderBackground(matrices);
-        findMethod(screen.getClass(), "drawBackground", MatrixStack.class, float.class, int.class, int.class)
+        findMethodOrFallback(screen.getClass(), "drawBackground", "method_2389", MatrixStack.class, float.class, int.class, int.class)
                 .invoke(screen, matrices, delta, mx, my);
         for (net.minecraft.client.gui.Element child : screen.children()) {
             if (child instanceof net.minecraft.client.gui.Drawable) { net.minecraft.client.gui.Drawable drawable = (net.minecraft.client.gui.Drawable) (child); 
@@ -2467,11 +2556,11 @@ return 7;
         }
         matrices.push();
         matrices.translate((float) panelX, (float) panelY, 0.0f);
-        findMethod(screen.getClass(), "drawForeground", MatrixStack.class, int.class, int.class)
+        findMethodOrFallback(screen.getClass(), "drawForeground", "method_2388", MatrixStack.class, int.class, int.class)
                 .invoke(screen, matrices, mx, my);
         matrices.pop();
         if (client.player != null) {
-            findMethod(screen.getClass(), "drawMouseoverTooltip", MatrixStack.class, int.class, int.class)
+            findMethodOrFallback(screen.getClass(), "drawMouseoverTooltip", "method_2380", MatrixStack.class, int.class, int.class)
                     .invoke(screen, matrices, mx, my);
         }
     }

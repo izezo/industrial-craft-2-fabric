@@ -101,7 +101,7 @@ public final class StorageBlock1201 extends BlockWithEntity {
 
     @Override public BlockRenderType getRenderType(BlockState state) { return BlockRenderType.MODEL; }
 
-    @Override public boolean emitsRedstonePower(BlockState state) { return true; }
+    @Override public boolean emitsRedstonePower(BlockState state) { return !storageId.startsWith("chargepad_"); }
 
     @Override public int getWeakRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
         if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
@@ -167,6 +167,7 @@ public final class StorageBlock1201 extends BlockWithEntity {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (player.isSneaking()) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage)) return ActionResult.PASS;
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                 (syncId, inventory, ignored) -> new StorageScreenHandler1201(
@@ -179,5 +180,12 @@ public final class StorageBlock1201 extends BlockWithEntity {
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             World world, BlockState state, BlockEntityType<T> type) {
         return world.isClient ? null : validateTicker(type, ModBlocks1201.STORAGE_ENTITY, StorageBlockEntity1201::tick);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

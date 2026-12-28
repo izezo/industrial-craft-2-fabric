@@ -44,7 +44,11 @@ public final class Misc116 {
     }
 
     public static void setBlockEntityNbt(ItemStack stack, net.minecraft.block.entity.BlockEntityType<?> type, net.minecraft.nbt.NbtCompound nbt) {
-        if (stack == null || nbt == null) return;
+        if (stack == null) return;
+        if (nbt == null || nbt.isEmpty()) {
+            stack.removeSubTag("BlockEntityTag");
+            return;
+        }
         stack.getOrCreateSubTag("BlockEntityTag").copyFrom(nbt);
     }
 
@@ -160,6 +164,8 @@ public final class Misc116 {
         return id;
     }
 
+    /** @deprecated Unused compatibility stub kept for parity across trees. */
+    @Deprecated
     public static boolean canModifyAt(net.minecraft.entity.player.PlayerEntity p, net.minecraft.world.World w, net.minecraft.util.math.BlockPos pos) {
         return p != null && w != null && p.canModifyBlocks() && w.canPlayerModifyAt(p, pos);
     }
@@ -213,14 +219,18 @@ public final class Misc116 {
         java.util.Optional<java.lang.reflect.Method> m = SLOT_ENABLED_CACHE.get(cls);
         if (m == null) {
             java.lang.reflect.Method found = null;
-            try {
-                found = cls.getMethod("isEnabled");
-                found.setAccessible(true);
-            } catch (NoSuchMethodException ignored) {
+            for (String mname : new String[]{"isEnabled", "method_7682", "doDrawHoveringEffect"}) {
                 try {
-                    found = cls.getDeclaredMethod("isEnabled");
+                    found = cls.getMethod(mname);
                     found.setAccessible(true);
-                } catch (NoSuchMethodException ignored2) { }
+                    break;
+                } catch (NoSuchMethodException ignored) {
+                    try {
+                        found = cls.getDeclaredMethod(mname);
+                        found.setAccessible(true);
+                        break;
+                    } catch (NoSuchMethodException ignored2) { }
+                }
             }
             m = java.util.Optional.ofNullable(found);
             SLOT_ENABLED_CACHE.put(cls, m);

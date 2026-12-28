@@ -96,6 +96,7 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
+        if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof PatternStorageBlockEntity1201 ps)) return ActionResult.PASS;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -152,5 +153,12 @@ public final class PatternStorageBlock1201 extends ModelBlockWithEntity1201 {
                 (syncId, inv, p) -> new PatternStorageScreenHandler1201(syncId, inv, ps, props, ps),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

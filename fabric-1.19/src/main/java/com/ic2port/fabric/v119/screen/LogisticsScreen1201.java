@@ -29,6 +29,8 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
     private ButtonWidget sortFaceBtn;
     private ButtonWidget sortDefBtn;
     private ButtonWidget rateUnitBtn;
+    private final ButtonWidget[] rateDeltaBtns = new ButtonWidget[8];
+    private static final String[] RATE_TIPS = {"-1000", "-100", "-10", "-1", "+1", "+10", "+100", "+1000"};
 
     public LogisticsScreen1201(LogisticsScreenHandler1201 handler, PlayerInventory inventory, Text title) {
         super(handler, inventory, title);
@@ -110,15 +112,15 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                     .dimensions(x + 8, y + 19, 48, 13).build());
             int[] deltas = {-1000, -100, -10, -1, 1, 10, 100, 1000};
             String[] labels = {"--", "-", "-10", "-1", "+1", "+10", "+", "++"};
-            String[] tips = {"-1000", "-100", "-10", "-1", "+1", "+10", "+100", "+1000"};
             int[] bx = {6, 26, 43, 66, 86, 105, 129, 148};
             int[] bw = {19, 16, 22, 19, 19, 23, 18, 21};
+            Text unitTip = Text.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
             for (int i = 0; i < 8; i++) {
                 int d = deltas[i];
-                addDrawableChild(ButtonWidget.builder(Text.literal(labels[i]), btn ->
+                rateDeltaBtns[i] = addDrawableChild(ButtonWidget.builder(Text.literal(labels[i]), btn ->
                         Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_SET_RATE,
                                 Math.max(1, Math.min(8000, handler.regulatorRateMb() + d))))
-                        .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(tips[i] + " mB")))
+                        .tooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(RATE_TIPS[i] + " ").append(unitTip)))
                         .dimensions(x + bx[i], y + 86, bw[i], 13).build());
             }
         } else if ("fluid_distributor".equals(key)) {
@@ -137,6 +139,9 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
                     .dimensions(x + 12, y + 26, 52, 14).build());
+            addDrawableChild(ButtonWidget.builder(com.ic2port.fabric.v119.util.Text119.translatable("screen.ic2port.prio_short"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_CYCLE_PRIORITY, -1))
+                    .dimensions(x + 68, y + 26, 36, 14).build());
         } else if ("weighted_fluid_distributor".equals(key)) {
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
@@ -149,6 +154,9 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_SET_RATE,
                             Math.min(8000, handler.regulatorRateMb() + 100)))
                     .dimensions(x + 100, y + 26, 32, 14).build());
+            addDrawableChild(ButtonWidget.builder(com.ic2port.fabric.v119.util.Text119.translatable("screen.ic2port.prio_short"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_CYCLE_PRIORITY, -1))
+                    .dimensions(x + 135, y + 26, 30, 14).build());
         } else if ("chunk_loader".equals(key)) {
             addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
@@ -253,7 +261,7 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                 OriginalGui1201.drawFittedTitle(context, textRenderer,
                         Text.literal(modeShort), 107, 46, 39, 0x60FF60);
                 OriginalGui1201.drawFittedTitle(context, textRenderer,
-                        Text.literal(handler.regulatorRateMb() + " mB/t"), 96, 72, 61, 0x60FF60);
+                        Text.literal(handler.regulatorRateMb() + " ").append(Text.translatable("screen.ic2port.rate_mbt")), 96, 72, 61, 0x60FF60);
                 context.drawText(textRenderer, playerInventoryTitle, 8, 91, 0x404040, false);
             }
             case "weighted_item_distributor" -> {
@@ -265,7 +273,7 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                 String modeShort = Text.translatable(handler.concentrateMode()
                         ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short").getString();
                 OriginalGui1201.drawFittedTitle(context, textRenderer,
-                        Text.literal(modeShort + " (" + handler.regulatorRateMb() + " mB/t)"), 12, 48, 152, 0x404040);
+                        Text.literal(modeShort + " (" + handler.regulatorRateMb() + " ").append(Text.translatable("screen.ic2port.rate_mbt")).append(")"), 12, 48, 152, 0x404040);
             }
             case "chunk_loader" -> {
                 int side = handler.chunkRadius() * 2 + 1;
@@ -287,8 +295,15 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
             sortDefBtn.setMessage(Text.translatable("screen.ic2port.sort_def", dirShort(handler.defaultSortDir())));
         }
         if (rateUnitBtn != null) {
-            rateUnitBtn.setMessage(Text.translatable(
-                    handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt"));
+            Text unitTip = Text.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
+            rateUnitBtn.setMessage(unitTip);
+            for (int i = 0; i < rateDeltaBtns.length; i++) {
+                if (rateDeltaBtns[i] != null) {
+                    //? if >=1.19.3 {
+                    rateDeltaBtns[i].setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(RATE_TIPS[i] + " ").append(unitTip)));
+                    //?}
+                }
+            }
         }
         renderBackground(context.getMatrices());
         super.render(context.getMatrices(), mouseX, mouseY, delta);

@@ -142,6 +142,7 @@ public final class CableDecorationItem1201 extends Item {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), com.ic2port.fabric.v1206.util.ItemNbt1206.get(context.getStack()).getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
                 if (sampled.equals(cable.cover)) return ActionResult.PASS;
+                if (!cable.foamed) return ActionResult.FAIL;
                 if (ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
                     player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                     return ActionResult.FAIL;

@@ -69,10 +69,10 @@ public final class Fuel121 {
         CookingFuel cf = item.components().get(DataComponents.COOKING_FUEL);
         if (cf != null) {
             int t = 0;
+            var srv = activeServer;
             if (cf.burnTime() instanceof ResolvableInt.Constant c) {
                 t = c.value();
             } else {
-                var srv = activeServer;
                 if (srv != null) {
                     var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(srv.overworld())
                             .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.EMPTY);
@@ -81,7 +81,7 @@ public final class Fuel121 {
                     t = cf.burnTime().get(ctx, 0);
                 }
             }
-            if (activeServer != null || cf.burnTime() instanceof ResolvableInt.Constant) {
+            if (srv != null || cf.burnTime() instanceof ResolvableInt.Constant) {
                 RESOLVED_CACHE.put(item, Math.max(0, t));
             }
             if (t > 0) return t;

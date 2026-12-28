@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import com.ic2port.core.armor.ArmorCatalog;
 
-/** Client keybinds for IC2 Mode Switch (M), Boost (Ctrl), and Alt/Hover (Alt). */
+/** Client keybinds for IC2 Mode Switch (M), Boost (B), and Alt/Hover (Alt). */
 public final class Ic2Keybinds1201 {
     private static KeyMapping modeKey;
     private static KeyMapping boostKey;
@@ -57,9 +57,9 @@ public final class Ic2Keybinds1201 {
                 return;
             }
             //? if <26.2 {
-            if (client.screen != null) {
+            if (client.screen != null || !client.isWindowActive()) {
             //? } else {
-            /*if (client.gui.screen() != null) {*///? }
+            /*if (client.gui.screen() != null || !client.isWindowActive()) {*///? }
                 while (modeKey.consumeClick()) { }
                 if (lastMask != 0) {
                     lastMask = 0;

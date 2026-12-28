@@ -252,7 +252,9 @@ public class WrenchItem1201 extends Item {
         } else if (entity instanceof PatternStorageBlockEntity1201) { PatternStorageBlockEntity1201 ps = (PatternStorageBlockEntity1201) (entity); 
             ItemScatterer.spawn(world, pos, ps);
             ps.clear();
-            com.ic2port.fabric.v116.util.Misc116.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.writeNbt(new NbtCompound()));
+            if (ps.patternCount() > 0) {
+                com.ic2port.fabric.v116.util.Misc116.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.writeNbt(new NbtCompound()));
+            }
         } else if (entity instanceof LogisticsBlockEntity1201) { LogisticsBlockEntity1201 log = (LogisticsBlockEntity1201) (entity); 
             log.dropInventory();
         } else if (entity instanceof TankBlockEntity1201) { TankBlockEntity1201 tank = (TankBlockEntity1201) (entity); 

@@ -34,10 +34,10 @@ public final class Res121 {
     }
     //? } else {
     /*public static ActionResult success(ItemStack stack, boolean swing) {
-        return ActionResult.SUCCESS;
+        return stack == null ? ActionResult.SUCCESS : ActionResult.SUCCESS.withNewHandStack(stack);
     }
     public static ActionResult success(ItemStack stack) {
-        return ActionResult.SUCCESS;
+        return stack == null ? ActionResult.SUCCESS : ActionResult.SUCCESS.withNewHandStack(stack);
     }
     public static ActionResult pass(ItemStack stack) {
         return ActionResult.PASS;

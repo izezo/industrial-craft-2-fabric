@@ -57,7 +57,9 @@ public final class ItemNbt1206 {
         //? } else if <1.21.6 {
         /*return ItemStack.fromNbt(lookup, tag).orElse(ItemStack.EMPTY);*/
         //? } else {
-        /*return ItemStack.CODEC.parse(lookup.getOps(net.minecraft.nbt.NbtOps.INSTANCE), tag).result().orElse(ItemStack.EMPTY);*/
+        /*return ItemStack.CODEC.parse(lookup.getOps(net.minecraft.nbt.NbtOps.INSTANCE), tag)
+                .resultOrPartial(err -> com.ic2port.fabric.v121.Ic2PortFabric1201.LOGGER.warn("Failed to decode ItemStack NBT {}: {}", tag, err))
+                .orElse(ItemStack.EMPTY);*/
         //? }
     }
 
@@ -70,7 +72,9 @@ public final class ItemNbt1206 {
         /*return stack.isEmpty() ? new NbtCompound() : stack.toNbt(lookup);*/
         //? } else {
         /*if (stack.isEmpty()) return new NbtCompound();
-        return ItemStack.CODEC.encodeStart(lookup.getOps(net.minecraft.nbt.NbtOps.INSTANCE), stack).result().orElseGet(NbtCompound::new);*/
+        return ItemStack.CODEC.encodeStart(lookup.getOps(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                .resultOrPartial(err -> com.ic2port.fabric.v121.Ic2PortFabric1201.LOGGER.warn("Failed to encode ItemStack {}: {}", stack, err))
+                .orElseGet(NbtCompound::new);*/
         //? }
     }
 
@@ -81,7 +85,9 @@ public final class ItemNbt1206 {
         //? } else if <1.21.6 {
         /*return (NbtCompound) stack.toNbt(registries());*/
         //? } else {
-        /*return (NbtCompound) ItemStack.CODEC.encodeStart(registries().getOps(net.minecraft.nbt.NbtOps.INSTANCE), stack).result().orElseGet(NbtCompound::new);*/
+        /*return (NbtCompound) ItemStack.CODEC.encodeStart(registries().getOps(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                .resultOrPartial(err -> com.ic2port.fabric.v121.Ic2PortFabric1201.LOGGER.warn("Failed to encode ItemStack {}: {}", stack, err))
+                .orElseGet(NbtCompound::new);*/
         //? }
     }
 
@@ -92,7 +98,9 @@ public final class ItemNbt1206 {
         //? } else if <1.21.6 {
         /*NbtCompound encoded = (NbtCompound) stack.toNbt(registries());*/
         //? } else {
-        /*NbtCompound encoded = (NbtCompound) ItemStack.CODEC.encodeStart(registries().getOps(net.minecraft.nbt.NbtOps.INSTANCE), stack).result().orElseGet(NbtCompound::new);*/
+        /*NbtCompound encoded = (NbtCompound) ItemStack.CODEC.encodeStart(registries().getOps(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                .resultOrPartial(err -> com.ic2port.fabric.v121.Ic2PortFabric1201.LOGGER.warn("Failed to encode ItemStack {}: {}", stack, err))
+                .orElseGet(NbtCompound::new);*/
         //? }
         target.copyFrom(encoded);
         return target;
@@ -144,9 +152,14 @@ public final class ItemNbt1206 {
         //? }
     }
 
+    @SuppressWarnings("deprecation")
     public static boolean contains(ItemStack stack, String key, int type) {
-        NbtCompound nbt = get(stack);
-        return nbt != null && com.ic2port.fabric.v121.util.Nbt121.containsType(nbt, key, type);
+        NbtComponent comp = stack == null || stack.isEmpty() ? null : stack.get(DataComponentTypes.CUSTOM_DATA);
+        //? if <1.21.9 {
+        return comp != null && com.ic2port.fabric.v121.util.Nbt121.containsType(comp.getNbt(), key, type);
+        //? } else {
+        /*return comp != null && com.ic2port.fabric.v121.util.Nbt121.containsType(comp.copyNbt(), key, type);*/
+        //? }
     }
 
     public static long getLong(ItemStack stack, String key) {
@@ -245,6 +258,8 @@ public final class ItemNbt1206 {
     public static boolean customDataEquals(ItemStack a, ItemStack b) {
         NbtComponent ca = a.get(DataComponentTypes.CUSTOM_DATA);
         NbtComponent cb = b.get(DataComponentTypes.CUSTOM_DATA);
+        if (ca != null && ca.isEmpty()) ca = null;
+        if (cb != null && cb.isEmpty()) cb = null;
         if (ca == null && cb == null) return true;
         if (ca == null || cb == null) return false;
         return ca.equals(cb);

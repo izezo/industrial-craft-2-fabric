@@ -33,8 +33,7 @@ public abstract class EntityMixin {
                 && boat.canFloatOnLava()
                 && !boat.isSubmergedInWater()
                 && !boat.isSubmergedIn(net.minecraft.registry.tag.FluidTags.LAVA)) {
-            self.extinguish();
-            ci.cancel();
+            ci.cancel(); /* BUG-54 */
         }
     }
 }

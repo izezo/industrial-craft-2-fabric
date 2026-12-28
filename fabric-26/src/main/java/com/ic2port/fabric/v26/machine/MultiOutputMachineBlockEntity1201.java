@@ -200,6 +200,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             } else if (wantsHeat && (HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1) > 0
                     || entity.machine.consumeEnergy(1))) {
                 heating = true;
+                dirty = true;
             }
             if (wantsHeat && !heating && entity.heat < 5000 && entity.machine.consumeEnergy(1)) {
                 entity.heat = Math.min(5000, entity.heat + 2);
@@ -235,8 +236,9 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         MultiMachineOutput result = entity.machine.tick(id);
         boolean progressed = result != null || entity.machine.progress() != prevProgress;
         if (result != null) {
-            entity.consumeFluidForRecipe(id);
-            entity.insertOutputs(result, id, entity.machine.requiredInputCount(id));
+            if (entity.insertOutputs(result, id, entity.machine.requiredInputCount(id))) {
+                entity.consumeFluidForRecipe(id);
+            }
             dirty = true;
         } else if (progressed) {
             dirty = true;
@@ -395,8 +397,10 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
                     int space = maxAllowed - (input.isEmpty() ? 0 : input.getCount());
                     int amount = Math.min(candidate.getCount(), space);
                     if (amount <= 0) continue;
-                    if (input.isEmpty()) input = candidate.copyWithCount(amount); else input.grow(amount);
-                    source.removeItem(slot, amount);
+                    ItemStack taken = source.removeItem(slot, amount); /* BUG-38 */
+                    if (taken.isEmpty()) continue;
+                    int actual = taken.getCount();
+                    if (input.isEmpty()) input = taken.copyWithCount(actual); else input.grow(actual);
                     setChanged();
                     inputMax = maxAllowed;
                     if (input.getCount() >= inputMax) break;
@@ -457,7 +461,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         return moved;
     }
 
-    private void insertOutputs(MultiMachineOutput result, String consumedInputId, int consumedInputCount) {
+    private boolean insertOutputs(MultiMachineOutput result, String consumedInputId, int consumedInputCount) {
         // Validate all outputs first
         Item[] items = new Item[result.outputs().size()];
         for (int i = 0; i < result.outputs().size(); i++) {
@@ -466,7 +470,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
             Item item = id == null ? null : BuiltInRegistries.ITEM.getValue(id);
             if (item == null || item == Items.AIR) {
                 restoreInput(consumedInputId, consumedInputCount);
-                return;
+                return false;
             }
             items[i] = item;
         }
@@ -485,7 +489,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
 
         if (!canFit) {
             restoreInput(consumedInputId, consumedInputCount);
-            return;
+            return false;
         }
 
         // Insert all outputs
@@ -513,6 +517,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
                 }
             }
         }
+        return true;
     }
 
     private ItemStack getOutputSlot(int index) {
@@ -724,7 +729,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         dischargeSlot = nbt.contains("discharge") ? com.ic2port.fabric.v26.util.ItemNbt1206.fromNbtOrEmpty(registryLookup, com.ic2port.fabric.v26.util.Nbt121.getCompound(nbt, "discharge")) : ItemStack.EMPTY;
         ListTag upgradeList = com.ic2port.fabric.v26.util.Nbt121.getList(nbt, "upgrades", 10);
         for (int i = 0; i < UPGRADE_SLOTS; i++) {
-            upgrades[i] = i < upgradeList.size() && !upgradeList.getCompound(i).isEmpty()
+            upgrades[i] = i < upgradeList.size() && !com.ic2port.fabric.v26.util.Nbt121.listCompound(upgradeList, i).isEmpty()
                     ? com.ic2port.fabric.v26.util.ItemNbt1206.fromNbtOrEmpty(registryLookup, com.ic2port.fabric.v26.util.Nbt121.listCompound(upgradeList, i)) : ItemStack.EMPTY;
         }
         applyUpgrades();
@@ -733,7 +738,11 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
         if (nbt.contains("waterTank")) {
             com.ic2port.fabric.v26.util.View121.readTank(waterTank, com.ic2port.fabric.v26.util.Nbt121.getCompound(nbt, "waterTank"), registryLookup);
             waterTank.amount = Math.max(0, Math.min(
-                    FluidConstants.BUCKET * 8, waterTank.amount));
+                    FluidConstants.BUCKET * 8, waterTank.amount)); /* LOW-MO-NBT */
+            if (waterTank.amount == 0L || waterTank.variant.isBlank()) {
+                waterTank.amount = 0L;
+                waterTank.variant = FluidVariant.blank();
+            }
         }
         String activeInput = nbt.contains("activeInput") ? com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "activeInput") : null;
         try {

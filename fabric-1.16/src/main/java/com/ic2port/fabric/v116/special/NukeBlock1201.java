@@ -53,14 +53,17 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
     private final float power;
     private final int radiationRange;
     private final UUID placer;
-    private ChainPayload(float power, int radiationRange, UUID placer) {
+    private final long createdAtTick;
+    private ChainPayload(float power, int radiationRange, UUID placer, long createdAtTick) {
         this.power = power;
         this.radiationRange = radiationRange;
         this.placer = placer;
+        this.createdAtTick = createdAtTick;
     }
     public float power() { return this.power; }
     public int radiationRange() { return this.radiationRange; }
     public UUID placer() { return this.placer; }
+    public long createdAtTick() { return this.createdAtTick; }
     @Override public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof ChainPayload)) return false;
@@ -81,15 +84,21 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         CHAIN_PAYLOADS.clear();
     }
 
+    public static void clearWorld(World world) {
+        if (world == null) return;
+        RegistryKey<World> dim = world.getRegistryKey();
+        CHAIN_PAYLOADS.entrySet().removeIf(e -> java.util.Objects.equals(e.getKey().dim(), dim));
+    }
+
     public static void prepareChainDetonation(World world, BlockPos pos) {
         if (world == null || world.isClient || pos == null) return;
         if (!com.ic2port.fabric.v116.config.Ic2Config1201.get().enableNuke()) return;
         if (world.getBlockEntity(pos) instanceof NukeBlockEntity1201) { NukeBlockEntity1201 nuke = (NukeBlockEntity1201) (world.getBlockEntity(pos)); 
             float power = nuke.computeBlastPower();
             if (power >= 0.0f) {
-                CHAIN_PAYLOADS.put(new WorldPos(world.getRegistryKey(), pos.toImmutable()),
-                        new ChainPayload(power, nuke.computeRadiationRange(), nuke.placerUuid()));
-                nuke.clear();
+                long nowTick = world.getTime();
+                CHAIN_PAYLOADS.entrySet().removeIf(e -> Math.abs(nowTick - e.getValue().createdAtTick()) > 40L);
+                CHAIN_PAYLOADS.put(new WorldPos(world.getRegistryKey(), pos.toImmutable()), new ChainPayload(power, nuke.computeRadiationRange(), nuke.placerUuid(), nowTick));
             }
         }
     }
@@ -119,6 +128,10 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
             @org.jetbrains.annotations.Nullable PlayerEntity actor) {
         if (world.isClient || !world.getBlockState(pos).isOf(this)
                 || !Ic2Config1201.get().enableNuke()) return false;
+        if (actor != null && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(
+                world, actor, pos, world.getBlockState(pos), world.getBlockEntity(pos))) {
+            return false;
+        }
         ChainPayload payload = computeAndClearNuke(world, pos);
         if (payload.power() < 0.0f) return false;
         world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
@@ -127,10 +140,10 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         com.ic2port.fabric.v116.util.Misc116.setPos(entity, Vec3d.ofBottomCenter(pos));
         entity.setVelocity(Vec3d.ZERO);
         entity.configureNuke(payload.power(), fuse, payload.radiationRange());
-        if (payload.placer() != null) {
-            entity.setPlacerUuid(payload.placer());
-        } else if (actor != null) {
+        if (actor != null) {
             entity.setPlacer(actor);
+        } else if (payload.placer() != null) {
+            entity.setPlacerUuid(payload.placer());
         }
         world.spawnEntity(entity);
         world.playSound(null, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
@@ -147,15 +160,19 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         ExplosiveEntity1201 entity = spawn(world, Vec3d.ofBottomCenter(pos), Vec3d.ZERO, payload.power(),
                 fuse, false, false, false);
         entity.configureNuke(payload.power(), fuse, payload.radiationRange());
-        entity.setPlacerUuid(payload.placer());
+        UUID chainPlacer = ExplosiveBlock1201.CHAIN_PLACER.get();
+        entity.setPlacerUuid(chainPlacer != null ? chainPlacer : payload.placer());
     }
 
     private ChainPayload computeAndClearNuke(World world, BlockPos pos) {
         float limit = Math.max(0.0f, Ic2Config1201.get().nukeExplosionPowerLimit());
         ChainPayload cached = CHAIN_PAYLOADS.remove(new WorldPos(world.getRegistryKey(), pos.toImmutable()));
-        if (cached != null) {
+        if (cached != null && Math.abs(world.getTime() - cached.createdAtTick()) <= 40L) {
+            if (cached.power() >= 0.0f && world.getBlockEntity(pos) instanceof NukeBlockEntity1201) {
+                ((NukeBlockEntity1201) world.getBlockEntity(pos)).clear();
+            }
             return new ChainPayload(cached.power() < 0.0f ? -1.0f : Math.min(limit, cached.power()),
-                    cached.radiationRange(), cached.placer());
+                    cached.radiationRange(), cached.placer(), cached.createdAtTick());
         }
         float blastPower = -1.0f;
         int radRange = 0;
@@ -168,7 +185,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
                 nuke.clear();
             }
         }
-        return new ChainPayload(blastPower, radRange, placer);
+        return new ChainPayload(blastPower, radRange, placer, world.getTime());
     }
 
     @Override
@@ -186,7 +203,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
             return super.onUse(state, world, pos, player, hand, hit);
         }
         if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory) { NamedScreenHandlerFactory factory = (NamedScreenHandlerFactory) (world.getBlockEntity(pos)); 
-            if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) {
+            if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) {
                 return ActionResult.FAIL;
             }
             player.openHandledScreen(factory);

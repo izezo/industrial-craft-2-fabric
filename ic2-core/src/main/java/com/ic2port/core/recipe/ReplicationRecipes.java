@@ -20,13 +20,13 @@ public final class ReplicationRecipes {
 
     static {
         // Ores (authentic IC2 mB)
-        add("minecraft:iron_ore", 1);
-        add("minecraft:gold_ore", 3);
+        add("minecraft:iron_ore", 2);
+        add("minecraft:gold_ore", 4);
         add("minecraft:diamond_ore", 10);
         add("minecraft:emerald_ore", 15);
-        add("minecraft:redstone_ore", 2);
-        add("minecraft:lapis_ore", 2);
-        add("minecraft:coal_ore", 1);
+        add("minecraft:redstone_ore", 10);
+        add("minecraft:lapis_ore", 12);
+        add("minecraft:coal_ore", 2);
 
         // Raw materials
         add("minecraft:iron_ingot", 1);
@@ -46,13 +46,13 @@ public final class ReplicationRecipes {
         add("ic2port:iridium_ore", 120);
         add("ic2port:iridium_plate", 500);
 
-        // Mob drops (moderate cost)
-        add("minecraft:ender_pearl", 250);
-        add("minecraft:blaze_rod", 200);
-        add("minecraft:ghast_tear", 300);
-        add("minecraft:slime_ball", 50);
-        add("minecraft:leather", 80);
-        add("minecraft:bone", 30);
+        // Mob drops (balanced IC2-style costs)
+        add("minecraft:ender_pearl", 20);
+        add("minecraft:blaze_rod", 20);
+        add("minecraft:ghast_tear", 30);
+        add("minecraft:slime_ball", 8);
+        add("minecraft:leather", 4);
+        add("minecraft:bone", 1);
 
         // Plants (low cost)
         add("minecraft:wheat_seeds", 5);
@@ -84,9 +84,10 @@ public final class ReplicationRecipes {
                 String itemId = parts[0].trim();
                 int uuMb = Integer.parseInt(parts[1].trim());
                 if (uuMb > 0) {
+                    long defaultEnergy = Math.max(6400L, 64L * (100L + uuMb * 10L));
+                    long energy = parts.length > 2 ? Long.parseLong(parts[2].trim()) : defaultEnergy;
+                    if (energy < 0L) energy = defaultEnergy;
                     COSTS.put(itemId, uuMb);
-                    long energy = parts.length > 2 ? Long.parseLong(parts[2].trim())
-                            : Math.max(6400L, 64L * (100L + uuMb * 10L));
                     ENERGY_COSTS.put(itemId, energy);
                 }
             }

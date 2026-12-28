@@ -103,8 +103,14 @@ public final class ModFluids1201 {
                                         if (!world.isClient) {
                                             ElectricArmorItem1201.addFuel(target, 1000);
                                             if (!user.getAbilities().creativeMode) {
-                                                return TypedActionResult.success(
-                                                        new ItemStack(Items.BUCKET), false);
+                                                ItemStack emptyBucket = new ItemStack(Items.BUCKET);
+                                                st.decrement(1);
+                                                if (st.isEmpty()) {
+                                                    user.setStackInHand(hand, emptyBucket);
+                                                } else if (!user.getInventory().insertStack(emptyBucket)) {
+                                                    user.dropItem(emptyBucket, false);
+                                                }
+                                                return TypedActionResult.success(user.getStackInHand(hand), false);
                                             }
                                         }
                                         return TypedActionResult.success(st, world.isClient);

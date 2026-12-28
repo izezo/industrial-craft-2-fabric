@@ -55,6 +55,16 @@ public final class StorageBlockEntity1201 extends BlockEntity
     private final String storageId;
     private final StorageCatalog.StorageSpec spec;
     private final StorageNode node;
+    private final EnergyNode gatedNode = new EnergyNode() {
+        @Override public com.ic2port.core.energy.VoltageTier tier() { return node.tier(); }
+        @Override public long packetLimit() { return node.packetLimit(); }
+        @Override public long inputPacketLimit() { return node.inputPacketLimit(); }
+        @Override public long demand() { return node.demand(); }
+        @Override public long peekAvailable() { return redstoneAllowsOutput() ? node.peekAvailable() : 0L; }
+        @Override public long offer(long requested) { return redstoneAllowsOutput() ? node.offer(requested) : 0L; }
+        @Override public long accept(long offered) { return node.accept(offered); }
+        @Override public void refund(long amount) { node.refund(amount); }
+    };
     private RedstoneMode redstoneMode = RedstoneMode.NOTHING;
     private int lastRedstoneOutput;
     private boolean lastRedstoneAllowedOutput = true;
@@ -114,9 +124,16 @@ public final class StorageBlockEntity1201 extends BlockEntity
         return true;
     }
 
+    private boolean topologyAllowsOutput() {
+        if (redstoneMode == RedstoneMode.NO_OUTPUT && level != null) {
+            return !level.hasNeighborSignal(worldPosition);
+        }
+        return true;
+    }
+
     public boolean refreshRedstoneOutput(Level world) {
         if (world == null) return false;
-        boolean allowsOut = redstoneAllowsOutput();
+        boolean allowsOut = topologyAllowsOutput();
         if (allowsOut != lastRedstoneAllowedOutput) {
             lastRedstoneAllowedOutput = allowsOut;
             EnergyNetworkHooks1201.invalidate(world, worldPosition);
@@ -131,10 +148,11 @@ public final class StorageBlockEntity1201 extends BlockEntity
         if (actionId == 1) {
             RedstoneMode[] values = RedstoneMode.values();
             redstoneMode = values[(redstoneMode.ordinal() + 1) % values.length];
-            lastRedstoneAllowedOutput = redstoneAllowsOutput();
+            lastRedstoneAllowedOutput = topologyAllowsOutput();
             setChanged();
             if (level != null) {
                 EnergyNetworkHooks1201.invalidate(level, worldPosition);
+                CableBlock1201.refreshConnections(level, worldPosition);
                 com.ic2port.fabric.v26.util.World121.updateNeighborsAlways(level, worldPosition, getBlockState().getBlock());
             }
             if (player != null) player.sendOverlayMessage(Component.translatable("screen.ic2port.redstone_mode." + redstoneMode.ordinal()));
@@ -199,6 +217,8 @@ public final class StorageBlockEntity1201 extends BlockEntity
         }
     }
 
+    public void clearLegacyArmor() { legacyArmor.clear(); }
+
     public void dropLegacyArmor(Level world, BlockPos pos) {
         if (legacyArmor.isEmpty()) return;
         for (ItemStack stack : legacyArmor) {
@@ -212,10 +232,10 @@ public final class StorageBlockEntity1201 extends BlockEntity
     public StorageNode node() { return node; }
     public ContainerData properties() { return properties; }
 
-    @Override public EnergyNode energyNode() { return node; }
+    @Override public EnergyNode energyNode() { return gatedNode; }
     @Override public EnergyNetwork.Role energyRole() { return EnergyNetwork.Role.BUFFER; }
     @Override public boolean isDirectional() { return true; }
-    @Override public boolean canEmitTo(Direction side) { return side == outputFacing() && redstoneAllowsOutput(); }
+    @Override public boolean canEmitTo(Direction side) { return side == outputFacing() && topologyAllowsOutput(); }
     @Override public boolean canAcceptFrom(Direction side) {
         return side != outputFacing() && (!storageId.startsWith("chargepad_") || side != Direction.UP);
     }
@@ -254,14 +274,15 @@ public final class StorageBlockEntity1201 extends BlockEntity
         boolean chargepadLit = false;
         if (storage.storageId.startsWith("chargepad_")) {
             List<Player> players = world.getEntitiesOfClass(Player.class, new AABB(pos.above()),
-                    p -> p.isAlive() && !p.isSpectator());
+                    p -> p.isAlive() && !p.isSpectator() && !p.isCreative());
             boolean dischargeMode = storage.redstoneMode == RedstoneMode.NOTHING
                     && world.hasNeighborSignal(pos);
-            chargepadLit = !players.isEmpty() && (dischargeMode || storage.node.buffer().stored() > 0);
+            boolean canCharge = !dischargeMode && storage.redstoneAllowsOutput() && storage.node.buffer().stored() > 0;
+            chargepadLit = !players.isEmpty() && canCharge;
             for (Player player : players) {
-                boolean transferred = dischargeMode
+                boolean transferred = dischargeMode /* LOW-CPAD */
                         ? storage.dischargePlayerInventory(player, rate)
-                        : (storage.node.buffer().stored() > 0 && storage.chargePlayerInventory(player, rate));
+                        : (canCharge && storage.chargePlayerInventory(player, rate));
                 if (transferred) {
                     changed = true;
                     if (world instanceof ServerLevel sw && world.getGameTime() % 5 == 0) {

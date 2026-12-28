@@ -11,7 +11,7 @@ import java.util.Map;
  * baselines, not measured IC2 values.
  */
 public final class ReactorComponents {
-    public enum Kind { FUEL, DEPLETED_FUEL, VENT, EXCHANGER, PLATING, REFLECTOR, CONDENSATOR, COOLANT }
+    public enum Kind { FUEL, DEPLETED_FUEL, VENT, EXCHANGER, PLATING, REFLECTOR, CONDENSATOR, COOLANT, HEATER }
 
     public static final class Component {
         private final String id;
@@ -92,7 +92,7 @@ public final class ReactorComponents {
         add(new Component("heat_capacity_reactor_plating", Kind.PLATING, 0, 0, 0, 2000, 0, 0, 0, 0));
         add(new Component("heat_plating", Kind.PLATING, 0, 0, 0, 2000, 0, 0, 0, 0));
         add(new Component("containment_reactor_plating", Kind.PLATING, 0, 0, 0, 500, 0, 0, 0, 0));
-        add(new Component("heatpack", Kind.COOLANT, 0, 0, 0, 0, 0, 0, 1000, 0));
+        add(new Component("heatpack", Kind.HEATER, 0, 1, 0, 0, 0, 0, 1000, 0));
 
         // Reflectors: multiply adjacent fuel rod output (+1 pulse per adjacent reflector)
         add(new Component("neutron_reflector", Kind.REFLECTOR, 0, 0, 0, 0, 0, 0, 30000, 1));

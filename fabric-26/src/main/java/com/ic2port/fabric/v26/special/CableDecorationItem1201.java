@@ -142,12 +142,13 @@ public final class CableDecorationItem1201 extends Item {
             }
             if (!obscurator) {
                 if (!canPaintCable) return InteractionResult.PASS;
+                int paintColor = effectiveColor(context.getItemInHand());
                 if (cable.foamed) {
-                    if (cable.foamColor == color) return InteractionResult.PASS;
-                    cable.foamColor = color;
+                    if (cable.foamColor == paintColor) return InteractionResult.PASS;
+                    cable.foamColor = paintColor;
                 } else {
-                    if (cable.color == color) return InteractionResult.PASS;
-                    cable.color = color;
+                    if (cable.color == paintColor) return InteractionResult.PASS;
+                    cable.color = paintColor;
                 }
                 consumePainterUse(context, player);
                 world.playSound(null, pos, ModSounds1201.PAINTER, SoundSource.BLOCKS, 0.8f, 1.0f);
@@ -158,6 +159,7 @@ public final class CableDecorationItem1201 extends Item {
                 BlockState sampled = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, com.ic2port.fabric.v26.util.Nbt121.getCompound(com.ic2port.fabric.v26.util.ItemNbt1206.get(context.getItemInHand()), "cover"));
                 if (!sampled.isSolidRender() || sampled.hasBlockEntity()) return InteractionResult.FAIL;
                 if (sampled.equals(cable.cover)) return InteractionResult.PASS;
+                if (!cable.foamed) return InteractionResult.FAIL;
                 if (ChargeableItem1201.charge(context.getItemInHand()) < OBSCURATOR_COST) {
                     player.sendOverlayMessage(Component.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST));
                     return InteractionResult.FAIL;
@@ -211,8 +213,17 @@ public final class CableDecorationItem1201 extends Item {
         return InteractionResult.PASS;
     }
 
+    private static final int WHITE_PAINT_RGB = 0xF0F0F0;
+
+    private int effectiveColor(ItemStack stack) {
+        if (!obscurator && color == 0xffffff && stack.getMaxDamage() > 0) {
+            return WHITE_PAINT_RGB;
+        }
+        return color;
+    }
+
     private void consumePainterUse(UseOnContext context, Player player) {
-        if (color == 0xffffff || player.isCreative()) return;
+        if (player.isCreative()) return;
         ItemStack stack = context.getItemInHand();
         if (stack.getMaxDamage() <= 0) return;
         int nextDamage = stack.getDamageValue() + 1;

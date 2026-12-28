@@ -90,6 +90,7 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
                             return slot >= 0 && slot < 14;
                         }
                     }
+                    if (isSafe() && !stack.getItem().canBeNested()) return false;
                     return inventory.isValid(slot, stack);
                 }
                 @Override public boolean canTakeItems(PlayerEntity player) { return !isCustomer(); }

@@ -47,6 +47,7 @@ public final class Ic2BoatItem1201 extends Item {
                             e -> e.isAlive() && e.isPickable()).isEmpty()) {
                 return com.ic2port.fabric.v26.util.Res121.fail(stack);
             }
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, user, net.minecraft.core.BlockPos.containing(pos))) return net.minecraft.world.InteractionResult.FAIL; /* LOW-BOAT */
             world.addFreshEntity(boat);
             world.gameEvent(user, GameEvent.ENTITY_PLACE, pos);
             if (!user.getAbilities().instabuild) {

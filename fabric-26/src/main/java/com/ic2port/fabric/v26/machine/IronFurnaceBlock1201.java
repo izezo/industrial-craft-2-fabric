@@ -53,6 +53,7 @@ public final class IronFurnaceBlock1201 extends AbstractFurnaceBlock {
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getDirection());
         }
+        if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         return super.useWithoutItem(state, world, pos, player, hit);
     }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new IronFurnaceBlockEntity1201(pos, state); }

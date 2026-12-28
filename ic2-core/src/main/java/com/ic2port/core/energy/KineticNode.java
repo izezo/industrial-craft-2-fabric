@@ -15,10 +15,11 @@ public final class KineticNode {
 
     public int buffer() { return buffer; }
     public int capacity() { return capacity; }
+    public int space() { return Math.max(0, capacity - buffer); }
 
     public int addKinetic(int amount) {
         if (amount <= 0) return 0;
-        int added = Math.min(amount, capacity - buffer);
+        int added = Math.min(amount, space());
         buffer += added;
         return added;
     }

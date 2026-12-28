@@ -72,6 +72,24 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
     @Override public boolean hasComparatorOutput(BlockState state) { return true; }
 
     @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+        if (world.getBlockEntity(pos) instanceof MultiOutputMachineBlockEntity1201) {
+            MultiOutputMachineBlockEntity1201 m = (MultiOutputMachineBlockEntity1201) world.getBlockEntity(pos);
+            int[] slots = {
+                    MultiOutputMachineBlockEntity1201.INPUT_SLOT,
+                    MultiOutputMachineBlockEntity1201.PRIMARY_OUTPUT,
+                    MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_1,
+                    MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_2
+            };
+            int sum = 0, counted = 0;
+            for (int slot : slots) {
+                ItemStack st = m.getStack(slot);
+                if (!st.isEmpty()) {
+                    sum += st.getCount() * 14 / Math.max(1, st.getMaxCount());
+                    counted++;
+                }
+            }
+            return counted == 0 ? 0 : Math.min(15, 1 + sum / slots.length);
+        }
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 
@@ -108,6 +126,7 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
         }
         if (world.isClient) return ActionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof MultiOutputMachineBlockEntity1201)) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         MultiOutputMachineBlockEntity1201 machine = (MultiOutputMachineBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -224,5 +243,12 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
                 ? state.get(FACING).rotateYCounterclockwise()
                 : state.get(FACING).rotateYClockwise();
         world.setBlockState(pos, state.with(FACING, next), 2);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

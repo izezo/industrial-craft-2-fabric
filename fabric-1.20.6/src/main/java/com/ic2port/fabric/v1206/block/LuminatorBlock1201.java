@@ -127,7 +127,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
                 || player.getStackInHand(hand).getItem() instanceof WrenchItem1201) {
             return ActionResult.PASS;
         }
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!world.isClient && !com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (player.isSneaking()) return ActionResult.PASS;
         if (!world.isClient) {
             boolean newOff = false;
@@ -168,6 +168,13 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
     @Override
     public void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         if (!world.isClient) {
+            if (isFlat()) {
+                BlockPos support = pos.offset(state.get(FACING).getOpposite());
+                if (world.isChunkLoaded(support) && world.isAir(support)) {
+                    world.breakBlock(pos, true);
+                    return;
+                }
+            }
             boolean nowPowered = world.isReceivingRedstonePower(pos);
             if (nowPowered != state.get(POWERED)) {
                 BlockState next = state.with(POWERED, nowPowered);
@@ -183,5 +190,12 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Wate
     private static final class Flat extends LuminatorBlock1201 {
         Flat(Settings settings) { super(true, settings); }
         @Override protected boolean isFlat() { return true; }
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.contains(FACING) ? state.with(FACING, rotation.rotate(state.get(FACING))) : state;
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.contains(FACING) ? state.rotate(mirror.getRotation(state.get(FACING))) : state;
     }
 }

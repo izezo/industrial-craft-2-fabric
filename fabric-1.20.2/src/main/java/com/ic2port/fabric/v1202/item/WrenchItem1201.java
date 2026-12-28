@@ -249,7 +249,9 @@ public class WrenchItem1201 extends Item {
         } else if (entity instanceof PatternStorageBlockEntity1201 ps) {
             ItemScatterer.spawn(world, pos, ps);
             ps.clear();
-            BlockItem.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.createNbt());
+            if (ps.patternCount() > 0) {
+                BlockItem.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.createNbt());
+            }
         } else if (entity instanceof LogisticsBlockEntity1201 log) {
             log.dropInventory();
         } else if (entity instanceof TankBlockEntity1201 tank) {

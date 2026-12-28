@@ -122,7 +122,7 @@ public final class ReactorLayout {
     /** Heat produced in one tick, accounting for 2x MOX heat in fluid mode above 50% hull heat. */
     public long heatPerTick(long heat, long maxHeat, boolean fluidMode) {
         long total = 0;
-        boolean moxOverheated = fluidMode && maxHeat > 0 && heat * 2 >= maxHeat;
+        boolean moxOverheated = fluidMode && maxHeat > 0 && heat >= (maxHeat - maxHeat / 2L);
         for (int slot = 0; slot < SLOTS; slot++) {
             if (!isSlotActive(slot)) continue;
             ReactorComponents.Component component = ReactorComponents.find(components[slot]);
@@ -130,7 +130,8 @@ public final class ReactorLayout {
             if (states[slot] != null && states[slot].broken()) continue;
             int pulses = pulseCount(slot, component);
             long moxHeatFactor = (moxOverheated && component.id().contains("mox_fuel_rod")) ? 2L : 1L;
-            total += 2L * component.cells() * pulses * (pulses + 1L) * moxHeatFactor;
+            long added = 2L * component.cells() * pulses * (pulses + 1L) * moxHeatFactor;
+            total = added > 0 && total > Long.MAX_VALUE - added ? Long.MAX_VALUE : total + added;
         }
         return total;
     }
@@ -140,6 +141,8 @@ public final class ReactorLayout {
         long total = 0;
         for (int slot = 0; slot < components.length; slot++) {
             if (!isSlotActive(slot)) continue;
+            ComponentState selfState = states[slot];
+            if (selfState != null && selfState.broken()) continue;
             String id = components[slot];
             ReactorComponents.Component component = ReactorComponents.find(id);
             if (component == null) continue;
@@ -172,7 +175,10 @@ public final class ReactorLayout {
         for (int slot = 0; slot < SLOTS; slot++) {
             if (!isSlotActive(slot)) continue;
             ReactorComponents.Component component = ReactorComponents.find(components[slot]);
-            if (component != null) total += component.maxHeatBonus();
+            if (component != null) {
+                long bonus = component.maxHeatBonus();
+                total = bonus > 0 && total > Long.MAX_VALUE - bonus ? Long.MAX_VALUE : total + bonus;
+            }
         }
         return total;
     }
@@ -251,6 +257,14 @@ public final class ReactorLayout {
                     components[slot] = null; // Broken reflector disappears
                     states[slot] = null;
                 }
+            }
+        }
+        for (int slot = 0; slot < SLOTS; slot++) {
+            if (!isSlotActive(slot) || components[slot] == null || states[slot] == null) continue;
+            ReactorComponents.Component component = ReactorComponents.find(components[slot]);
+            if (component != null && component.kind() == ReactorComponents.Kind.HEATER && states[slot].broken()) {
+                components[slot] = null;
+                states[slot] = null;
             }
         }
         for (int slot = 0; slot < SLOTS; slot++) {

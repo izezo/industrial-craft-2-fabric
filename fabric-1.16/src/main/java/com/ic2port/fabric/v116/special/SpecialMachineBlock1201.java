@@ -101,7 +101,9 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                 boolean isElectric = held.getItem() instanceof ElectricWrenchItem1201;
                 boolean useLossless = isElectric && player.isSneaking() && ElectricWrenchItem1201.isLossless(held);
                 if (isElectric && !ElectricWrenchItem1201.hasCharge(held, useLossless)) {
-                    return ActionResult.PASS;
+                    player.sendMessage(com.ic2port.fabric.v116.util.Text119.translatable(
+                            "message.ic2port.wrench_needs_eu", ElectricWrenchItem1201.costFor(held, useLossless)), true);
+                    return ActionResult.CONSUME;
                 }
                 if (player.isSneaking() && (machine.ownedBy(player) || (player.isCreative() && player.hasPermissionLevel(2)))) {
                     if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(
@@ -156,7 +158,8 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
             } else {
                 player.sendMessage(com.ic2port.fabric.v116.util.Text119.translatable("message.ic2port.wireless_unlinked"), true);
             }
-        } else if (machine.isTrade() || machine.kind().equals("terraformer")) {
+        } else if (machine.kind().equals("terraformer") && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, machine)) { return ActionResult.FAIL; }
+        else if (machine.isTrade() || machine.kind().equals("terraformer")) {
             final int fMode = machine.isTrade() ? (machine.ownedBy(player) ? 1 : 2) : 0;
             player.openHandledScreen(new ExtendedScreenHandlerFactory() {
                 @Override public void writeScreenOpeningData(ServerPlayerEntity sp, PacketByteBuf buf) { buf.writeVarInt(fMode); }

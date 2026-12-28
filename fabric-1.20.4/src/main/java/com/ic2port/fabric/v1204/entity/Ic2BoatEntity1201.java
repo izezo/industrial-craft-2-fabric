@@ -111,8 +111,10 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
         double stepSpeed = hasPrevServerPos ? Math.hypot(getX() - prevServerX, getZ() - prevServerZ) : 0.0;
         if (!world.isClient && KIND_RUBBER.equals(kind) && horizontalCollision
                 && ((lastStepSpeed > 0.35 && stepSpeed < 0.08) || preVelSq > 0.14)) {
-            Item broken = ModItems1201.byId("broken_rubber_boat");
-            if (broken != null) dropItem(broken);
+            if (world.getGameRules().getBoolean(GameRules.DO_ENTITY_DROPS)) {
+                Item broken = ModItems1201.byId("broken_rubber_boat");
+                if (broken != null) dropItem(broken);
+            }
             discard();
             return;
         }
@@ -141,8 +143,7 @@ public final class Ic2BoatEntity1201 extends BoatEntity {
                 boolean onLiquid = isTouchingWater() || isInLava();
                 boolean riderInput = isPaddleMoving(0) || isPaddleMoving(1)
                         || Math.abs(rider.forwardSpeed) > 0.01f
-                        || Math.abs(rider.sidewaysSpeed) > 0.01f
-                        || stepSpeed > 0.02;
+                        || Math.abs(rider.sidewaysSpeed) > 0.01f;
                 boolean moving = riderInput && (onLiquid || getVelocity().horizontalLengthSquared() > 0.00001);
                 boolean powered;
                 if (world.isClient) {

@@ -134,12 +134,14 @@ public final class MinerScreenHandler1201 extends AbstractContainerMenu implemen
 
     public static boolean isSlotValid(int slot, ItemStack stack, boolean advanced) {
         if (stack.isEmpty()) return false;
-        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        if (slot == MinerBlockEntity1201.DRILL_SLOT) return !advanced && path.contains("drill");
+        net.minecraft.resources.Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        boolean isIc2 = "ic2port".equals(itemId.getNamespace());
+        String path = itemId.getPath();
+        if (slot == MinerBlockEntity1201.DRILL_SLOT) return !advanced && isIc2 && path.contains("drill");
         if (slot == MinerBlockEntity1201.SCANNER_SLOT) {
-            return path.equals("od_scanner") || path.equals("ov_scanner") || path.equals("advanced_scanner");
+            return isIc2 && (path.equals("od_scanner") || path.equals("ov_scanner") || path.equals("advanced_scanner"));
         }
-        if (slot == MinerBlockEntity1201.PIPE_SLOT) return !advanced && path.equals("mining_pipe");
+        if (slot == MinerBlockEntity1201.PIPE_SLOT) return !advanced && isIc2 && path.equals("mining_pipe");
         if (slot == MinerBlockEntity1201.FILLER_SLOT) {
             return !advanced && stack.getItem() instanceof BlockItem;
         }
@@ -167,13 +169,27 @@ public final class MinerScreenHandler1201 extends AbstractContainerMenu implemen
             if (!moveItemStackTo(stack, SLOTS, slots.size(), true)) return ItemStack.EMPTY;
         } else {
             boolean moved = false;
-            if (ChargeableItem1201.isDischargeable(stack)
+            // MED-9: route tool/scanner slots before discharge slot so drills do not enter discharge.
+            if (isAdvanced() && slots.get(MinerBlockEntity1201.SCANNER_SLOT).mayPlace(stack)
+                    && moveItemStackTo(stack, MinerBlockEntity1201.SCANNER_SLOT, MinerBlockEntity1201.SCANNER_SLOT + 1, false)) {
+                moved = true;
+            } else if (!isAdvanced()) {
+                // Keep FILLER_SLOT (3) after DISCHARGE_SLOT so redstone (AliasedBlockItem) enters discharge.
+                for (int target = 0; target < 3; target++) {
+                    if (slots.get(target).mayPlace(stack) && moveItemStackTo(stack, target, target + 1, false)) {
+                        moved = true;
+                        break;
+                    }
+                }
+            }
+            if (!moved && ChargeableItem1201.isDischargeable(stack)
                     && slots.get(MinerBlockEntity1201.DISCHARGE_SLOT).mayPlace(stack)
                     && moveItemStackTo(stack, MinerBlockEntity1201.DISCHARGE_SLOT, MinerBlockEntity1201.DISCHARGE_SLOT + 1, false)) {
                 moved = true;
             }
-            if (!moved && isAdvanced() && slots.get(MinerBlockEntity1201.SCANNER_SLOT).mayPlace(stack)
-                    && moveItemStackTo(stack, MinerBlockEntity1201.SCANNER_SLOT, MinerBlockEntity1201.SCANNER_SLOT + 1, false)) {
+            if (!moved && !isAdvanced()
+                    && slots.get(MinerBlockEntity1201.FILLER_SLOT).mayPlace(stack)
+                    && moveItemStackTo(stack, MinerBlockEntity1201.FILLER_SLOT, MinerBlockEntity1201.FILLER_SLOT + 1, false)) {
                 moved = true;
             }
             if (!moved && isAdvanced()) {

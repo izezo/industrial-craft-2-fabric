@@ -128,6 +128,9 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerFuel("plant_ball", 400);
         registerFuel("coal_ball", 1600);
         registerFuel("scaffold_wood", 300);
+        registerFuel("scaffold_reinforced_wood", 300);
+        registerFuel("wooden_storage_box", 300);
+        registerFuel("barrel", 300);
         registerFuel("rubber_log", 300);
         registerFuel("rubber_log_dry", 300);
         registerFuel("rubber_log_wet", 300);
@@ -224,6 +227,7 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         ServerWorldEvents.UNLOAD.register((server, world) -> {
             WorldEnergyNetworks1201.clearWorld(world);
             LogisticsBlockEntity1201.clearWorld(world);
+            NukeBlock1201.clearWorld(world);
         });
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) ->
                 WorldEnergyNetworks1201.invalidateChunk(world, chunk.getPos()));
@@ -260,6 +264,10 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerCompostable("terra_wart", 0.65f);
         registerCompostable("bio_chaff", 0.85f);
         registerCompostable("plant_ball", 0.85f);
+        registerCompostable("weed", 0.3f);
+        registerCompostable("milk_wart", 0.65f);
+        registerCompostable("oil_berry", 0.65f);
+        registerCompostable("bobs_yer_uncle_ranks_berry", 0.65f);
 
         FlammableBlockRegistry fire = FlammableBlockRegistry.getDefaultInstance();
         registerFlammable(fire, "rubber_log", 5, 5);
@@ -268,6 +276,8 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerFlammable(fire, "rubber_leaves", 30, 60);
         registerFlammable(fire, "scaffold_wood", 5, 20);
         registerFlammable(fire, "scaffold_reinforced_wood", 5, 20);
+        registerFlammable(fire, "wooden_post", 5, 20);
+        registerFlammable(fire, "sheet_resin", 30, 60);
         registerFlammable(fire, "sheet_wool", 30, 60);
 
         // Fluid bucket dispenser behavior matching vanilla buckets
@@ -325,6 +335,9 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             @Override
             protected ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
                 Direction dir = pointer.getBlockState().get(DispenserBlock.FACING);
+                if (!ExplosiveBlock1201.canModifyWithoutActor(pointer.getWorld(), pointer.getBlockPos().offset(dir))) {
+                    return stack;
+                }
                 Position loc = DispenserBlock.getOutputLocation(pointer);
                 ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(pointer.getWorld(),
                         new Vec3d(loc.getX(), loc.getY(), loc.getZ()),

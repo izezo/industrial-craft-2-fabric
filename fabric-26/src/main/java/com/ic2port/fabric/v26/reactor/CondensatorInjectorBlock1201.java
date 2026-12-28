@@ -95,7 +95,7 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
         }
         if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (world.isClientSide()) return InteractionResult.SUCCESS;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (world.getBlockEntity(pos) instanceof MenuProvider factory) {
             player.openMenu(factory);
         }
@@ -105,5 +105,12 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
     @Override public void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel world, BlockPos pos, boolean moved) {
         EnergyNetworkHooks1201.invalidate(world, pos);
         super.affectNeighborsAfterRemoval(state, world, pos, moved);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

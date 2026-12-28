@@ -75,34 +75,48 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
         return new LogisticsBlockEntity1201(getDefaultState());
     }
 
-    @Override public boolean hasComparatorOutput(BlockState state) { return true; }
+    @Override public boolean hasComparatorOutput(BlockState state) {
+        return !"energy_o_mat".equals(machineId) && !"chunk_loader".equals(machineId);
+    }
 
     @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
-        if ("energy_o_mat".equals(machineId)) return 0;
-        if (world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 && ((LogisticsBlockEntity1201) (world.getBlockEntity(pos))).tank().getAmount() > 0L) { LogisticsBlockEntity1201 log = (LogisticsBlockEntity1201) (world.getBlockEntity(pos)); 
+        if ("energy_o_mat".equals(machineId) || "chunk_loader".equals(machineId)) return 0;
+        if (!(world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201)) return 0;
+        LogisticsBlockEntity1201 log = (LogisticsBlockEntity1201) world.getBlockEntity(pos);
+        if (log.tank().getAmount() > 0L) {
             long amt = log.tank().getAmount();
             long cap = Math.max(1L, log.tank().getCapacity());
             return (int) Math.min(15L, 1L + (amt * 14L) / cap);
         }
-        if ("sorting_machine".equals(machineId) && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201) { LogisticsBlockEntity1201 sorter = (LogisticsBlockEntity1201) (world.getBlockEntity(pos)); 
-            int filled = 0;
-            float fillRatio = 0.0f;
-            for (int i = 0; i < 9; i++) {
-                ItemStack st = sorter.getStack(i);
-                if (!st.isEmpty()) {
-                    fillRatio += (float) st.getCount() / (float) Math.max(1, st.getMaxCount());
-                    filled++;
-                }
-            }
-            return filled > 0 ? Math.min(15, 1 + (int) Math.floor(fillRatio / 9.0f * 14.0f)) : 0;
+        int start = 0;
+        int end = 0;
+        if ("sorting_machine".equals(machineId) || "weighted_item_distributor".equals(machineId)) {
+            start = 0; end = 9;
+        } else if ("batch_crafter".equals(machineId)) {
+            start = 9; end = 19;
+        } else if ("item_buffer".equals(machineId) || "industrial_workbench".equals(machineId)) {
+            start = 0; end = 27;
+        } else {
+            return 0;
         }
-        return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
+        int count = end - start;
+        int filled = 0;
+        float fillRatio = 0.0f;
+        for (int i = start; i < end; i++) {
+            ItemStack st = log.getStack(i);
+            if (!st.isEmpty()) {
+                fillRatio += (float) st.getCount() / (float) Math.max(1, st.getMaxCount());
+                filled++;
+            }
+        }
+        return filled > 0 ? Math.min(15, 1 + (int) Math.floor(fillRatio / (float) count * 14.0f)) : 0;
     }
 
     @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
             BlockState oldState, boolean notify) {
         super.onBlockAdded(state, world, pos, oldState, notify);
-        if (!world.isClient && !oldState.isOf(this)) {
+        if (!world.isClient && (!oldState.isOf(this)
+                || (oldState.contains(FACING) && state.contains(FACING) && oldState.get(FACING) != state.get(FACING)))) {
             EnergyNetworkHooks1201.invalidate(world, pos);
         }
     }
@@ -132,9 +146,16 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
+        if ("industrial_workbench".equals(machineId) && player.isSneaking()) {
+            return ActionResult.PASS;
+        }
         if (world.isClient) return ActionResult.SUCCESS;
+        if (!"energy_o_mat".equals(machineId) && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201)) return ActionResult.PASS; LogisticsBlockEntity1201 entity = (LogisticsBlockEntity1201) (world.getBlockEntity(pos)); 
-        if ("energy_o_mat".equals(machineId)) entity.claim(player);
+        if ("energy_o_mat".equals(machineId)
+                && com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, null)) {
+            entity.claim(player);
+        }
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             if ("energy_o_mat".equals(machineId)
@@ -151,7 +172,8 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
                             ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short")), true);
             return ActionResult.CONSUME;
         }
-        if ("energy_o_mat".equals(machineId) && !entity.ownedBy(player)) {
+        if ("energy_o_mat".equals(machineId) && !entity.ownedBy(player)
+                && !(player.isCreative() && player.hasPermissionLevel(2))) {
             if (!held.isEmpty() && entity.tryPurchase(player, held)) {
                 player.sendMessage(com.ic2port.fabric.v116.util.Text119.translatable("message.ic2port.energy_o_mat", entity.creditedEu()), true);
                 return ActionResult.CONSUME;
@@ -215,5 +237,12 @@ return 0;
             }
         });
         return ActionResult.CONSUME;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

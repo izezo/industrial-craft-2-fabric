@@ -150,7 +150,7 @@ public final class IndustrialWorkbenchScreenHandler1201 extends AbstractContaine
     }
 
     public void updateResultPreview() {
-        if (world == null) return;
+        if (world == null || world.isClientSide()) return;
         TransientCraftingContainer grid = new TransientCraftingContainer(new AbstractContainerMenu(null, 0) {
             @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
             @Override public boolean stillValid(Player player) { return true; }

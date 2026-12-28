@@ -43,8 +43,7 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
             PatternStorageBlockEntity1201 adjacentStorage = findAdjacentPatternStorage();
             boolean hasCrystal = isValid(CRYSTAL_SLOT, inventory[CRYSTAL_SLOT]) && inventory[OUTPUT_SLOT].isEmpty();
             boolean saved = false;
-            if (adjacentStorage != null) {
-                adjacentStorage.addPattern(lastScannedId);
+            if (adjacentStorage != null && adjacentStorage.addPattern(lastScannedId)) { /* LOW-SCAN */
                 saved = true;
             }
             if (hasCrystal) {
@@ -116,7 +115,9 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
 
     @Override public void readNbt(NbtCompound nbt) {
         super.readNbt(nbt);
-        lastScannedId = nbt.getString("lastScanned");
+        String saved = nbt.getString("lastScanned");
+        Identifier sid = Identifier.tryParse(saved);
+        lastScannedId = sid != null && Registries.ITEM.containsId(sid) && ReplicationRecipes.canReplicate(saved) ? saved : "";
     }
 
     @Override protected int duration() { return 3_300; }

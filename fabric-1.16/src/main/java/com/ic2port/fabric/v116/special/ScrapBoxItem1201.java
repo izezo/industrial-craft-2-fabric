@@ -17,7 +17,7 @@ public final class ScrapBoxItem1201 extends Item {
             LootTable table = server.getServer().getLootManager().getTable(new Identifier("ic2port", "gameplay/scrap_box"));
             java.util.List<net.minecraft.item.ItemStack> loot = table.generateLoot(new LootContext.Builder(server)
                     .parameter(LootContextParameters.ORIGIN, player.getPos()).build(LootContextTypes.CHEST));
-            for (ItemStack drop : loot) player.inventory.offerOrDrop(world, drop);
+            for (ItemStack drop : loot) com.ic2port.fabric.v116.util.Misc116.offerOrDrop(player.inventory, drop);
             if (!player.isCreative()) stack.decrement(1);
         }
         return TypedActionResult.success(stack, world.isClient);

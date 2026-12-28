@@ -42,6 +42,14 @@ import com.ic2port.fabric.v26.network.Ic2Packets1201;
 public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
     public TeslaCoilBlock1201(Properties settings) { super(settings); }
 
+    @Override public void setPlacedBy(Level world, BlockPos pos, BlockState state, @org.jetbrains.annotations.Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(world, pos, state, placer, stack);
+        if (!world.isClientSide() && placer instanceof Player p && world.getBlockEntity(pos) instanceof TeslaCoilBlockEntity1201 coil) {
+            coil.owner = p.getUUID();
+            coil.setChanged();
+        }
+    }
+
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new TeslaCoilBlockEntity1201(pos, state);
     }
@@ -111,6 +119,8 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
     public static final class TeslaCoilBlockEntity1201 extends BlockEntity implements EnergyNodeProvider1201 {
         private final BufferedEnergyNode energy = new BufferedEnergyNode(VoltageTier.MV, 10_000);
         private int cooldown;
+        @org.jetbrains.annotations.Nullable
+        private java.util.UUID owner;
 
         public TeslaCoilBlockEntity1201(BlockPos pos, BlockState state) {
             super(ModBlocks1201.TESLA_COIL_ENTITY, pos, state);
@@ -127,11 +137,20 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
             if (stored < 400) return;
             if (++coil.cooldown < 10) return;
             coil.cooldown = 0;
+            boolean pvpAllowed = !(world instanceof ServerLevel sv) || sv.isPvpAllowed();
+            Player ownerPlayer = coil.owner != null && world instanceof ServerLevel sv && sv.getServer() != null
+                    ? sv.getServer().getPlayerList().getPlayer(coil.owner) : null;
             List<LivingEntity> targets = world.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(4.0),
                     e -> e.isAlive() && !e.isSpectator() && !e.isInvulnerable()
-                            && !(e instanceof ArmorStand)
-                            && !(e instanceof Player p && p.isCreative())
-                            && !RadiationStatusEffect1201.hasHazmatProtection(e));
+                            && !(e instanceof ArmorStand) /* R2-BUG-13 */
+                            && !(coil.owner != null && coil.owner.equals(e.getUUID()))
+                            && !(e instanceof net.minecraft.world.entity.npc.Npc)
+                            && !(e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isTame())
+                            && !(e instanceof Player p && (p.isCreative() || !pvpAllowed))
+                            && !RadiationStatusEffect1201.hasHazmatProtection(e)
+                            && (ownerPlayer != null
+                                    ? com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, ownerPlayer, e.blockPosition())
+                                    : !ExplosiveBlock1201.hasClaimModLoaded()));
             if (targets.isEmpty()) return;
             int maxTargets = (int) Math.min(targets.size(), stored / 400L);
             long zapCost = Math.min(5_000L, stored / maxTargets);
@@ -171,6 +190,7 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
         }
         private void writeIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registryLookup) {nbt.putLong("energy", energy.buffer().stored());
             nbt.putInt("cooldown", cooldown);
+            if (owner != null) com.ic2port.fabric.v26.util.Nbt121.putUuid(nbt, "owner", owner);
         }
         @Override protected void loadAdditional(net.minecraft.world.level.storage.ValueInput view) {
             super.loadAdditional(view);
@@ -181,6 +201,7 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
         //? } else {
         /*private void readIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderGetter.Provider registryLookup) {energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), com.ic2port.fabric.v26.util.Nbt121.getLong(nbt, "energy"))));*///? }
             cooldown = Math.max(0, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "cooldown"));
+            owner = com.ic2port.fabric.v26.util.Nbt121.containsUuid(nbt, "owner") ? com.ic2port.fabric.v26.util.Nbt121.getUuid(nbt, "owner") : null;
         }
     }
 }

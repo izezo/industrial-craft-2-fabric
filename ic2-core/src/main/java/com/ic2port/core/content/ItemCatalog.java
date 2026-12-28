@@ -565,6 +565,7 @@ public final class ItemCatalog {
         add("golden_carrot");
         add("nether_wart");
         add("stickreed_item");
+        // Legacy crop-ore stub items (kept for registry ID compatibility)
         add("ferru");
         add("aurel");
         add("cyprium");
@@ -650,7 +651,6 @@ public final class ItemCatalog {
 
         // Audio and redstone.
         add("te_redstone_receiver");
-        add("te_frequency_transmitter");
         add("magnetizer");
         add("block_cutting_blade");
         add("music_disc");

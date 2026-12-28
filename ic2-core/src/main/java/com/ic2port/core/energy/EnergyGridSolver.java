@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Kirchhoff conductance-weighted power flow solver for IC2 energy components.
@@ -21,6 +22,7 @@ public final class EnergyGridSolver {
     private static final double DIRECT_LINK_OHM = 0.001;
 
     private long cachedTopologyVersion = -1L;
+    private String cachedBlockedSignature = "";
     private final Map<String, Map<String, Double>> cachedWeightsBySource = new HashMap<String, Map<String, Double>>();
 
     /** Immutable directed/undirected weighted graph edge used by the solver. */
@@ -82,7 +84,32 @@ public final class EnergyGridSolver {
 
     public void invalidate() {
         cachedTopologyVersion = -1L;
+        cachedBlockedSignature = "";
         cachedWeightsBySource.clear();
+    }
+
+    private static String buildCacheKey(List<String> componentIds, Map<String, List<Edge>> adjacency, Set<String> blockedNodeIds) {
+        StringBuilder sb = new StringBuilder();
+        if (blockedNodeIds != null && !blockedNodeIds.isEmpty()) {
+            List<String> sortedBlocked = new ArrayList<String>(blockedNodeIds);
+            Collections.sort(sortedBlocked);
+            sb.append("B:").append(sortedBlocked).append(';');
+        }
+        if (componentIds != null && adjacency != null) {
+            List<String> sortedIds = new ArrayList<String>(componentIds);
+            Collections.sort(sortedIds);
+            for (int i = 0; i < sortedIds.size(); i++) {
+                String id = sortedIds.get(i);
+                List<Edge> edges = adjacency.get(id);
+                if (edges == null || edges.isEmpty()) continue;
+                sb.append(id).append('>');
+                for (int j = 0; j < edges.size(); j++) {
+                    Edge e = edges.get(j);
+                    sb.append(e.to()).append(':').append(e.lossMilliEu()).append(':').append(e.directed() ? 'D' : 'U').append(',');
+                }
+            }
+        }
+        return sb.toString();
     }
 
     /**
@@ -95,14 +122,34 @@ public final class EnergyGridSolver {
             List<String> componentIds,
             Map<String, List<Edge>> adjacency,
             List<String> reachableSinkIds) {
-        if (cachedTopologyVersion != topologyVersion) {
+        return sinkWeights(topologyVersion, sourceId, componentIds, adjacency, reachableSinkIds,
+                Collections.<String>emptySet());
+    }
+
+    /**
+     * Returns normalized conductance weights per reachable sink for {@code sourceId},
+     * caching the solution against {@code topologyVersion} while treating {@code blockedNodeIds}
+     * as non-conducting open terminals (e.g. other producers or unreachable buffers).
+     */
+    public Map<String, Double> sinkWeights(
+            long topologyVersion,
+            String sourceId,
+            List<String> componentIds,
+            Map<String, List<Edge>> adjacency,
+            List<String> reachableSinkIds,
+            Set<String> blockedNodeIds) {
+        String blockedSig = buildCacheKey(componentIds, adjacency, blockedNodeIds);
+        if (cachedTopologyVersion != topologyVersion || !cachedBlockedSignature.equals(blockedSig)) {
             cachedWeightsBySource.clear();
             cachedTopologyVersion = topologyVersion;
+            cachedBlockedSignature = blockedSig;
         }
         Map<String, Double> cached = cachedWeightsBySource.get(sourceId);
         if (cached != null) return cached;
 
-        Map<String, Double> computed = computeSinkWeights(sourceId, componentIds, adjacency, reachableSinkIds);
+        Map<String, Double> computed = computeSinkWeights(
+                sourceId, componentIds, adjacency, reachableSinkIds,
+                blockedNodeIds == null ? Collections.<String>emptySet() : blockedNodeIds);
         cachedWeightsBySource.put(sourceId, computed);
         return computed;
     }
@@ -111,7 +158,8 @@ public final class EnergyGridSolver {
             String sourceId,
             List<String> componentIds,
             Map<String, List<Edge>> adjacency,
-            List<String> reachableSinkIds) {
+            List<String> reachableSinkIds,
+            Set<String> blockedNodeIds) {
         Map<String, Double> weights = new LinkedHashMap<String, Double>();
         if (reachableSinkIds == null || reachableSinkIds.isEmpty()) {
             return Collections.unmodifiableMap(weights);
@@ -146,12 +194,22 @@ public final class EnergyGridSolver {
                 voltage[idx.intValue()] = 0.0;
             }
         }
+        boolean[] isBlocked = new boolean[n];
+        for (String blockedId : blockedNodeIds) {
+            Integer idx = indexOf.get(blockedId);
+            if (idx != null && idx.intValue() != srcIdx && !isSink[idx.intValue()]) {
+                isFixed[idx.intValue()] = true;
+                isBlocked[idx.intValue()] = true;
+                voltage[idx.intValue()] = 0.0;
+            }
+        }
 
-        List<List<Edge>> symAdj = symmetrizeAdjacency(n, componentIds, adjacency, indexOf);
+        List<List<Edge>> symAdj = symmetrizeAdjacency(n, componentIds, adjacency, indexOf, isBlocked);
+        List<List<Edge>> incomingDirected = buildIncomingDirected(n, componentIds, adjacency, indexOf, isBlocked);
         if (n <= EXACT_SOLVE_NODE_LIMIT) {
-            solveNodalExact(n, symAdj, indexOf, isFixed, voltage);
+            solveNodalExact(n, symAdj, incomingDirected, indexOf, isFixed, isBlocked, voltage);
         } else if (n <= 256) {
-            solveNodalGaussSeidel(n, symAdj, indexOf, isFixed, voltage, Math.max(128, n * 2));
+            solveNodalGaussSeidel(n, symAdj, incomingDirected, indexOf, isFixed, isBlocked, voltage, Math.max(128, n * 2));
         } else {
             double uniform = 1.0 / reachableSinkIds.size();
             for (int i = 0; i < reachableSinkIds.size(); i++) weights.put(reachableSinkIds.get(i), uniform);
@@ -162,6 +220,7 @@ public final class EnergyGridSolver {
         double[] sinkCurrent = new double[n];
         double totalCurrent = 0.0;
         for (int u = 0; u < n; u++) {
+            if (isBlocked[u]) continue;
             double vu = voltage[u];
             if (vu <= 0.0) continue;
             List<Edge> edges = symAdj.get(u);
@@ -198,13 +257,28 @@ public final class EnergyGridSolver {
             int n,
             List<String> componentIds,
             Map<String, List<Edge>> adjacency,
-            Map<String, Integer> indexOf) {
+            Map<String, Integer> indexOf,
+            boolean[] isBlocked) {
         List<List<Edge>> sym = new ArrayList<List<Edge>>(n);
         for (int u = 0; u < n; u++) {
+            if (isBlocked[u]) {
+                sym.add(new ArrayList<Edge>(0));
+                continue;
+            }
             List<Edge> orig = adjacency.get(componentIds.get(u));
-            sym.add(orig == null ? new ArrayList<Edge>(0) : new ArrayList<Edge>(orig));
+            List<Edge> filtered = new ArrayList<Edge>(orig == null ? 0 : orig.size());
+            if (orig != null) {
+                for (int e = 0; e < orig.size(); e++) {
+                    Edge edge = orig.get(e);
+                    Integer vObj = indexOf.get(edge.to);
+                    if (vObj == null || isBlocked[vObj.intValue()]) continue;
+                    filtered.add(edge);
+                }
+            }
+            sym.add(filtered);
         }
         for (int u = 0; u < n; u++) {
+            if (isBlocked[u]) continue;
             String uId = componentIds.get(u);
             List<Edge> orig = adjacency.get(uId);
             if (orig == null) continue;
@@ -213,7 +287,7 @@ public final class EnergyGridSolver {
                 Integer vObj = indexOf.get(edge.to);
                 if (vObj == null) continue;
                 int v = vObj.intValue();
-                if (v == u) continue;
+                if (v == u || isBlocked[v]) continue;
                 List<Edge> targetEdges = sym.get(v);
                 boolean hasReverse = false;
                 for (int j = 0; j < targetEdges.size(); j++) {
@@ -222,7 +296,7 @@ public final class EnergyGridSolver {
                         break;
                     }
                 }
-                if (!hasReverse) {
+                if (!hasReverse && !edge.directed()) {
                     targetEdges.add(new Edge(uId, edge.lossMilliEu, false));
                 }
             }
@@ -230,11 +304,39 @@ public final class EnergyGridSolver {
         return sym;
     }
 
+    private static List<List<Edge>> buildIncomingDirected(
+            int n,
+            List<String> componentIds,
+            Map<String, List<Edge>> adjacency,
+            Map<String, Integer> indexOf,
+            boolean[] isBlocked) {
+        List<List<Edge>> incoming = new ArrayList<List<Edge>>(n);
+        for (int i = 0; i < n; i++) incoming.add(new ArrayList<Edge>(0));
+        for (int u = 0; u < n; u++) {
+            if (isBlocked[u]) continue;
+            String uId = componentIds.get(u);
+            List<Edge> orig = adjacency.get(uId);
+            if (orig == null) continue;
+            for (int e = 0; e < orig.size(); e++) {
+                Edge edge = orig.get(e);
+                if (!edge.directed()) continue;
+                Integer vObj = indexOf.get(edge.to);
+                if (vObj == null) continue;
+                int v = vObj.intValue();
+                if (v == u || isBlocked[v]) continue;
+                incoming.get(v).add(new Edge(uId, edge.lossMilliEu, true));
+            }
+        }
+        return incoming;
+    }
+
     private static void solveNodalExact(
             int n,
             List<List<Edge>> symAdj,
+            List<List<Edge>> incomingDirected,
             Map<String, Integer> indexOf,
             boolean[] isFixed,
+            boolean[] isBlocked,
             double[] voltage) {
         int[] freeToGlobal = new int[n];
         int[] globalToFree = new int[n];
@@ -252,7 +354,8 @@ public final class EnergyGridSolver {
         for (int r = 0; r < freeCount; r++) {
             int u = freeToGlobal[r];
             List<Edge> edges = symAdj.get(u);
-            if (edges.isEmpty()) {
+            List<Edge> inEdges = incomingDirected.get(u);
+            if (edges.isEmpty() && inEdges.isEmpty()) {
                 a[r][r] = 1.0;
                 continue;
             }
@@ -262,7 +365,21 @@ public final class EnergyGridSolver {
                 Integer vObj = indexOf.get(edge.to);
                 if (vObj == null) continue;
                 int v = vObj.intValue();
-                if (v == u) continue;
+                if (v == u || isBlocked[v]) continue;
+                double g = conductanceFromMilliEu(edge.lossMilliEu);
+                diag += g;
+                if (isFixed[v]) {
+                    a[r][freeCount] += g * voltage[v];
+                } else {
+                    a[r][globalToFree[v]] -= g;
+                }
+            }
+            for (int e = 0; e < inEdges.size(); e++) {
+                Edge edge = inEdges.get(e);
+                Integer vObj = indexOf.get(edge.to);
+                if (vObj == null) continue;
+                int v = vObj.intValue();
+                if (v == u || isBlocked[v]) continue;
                 double g = conductanceFromMilliEu(edge.lossMilliEu);
                 diag += g;
                 if (isFixed[v]) {
@@ -315,21 +432,33 @@ public final class EnergyGridSolver {
     private static void solveNodalGaussSeidel(
             int n,
             List<List<Edge>> symAdj,
+            List<List<Edge>> incomingDirected,
             Map<String, Integer> indexOf,
             boolean[] isFixed,
+            boolean[] isBlocked,
             double[] voltage,
             int iterations) {
         for (int iter = 0; iter < iterations; iter++) {
             for (int u = 0; u < n; u++) {
-                if (isFixed[u]) continue;
+                if (isFixed[u] || isBlocked[u]) continue;
                 List<Edge> edges = symAdj.get(u);
-                if (edges.isEmpty()) continue;
+                List<Edge> inEdges = incomingDirected.get(u);
+                if (edges.isEmpty() && inEdges.isEmpty()) continue;
                 double num = 0.0;
                 double den = 0.0;
                 for (int e = 0; e < edges.size(); e++) {
                     Edge edge = edges.get(e);
                     Integer vObj = indexOf.get(edge.to);
-                    if (vObj == null) continue;
+                    if (vObj == null || isBlocked[vObj.intValue()]) continue;
+                    int v = vObj.intValue();
+                    double g = conductanceFromMilliEu(edge.lossMilliEu);
+                    num += g * voltage[v];
+                    den += g;
+                }
+                for (int e = 0; e < inEdges.size(); e++) {
+                    Edge edge = inEdges.get(e);
+                    Integer vObj = indexOf.get(edge.to);
+                    if (vObj == null || isBlocked[vObj.intValue()]) continue;
                     int v = vObj.intValue();
                     double g = conductanceFromMilliEu(edge.lossMilliEu);
                     num += g * voltage[v];

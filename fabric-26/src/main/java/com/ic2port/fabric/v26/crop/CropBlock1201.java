@@ -47,15 +47,16 @@ public final class CropBlock1201 extends BaseEntityBlock {
     public static final com.mojang.serialization.MapCodec<CropBlock1201> CODEC = simpleCodec(CropBlock1201::new);
     //? }
     public static final IntegerProperty STAGE = IntegerProperty.create("stage", 0, 7);
+    public static final net.minecraft.world.level.block.state.properties.BooleanProperty CROSS = net.minecraft.world.level.block.state.properties.BooleanProperty.create("cross");
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 12, 15);
     public CropBlock1201(Properties settings) {
         super(settings);
-        registerDefaultState(getStateDefinition().any().setValue(STAGE, 0));
+        registerDefaultState(getStateDefinition().any().setValue(STAGE, 0).setValue(CROSS, false));
     }
     //? if <26.3 {
     @Override protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
     //? }
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(STAGE); }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(STAGE, CROSS); }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         int height = state.getValue(STAGE) * 2 + 2;
@@ -70,7 +71,7 @@ public final class CropBlock1201 extends BaseEntityBlock {
         return !canSurvive(state, world, pos) ? Blocks.AIR.defaultBlockState()
                 : super.updateShape(state, world, tickView, pos, direction, neighborPos, neighbor, random);
     }
-    @Override public boolean isSignalSource(BlockState state) { return true; }
+    @Override public boolean isSignalSource(BlockState state) { return state.getValue(STAGE) >= 7; }
     @Override public int getSignal(BlockState state, BlockGetter world, BlockPos pos, Direction direction) {
         if (world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop
                 && crop.hasCrop() && "red_wheat".equals(crop.state().cropId()) && crop.state().isMature()) {
@@ -102,6 +103,9 @@ public final class CropBlock1201 extends BaseEntityBlock {
         }
         ItemStack held = player.getItemInHand(hand);
         if (crop.hasCrop() && held.is(ModItems1201.byId("weeding_trowel"))) {
+            if (!crop.state().isWeed() && crop.state().weedLevel() <= 0) {
+                return InteractionResult.PASS;
+            }
             if (!world.isClientSide()) {
                 if (crop.state().isWeed()) {
                     crop.removeCrop();
@@ -118,16 +122,30 @@ public final class CropBlock1201 extends BaseEntityBlock {
             }
             return com.ic2port.fabric.v26.util.Use121.success(world.isClientSide());
         }
+        boolean isWeedExCell = held.is(ModItems1201.byId("weed_ex_cell"));
+        boolean isUniWeedEx = !isWeedExCell
+                && com.ic2port.fabric.v26.item.FluidCellItem1201.isUniversalCell(held)
+                && isWeedExFluid(com.ic2port.fabric.v26.item.FluidCellItem1201.fluid(held))
+                && com.ic2port.fabric.v26.item.FluidCellItem1201.amountMb(held) > 0;
         if (held.is(ModItems1201.byId("weed_ex")) || held.is(ModItems1201.byId("weed_ex_spray"))
-                || held.is(ModItems1201.byId("weed_ex_cell"))) {
-            boolean isCell = held.is(ModItems1201.byId("weed_ex_cell"));
+                || isWeedExCell || isUniWeedEx) {
+            if (crop.hasCrop() && crop.state().isWeed()) return InteractionResult.PASS;
             if (!world.isClientSide()) {
-                crop.applyWeedEx(6000);
+                int duration = isUniWeedEx
+                        ? Math.min(6000, Math.max(60, com.ic2port.fabric.v26.item.FluidCellItem1201.amountMb(held) * 6))
+                        : 6000;
+                crop.applyWeedEx(duration);
                 if (!player.isCreative()) {
+                    Item retItem = null;
+                    if (isUniWeedEx) {
+                        retItem = held.getItem();
+                    } else if (isWeedExCell) {
+                        retItem = ModItems1201.byId("universal_fluid_cell");
+                        if (retItem == null) retItem = ModItems1201.byId("empty_cell");
+                    }
                     held.shrink(1);
-                    if (isCell) {
-                        Item emptyCell = ModItems1201.byId("empty_cell");
-                        if (emptyCell != null) com.ic2port.fabric.v26.util.World121.giveBack(player, new ItemStack(emptyCell));
+                    if (retItem != null) {
+                        com.ic2port.fabric.v26.util.World121.giveBack(player, new ItemStack(retItem));
                     }
                 }
             }
@@ -184,7 +202,9 @@ public final class CropBlock1201 extends BaseEntityBlock {
                 int growth = (data != null && data.contains("growth")) ? Math.max(1, com.ic2port.fabric.v26.util.Nbt121.getInt(data, "growth")) : 1;
                 int gain = (data != null && data.contains("gain")) ? Math.max(1, com.ic2port.fabric.v26.util.Nbt121.getInt(data, "gain")) : 1;
                 int resistance = (data != null && data.contains("resistance")) ? Math.max(1, com.ic2port.fabric.v26.util.Nbt121.getInt(data, "resistance")) : 1;
-                crop.setState(new CropState(species, growth, gain, resistance));
+                CropState planted = new CropState(species, growth, gain, resistance);
+                if (data != null && data.contains("scan")) planted.setScanLevel(com.ic2port.fabric.v26.util.Nbt121.getInt(data, "scan"));
+                crop.setState(planted);
                 if (crop.hasCrossStick()) {
                     Item sticks = ModItems1201.byId("crop_sticks");
                     if (sticks != null && !player.isCreative()) {
@@ -210,6 +230,11 @@ public final class CropBlock1201 extends BaseEntityBlock {
                 com.ic2port.fabric.v26.util.World121.updateNeighborsAlways(world, pos, current.getBlock());
             }
         }
+    }
+    private static boolean isWeedExFluid(net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant variant) {
+        if (variant == null || variant.isBlank()) return false;
+        Identifier id = BuiltInRegistries.FLUID.getKey(variant.getFluid());
+        return id != null && "ic2port".equals(id.getNamespace()) && "weed_ex".equals(id.getPath());
     }
     public static String species(ItemStack stack) {
         if (stack.is(Items.WHEAT_SEEDS)) return "wheat";
@@ -260,7 +285,15 @@ public final class CropBlock1201 extends BaseEntityBlock {
         super.affectNeighborsAfterRemoval(state, world, pos, moved);
     }
 
+    @Override public BlockState playerWillDestroy(Level world, BlockPos pos, BlockState state, Player player) {
+        if (!world.isClientSide() && player != null && player.isCreative()
+                && world.getBlockEntity(pos) instanceof CropBlockEntity1201 crop) {
+            crop.setSuppressDrops(true);
+        }
+        return super.playerWillDestroy(world, pos, state, player);
+    }
     public static void dropCropOnBreak(Level world, BlockPos pos, CropBlockEntity1201 crop) {
+        if (crop.shouldSuppressDrops()) return;
         if (crop.hasCrop()) {
             if (crop.state().isWeed()) {
                 popResource(world, pos, new ItemStack(ModItems1201.byId("weed")));
@@ -282,20 +315,24 @@ public final class CropBlock1201 extends BaseEntityBlock {
             }
             if (crop.hasCrop() && "venomilia".equals(crop.state().cropId()) && crop.state().isMature()
                     && entity instanceof LivingEntity living
+                    && !living.isSpectator()
+                    && !(living instanceof Player pl && pl.isCreative())
                     && !RadiationStatusEffect1201.hasHazmatProtection(living)) {
                 living.addEffect(new MobEffectInstance(
                         MobEffects.POISON, 100, 0));
             }
             int res = crop.hasCrop() ? crop.state().resistance() : 0;
             if (entity instanceof LivingEntity living && !living.isSpectator() && living.isSprinting()
+                    && !(living instanceof Player pl && pl.isCreative() && pl.getAbilities().flying)
                     && world.getRandom().nextInt(31) + 1 > res) {
                 boolean allowed;
                 if (living instanceof Player pl) {
                     allowed = com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
                             world, pl, pos, state, crop);
                 } else {
-                    allowed = !(world instanceof net.minecraft.server.level.ServerLevel sw
-                            && com.ic2port.fabric.v26.special.SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, pos));
+                    allowed = world instanceof net.minecraft.server.level.ServerLevel sw
+                            && Boolean.TRUE.equals(sw.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.MOB_GRIEFING))
+                            && !com.ic2port.fabric.v26.special.SpecialMachineBlockEntity1201.isWithinSpawnProtection(sw, pos);
                 }
                 if (allowed) {
                     if (crop.hasCrop()) {

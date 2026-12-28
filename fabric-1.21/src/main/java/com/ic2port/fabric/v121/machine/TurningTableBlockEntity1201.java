@@ -167,10 +167,8 @@ public final class TurningTableBlockEntity1201 extends BlockEntity
         if (isElecCutter) {
             ChargeableItem1201.extract(tool, 100L);
         } else if (!tool.isEmpty() && tool.isDamageable()) {
-            if (tool.getDamage() + 1 >= tool.getMaxDamage()) {
-                inventory[TOOL_SLOT] = ItemStack.EMPTY;
-            } else {
-                tool.setDamage(tool.getDamage() + 1);
+            if (world instanceof net.minecraft.server.world.ServerWorld sw) {
+                tool.damage(1, sw, null, item -> inventory[TOOL_SLOT] = ItemStack.EMPTY);
             }
         }
         Arrays.fill(profile, 5);

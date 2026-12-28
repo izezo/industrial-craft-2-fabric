@@ -46,15 +46,14 @@ public final class CropMachineScreen1201 extends HandledScreen<CropMachineScreen
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         boolean matron = handler.isMatron();
         int boltX = matron ? x + 134 : x + 15;
         int boltY = matron ? y + 81 : y + 36;
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+        if (handler.getCursorStack().isEmpty() && GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if (matron && GuiWidgets1201.inRect(mouseX, mouseY, x + 11, y + 26, 24, 47)) {
+        } else if (handler.getCursorStack().isEmpty() && matron && GuiWidgets1201.inRect(mouseX, mouseY, x + 11, y + 26, 24, 47)) {
             context.drawTooltip(textRenderer,
                     GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, handler.waterMb(), handler.waterCapMb()),
                     mouseX, mouseY);

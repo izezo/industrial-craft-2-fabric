@@ -584,14 +584,30 @@ public final class ModBlocks1201 {
             if (def.id().equals("iron_furnace")) {
                 block = new IronFurnaceBlock1201(FabricBlockSettings.copyOf(Blocks.FURNACE).breakByTool(FabricToolTags.PICKAXES, 0).requiresTool());
             } else if (def.id().equals("reinforced_glass")) {
-                block = new GlassBlock(FabricBlockSettings.copyOf(Blocks.GLASS).strength(3.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 1).requiresTool());
+                block = new GlassBlock(FabricBlockSettings.copyOf(Blocks.GLASS).strength(3.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 1).requiresTool()) {
+                    @Override public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+                        return net.minecraft.block.piston.PistonBehavior.BLOCK;
+                    }
+                };
             } else if (def.id().equals("reinforced_glass_pane")) {
-                block = new PaneBlock(FabricBlockSettings.copyOf(Blocks.GLASS_PANE).strength(3.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 1).requiresTool()) {};
+                block = new PaneBlock(FabricBlockSettings.copyOf(Blocks.GLASS_PANE).strength(3.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 1).requiresTool()) {
+                    @Override public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+                        return net.minecraft.block.piston.PistonBehavior.BLOCK;
+                    }
+                };
             } else if (def.id().equals("reinforced_door")) {
                 //? if >=1.19.4 {
-                /*block = new DoorBlock(AbstractBlock.Settings.copy(Blocks.IRON_DOOR).strength(50.0f, 1200.0f), BlockSetType.IRON);
+                /*block = new DoorBlock(AbstractBlock.Settings.copy(Blocks.IRON_DOOR).strength(50.0f, 1200.0f), BlockSetType.IRON) {
+                    @Override public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+                        return net.minecraft.block.piston.PistonBehavior.BLOCK;
+                    }
+                };
                 *///?} else {
-                block = new DoorBlock(FabricBlockSettings.copyOf(Blocks.IRON_DOOR).strength(50.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 3).requiresTool()) {};
+                block = new DoorBlock(FabricBlockSettings.copyOf(Blocks.IRON_DOOR).strength(50.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 3).requiresTool()) {
+                    @Override public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+                        return net.minecraft.block.piston.PistonBehavior.BLOCK;
+                    }
+                };
                 //?}
             } else if (def.id().equals("luminator")) {
                 block = LuminatorBlock1201.create(false, AbstractBlock.Settings.of(Material.GLASS).strength(.5f).sounds(BlockSoundGroup.GLASS));
@@ -635,7 +651,11 @@ public final class ModBlocks1201 {
                 block = new FluidPipeBlock1201(metalSettings(def.hardness()).nonOpaque());
                 FLUID_PIPE_BLOCKS.add(block);
             } else if (def.id().equals("reinforced_stone")) {
-                block = new Block(FabricBlockSettings.of(Material.STONE).strength(50.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 3).requiresTool());
+                block = new Block(FabricBlockSettings.of(Material.STONE).strength(50.0f, 1200.0f).breakByTool(FabricToolTags.PICKAXES, 3).requiresTool()) {
+                    @Override public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+                        return net.minecraft.block.piston.PistonBehavior.BLOCK;
+                    }
+                };
             } else if (def.id().equals("reinforced_construction_foam")) {
                 block = new ConstructionFoamBlock1201(
                         AbstractBlock.Settings.of(Material.WOOL).strength(0.01f, 0.5f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision());
@@ -666,7 +686,7 @@ public final class ModBlocks1201 {
                         : def.id().startsWith("steel") ? 128 : def.id().startsWith("iridium") ? 1024 : 128;
                 block = new TankBlock1201(
                         FabricBlockSettings.of(Material.METAL).strength(def.hardness()).sounds(BlockSoundGroup.METAL)
-                                .breakByTool(FabricToolTags.PICKAXES, pickaxeLevelFor(def.id())).requiresTool().nonOpaque(), buckets);
+                                .breakByTool(FabricToolTags.PICKAXES, pickaxeLevelFor(def.id())).requiresTool().nonOpaque().suffocates((s, w, p) -> false), buckets);
                 TANK_BLOCKS.add(block);
             } else if (def.id().equals("reactor_chamber")) {
                 block = new ReactorChamberBlock1201(metalSettings(def.hardness()).requiresTool());
@@ -694,7 +714,7 @@ public final class ModBlocks1201 {
                         AbstractBlock.Settings.of(Material.WOOL).strength(0.2f).sounds(BlockSoundGroup.WOOL).nonOpaque().noCollision());
             } else if (def.id().equals("construction_foam_wall") || def.id().startsWith("construction_foam_wall_")) {
                 block = new CfWallBlock1201(
-                        FabricBlockSettings.of(Material.STONE).strength(3.0f, 10.0f).sounds(BlockSoundGroup.STONE).breakByTool(FabricToolTags.PICKAXES, 0));
+                        FabricBlockSettings.of(Material.STONE).strength(3.0f, 10.0f).sounds(BlockSoundGroup.STONE).breakByTool(FabricToolTags.PICKAXES, 0).requiresTool());
                 CF_WALL_BLOCKS.add(block);
             } else if (def.id().equals("barrel")) {
                 block = new BarrelBlock1201(
@@ -726,7 +746,13 @@ public final class ModBlocks1201 {
                         settings.breakByTool(FabricToolTags.PICKAXES, pickaxeLevelFor(def.id())).requiresTool();
                     }
                 }
-                block = new Block(settings);
+                block = def.id().equals("reactor_vessel")
+                        ? new Block(settings) {
+                            @Override public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+                                return net.minecraft.block.piston.PistonBehavior.BLOCK;
+                            }
+                        }
+                        : new Block(settings);
             }
             registerBlock(def.id(), block);
         }

@@ -35,9 +35,22 @@ public final class ReactorState {
     public boolean fluidMode() { return fluidMode; }
     public void setFluidMode(boolean fluidMode) { this.fluidMode = fluidMode; }
     public long lastFluidHeat() { return lastFluidHeat; }
-    public boolean active() { return !melted && (fuelRemaining > 0 || hasFuelRod()); }
+    public boolean active() { return !melted && (fuelRemaining > 0 || hasFuelRod() || hasHeater()); }
 
     private boolean hasFuelRod() { return layout != null && layout.fuelRodCount() > 0; }
+
+    private boolean hasHeater() {
+        if (layout == null) return false;
+        for (int i = 0; i < ReactorLayout.SLOTS; i++) {
+            if (!layout.isSlotActive(i)) continue;
+            ReactorComponents.Component comp = ReactorComponents.find(layout.get(i));
+            ComponentState cs = layout.getState(i);
+            if (comp != null && comp.kind() == ReactorComponents.Kind.HEATER && (cs == null || !cs.broken())) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private boolean hasHeatedComponent() {
         if (layout == null) return false;
@@ -49,7 +62,9 @@ public final class ReactorState {
     }
 
     public long maxHeat() {
-        return spec.maxHeat() + (layout == null ? 0 : layout.maxHeatBonus());
+        long base = spec.maxHeat();
+        long bonus = layout == null ? 0L : layout.maxHeatBonus();
+        return bonus > 0L && base > Long.MAX_VALUE - bonus ? Long.MAX_VALUE : base + bonus;
     }
 
     public long euPerTick() {
@@ -77,7 +92,7 @@ public final class ReactorState {
             if (!melted && layout != null && (heat > 0 || hasHeatedComponent())) {
                 long emitted = HeatDistribution.distributeTwoPhase(layout, this, coolingAvailable);
                 if (fluidMode && coolingAvailable) {
-                    lastFluidHeat = emitted * 2L;
+                    lastFluidHeat = emitted > Long.MAX_VALUE / 2L ? Long.MAX_VALUE : emitted * 2L;
                 }
                 layout.tickComponents();
             } else if (!melted && layout == null && heat > 0 && coolingAvailable) {
@@ -96,6 +111,7 @@ public final class ReactorState {
             long max = maxHeat();
             if (fuelRemaining > 0) fuelRemaining--;
             if (heat >= max) {
+                heat = max;
                 melted = true;
                 layout.tickComponents();
                 return 0;
@@ -130,7 +146,18 @@ public final class ReactorState {
 
     public long addHeat(long amount) {
         if (amount < 0) throw new IllegalArgumentException("amount must not be negative");
-        long added = Math.min(amount, Math.max(0L, maxHeat() - heat));
+        long max = maxHeat();
+        if (heat >= max) return 0;
+        long added = Math.min(amount, max - heat);
+        heat += added;
+        return added;
+    }
+
+    /** Phase-1 fuel/heater heat addition: saturates at Long.MAX_VALUE so Phase-2 cooling cannot mask a hull breach. */
+    long addFuelHeat(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("amount must not be negative");
+        long room = Long.MAX_VALUE - heat;
+        long added = Math.min(amount, room);
         heat += added;
         return added;
     }

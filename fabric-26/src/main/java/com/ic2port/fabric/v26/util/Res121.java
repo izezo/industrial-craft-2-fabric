@@ -8,10 +8,10 @@ public final class Res121 {
     private Res121() { }
 
     public static InteractionResult success(ItemStack stack, boolean swing) {
-        return InteractionResult.SUCCESS;
+        return stack == null ? InteractionResult.SUCCESS : InteractionResult.SUCCESS.heldItemTransformedTo(stack);
     }
     public static InteractionResult success(ItemStack stack) {
-        return InteractionResult.SUCCESS;
+        return stack == null ? InteractionResult.SUCCESS : InteractionResult.SUCCESS.heldItemTransformedTo(stack);
     }
     public static InteractionResult pass(ItemStack stack) {
         return InteractionResult.PASS;

@@ -1,0 +1,127 @@
+package com.ic2port.fabric.v115.special;
+
+import com.ic2port.fabric.v115.ModBlocks1201;
+import net.minecraft.block.*;
+import net.minecraft.entity.*;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.*;
+import net.minecraft.sound.*;
+import net.minecraft.util.*;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.*;
+import net.minecraft.world.World;
+import net.minecraft.world.explosion.Explosion;
+import com.ic2port.fabric.v115.util.Reg119;
+import java.util.Set;
+
+public class ExplosiveBlock1201 extends Block implements Waterloggable {
+    public static final net.minecraft.state.property.BooleanProperty WATERLOGGED = net.minecraft.state.property.Properties.WATERLOGGED;
+    static final ThreadLocal<java.util.UUID> CHAIN_PLACER = new ThreadLocal<>();
+    private final float power;
+    private final int fuse;
+    public ExplosiveBlock1201(Settings settings, float power, int fuse) { super(settings); this.power = power; this.fuse = fuse;
+        setDefaultState(getStateManager().getDefaultState().with(WATERLOGGED, false)); }
+    @Override protected void appendProperties(net.minecraft.state.StateManager.Builder<Block, BlockState> builder) { builder.add(WATERLOGGED); }
+    @Override public BlockState getPlacementState(ItemPlacementContext ctx) {
+        return getDefaultState().with(WATERLOGGED, ctx.getWorld().getFluidState(ctx.getBlockPos()).getFluid() == net.minecraft.fluid.Fluids.WATER); }
+    @Override public net.minecraft.fluid.FluidState getFluidState(BlockState state) {
+        return state.get(WATERLOGGED) ? net.minecraft.fluid.Fluids.WATER.getStill(false) : super.getFluidState(state); }
+    @Override public BlockState getStateForNeighborUpdate(BlockState state, Direction dir, BlockState neighbor, net.minecraft.world.IWorld world, BlockPos pos, BlockPos neighborPos) {
+        if (state.get(WATERLOGGED)) world.getFluidTickScheduler().schedule(pos, net.minecraft.fluid.Fluids.WATER, net.minecraft.fluid.Fluids.WATER.getTickRate(world));
+        return super.getStateForNeighborUpdate(state, dir, neighbor, world, pos, neighborPos); }
+    public static boolean supports(String id) { return com.ic2port.fabric.v115.util.Col116.setOf("dynamite", "fluid_dynamite", "itnt", "industrial_tnt", "nuke").contains(id); }
+    public static ExplosiveEntity1201 spawn(World world, Vec3d position, Vec3d velocity, float power, int fuse, boolean sticky) {
+        return spawn(world, position, velocity, power, fuse, sticky, sticky, false);
+    }
+    public static ExplosiveEntity1201 spawn(World world, Vec3d position, Vec3d velocity, float power, int fuse,
+            boolean sticky, boolean stuck, boolean underwater) {
+        ExplosiveEntity1201 entity = new ExplosiveEntity1201(ModBlocks1201.EXPLOSIVE_ENTITY, world);
+        entity.updatePosition(position.x, position.y, position.z); entity.setVelocity(velocity);
+        entity.configure(power, fuse, sticky, stuck, underwater);
+        world.spawnEntity(entity);
+        world.playSound(null, position.x, position.y, position.z, SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.BLOCKS, 1, 1);
+        return entity;
+    }
+    protected boolean isFluidDynamite() {
+        return "fluid_dynamite".equals(Reg119.BLOCK.getId(this).getPath());
+    }
+    protected byte blockKind() {
+        String path = Reg119.BLOCK.getId(this).getPath();
+        if ("fluid_dynamite".equals(path)) return ExplosiveEntity1201.KIND_FLUID_DYNAMITE;
+        if ("dynamite".equals(path)) return ExplosiveEntity1201.KIND_DYNAMITE;
+        return ExplosiveEntity1201.KIND_ITNT;
+    }
+    public boolean prime(World world, BlockPos pos, boolean chain) {
+        return prime(world, pos, chain, null);
+    }
+    public boolean prime(World world, BlockPos pos, boolean chain,
+            @org.jetbrains.annotations.Nullable PlayerEntity actor) {
+        if (world.isClient || !com.ic2port.fabric.v115.util.Misc116.isOf(world.getBlockState(pos), this)) return false;
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        ExplosiveEntity1201 entity = spawn(world, com.ic2port.fabric.v115.util.Misc116.ofBottomCenter(pos), Vec3d.ZERO, power,
+                chain ? 10 + world.random.nextInt(20) : fuse, false, false, isFluidDynamite());
+        entity.setBlockKind(blockKind());
+        if (actor != null) entity.setPlacer(actor);
+        return true;
+    }
+    public static boolean hasClaimModLoaded() {
+        net.fabricmc.loader.api.FabricLoader loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        return loader.isModLoaded("flan") || loader.isModLoaded("goml")
+                || loader.isModLoaded("openpartiesandclaims") || loader.isModLoaded("ftbchunks")
+                || loader.isModLoaded("cadmus") || loader.isModLoaded("yet_another_world_protector")
+                || loader.isModLoaded("yawp");
+    }
+    public static boolean canModifyWithoutActor(World world, BlockPos pos) {
+        if (world == null || pos == null) return false;
+        if (hasClaimModLoaded()) return false;
+        if (world instanceof net.minecraft.server.world.ServerWorld
+                && SpecialMachineBlockEntity1201.isWithinSpawnProtection((net.minecraft.server.world.ServerWorld) world, pos)) {
+            return false;
+        }
+        return true;
+    }
+    @Override public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState old, boolean notify) { if (!world.isClient && !com.ic2port.fabric.v115.util.Misc116.isOf(old, this) && world.isReceivingRedstonePower(pos) && canModifyWithoutActor(world, pos)) prime(world, pos, false); }
+    @Override public void neighborUpdate(BlockState state, World world, BlockPos pos, Block source, BlockPos from, boolean notify) { if (!world.isClient && world.isReceivingRedstonePower(pos) && canModifyWithoutActor(world, pos)) prime(world, pos, false); }
+    @Override public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        ItemStack held = player.getStackInHand(hand);
+        if (!com.ic2port.fabric.v115.util.Misc116.isOf(held, Items.FLINT_AND_STEEL) && !com.ic2port.fabric.v115.util.Misc116.isOf(held, Items.FIRE_CHARGE)) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v115.Ic2PortFabric1201.canModifyWorld(
+                world, player, pos, state, world.isClient ? null : world.getBlockEntity(pos))) {
+            return ActionResult.FAIL;
+        }
+        if (!world.isClient) {
+            if (!prime(world, pos, false, player)) return ActionResult.FAIL;
+            if (!player.isCreative()) { if (com.ic2port.fabric.v115.util.Misc116.isOf(held, Items.FIRE_CHARGE)) held.decrement(1); else held.damage(1, player, p -> p.sendToolBreakStatus(hand)); }
+        }
+        return ActionResult.SUCCESS;
+    }
+    @Override public void onProjectileHit(World world, BlockState state, BlockHitResult hit, Entity projectile) {
+        if (!projectile.isOnFire()) return;
+        BlockPos hitPos = hit.getBlockPos();
+        Entity owner = null;
+        if (projectile instanceof net.minecraft.entity.projectile.ProjectileEntity) {
+            owner = ((net.minecraft.entity.projectile.ProjectileEntity) projectile).getOwner();
+        } else if (projectile instanceof net.minecraft.entity.projectile.ExplosiveProjectileEntity) {
+            owner = ((net.minecraft.entity.projectile.ExplosiveProjectileEntity) projectile).owner;
+        } else if (projectile instanceof net.minecraft.entity.thrown.ThrownEntity) {
+            owner = ((net.minecraft.entity.thrown.ThrownEntity) projectile).getOwner();
+        }
+        PlayerEntity shooter = owner instanceof PlayerEntity ? (PlayerEntity) owner : null;
+        if (shooter == null) return;
+        if (shooter != null && !com.ic2port.fabric.v115.Ic2PortFabric1201.canModifyWorld(
+                world, shooter, hitPos, state, world.getBlockEntity(hitPos))) {
+            return;
+        }
+        prime(world, hitPos, false, shooter);
+    }
+    @Override public boolean shouldDropItemsOnExplosion(Explosion explosion) { return false; }
+    @Override public void onDestroyedByExplosion(World world, BlockPos pos, Explosion explosion) {
+        if (!world.isClient) {
+            ExplosiveEntity1201 entity = spawn(world, com.ic2port.fabric.v115.util.Misc116.ofBottomCenter(pos), Vec3d.ZERO, power,
+                    10 + world.random.nextInt(20), false, false, isFluidDynamite());
+            entity.setBlockKind(blockKind());
+            java.util.UUID chainPlacer = CHAIN_PLACER.get();
+            if (chainPlacer != null) entity.setPlacerUuid(chainPlacer);
+        }
+    }
+}

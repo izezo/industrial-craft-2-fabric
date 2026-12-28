@@ -17,6 +17,13 @@ public interface EnergyNode {
     /** Maximum energy this node can currently accept in its internal buffer. */
     default long demand() { return inputPacketLimit(); }
 
+    /**
+     * Non-mutating estimate of energy currently available to offer, capped at
+     * {@code packetLimit()}. Returning {@link Long#MAX_VALUE} asks callers to
+     * fall back to {@link #offer(long)} + {@link #refund(long)}.
+     */
+    default long peekAvailable() { return Long.MAX_VALUE; }
+
     long offer(long requested);
 
     long accept(long offered);

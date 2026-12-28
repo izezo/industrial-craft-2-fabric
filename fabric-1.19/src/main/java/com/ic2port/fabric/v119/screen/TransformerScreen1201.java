@@ -94,6 +94,9 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
         syncButtonState();
         renderBackground(context.getMatrices());
         super.render(context.getMatrices(), mouseX, mouseY, delta);
+        if (!handler.getCursorStack().isEmpty()) {
+            return;
+        }
         if (GuiWidgets1201.inRect(mouseX, mouseY, x + 16, y + 32, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.capacity()),

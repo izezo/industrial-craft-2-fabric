@@ -41,6 +41,11 @@ public final class Fluid119 {
         }
 
         public void readNbt(NbtCompound nbt) {
+            if (nbt == null) {
+                variant = FluidVariant.blank();
+                amount = 0L;
+                return;
+            }
             variant = FluidVariant.fromNbt(nbt.getCompound("variant"));
             amount = nbt.getLong("amount");
             if (amount <= 0L || variant.isBlank()) {
@@ -66,8 +71,10 @@ public final class Fluid119 {
 
     public static boolean interactWithFluidStorage(Storage<FluidVariant> storage, PlayerEntity player, Hand hand) {
         if (storage == null || player == null) return false;
-        Storage<FluidVariant> handStorage = FluidStorage.ITEM.find(
-                player.getStackInHand(hand), ContainerItemContext.ofPlayerHand(player, hand));
+        ContainerItemContext ctx = player.getAbilities().creativeMode
+                ? ContainerItemContext.withInitial(player.getStackInHand(hand).copy())
+                : ContainerItemContext.ofPlayerHand(player, hand);
+        Storage<FluidVariant> handStorage = FluidStorage.ITEM.find(player.getStackInHand(hand), ctx);
         if (handStorage == null) return false;
         if (StorageUtil.move(handStorage, storage, f -> true, Long.MAX_VALUE, null) > 0L) {
             return true;
@@ -84,10 +91,21 @@ public final class Fluid119 {
             }
             return list;
         }
-        try (Transaction t = Transaction.openOuter()) {
+        TransactionContext _outer = Transaction.getCurrentUnsafe();
+        try (Transaction t = _outer != null ? _outer.openNested() : Transaction.openOuter()) { // BUG-24
             java.util.List<StorageView<FluidVariant>> list = new java.util.ArrayList<>();
             for (StorageView<FluidVariant> v : storage.iterable(t)) {
-                list.add(v);
+                final boolean blank = v.isResourceBlank();
+                final FluidVariant res = v.getResource();
+                final long amt = v.getAmount();
+                final long cap = v.getCapacity();
+                list.add(new StorageView<FluidVariant>() {
+                    @Override public long extract(FluidVariant r, long max, TransactionContext tc) { return 0L; }
+                    @Override public boolean isResourceBlank() { return blank; }
+                    @Override public FluidVariant getResource() { return res; }
+                    @Override public long getAmount() { return amt; }
+                    @Override public long getCapacity() { return cap; }
+                });
             }
             return list;
         }

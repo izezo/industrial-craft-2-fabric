@@ -26,7 +26,12 @@ public final class ComponentState {
     }
 
     public void addHeat(long amount) {
-        storedHeat = Math.max(0, storedHeat + amount);
+        if (amount >= 0L) {
+            storedHeat = storedHeat > Long.MAX_VALUE - amount ? Long.MAX_VALUE : storedHeat + amount;
+        } else {
+            long dec = amount == Long.MIN_VALUE ? Long.MAX_VALUE : -amount;
+            storedHeat = dec >= storedHeat ? 0L : storedHeat - dec;
+        }
     }
 
     public void setHeat(long amount) {
@@ -40,7 +45,8 @@ public final class ComponentState {
         if (component.kind() == ReactorComponents.Kind.FUEL) {
             return component.durability() > 0 && damage >= component.durability();
         }
-        return component.maxDamage() > 0 && ((long) damage + storedHeat) >= component.maxDamage();
+        int maxDamage = component.maxDamage();
+        return maxDamage > 0 && (damage >= maxDamage || storedHeat >= (long) maxDamage - damage);
     }
 
     public long maxStoredHeat() {

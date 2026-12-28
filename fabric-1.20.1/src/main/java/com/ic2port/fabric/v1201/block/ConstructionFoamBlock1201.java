@@ -42,7 +42,6 @@ public final class ConstructionFoamBlock1201 extends Block {
             }
             return ActionResult.success(world.isClient);
         }
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
         return ActionResult.PASS;
     }
 

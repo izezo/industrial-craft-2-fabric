@@ -30,7 +30,7 @@ import net.minecraft.world.phys.Vec3;
 /** IC2 Nuke block with configurable explosive/fuel payload GUI and dynamic blast scaling. */
 public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlock {
     private record WorldPos(ResourceKey<Level> dim, BlockPos pos) { }
-    private record ChainPayload(float power, int radiationRange, @org.jetbrains.annotations.Nullable UUID placer) { }
+    private record ChainPayload(float power, int radiationRange, @org.jetbrains.annotations.Nullable UUID placer, long createdAtTick) { }
     private static final Map<WorldPos, ChainPayload> CHAIN_PAYLOADS =
             new ConcurrentHashMap<>();
 
@@ -42,15 +42,21 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
         CHAIN_PAYLOADS.clear();
     }
 
+    public static void clearWorld(Level world) {
+        if (world == null) return;
+        ResourceKey<Level> dim = world.dimension();
+        CHAIN_PAYLOADS.entrySet().removeIf(e -> java.util.Objects.equals(e.getKey().dim(), dim));
+    }
+
     public static void prepareChainDetonation(Level world, BlockPos pos) {
         if (world == null || world.isClientSide() || pos == null) return;
         if (!com.ic2port.fabric.v26.config.Ic2Config1201.get().enableNuke()) return;
         if (world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
             float power = nuke.computeBlastPower();
             if (power >= 0.0f) {
-                CHAIN_PAYLOADS.put(new WorldPos(world.dimension(), pos.immutable()),
-                        new ChainPayload(power, nuke.computeRadiationRange(), nuke.placerUuid()));
-                nuke.clearContent();
+                long nowTick = world.getGameTime();
+                CHAIN_PAYLOADS.entrySet().removeIf(e -> Math.abs(nowTick - e.getValue().createdAtTick()) > 40L);
+                CHAIN_PAYLOADS.put(new WorldPos(world.dimension(), pos.immutable()), new ChainPayload(power, nuke.computeRadiationRange(), nuke.placerUuid(), nowTick));
             }
         }
     }
@@ -80,6 +86,10 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
             @org.jetbrains.annotations.Nullable Player actor) {
         if (world.isClientSide() || !world.getBlockState(pos).is(this)
                 || !Ic2Config1201.get().enableNuke()) return false;
+        if (actor != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                world, actor, pos, world.getBlockState(pos), world.getBlockEntity(pos))) {
+            return false;
+        }
         ChainPayload payload = computeAndClearNuke(world, pos);
         if (payload.power() < 0.0f) return false;
         world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -88,10 +98,10 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
         entity.setPos(Vec3.atBottomCenterOf(pos));
         entity.setDeltaMovement(Vec3.ZERO);
         entity.configureNuke(payload.power(), fuse, payload.radiationRange());
-        if (payload.placer() != null) {
-            entity.setPlacerUuid(payload.placer());
-        } else if (actor != null) {
+        if (actor != null) {
             entity.setPlacer(actor);
+        } else if (payload.placer() != null) {
+            entity.setPlacerUuid(payload.placer());
         }
         world.addFreshEntity(entity);
         world.playSound(null, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
@@ -108,15 +118,19 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
         ExplosiveEntity1201 entity = spawn(world, Vec3.atBottomCenterOf(pos), Vec3.ZERO, payload.power(),
                 fuse, false, false, false);
         entity.configureNuke(payload.power(), fuse, payload.radiationRange());
-        entity.setPlacerUuid(payload.placer());
+        UUID chainPlacer = ExplosiveBlock1201.CHAIN_PLACER.get();
+        entity.setPlacerUuid(chainPlacer != null ? chainPlacer : payload.placer());
     }
 
     private ChainPayload computeAndClearNuke(Level world, BlockPos pos) {
         float limit = Math.max(0.0f, Ic2Config1201.get().nukeExplosionPowerLimit());
         ChainPayload cached = CHAIN_PAYLOADS.remove(new WorldPos(world.dimension(), pos.immutable()));
-        if (cached != null) {
+        if (cached != null && Math.abs(world.getGameTime() - cached.createdAtTick()) <= 40L) {
+            if (cached.power() >= 0.0f && world.getBlockEntity(pos) instanceof NukeBlockEntity1201 nuke) {
+                nuke.clearContent();
+            }
             return new ChainPayload(cached.power() < 0.0f ? -1.0f : Math.min(limit, cached.power()),
-                    cached.radiationRange(), cached.placer());
+                    cached.radiationRange(), cached.placer(), cached.createdAtTick());
         }
         float blastPower = -1.0f;
         int radRange = 0;
@@ -129,7 +143,7 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
                 nuke.clearContent();
             }
         }
-        return new ChainPayload(blastPower, radRange, placer);
+        return new ChainPayload(blastPower, radRange, placer, world.getGameTime());
     }
 
     
@@ -156,10 +170,16 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
             return WrenchItem1201.wrench(world, pos, player, held, hit.getDirection());
         }
         if (held.is(Items.FLINT_AND_STEEL) || held.is(Items.FIRE_CHARGE)) {
-            return super.useWithoutItem(state, world, pos, player, hit);
+            return super.onUse(state, world, pos, player, hand, hit);
+        }
+        if (hand == InteractionHand.MAIN_HAND && held.isEmpty()) {
+            ItemStack off = player.getItemInHand(InteractionHand.OFF_HAND);
+            if (off.is(Items.FLINT_AND_STEEL) || off.is(Items.FIRE_CHARGE)) {
+                return super.onUse(state, world, pos, player, InteractionHand.OFF_HAND, hit);
+            }
         }
         if (!world.isClientSide() && world.getBlockEntity(pos) instanceof MenuProvider factory) {
-            if (!player.mayBuild() || !world.mayInteract(player, pos)) {
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) {
                 return InteractionResult.FAIL;
             }
             player.openMenu(factory);

@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v119.mixin;
 
+import com.ic2port.fabric.v119.item.CraftingToolItem1201;
 import com.ic2port.fabric.v119.item.ElectricArmorItem1201;
 import net.minecraft.inventory.CraftingInventory;
 import net.minecraft.item.ItemStack;
@@ -20,7 +21,8 @@ public abstract class RepairItemRecipeMixin {
     @Unique
     private static boolean ic2port$hasProtectedItem(CraftingInventory inventory) {
         for (int i = 0; i < inventory.size(); i++) {
-            if (ElectricArmorItem1201.hasProtectedCustomNbt(inventory.getStack(i))) {
+            ItemStack stack = inventory.getStack(i);
+            if (ElectricArmorItem1201.hasProtectedCustomNbt(stack) || stack.getItem() instanceof CraftingToolItem1201) {
                 return true;
             }
         }

@@ -230,6 +230,7 @@ public final class EnergyNetwork {
         private final Map<String, PathCost> costs;
         private final List<String> reachableSinkIds;
         private boolean weightsComputed;
+        private long weightsPacketLimit = -1L;
         private boolean weightedSplit;
         private Map<String, Double> weights = Collections.emptyMap();
         private List<Member> weightedOrderedSinks = Collections.emptyList();
@@ -410,15 +411,24 @@ public final class EnergyNetwork {
                 Map<String, Double> weights = Collections.emptyMap();
                 boolean weightedSplit = false;
                 List<Member> weightedOrdered = Collections.emptyList();
+                long sourcePacketLimit = source.node.packetLimit();
                 if (reachableSinkIds.size() > 1 && cachedComp.members.size() <= 256
-                        && (kirchhoffRouting || source.node.packetLimit() > VoltageTier.LV.packetLimit())) {
-                    if (!routes.weightsComputed) {
+                        && (kirchhoffRouting || sourcePacketLimit > VoltageTier.LV.packetLimit())) {
+                    if (!routes.weightsComputed || routes.weightsPacketLimit != sourcePacketLimit) {
                         if (cachedComp.adjacency == null) {
                             cachedComp.adjacency = buildSolverAdjacency(cachedComp.members);
                         }
+                        Set<String> sinkIdSet = new HashSet<String>(reachableSinkIds);
+                        Set<String> blockedNodeIds = new HashSet<String>();
+                        for (int mi = 0; mi < cachedComp.members.size(); mi++) {
+                            Member m = cachedComp.members.get(mi);
+                            if (!m.id.equals(source.id) && !sinkIdSet.contains(m.id)) {
+                                blockedNodeIds.add(m.id);
+                            }
+                        }
                         Map<String, Double> solved = gridSolver.sinkWeights(
                                 topologyVersion, source.id, cachedComp.componentIds,
-                                cachedComp.adjacency, reachableSinkIds);
+                                cachedComp.adjacency, reachableSinkIds, blockedNodeIds);
                         double minW = Double.MAX_VALUE;
                         double maxW = -1.0;
                         for (Double w : solved.values()) {
@@ -446,6 +456,7 @@ public final class EnergyNetwork {
                             });
                             routes.weightedOrderedSinks = ordered;
                         }
+                        routes.weightsPacketLimit = sourcePacketLimit;
                         routes.weightsComputed = true;
                     }
                     weights = routes.weights;
@@ -459,21 +470,29 @@ public final class EnergyNetwork {
                     boolean anyInPass = false;
                     boolean overloaded = false;
 
-                    if (weightedSplit) {
+                    boolean isStepUpTx = source.node instanceof TransformerNode
+                            && ((TransformerNode) source.node).stepUp();
+                    if (weightedSplit && !isStepUpTx) {
+                        if (overvoltageTracking) {
+                            for (int i = 0; i < weightedOrdered.size(); i++) {
+                                Member sink = weightedOrdered.get(i);
+                                if (sink.node.demand() <= 0) continue;
+                                if (checkOvervoltage(source, sink, costs.get(sink.id), overvoltageEvents)) {
+                                    overloaded = true;
+                                    break;
+                                }
+                            }
+                        }
                         Map<String, Long> deliveredToSink = new HashMap<String, Long>();
                         Set<String> lossCharged = new HashSet<String>();
-                        long initialBudget = packetBudget;
+                        long available = peekAvailable(source.node, packetBudget);
+                        long initialBudget = Math.min(packetBudget, available);
+                        int startIdx = nextSinkIndex(source.id, weightedOrdered);
+                        int sinkCount = weightedOrdered.size();
                         for (int passPhase = 0; passPhase < 2 && packetBudget > 0 && !overloaded; passPhase++) {
-                            for (int i = 0; i < weightedOrdered.size() && packetBudget > 0; i++) {
-                                Member sink = weightedOrdered.get(i);
+                            for (int offset = 0; offset < sinkCount && packetBudget > 0; offset++) {
+                                Member sink = weightedOrdered.get((startIdx + offset) % sinkCount);
                                 PathCost cost = costs.get(sink.id);
-                                if (overvoltageTracking) {
-                                    if (sink.node.demand() <= 0) continue;
-                                    if (checkOvervoltage(source, sink, cost, overvoltageEvents)) {
-                                        overloaded = true;
-                                        break;
-                                    }
-                                }
                                 long baseLoss = cost.lossMilliEu / 1000;
                                 boolean alreadyChargedLoss = lossCharged.contains(sink.id);
                                 long loss = alreadyChargedLoss ? 0L : baseLoss;
@@ -485,7 +504,8 @@ public final class EnergyNetwork {
                                 long phaseLimit = packetBudget;
                                 if (passPhase == 0) {
                                     double w = weights.get(sink.id).doubleValue();
-                                    long allocated = Math.max(loss + 1, Math.round(initialBudget * w));
+                                    long allocated = Math.round(initialBudget * w);
+                                    if (w <= 0.0 || allocated <= loss) continue;
                                     phaseLimit = Math.min(packetBudget, allocated);
                                 }
                                 long packet = Math.min(phaseLimit, effectiveLimit);
@@ -505,6 +525,20 @@ public final class EnergyNetwork {
                             }
                         }
                     } else {
+                        if (overvoltageTracking) {
+                            long snapAvail = peekAvailable(source.node, source.node.packetLimit());
+                            for (int i = 0; i < sinks.size(); i++) {
+                                Member preSink = sinks.get(i);
+                                if (source == preSink || preSink.node.demand() <= 0) continue;
+                                PathCost preCost = costs.get(preSink.id);
+                                if (preCost == null || (!preCost.usedDirected && source.role == Role.BUFFER && preSink.role == Role.BUFFER)) continue;
+                                if (checkOvervoltage(source, preSink, preCost, snapAvail, overvoltageEvents)) {
+                                    overloaded = true;
+                                    break;
+                                }
+                            }
+                            if (overloaded) break;
+                        }
                         int start = nextSinkIndex(source.id, sinks);
                         for (int offset = 0; offset < sinks.size() && packetBudget > 0; offset++) {
                             Member sink = sinks.get((start + offset) % sinks.size());
@@ -515,14 +549,6 @@ public final class EnergyNetwork {
                             // two storages do not bounce energy back and forth. Directed
                             // output-to-input links (e.g. BatBox -> MFE) are allowed.
                             if (!cost.usedDirected && source.role == Role.BUFFER && sink.role == Role.BUFFER) continue;
-
-                            if (overvoltageTracking) {
-                                if (sink.node.demand() <= 0) continue;
-                                if (checkOvervoltage(source, sink, cost, overvoltageEvents)) {
-                                    overloaded = true;
-                                    break;
-                                }
-                            }
 
                             long loss = cost.lossMilliEu / 1000;
                             long packet = Math.min(packetBudget,
@@ -591,9 +617,18 @@ public final class EnergyNetwork {
             PathCost cost,
             List<OvervoltageEvent> overvoltageEvents) {
         long sourceLimit = source.node.packetLimit();
+        return checkOvervoltage(source, sink, cost, peekAvailable(source.node, sourceLimit), overvoltageEvents);
+    }
+
+    private static boolean checkOvervoltage(
+            Member source,
+            Member sink,
+            PathCost cost,
+            long available,
+            List<OvervoltageEvent> overvoltageEvents) {
+        long sourceLimit = source.node.packetLimit();
         long sinkLimit = sink.node.inputPacketLimit();
         if (sourceLimit <= cost.minTierLimit && sourceLimit <= sinkLimit) return false;
-        long available = peekAvailable(source.node, sourceLimit);
         long voltageCheck = (source.role == Role.BUFFER && available > 0) ? sourceLimit : available;
         if (voltageCheck > cost.minTierLimit) {
             overvoltageEvents.add(new OvervoltageEvent(
@@ -611,6 +646,10 @@ public final class EnergyNetwork {
     }
 
     private static long peekAvailable(EnergyNode node, long maxAmount) {
+        long peek = node.peekAvailable();
+        if (peek != Long.MAX_VALUE) {
+            return Math.max(0L, Math.min(peek, maxAmount));
+        }
         long offered = node.offer(maxAmount);
         if (offered > 0) node.refund(offered);
         return offered;
@@ -641,7 +680,9 @@ public final class EnergyNetwork {
                 boolean nextDirected = head.usedDirected || link.directed();
                 PathCost current = best.get(entry.getKey());
                 if (current == null || nextLoss < current.lossMilliEu
-                        || (nextLoss == current.lossMilliEu && nextPacket > current.minPacket)) {
+                        || (nextLoss == current.lossMilliEu && nextPacket > current.minPacket)
+                        || (nextLoss == current.lossMilliEu && nextPacket == current.minPacket && nextTierLimit > current.minTierLimit)
+                        || (nextLoss == current.lossMilliEu && nextPacket == current.minPacket && nextTierLimit == current.minTierLimit && !nextDirected && current.usedDirected)) {
                     best.put(entry.getKey(), new PathCost(nextLoss, nextPacket, nextTierLimit, nextDirected));
                     queue.add(new Frontier(entry.getKey(), nextLoss, nextPacket, nextTierLimit, nextDirected));
                 }

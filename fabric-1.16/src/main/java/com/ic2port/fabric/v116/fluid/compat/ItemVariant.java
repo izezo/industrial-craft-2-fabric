@@ -14,7 +14,7 @@ public final class ItemVariant {
 
     private ItemVariant(Item item, NbtCompound nbt) {
         this.item = item == null ? Items.AIR : item;
-        this.nbt = nbt == null ? null : nbt.copy();
+        this.nbt = (nbt == null || nbt.isEmpty() || this.item == Items.AIR) ? null : nbt.copy();
     }
 
     public static ItemVariant blank() { return BLANK; }

@@ -60,9 +60,10 @@ public final class ReactorNode implements EnergyNode {
 
     /** Deposits a single-tick EU increment without advancing the 20-tick thermal pulse. */
     public long depositPerTickEu(long rawEuPerTick, double euMultiplier) {
-        long produced = euMultiplier == 1.0 ? rawEuPerTick
-                : Math.max(0L, Math.round(rawEuPerTick * Math.max(0.0, euMultiplier)));
-        long accepted = Math.min(produced, bufferCapacity - stored);
+        long clampedRaw = Math.max(0L, rawEuPerTick);
+        long produced = euMultiplier == 1.0 ? clampedRaw
+                : Math.max(0L, Math.round(clampedRaw * Math.max(0.0, euMultiplier)));
+        long accepted = Math.min(produced, Math.max(0L, bufferCapacity - stored));
         stored += accepted;
         return accepted;
     }
@@ -98,7 +99,8 @@ public final class ReactorNode implements EnergyNode {
         if (tickSource != null) {
             offeredThisTick = Math.max(0L, offeredThisTick - amount);
         }
-        stored = Math.min(bufferCapacity, stored + amount);
+        long room = Math.max(0L, bufferCapacity - stored);
+        stored += Math.min(amount, room);
     }
 
     public static ReactorSpec defaultSpec() {

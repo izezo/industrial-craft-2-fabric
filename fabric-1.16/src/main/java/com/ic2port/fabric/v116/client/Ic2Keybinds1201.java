@@ -18,7 +18,7 @@ import org.lwjgl.glfw.GLFW;
 import com.ic2port.core.armor.ArmorCatalog;
 import com.ic2port.fabric.v116.util.Reg119;
 
-/** Client keybinds for IC2 Mode Switch (M), Boost (Ctrl), and Alt/Hover (Alt). */
+/** Client keybinds for IC2 Mode Switch (M), Boost (B), and Alt/Hover (Alt). */
 public final class Ic2Keybinds1201 {
     private static KeyBinding modeKey;
     private static KeyBinding boostKey;
@@ -52,7 +52,7 @@ public final class Ic2Keybinds1201 {
                 }
                 return;
             }
-            if (client.currentScreen != null) {
+            if (client.currentScreen != null || !client.isWindowFocused()) {
                 while (modeKey.wasPressed()) { }
                 if (lastMask != 0) {
                     lastMask = 0;

@@ -84,7 +84,8 @@ public final class JetpackAttachRecipe1201 extends SpecialCraftingRecipe {
             } else if (st.getItem() instanceof ArmorItem armor
                     && armor.getType() == ArmorItem.Type.CHESTPLATE
             //? } else {
-            /*} else if (st.contains(net.minecraft.component.DataComponentTypes.EQUIPPABLE)
+            /*} else if (!st.isOf(net.minecraft.item.Items.ELYTRA)
+                    && st.contains(net.minecraft.component.DataComponentTypes.EQUIPPABLE)
                     && st.get(net.minecraft.component.DataComponentTypes.EQUIPPABLE).slot() == net.minecraft.entity.EquipmentSlot.CHEST*/
             //? }
                     && !(isIc2 && ("quantum_chestplate".equals(path)

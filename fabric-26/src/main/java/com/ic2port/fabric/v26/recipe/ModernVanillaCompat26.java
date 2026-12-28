@@ -305,7 +305,7 @@ public final class ModernVanillaCompat26 {
 
         // 26.2 Sulfur & Cinnabar
         add(map, "macerator", new MachineRecipe("minecraft:sulfur", 1, "ic2port:sulfur_dust", 2, 600, 300));
-        add(map, "macerator", new MachineRecipe("minecraft:potent_sulfur", 1, "ic2port:sulfur_dust", 4, 600, 300));
+        add(map, "macerator", new MachineRecipe("minecraft:potent_sulfur", 1, "ic2port:sulfur_dust", 18, 600, 300));
         add(map, "macerator", new MachineRecipe("minecraft:sulfur_spike", 1, "ic2port:sulfur_dust", 1, 600, 300));
         add(map, "macerator", new MachineRecipe("minecraft:polished_sulfur", 1, "ic2port:sulfur_dust", 2, 600, 300));
         add(map, "macerator", new MachineRecipe("minecraft:sulfur_bricks", 1, "ic2port:sulfur_dust", 2, 600, 300));
@@ -337,9 +337,9 @@ public final class ModernVanillaCompat26 {
         add(map, "macerator", new MachineRecipe("minecraft:calcite_pillar", 1, "minecraft:bone_meal", 4, 600, 300));
         add(map, "macerator", new MachineRecipe("minecraft:polished_calcite_bricks", 1, "minecraft:bone_meal", 4, 600, 300));
         add(map, "extractor", new MachineRecipe("minecraft:snow_bricks", 1, "minecraft:snowball", 4, 600, 300));
-        add(map, "compressor", new MachineRecipe("minecraft:ice_crystal", 4, "minecraft:packed_ice", 1, 600, 300));
+        add(map, "compressor", new MachineRecipe("minecraft:ice_crystal", 2, "minecraft:packed_ice", 1, 600, 300));
         add(map, "compressor", new MachineRecipe("minecraft:brittle_ice", 2, "minecraft:ice", 1, 600, 300));
-        add(map, "compressor", new MachineRecipe("minecraft:icicle", 4, "minecraft:ice", 1, 600, 300));
+        add(map, "compressor", new MachineRecipe("minecraft:icicle", 2, "minecraft:ice", 1, 600, 300));
 
         return map;
     }
@@ -372,7 +372,6 @@ public final class ModernVanillaCompat26 {
         map.put("ic2port:raw_tin", 1);
         map.put("ic2port:raw_lead", 1);
         map.put("ic2port:raw_silver", 2);
-        map.put("ic2port:raw_uranium", 25);
         map.put("minecraft:deepslate", 1);
         map.put("minecraft:cobbled_deepslate", 1);
         map.put("minecraft:tuff", 1);
@@ -412,7 +411,6 @@ public final class ModernVanillaCompat26 {
         map.put("ic2port:deepslate_tin_ore", 2);
         map.put("ic2port:deepslate_lead_ore", 2);
         map.put("ic2port:deepslate_silver_ore", 3);
-        map.put("ic2port:deepslate_uranium_ore", 25);
         map.put("ic2port:deepslate_iridium_ore", 120);
 
         // 1.21 Tricky Trials
@@ -443,7 +441,7 @@ public final class ModernVanillaCompat26 {
 
         // 26.2-26.4.1
         map.put("minecraft:sulfur", 3);
-        map.put("minecraft:potent_sulfur", 6);
+        map.put("minecraft:potent_sulfur", 27);
         map.put("minecraft:sulfur_spike", 2);
         map.put("minecraft:cinnabar", 4);
         map.put("minecraft:poplar_log", 2);

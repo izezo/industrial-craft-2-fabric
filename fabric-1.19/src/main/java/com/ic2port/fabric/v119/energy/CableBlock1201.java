@@ -60,10 +60,13 @@ public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Wa
         return table;
     }
 
+    private static final java.util.WeakHashMap<World, java.util.Map<BlockPos, Long>> SPLITTER_LAST_TOGGLE =
+            new java.util.WeakHashMap<>();
+
     private final CableSpec spec;
 
     public CableBlock1201(CableSpec spec, Settings settings) {
-        super(settings);
+        super(settings.requiresTool());
         this.spec = spec;
         BlockState def = getStateManager().getDefaultState().with(WATERLOGGED, false);
         for (BooleanProperty property : CONNECTIONS) def = def.with(property, false);
@@ -148,6 +151,15 @@ public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Wa
             int nowPowered = world.isReceivingRedstonePower(pos) ? 1 : 0;
             if (world.getBlockEntity(pos) instanceof CableAppearance1201 ca) {
                 if (ca.lastSplitterPowered != nowPowered) {
+                    long now = world.getTime();
+                    java.util.Map<BlockPos, Long> map = SPLITTER_LAST_TOGGLE.computeIfAbsent(world, w -> new java.util.HashMap<>());
+                    if (map.size() > 4096) map.clear();
+                    Long prev = map.get(pos);
+                    if (prev != null && now >= prev && now - prev < 4L) {
+                        world.scheduleBlockTick(pos, this, 4);
+                        return;
+                    }
+                    map.put(pos.toImmutable(), now);
                     ca.lastSplitterPowered = nowPowered;
                     EnergyNetworkHooks1201.invalidate(world, pos);
                 }
@@ -157,11 +169,33 @@ public final class CableBlock1201 extends ModelBlockWithEntity1201 implements Wa
         }
     }
 
+    @Override public void scheduledTick(BlockState state, net.minecraft.server.world.ServerWorld world,
+            BlockPos pos,
+            //? if >=1.19 {
+            net.minecraft.util.math.random.Random random) {
+            //?} else {
+            /*java.util.Random random) {*/
+            //?}
+        if (spec != CableTypes.SPLITTER) return;
+        int nowPowered = world.isReceivingRedstonePower(pos) ? 1 : 0;
+        if (world.getBlockEntity(pos) instanceof CableAppearance1201 ca && ca.lastSplitterPowered != nowPowered) {
+            java.util.Map<BlockPos, Long> map = SPLITTER_LAST_TOGGLE.computeIfAbsent(world, w -> new java.util.HashMap<>());
+            map.put(pos.toImmutable(), world.getTime());
+            ca.lastSplitterPowered = nowPowered;
+            EnergyNetworkHooks1201.invalidate(world, pos);
+        }
+    }
+
     @Override public void onStateReplaced(BlockState state, World world, BlockPos pos,
             BlockState newState, boolean moved) {
+        if (spec == CableTypes.SPLITTER && !state.isOf(newState.getBlock()) && !world.isClient) {
+            java.util.Map<BlockPos, Long> map = SPLITTER_LAST_TOGGLE.get(world);
+            if (map != null) map.remove(pos);
+        }
         if (spec == CableTypes.DETECTOR && !state.isOf(newState.getBlock()) && !world.isClient) {
             for (Direction d : Direction.values()) {
-                world.updateNeighborsAlways(pos.offset(d), this);
+                BlockPos adj = pos.offset(d);
+                if (world.isChunkLoaded(adj)) world.updateNeighborsAlways(adj, this);
             }
         }
         super.onStateReplaced(state, world, pos, newState, moved);

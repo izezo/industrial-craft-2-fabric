@@ -1,0 +1,7 @@
+accessWidener	v1	named
+
+accessible	class	net/minecraft/container/ContainerType$Factory
+accessible	method	net/minecraft/container/ContainerType	<init>	(Lnet/minecraft/container/ContainerType$Factory;)V
+accessible	class	net/minecraft/client/gui/screen/Screens$Provider
+accessible	method	net/minecraft/client/gui/screen/Screens	register	(Lnet/minecraft/container/ContainerType;Lnet/minecraft/client/gui/screen/Screens$Provider;)V
+accessible	field	net/minecraft/client/gui/widget/AbstractButtonWidget	height	I

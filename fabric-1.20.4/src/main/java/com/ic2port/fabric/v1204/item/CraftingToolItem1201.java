@@ -44,7 +44,7 @@ public final class CraftingToolItem1201 extends Item {
         BlockPos pos = context.getBlockPos();
         BlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof CableBlock1201)) return ActionResult.PASS;
-        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1204.special.CableAppearance1201 app && app.foamed) {
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v1204.special.CableAppearance1201 app && (app.foamed || app.cover != null)) {
             return ActionResult.PASS;
         }
         String cablePath = Registries.BLOCK.getId(state.getBlock()).getPath();

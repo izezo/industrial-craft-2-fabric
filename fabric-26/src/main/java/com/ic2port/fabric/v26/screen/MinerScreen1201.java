@@ -36,9 +36,9 @@ public final class MinerScreen1201 extends AbstractContainerScreen<MinerScreenHa
         filterBtn = addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.miner_filter"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, MinerBlockEntity1201.ACTION_TOGGLE_BLACKLIST, -1))
                 .bounds(x + 126, y + 26, 22, 16).build());
-        resetBtn = addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.lathe_reset"), btn ->
+        resetBtn = addRenderableWidget(Button.builder(Component.translatable("screen.ic2port.miner_reset"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ZERO, MinerBlockEntity1201.ACTION_RESET, 0))
-                .tooltip(Tooltip.create(Component.translatable("screen.ic2port.lathe_reset")))
+                .tooltip(Tooltip.create(Component.translatable("screen.ic2port.miner_reset")))
                 .bounds(x + 126, y + 66, 22, 16).build());
         lastSilk = null;
         lastBlacklist = null;

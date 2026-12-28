@@ -28,19 +28,28 @@ public abstract class LivingEntityMixin {
                 && !boat.isSubmergedIn(net.minecraft.registry.tag.FluidTags.LAVA)
                 && (Damage119.isLava(source)
                         || (boat.isInLava() && (Damage119.isOnFire(source) || Damage119.isInFire(source))))) {
-            self.extinguish();
+            /* BUG-54 */
             cir.setReturnValue(false);
             return;
         }
         //? if <1.19 {
         /*if (!self.world.isClient) {
+        }*/
+        //?}
+    }
+
+    //? if <1.19 {
+    /*@Inject(method = "damage", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;isSleeping()Z"), cancellable = true)
+    private void ic2port$absorbAfterVanillaChecks(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (!self.world.isClient) {
             if (!com.ic2port.fabric.v119.block.Ic2SheetBlock1201.onAllowDamage(self, source, amount)
                     || !ElectricArmorItem1201.absorbHit(self, source, amount)) {
                 cir.setReturnValue(false);
             }
-        }*/
-        //?}
-    }
+        }
+    }*/
+    //?}
 
     //? if <1.19 {
     /*@Inject(method = "onDeath", at = @At("TAIL"))
@@ -55,8 +64,8 @@ public abstract class LivingEntityMixin {
     @Inject(method = "applyArmorToDamage", at = @At("HEAD"), cancellable = true)
     private void ic2port$skipDoubleArmorMitigation(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (ElectricArmorItem1201.isReducingElectricHit(self)
-                || ElectricArmorItem1201.hasNanoOrQuantumEquipped(self)) {
+        if (self instanceof net.minecraft.entity.player.PlayerEntity && (ElectricArmorItem1201.isReducingElectricHit(self)
+                || ElectricArmorItem1201.hasNanoOrQuantumEquipped(self))) {
             cir.setReturnValue(ElectricArmorItem1201.applyNonElectricArmor(self, source, amount));
         }
     }

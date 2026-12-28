@@ -59,7 +59,7 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
         addSlot(new Slot(inventory, PumpBlockEntity1201.DISCHARGE_SLOT, 8, 44) {
             @Override public boolean canInsert(ItemStack stack) {
                 return inventory instanceof SimpleInventory
-                        ? ChargeableItem1201.isDischargeable(stack)
+                        ? canClientDischargeTier(stack)
                         : inventory.isValid(PumpBlockEntity1201.DISCHARGE_SLOT, stack);
             }
         });
@@ -137,6 +137,25 @@ public final class PumpScreenHandler1201 extends ScreenHandler {
         return copy;
     }
 
+    private boolean canClientDischargeTier(ItemStack stack) {
+        if (!ChargeableItem1201.isDischargeable(stack)) return false;
+        if (ChargeableItem1201.capacityOf(stack) <= 0L) return true;
+        int transformers = 0;
+        for (int i = 0; i < PumpBlockEntity1201.UPGRADE_SLOTS; i++) {
+            int idx = PumpBlockEntity1201.UPGRADE_START + i;
+            if (idx >= slots.size()) continue;
+            ItemStack upg = slots.get(idx).getStack();
+            if (upg.isEmpty()) continue;
+            com.ic2port.core.machine.UpgradeCatalog.UpgradeSpec us =
+                    com.ic2port.core.machine.UpgradeCatalog.find(Registries.ITEM.getId(upg.getItem()).getPath());
+            if (us != null && us.type() == com.ic2port.core.machine.UpgradeCatalog.Type.TRANSFORMER) {
+                transformers += upg.getCount();
+            }
+        }
+        int maxLevel = Math.min(com.ic2port.core.energy.VoltageTier.IV.level(),
+                com.ic2port.core.energy.VoltageTier.LV.level() + Math.min(4, transformers));
+        return ChargeableItem1201.tierOf(stack).level() <= maxLevel;
+    }
     @Override public boolean canUse(PlayerEntity player) { return inventory.canPlayerUse(player); }
     @Override public void onClosed(PlayerEntity player) { super.onClosed(player); inventory.onClose(player); }
 }

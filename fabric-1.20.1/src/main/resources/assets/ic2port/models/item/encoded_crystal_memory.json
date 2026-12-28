@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "ic2port:item/ic2/crafting/crystal_memory"
+    "layer0": "ic2port:item/encoded_crystal_memory"
   }
 }

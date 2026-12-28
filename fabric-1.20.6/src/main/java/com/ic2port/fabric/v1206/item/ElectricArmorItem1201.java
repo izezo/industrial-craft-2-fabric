@@ -117,14 +117,22 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 });
             }
         }
-        if (nonAbsorbedCount > 0 && target instanceof PlayerEntity player
+        if (nonAbsorbedCount > 0 && residual > 0.0f && target instanceof PlayerEntity player
                 && !source.isIn(net.minecraft.registry.tag.DamageTypeTags.BYPASSES_ARMOR)) {
             int dmgAmt = Math.max(1, (int) (residual / 4.0f));
             for (int i = 0; i < nonAbsorbedCount; i++) {
                 EquipmentSlot s = armorSlots[nonAbsorbedIndices[i]];
                 ItemStack st = player.getEquippedStack(s);
-                if (!st.isEmpty() && st.isDamageable()) {
-                    st.damage(dmgAmt, player, s);
+                if (st.isEmpty() || !st.isDamageable()) continue;
+                if (!(st.getItem() instanceof net.minecraft.item.ArmorItem)) continue;
+                if (!st.takesDamageFrom(source)) continue;
+                boolean hadJetpack = s == EquipmentSlot.CHEST && isJetpackAttached(st);
+                boolean wasElectric = hadJetpack && isAttachedElectricJetpack(st);
+                long savedEu = wasElectric ? ChargeableItem1201.charge(st) : -1L;
+                int savedFuel = hadJetpack && !wasElectric ? getFuel(st) : -1;
+                st.damage(dmgAmt, player, s);
+                if (hadJetpack && player.getEquippedStack(EquipmentSlot.CHEST).isEmpty()) {
+                    salvageAttachedJetpack(player, wasElectric, savedEu, savedFuel);
                 }
             }
         }
@@ -158,6 +166,20 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         }
         double value = (base + base * mulBase) * mulTotal;
         return attr.value().clamp(value);
+    }
+
+    public static void salvageAttachedJetpack(PlayerEntity player, boolean electric, long eu, int fuel) {
+        net.minecraft.item.Item jetpackItem = ModItems1201.byId(electric ? "electric_jetpack" : "jetpack");
+        if (jetpackItem == null) return;
+        ItemStack salvaged = new ItemStack(jetpackItem);
+        if (electric) {
+            ChargeableItem1201.setCharge(salvaged, eu);
+        } else {
+            addFuel(salvaged, fuel);
+        }
+        if (!player.getInventory().insertStack(salvaged)) {
+            player.dropItem(salvaged, false);
+        }
     }
     private static final Map<UUID, StaticPos> LAST_STATIC_POS = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> LAST_PRE_ABSORB_DAMAGE = new ConcurrentHashMap<>();
@@ -227,10 +249,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     private final ArmorCatalog.ArmorSpec spec;
 
     public ElectricArmorItem1201(Settings settings, net.minecraft.registry.entry.RegistryEntry<ArmorMaterial> material, Type type, ArmorCatalog.ArmorSpec spec) {
-        super(material, type, (spec.isElectric() || spec.hasEffect(ArmorCatalog.Effect.FUEL_FLIGHT)
-                || spec.hasEffect(ArmorCatalog.Effect.CF_SUPPLY)
-                || spec.hasEffect(ArmorCatalog.Effect.STATIC_CHARGE)
-                || spec.hasEffect(ArmorCatalog.Effect.SOLAR_CHARGE)) ? settings : settings);
+        super(material, type, settings);
         this.spec = spec;
     }
 
@@ -241,7 +260,12 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     }
 
     public static void setCharge(ItemStack stack, long amount) {
-        com.ic2port.fabric.v1206.util.ItemNbt1206.putLong(stack, "charge", Math.max(0, Math.min(amount, capacity(stack))));
+        long clamped = Math.max(0L, Math.min(amount, capacity(stack)));
+        if (clamped == 0L) {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.remove(stack, "charge");
+        } else {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.putLong(stack, "charge", clamped);
+        }
         if (stack.getItem() instanceof ElectricArmorItem1201 ea) {
             ea.syncArmorAttributes(stack);
         }
@@ -289,7 +313,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     }
 
     public static void setHoverMode(ItemStack stack, boolean active) {
-        com.ic2port.fabric.v1206.util.ItemNbt1206.putBoolean(stack, "hoverMode", active);
+        if (!active) {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.remove(stack, "hoverMode");
+        } else {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.putBoolean(stack, "hoverMode", true);
+        }
     }
 
     public static void toggleHoverMode(ItemStack stack) {
@@ -372,13 +400,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             com.ic2port.fabric.v1206.util.ItemNbt1206.putBoolean(stack, "nvActive", next);
             if (!next) {
                 com.ic2port.fabric.v1206.util.ItemNbt1206.putBoolean(stack, "nvApplied", false);
-                NV_GRANTED.remove(player.getUuid());
-                BLIND_GRANTED.remove(player.getUuid());
-                player.removeStatusEffect(StatusEffects.NIGHT_VISION);
-                StatusEffectInstance blind = player.getStatusEffect(StatusEffects.BLINDNESS);
-                if (blind != null && blind.getDuration() <= 100) {
-                    player.removeStatusEffect(StatusEffects.BLINDNESS);
-                }
+                cleanupArmorVisionEffects(player);
             }
             player.sendMessage(Text.translatable("message.ic2port.nv_mode",
                     Text.translatable(next ? "message.ic2port.on" : "message.ic2port.off")), true);
@@ -420,13 +442,17 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                         player.timeUntilRegen = 20;
                         return false;
                     }
-                    long cost = Math.max(100L, (long) (amount * 100.0f));
+                    float fallEuBasis = DamageUtil.getInflictedDamage(amount,
+                            net.minecraft.enchantment.EnchantmentHelper.getProtectionAmount(player.getArmorItems(), source));
+                    long cost = Math.max(100L, (long) (fallEuBasis * 100.0f));
                     if (consume(boots, cost)) {
                         player.timeUntilRegen = 20;
                         return false;
                     }
                 } else if ("nano_boots".equals(bootId)) {
-                    long cost = Math.max(100L, (long) (amount * 120.0f));
+                    float fallEuBasis = DamageUtil.getInflictedDamage(amount,
+                            net.minecraft.enchantment.EnchantmentHelper.getProtectionAmount(player.getArmorItems(), source));
+                    long cost = Math.max(100L, (long) (fallEuBasis * 120.0f));
                     if (consume(boots, cost)) {
                         if (amount <= 5.0f) {
                             player.timeUntilRegen = 20;
@@ -525,7 +551,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 default -> 0.0;
             };
             double pieceRatio = slotWeight * (isNano ? 0.9 : 1.0);
-            float pieceAbsorbed = (float) (effectiveAmount * pieceRatio);
+            float euBasis = DamageUtil.getInflictedDamage(effectiveAmount,
+                    net.minecraft.enchantment.EnchantmentHelper.getProtectionAmount(player.getArmorItems(), source));
+            float pieceAbsorbed = (float) (euBasis * pieceRatio);
             long cost = Math.max(100L, (long) Math.ceil(pieceAbsorbed * (isNano ? 1600.0 : 1000.0)));
             if (charge(stack) >= cost && consume(stack, cost)) {
                 absorption += pieceRatio;
@@ -533,7 +561,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             }
         }
         if (absorption > 0.0) {
-            if (source.getSource() == source.getAttacker() && source.getAttacker() instanceof LivingEntity attacker) {
+            if (!source.isOf(DamageTypes.THORNS) && source.getSource() == source.getAttacker() && source.getAttacker() instanceof LivingEntity attacker) {
                 ItemStack weapon = attacker.getMainHandStack();
                 if (weapon.getItem() instanceof NanoSaberItem1201 saber && NanoSaberItem1201.isActive(weapon)) {
                     saber.postHit(weapon, player, attacker);
@@ -607,6 +635,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
     /** Server-side tick for non-IC2 chestplates carrying an attached jetpack, plus vision cleanup. */
     public static void tickPlayerArmorServer(ServerPlayerEntity player) {
+        if (!player.isAlive()) return; /* LOW-ARMOR */
         ItemStack head = player.getEquippedStack(EquipmentSlot.HEAD);
         if (!(head.getItem() instanceof ElectricArmorItem1201 ha
                 && ha.spec.hasEffect(ArmorCatalog.Effect.NIGHT_VISION)
@@ -629,7 +658,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     private static void tickJetpackServer(World world, PlayerEntity player, ItemStack stack, String id, boolean hasElectricPool) {
         boolean jumping = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isJumpDown(sp);
         boolean hover = isHoverMode(stack);
-        if (!(player.isCreative() || player.isSpectator() || player.hasVehicle() || player.isFallFlying())) {
+        if (!(player.isCreative() || player.isSpectator() || player.hasVehicle() || player.isFallFlying() || player.isSwimming() || player.isClimbing() || player.isUsingRiptide())) {
             Boolean prevOnGroundObj = LAST_ON_GROUND.put(player.getUuid(), player.isOnGround());
             boolean wasOnGround = prevOnGroundObj == null || prevOnGroundObj;
             if (hover && !wasOnGround && player.isOnGround() && !jumping) {
@@ -677,6 +706,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     }
 
     private void applyPieceEffects(World world, PlayerEntity player, ItemStack stack) {
+        if (player.isSpectator()) return;
         long stored = charge(stack);
         boolean jumping = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isJumpDown(sp);
         boolean boostKey = player instanceof ServerPlayerEntity sp && PlayerKeyState1201.isBoostDown(sp);
@@ -693,7 +723,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
         // Solar Helmet: recharges chestplate when in clear daylight under open sky
         if (spec.hasEffect(ArmorCatalog.Effect.SOLAR_CHARGE) && world.getDimension().hasSkyLight()
-                && world.isDay() && !world.isRaining() && world.isSkyVisible(player.getBlockPos().up())) {
+                && world.isDay()
+                && !(world.isRaining() && world.getBiome(player.getBlockPos()).value().getPrecipitation(player.getBlockPos()) != net.minecraft.world.biome.Biome.Precipitation.NONE)
+                && world.isSkyVisible(player.getBlockPos().up())) {
             ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
             if (ChargeableItem1201.capacityOf(chest) > 0) {
                 int gen = Math.max(1, (int) Math.round(
@@ -712,7 +744,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 double dz = player.getZ() - prev.z();
                 double step = Math.hypot(dx, dz);
                 if (step > 0.01 && step < 4.0) {
-                    double dist = com.ic2port.fabric.v1206.util.ItemNbt1206.getDouble(stack, "staticDist") + step;
+                    double prevDist = com.ic2port.fabric.v1206.util.ItemNbt1206.getDouble(stack, "staticDist"); if (!Double.isFinite(prevDist) || prevDist < 0.0) prevDist = 0.0; if (prevDist > 1000.0) prevDist = 1000.0; double dist = prevDist + step;
                     if (dist >= 5.0) {
                         int gain = (int) (dist / 5.0);
                         dist -= gain * 5.0;
@@ -738,9 +770,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             long budget = transferLimit;
             for (ItemStack target : targets) {
                 if (budget <= 0 || target.isEmpty() || target == stack) continue;
-                if (target.getItem() instanceof ChargeableItem1201) continue;
-                var targetTier = ChargeableItem1201.tierOf(target);
-                if (targetTier.level() > spec.tier().level()) continue;
+                if (!ChargeableItem1201.canBatteryChargeTarget(target, stack, spec.tier().level())) continue;
                 long cap = ChargeableItem1201.capacityOf(target);
                 if (cap > 0 && ChargeableItem1201.charge(target) < cap) {
                     long send = Math.min(budget, Math.min(charge(stack), cap - ChargeableItem1201.charge(target)));
@@ -808,9 +838,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 for (int i = 0; i < player.getInventory().size(); i++) {
                     ItemStack invStack = player.getInventory().getStack(i);
                     if (invStack.isOf(ModItems1201.byId("filled_tin_can"))) {
-                        invStack.decrement(1);
-                        ItemStack empty = new ItemStack(ModItems1201.byId("tin_can"));
-                        if (!player.getInventory().insertStack(empty)) player.dropItem(empty, false);
+                        if (!player.isCreative()) {
+                            invStack.decrement(1);
+                            ItemStack empty = new ItemStack(ModItems1201.byId("tin_can"));
+                            if (!player.getInventory().insertStack(empty)) player.dropItem(empty, false);
+                        }
                         player.getHungerManager().add(2, 0.6f);
                         consume(stack, 500L);
                         break;
@@ -827,7 +859,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                     boolean isLegacyAir = invStack.isOf(ModItems1201.byId("compressed_air_cell"));
                     boolean isAirCell = invStack.isOf(ModItems1201.byId("air_cell"));
                     boolean isUniversalAir = false;
-                    if (invStack.isOf(ModItems1201.byId("universal_fluid_cell"))) {
+                    if (FluidCellItem1201.isUniversalCell(invStack)) {
                         var fv = FluidCellItem1201.fluid(invStack);
                         isUniversalAir = !fv.isBlank()
                                 && FluidCellItem1201.amountMb(invStack) >= 1000
@@ -920,7 +952,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
     public static void addCfFoam(ItemStack stack, int delta) {
         int next = Math.max(0, Math.min(2560, getCfFoam(stack) + delta));
-        com.ic2port.fabric.v1206.util.ItemNbt1206.putInt(stack, "cfFoam", next);
+        if (next == 0) {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.remove(stack, "cfFoam");
+        } else {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.putInt(stack, "cfFoam", next);
+        }
     }
 
     public static int getFuel(ItemStack stack) {
@@ -929,7 +965,11 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
 
     public static void addFuel(ItemStack stack, int delta) {
         int next = Math.max(0, Math.min(30_000, getFuel(stack) + delta));
-        com.ic2port.fabric.v1206.util.ItemNbt1206.putInt(stack, "fuel", next);
+        if (next == 0) {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.remove(stack, "fuel");
+        } else {
+            com.ic2port.fabric.v1206.util.ItemNbt1206.putInt(stack, "fuel", next);
+        }
     }
 
     private static EquipmentSlot getSlotForType(ArmorCatalog.ArmorType type) {
@@ -947,9 +987,25 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
         EquipmentSlot slot = getSlotForType(spec.type());
         UUID uuid = HUD_MODIFIER_UUIDS.get(slot);
         if (uuid == null) return;
-        if (charge(stack) <= 0L) {
-            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS,
-                    net.minecraft.component.type.AttributeModifiersComponent.DEFAULT);
+        var curComp = stack.get(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS); /* BUG-49 */
+        boolean hasOurMod = false;
+        if (curComp != null) {
+            for (var e : curComp.modifiers()) {
+                if (e.modifier().uuid().equals(uuid)) { hasOurMod = true; break; }
+            }
+        }
+        boolean wantMod = charge(stack) > 0L;
+        if (hasOurMod == wantMod) return;
+        var builder = net.minecraft.component.type.AttributeModifiersComponent.builder();
+        if (curComp != null) {
+            for (var e : curComp.modifiers()) {
+                if (!e.modifier().uuid().equals(uuid)) builder.add(e.attribute(), e.modifier(), e.slot());
+            }
+        }
+        if (!wantMod) {
+            var built = builder.build();
+            if (curComp != null && !curComp.showInTooltip()) built = built.withShowInTooltip(false);
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, built);
             return;
         }
         boolean quantum = spec.id().startsWith("quantum_");
@@ -961,7 +1017,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
             default -> 0;
         };
         var modSlot = net.minecraft.component.type.AttributeModifierSlot.forEquipmentSlot(slot);
-        var builder = net.minecraft.component.type.AttributeModifiersComponent.builder();
+
         if (armorPts > 0) {
             builder.add(EntityAttributes.GENERIC_ARMOR,
                     new EntityAttributeModifier(uuid, "IC2 armor",
@@ -972,7 +1028,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                                 2.0, EntityAttributeModifier.Operation.ADD_VALUE), modSlot);
             }
         }
-        stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, builder.build());
+        var built = builder.build();
+        if (curComp != null && !curComp.showInTooltip()) built = built.withShowInTooltip(false);
+        stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, built);
     }
 
     @Override

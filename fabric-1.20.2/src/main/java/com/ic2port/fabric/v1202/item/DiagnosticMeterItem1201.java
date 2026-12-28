@@ -47,11 +47,16 @@ public final class DiagnosticMeterItem1201 extends Item {
     public Kind kind() { return kind; }
 
     public static double measureWindStrength(World world, BlockPos pos) {
-        if (world == null || pos == null || !world.getDimension().hasSkyLight()) return 0.0;
+        return measureWindStrength(world, pos, 0);
+    }
+
+    public static double measureWindStrength(World world, BlockPos pos, int obstructedBlocks) {
+        if (world == null || pos == null || !world.getDimension().hasSkyLight() || pos.getY() <= 64) return 0.0;
         double base = 14.0 + Math.min(66.0, Math.max(0.0, pos.getY() - 60) * 0.6);
         double weather = world.isThundering() ? 1.5 : (world.isRaining() ? 1.25 : 1.0);
-        double obstructed = world.isSkyVisible(pos.up()) ? 1.0 : 0.25;
-        return Math.round(base * weather * obstructed * 10.0) / 10.0;
+        double skyFactor = world.isSkyVisible(pos.up()) ? 1.0 : 0.25;
+        double clearFactor = Math.max(0.0, 1.0 - Math.min(obstructedBlocks, 25) * 0.04);
+        return Math.round(base * weather * skyFactor * clearFactor * 10.0) / 10.0;
     }
 
     @Override
@@ -123,7 +128,7 @@ public final class DiagnosticMeterItem1201 extends Item {
                         }
                     }
                 }
-                wind = measureWindStrength(world, pos.up());
+                wind = measureWindStrength(world, pos, obstructed);
             }
             boolean hasRotor = gen.hasInstalledRotor() || "wind_generator".equals(gen.spec().id());
             player.sendMessage(Text.translatable("message.ic2port.wind_meter_gen",

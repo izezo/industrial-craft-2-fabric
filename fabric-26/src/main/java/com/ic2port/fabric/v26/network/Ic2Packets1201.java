@@ -85,6 +85,24 @@ public final class Ic2Packets1201 {
         void toggleItemMode(ServerPlayer player, ItemStack stack);
     }
 
+    private static final java.util.Map<UUID, long[]> ACTION_RATE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean allowMachineAction(UUID uuid, long nowTick, int actionId) {
+        long[] state = ACTION_RATE.computeIfAbsent(uuid, k -> new long[]{Long.MIN_VALUE, 0L, Long.MIN_VALUE});
+        if (nowTick == state[0]) {
+            if (state[1] >= 8L) return false;
+            state[1]++;
+        } else {
+            state[0] = nowTick;
+            state[1] = 1L;
+        }
+        if (actionId == 7) {
+            if (state[2] != Long.MIN_VALUE && nowTick - state[2] >= 0L && nowTick - state[2] < 4L) return false;
+            state[2] = nowTick;
+        }
+        return true;
+    }
+
     private static boolean payloadsRegistered = false;
 
     private Ic2Packets1201() { }
@@ -105,13 +123,27 @@ public final class Ic2Packets1201 {
             UUID uuid = handler.getPlayer().getUUID();
             PlayerKeyState1201.clear(uuid);
             ElectricArmorItem1201.clearPlayerState(uuid);
+            ACTION_RATE.remove(uuid);
+        });
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            UUID uuid = newPlayer.getUUID();
+            PlayerKeyState1201.clear(uuid);
+            ElectricArmorItem1201.clearPlayerState(uuid);
+            ACTION_RATE.remove(uuid);
+        });
+        net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, origin, destination) -> {
+            UUID uuid = player.getUUID();
+            PlayerKeyState1201.clear(uuid);
+            ElectricArmorItem1201.clearPlayerState(uuid);
+            ACTION_RATE.remove(uuid);
         });
 
         ServerPlayNetworking.registerGlobalReceiver(MachineActionPayload.ID, (payload, context) -> {
             ServerPlayer player = context.player();
             context.server().execute(() -> {
                 if (player.hasDisconnected()) return;
-                if (payload.pos().equals(BlockPos.ZERO) && !player.isSpectator()
+                if (payload.pos().equals(BlockPos.ZERO) && player.isAlive() && !player.isSpectator()
+                        && allowMachineAction(player.getUUID(), context.server().getTickCount(), payload.actionId())
                         && player.containerMenu instanceof ScreenActionTarget target) {
                     target.handleScreenAction(player, payload.actionId(), payload.arg());
                 }
@@ -132,7 +164,7 @@ public final class Ic2Packets1201 {
             ServerPlayer player = context.player();
             boolean offhand = payload.offhand();
             context.server().execute(() -> {
-                if (player.hasDisconnected() || player.isSpectator()) return;
+                if (player.hasDisconnected() || !player.isAlive() || player.isSpectator()) return; /* LOW-ALIVE */
                 boolean altDown = PlayerKeyState1201.isAltDown(player);
                 boolean boostDown = PlayerKeyState1201.isBoostDown(player);
                 boolean sneaking = player.isShiftKeyDown();

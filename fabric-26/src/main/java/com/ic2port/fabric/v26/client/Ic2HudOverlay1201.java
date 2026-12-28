@@ -47,7 +47,7 @@ public final class Ic2HudOverlay1201 {
                 pct = (int) Math.min(100L, stored * 100L / cap);
                 int color = pct > 25 ? 0xFF55FF55 : pct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
                 context.text(client.font,
-                        Component.literal(stack.getHoverName().getString() + ": " + pct + "%"), 6, y, color);
+                        stack.getHoverName().copy().append(": " + pct + "%"), 6, y, color);
                 y += 10;
                 if (slot == EquipmentSlot.CHEST
                         && ElectricArmorItem1201.isJetpackAttached(stack)
@@ -69,9 +69,11 @@ public final class Ic2HudOverlay1201 {
                     continue;
                 }
             }
+            String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+            boolean useJetpackLabel = !"jetpack".equals(path) && ElectricArmorItem1201.isJetpackAttached(stack);
             int color = pct > 25 ? 0xFF55FF55 : pct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
             context.text(client.font,
-                    Component.literal(stack.getHoverName().getString() + ": " + pct + "%"), 6, y, color);
+                    (useJetpackLabel ? Component.translatable("item.ic2port.jetpack") : stack.getHoverName().copy()).append(": " + pct + "%"), 6, y, color);
             y += 10;
         }
         ItemStack chest = client.player.getItemBySlot(EquipmentSlot.CHEST);

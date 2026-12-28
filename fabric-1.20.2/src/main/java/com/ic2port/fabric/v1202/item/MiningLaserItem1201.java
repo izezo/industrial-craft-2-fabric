@@ -83,7 +83,7 @@ public final class MiningLaserItem1201 extends Item
     }
 
     public static long charge(ItemStack stack) {
-        return stack.getNbt() == null ? 0 : stack.getNbt().getLong("charge");
+        return stack.getNbt() == null ? 0 : Math.max(0L, Math.min(CAPACITY, stack.getNbt().getLong("charge")));
     }
 
     public static void setCharge(ItemStack stack, long amount) {
@@ -205,11 +205,14 @@ public final class MiningLaserItem1201 extends Item
         LivingEntity firstEntity = null;
         Vec3d firstEntityHit = null;
         double firstEntityDistSq = Double.MAX_VALUE;
+        Set<java.util.UUID> hitEntities = new java.util.HashSet<>();
         for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, searchBox,
                 e -> e != player && e.isAlive() && !e.isSpectator())) {
             var hitOpt = victim.getBoundingBox().expand(0.35).raycast(start, end);
             if (hitOpt.isPresent()) {
+                if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(world, player, victim.getBlockPos())) continue;
                 hitEntity = true;
+                hitEntities.add(victim.getUuid());
                 double dSq = start.squaredDistanceTo(hitOpt.get());
                 if (dSq < firstEntityDistSq) {
                     firstEntityDistSq = dSq;
@@ -262,7 +265,10 @@ public final class MiningLaserItem1201 extends Item
                     Box outerBox = new Box(start, beamEnd).expand(0.5);
                     for (LivingEntity victim : world.getEntitiesByClass(LivingEntity.class, outerBox,
                             e -> e != player && e.isAlive() && !e.isSpectator())) {
-                        if (victim.getBoundingBox().expand(0.25).raycast(start, beamEnd).isPresent()) {
+                        if (!hitEntities.contains(victim.getUuid())
+                                && victim.getBoundingBox().expand(0.25).raycast(start, beamEnd).isPresent()) {
+                            if (!com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(world, player, victim.getBlockPos())) continue;
+                            hitEntities.add(victim.getUuid());
                             boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
                                     player, player.getDamageSources().playerAttack(player)), dmg);
                             if (hurt) victim.setOnFireFor(fireSeconds);
@@ -277,7 +283,7 @@ public final class MiningLaserItem1201 extends Item
             for (int a = 0; a < 5; a++) targets.add(target.offset(forward, a));
         } else if (mode == LaserMode.MINING || mode == LaserMode.LONG_RANGE || mode == LaserMode.SUPER_HEAT) {
             int maxPierce = mode == LaserMode.SUPER_HEAT ? 3 : 5;
-            Vec3d stepDir = mode == LaserMode.HORIZONTAL ? look : player.getRotationVec(1.0f);
+            Vec3d stepDir = look;
             for (int a = 1; a < maxPierce; a++) {
                 targets.add(BlockPos.ofFloored(end.add(stepDir.multiply(a * 0.9))));
             }
@@ -333,8 +339,14 @@ public final class MiningLaserItem1201 extends Item
                             .getFirstMatch(RecipeType.SMELTING, input, world).orElse(null);
                     SmeltingRecipe recipe = recipeEntry == null ? null : recipeEntry.value();
                     ItemStack result = recipe == null ? drop : recipe.craft(input, world.getRegistryManager());
-                    if (recipe != null && !result.isEmpty() && drop.getCount() > 1) {
-                        result.setCount(Math.min(result.getMaxCount(), result.getCount() * drop.getCount()));
+                    if (recipe != null && !result.isEmpty() && drop.getCount() > 1) { /* LOW-SH-SPLIT */
+                        int total = result.getCount() * drop.getCount();
+                        while (total > 0) {
+                            int chunk = Math.min(result.getMaxCount(), total);
+                            Block.dropStack(world, pos, result.copyWithCount(chunk));
+                            total -= chunk;
+                        }
+                        continue;
                     }
                     Block.dropStack(world, pos, result);
                 }

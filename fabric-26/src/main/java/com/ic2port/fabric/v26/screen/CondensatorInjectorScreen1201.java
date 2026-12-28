@@ -38,12 +38,12 @@ public final class CondensatorInjectorScreen1201 extends AbstractContainerScreen
         OriginalGui1201.drawCenteredTitle(context, font, title, imageWidth, 6, 0xFF404040);
         Component hint = Component.translatable(menu.isLzh() ? "screen.ic2port.rci_lzh_hint" : "screen.ic2port.rci_rsh_hint");
         var wrapped = font.split(hint, 52);
-        int lines = Math.min(2, wrapped.size());
+        int lines = Math.min(3, wrapped.size());
         for (int i = 0; i < lines; i++) {
-            context.text(font, wrapped.get(i), 6, 20 + i * 9, 0xFF404040, false);
+            context.text(font, wrapped.get(i), 6, 17 + i * 8, 0xFF404040, false);
         }
         OriginalGui1201.drawFittedTitle(context, font,
-                Component.translatable("screen.ic2port.rci_repaired", menu.repairedTotal()), 6, 40, 52, 0xFF404040);
+                Component.translatable("screen.ic2port.rci_repaired", menu.repairedTotal()), 6, 42, 52, 0xFF404040);
         context.text(font, playerInventoryTitle, 8, 72, 0xFF404040, false);
     }
 
@@ -56,7 +56,7 @@ public final class CondensatorInjectorScreen1201 extends AbstractContainerScreen
         super.extractRenderState(context, mouseX, mouseY, delta);
         //? } else {
         /*super.extractRenderState(context);*///? }
-        if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 7, topPos + 52, 16, 16)) {
+        if (menu.getCarried().isEmpty() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 7, topPos + 52, 16, 16)) {
             context.setTooltipForNextFrame(font,
                     Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()),
                     mouseX, mouseY);

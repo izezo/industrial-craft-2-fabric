@@ -70,7 +70,21 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
 
     @Override public int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos, net.minecraft.core.Direction dir) { return comparatorOutput121(state, world, pos); }
     private int comparatorOutput121(BlockState state, Level world, BlockPos pos) {
-        return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(world.getBlockEntity(pos));
+        if (world.getBlockEntity(pos) instanceof MultiOutputMachineBlockEntity1201 m) {
+            int[] slots = {
+                    MultiOutputMachineBlockEntity1201.INPUT_SLOT,
+                    MultiOutputMachineBlockEntity1201.PRIMARY_OUTPUT,
+                    MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_1,
+                    MultiOutputMachineBlockEntity1201.SECONDARY_OUTPUT_2
+            };
+            float fill = 0f;
+            for (int slot : slots) {
+                ItemStack s = m.getItem(slot);
+                if (!s.isEmpty()) fill += (float) s.getCount() / Math.max(1, s.getMaxStackSize());
+            }
+            return fill <= 0f ? 0 : Math.min(15, 1 + (int) Math.floor(fill / slots.length * 14f));
+        }
+        return 0;
     }
 
     @Override public void onPlace(BlockState state, Level world, BlockPos pos,
@@ -120,6 +134,7 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof MultiOutputMachineBlockEntity1201)) return InteractionResult.PASS;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         MultiOutputMachineBlockEntity1201 machine = (MultiOutputMachineBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getItemInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -236,5 +251,12 @@ public final class MultiOutputMachineBlock1201 extends ModelBlockWithEntity1201 
                 ? state.getValue(FACING).getCounterClockWise()
                 : state.getValue(FACING).getClockWise();
         world.setBlock(pos, state.setValue(FACING, next), Block.UPDATE_CLIENTS);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

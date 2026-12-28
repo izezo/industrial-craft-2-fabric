@@ -5,6 +5,7 @@ import com.ic2port.core.energy.BufferedEnergyNode;
 import com.ic2port.core.energy.EnergyNode;
 import com.ic2port.core.energy.VoltageTier;
 import com.ic2port.fabric.v116.ModBlocks1201;
+import com.ic2port.fabric.v116.block.LuminatorBlockEntity1201;
 import com.ic2port.fabric.v116.config.Ic2Config1201;
 import com.ic2port.fabric.v116.crop.BarrelBlockEntity1201;
 import com.ic2port.fabric.v116.crop.CropBlockEntity1201;
@@ -22,6 +23,7 @@ import com.ic2port.fabric.v116.machine.LogisticsBlockEntity1201;
 import com.ic2port.fabric.v116.machine.MatterMachineBlockEntity1201;
 import com.ic2port.fabric.v116.machine.MinerBlockEntity1201;
 import com.ic2port.fabric.v116.machine.MultiOutputMachineBlockEntity1201;
+import com.ic2port.fabric.v116.machine.PatternStorageBlockEntity1201;
 import com.ic2port.fabric.v116.machine.ProcessingMachineBlockEntity1201;
 import com.ic2port.fabric.v116.machine.PumpBlockEntity1201;
 import com.ic2port.fabric.v116.machine.TurningTableBlockEntity1201;
@@ -59,8 +61,25 @@ import java.util.List;
 /** WTHIT/Hwyla plugin for MC 1.16.5 displaying live EU, tier, progress, reactor, hU/kU, fluid, and crop stats. */
 public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentProvider, IServerDataProvider<BlockEntity> {
     @Override
+    @SuppressWarnings("unchecked")
     public void register(IRegistrar registrar) {
-        registrar.addBlockData(this, BlockEntity.class);
+        Class<? extends BlockEntity>[] entityTypes = new Class[]{
+                ReactorChamberBlockEntity1201.class, ReactorPortBlockEntity1201.class,
+                ReactorBlockEntity1201.class, StorageBlockEntity1201.class,
+                TransformerBlockEntity1201.class, ProcessingMachineBlockEntity1201.class,
+                MultiOutputMachineBlockEntity1201.class, GeneratorBlockEntity1201.class,
+                MatterMachineBlockEntity1201.class, MinerBlockEntity1201.class,
+                PumpBlockEntity1201.class, CropMachineBlockEntity1201.class,
+                IronFurnaceBlockEntity1201.class, LogisticsBlockEntity1201.class,
+                SpecialMachineBlockEntity1201.class, TurningTableBlockEntity1201.class,
+                CondensatorInjectorBlockEntity1201.class, TankBlockEntity1201.class,
+                FluidPipeBlockEntity1201.class, BarrelBlockEntity1201.class,
+                CropBlockEntity1201.class, PatternStorageBlockEntity1201.class,
+                CableAppearance1201.class, LuminatorBlockEntity1201.class
+        };
+        for (Class<? extends BlockEntity> cls : entityTypes) {
+            registrar.addBlockData(this, cls);
+        }
         registrar.addComponent(this, TooltipPosition.BODY, Block.class);
     }
 
@@ -105,6 +124,7 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
             }
             if (proc.fluidTank().getAmount() > 0) {
                 putFluid(data, proc.fluidTank());
+                if (proc.fluidOutputTank().getAmount() > 0) putOutFluid(data, proc.fluidOutputTank());
             } else if (proc.fluidOutputTank().getAmount() > 0) {
                 putFluid(data, proc.fluidOutputTank());
             }
@@ -134,6 +154,7 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
             if (gen.usesFluids()) {
                 if (gen.fluidTank().getAmount() > 0) {
                     putFluid(data, gen.fluidTank());
+                    if (gen.fluidOutputTank().getAmount() > 0) putOutFluid(data, gen.fluidOutputTank());
                 } else if (gen.fluidOutputTank().getAmount() > 0) {
                     putFluid(data, gen.fluidOutputTank());
                 }
@@ -236,15 +257,24 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
             data.putInt("ic2_barrel_water", barrel.waterMb());
             data.putInt("ic2_barrel_age", barrel.ageTicks());
             data.putInt("ic2_barrel_servings", barrel.servings());
+        } else if (be instanceof PatternStorageBlockEntity1201) {
+            PatternStorageBlockEntity1201 ps = (PatternStorageBlockEntity1201) be;
+            data.putInt("ic2_pat_count", ps.patternCount());
+            String sel = ps.selectedPattern();
+            if (sel != null && !sel.isEmpty()) data.putString("ic2_pat_sel", sel);
         } else if (be instanceof CropBlockEntity1201) {
             CropBlockEntity1201 crop = (CropBlockEntity1201) be;
             if (crop.hasCrop()) {
                 CropState cs = crop.state();
-                data.putString("ic2_crop_id", cs.isWeed() ? "weed" : cs.cropId());
+                int scan = cs.isWeed() ? 4 : cs.scanLevel();
+                data.putInt("ic2_crop_scan", scan);
                 data.putInt("ic2_crop_stage", cs.growthStage());
-                data.putInt("ic2_crop_g", cs.growth());
-                data.putInt("ic2_crop_ga", cs.gain());
-                data.putInt("ic2_crop_r", cs.resistance());
+                if (scan >= 1) {
+                    data.putString("ic2_crop_id", cs.isWeed() ? "weed" : cs.cropId());
+                }
+                if (scan >= 2) data.putInt("ic2_crop_g", cs.growth());
+                if (scan >= 3) data.putInt("ic2_crop_ga", cs.gain());
+                if (scan >= 4) data.putInt("ic2_crop_r", cs.resistance());
             }
         } else if (be instanceof CableAppearance1201) {
             if (be.hasWorld()) {
@@ -314,6 +344,16 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
         }
     }
 
+    private static void putOutFluid(NbtCompound data, SingleFluidStorage tank) {
+        long mb = tank.getAmount() * 1000L / FluidConstants.BUCKET;
+        long maxMb = tank.getCapacity() * 1000L / FluidConstants.BUCKET;
+        data.putLong("ic2_out_mb", mb);
+        data.putLong("ic2_out_maxMb", maxMb);
+        if (!tank.isResourceBlank()) {
+            data.putString("ic2_out_fluid_id", Reg119.FLUID.getId(tank.variant.getFluid()).toString());
+        }
+    }
+
     @Override
     public void appendBody(List<Text> tooltip, IBlockAccessor accessor, IPluginConfig config) {
         NbtCompound data = accessor.getServerData();
@@ -342,7 +382,7 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
         if (data.contains("ic2_prog")) {
             tooltip.add(Text119.translatable("tooltip.ic2port.progress", data.getInt("ic2_prog")));
         }
-        if (data.contains("ic2_heat")) tooltip.add(Text119.translatable("tooltip.ic2port.jade_heat", data.getInt("ic2_heat")));
+        if (data.contains("ic2_heat")) tooltip.add(Text119.translatable("tooltip.ic2port.jade_heat", data.getInt("ic2_heat") + " hU"));
         if (data.contains("ic2_hu")) tooltip.add(Text119.translatable("tooltip.ic2port.jade_hu", data.getInt("ic2_hu")));
         if (data.contains("ic2_ku")) tooltip.add(Text119.translatable("tooltip.ic2port.jade_ku", data.getInt("ic2_ku")));
         if (data.contains("ic2_uu_mb")) {
@@ -399,6 +439,20 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
             tooltip.add(fluidAmountTooltip(fluid,
                     (int) data.getLong("ic2_mb"), (int) data.getLong("ic2_maxMb")));
         }
+        if (data.contains("ic2_out_maxMb")) {
+            Fluid fluid = Fluids.EMPTY;
+            if (data.contains("ic2_out_fluid_id")) {
+                Identifier parsed = Identifier.tryParse(data.getString("ic2_out_fluid_id"));
+                if (parsed != null) fluid = Reg119.FLUID.get(parsed);
+            }
+            tooltip.add(fluidAmountTooltip(fluid,
+                    (int) data.getLong("ic2_out_mb"), (int) data.getLong("ic2_out_maxMb")));
+        }
+        if (data.contains("ic2_pat_count")) {
+            int patCount = data.getInt("ic2_pat_count");
+            String sel = data.getString("ic2_pat_sel");
+            tooltip.add(com.ic2port.fabric.v116.util.Text119.translatable("jade.ic2port.patterns", patCount + (sel != null && !sel.isEmpty() ? " (" + sel + ")" : "")));
+        }
         if (data.contains("ic2_pipe_rate")) {
             tooltip.add(Text119.translatable("tooltip.ic2port.jade_pipe_rate",
                     data.getInt("ic2_pipe_rate")));
@@ -419,15 +473,21 @@ public final class Ic2WthitPlugin116 implements IWailaPlugin, IBlockComponentPro
                     BarrelBlockEntity1201.MATURE_TICKS,
                     data.getInt("ic2_barrel_servings")));
         }
-        if (data.contains("ic2_crop_id")) {
-            String cropId = data.getString("ic2_crop_id");
-            tooltip.add(Text119.translatable("tooltip.ic2port.jade_crop_species",
-                    Text119.translatable("crop.ic2port." + cropId),
-                    data.getInt("ic2_crop_stage")));
-            tooltip.add(Text119.translatable("tooltip.ic2port.jade_crop_stats",
-                    data.getInt("ic2_crop_g"),
-                    data.getInt("ic2_crop_ga"),
-                    data.getInt("ic2_crop_r")));
+        if (data.contains("ic2_crop_scan")) {
+            int scan = data.getInt("ic2_crop_scan");
+            int stage = data.getInt("ic2_crop_stage");
+            if (scan >= 1 && data.contains("ic2_crop_id")) {
+                String cropId = data.getString("ic2_crop_id");
+                tooltip.add(Text119.translatable("tooltip.ic2port.jade_crop_species",
+                        Text119.translatable("crop.ic2port." + cropId), stage));
+                String g = scan >= 2 ? String.valueOf(data.getInt("ic2_crop_g")) : "?";
+                String ga = scan >= 3 ? String.valueOf(data.getInt("ic2_crop_ga")) : "?";
+                String r = scan >= 4 ? String.valueOf(data.getInt("ic2_crop_r")) : "?";
+                tooltip.add(Text119.translatable("tooltip.ic2port.jade_crop_stats", g, ga, r));
+            } else {
+                tooltip.add(Text119.translatable("tooltip.ic2port.jade_crop_species",
+                        Text119.translatable("screen.ic2port.unknown"), stage));
+            }
         }
     }
 }

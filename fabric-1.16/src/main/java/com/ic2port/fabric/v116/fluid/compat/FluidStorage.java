@@ -70,39 +70,45 @@ public final class FluidStorage {
     }
 
     private static final class BucketStorage implements Storage<FluidVariant>, StorageView<FluidVariant> {
-        private final BucketItem bucket;
+        private final BucketItem fallbackBucket;
         private final ContainerItemContext ctx;
 
         BucketStorage(BucketItem bucket, ContainerItemContext ctx) {
-            this.bucket = bucket;
+            this.fallbackBucket = bucket;
             this.ctx = ctx;
+        }
+
+        private Fluid currentFluid() {
+            ItemStack cur = ctx.getItemStack();
+            if (cur != null && !cur.isEmpty()) {
+                return cur.getItem() instanceof BucketItem ? fluidOfBucket((BucketItem) cur.getItem()) : Fluids.EMPTY;
+            }
+            return Fluids.EMPTY;
         }
 
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext tx) {
-            if (resource == null || resource.isBlank() || maxAmount < FluidConstants.BUCKET) return 0L;
-            if (fluidOfBucket(bucket) != Fluids.EMPTY) return 0L;
+            if (resource == null || resource.isBlank() || resource.hasNbt() || maxAmount < FluidConstants.BUCKET) return 0L;
+            ItemStack cur = ctx.getItemStack();
+            if (cur.isEmpty() || !(cur.getItem() instanceof BucketItem) || fluidOfBucket((BucketItem) cur.getItem()) != Fluids.EMPTY) return 0L;
             Item filled = bucketForFluid(resource.getFluid());
             if (filled == Items.AIR || filled == Items.BUCKET) return 0L;
-            ItemStack cur = ctx.getItemStack();
-            if (cur.getCount() != 1) return 0L;
-            ctx.exchange(new ItemStack(filled, 1), 1, tx);
-            return FluidConstants.BUCKET;
+            if (cur.getCount() < 1) return 0L;
+            return ctx.exchange(new ItemStack(filled, 1), 1, tx) == 1 ? FluidConstants.BUCKET : 0L;
         }
 
         @Override
         public long extract(FluidVariant resource, long maxAmount, TransactionContext tx) {
-            Fluid f = fluidOfBucket(bucket);
+            Fluid f = currentFluid();
             if (f == Fluids.EMPTY || resource == null || resource.getFluid() != f) return 0L;
             if (maxAmount < FluidConstants.BUCKET) return 0L;
             ItemStack cur = ctx.getItemStack();
             if (cur.getCount() != 1) return 0L;
-            ctx.exchange(new ItemStack(Items.BUCKET, 1), 1, tx);
-            return FluidConstants.BUCKET;
+            return ctx.exchange(new ItemStack(Items.BUCKET, 1), 1, tx) == 1 ? FluidConstants.BUCKET : 0L;
         }
 
-        @Override public boolean isResourceBlank() { return fluidOfBucket(bucket) == Fluids.EMPTY; }
-        @Override public FluidVariant getResource() { return FluidVariant.of(fluidOfBucket(bucket)); }
+        @Override public boolean isResourceBlank() { return currentFluid() == Fluids.EMPTY; }
+        @Override public FluidVariant getResource() { return FluidVariant.of(currentFluid()); }
         @Override public long getAmount() { return isResourceBlank() ? 0L : FluidConstants.BUCKET; }
         @Override public long getCapacity() { return FluidConstants.BUCKET; }
 

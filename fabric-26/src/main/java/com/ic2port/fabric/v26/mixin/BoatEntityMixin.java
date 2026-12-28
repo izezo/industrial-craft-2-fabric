@@ -77,6 +77,7 @@ public abstract class BoatEntityMixin {
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 mpos.set(x, y, z);
+                if (!com.ic2port.fabric.v26.util.World121.entityWorld(boat).hasChunkAt(mpos)) continue;
                 FluidState fs = com.ic2port.fabric.v26.util.World121.entityWorld(boat).getFluidState(mpos);
                 if (fs.is(FluidTags.LAVA) && !fs.is(FluidTags.WATER)) {
                     cir.setReturnValue(baseY + IC2PORT_LAVA_BUOYANCY_OFFSET);

@@ -94,6 +94,7 @@ public final class TransformerBlock1201 extends BlockWithEntity {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (player.isSneaking()) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof TransformerBlockEntity1201)) return ActionResult.PASS; TransformerBlockEntity1201 transformer = (TransformerBlockEntity1201) (world.getBlockEntity(pos)); 
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                 (syncId, inventory, ignored) -> new TransformerScreenHandler1201(
@@ -103,4 +104,11 @@ public final class TransformerBlock1201 extends BlockWithEntity {
         return ActionResult.CONSUME;
     }
 
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
+    }
 }

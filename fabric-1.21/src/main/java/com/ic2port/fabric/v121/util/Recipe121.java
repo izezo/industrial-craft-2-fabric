@@ -15,6 +15,7 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
@@ -28,6 +29,42 @@ public final class Recipe121 {
 
     public static CraftingRecipeInput craftingInput(CraftingInventory inv) {
         return inv.createRecipeInput();
+    }
+
+    /** Computes 3x3-indexed recipe remainders so smaller trimmed inputs never shift or throw IndexOutOfBoundsException. */
+    public static DefaultedList<ItemStack> remainders3x3(CraftingInventory inv, CraftingRecipe recipe) {
+        DefaultedList<ItemStack> out = DefaultedList.ofSize(9, ItemStack.EMPTY);
+        int minR = 3, maxR = -1, minC = 3, maxC = -1;
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                if (!inv.getStack(r * 3 + c).isEmpty()) {
+                    if (r < minR) minR = r;
+                    if (r > maxR) maxR = r;
+                    if (c < minC) minC = c;
+                    if (c > maxC) maxC = c;
+                }
+            }
+        }
+        if (maxR < minR) return out;
+        int w = maxC - minC + 1;
+        int h = maxR - minR + 1;
+        List<ItemStack> trimmed = new ArrayList<>(w * h);
+        for (int r = 0; r < h; r++) {
+            for (int c = 0; c < w; c++) {
+                trimmed.add(inv.getStack((minR + r) * 3 + (minC + c)));
+            }
+        }
+        CraftingRecipeInput input = CraftingRecipeInput.create(w, h, trimmed);
+        DefaultedList<ItemStack> raw = recipe.getRemainder(input);
+        for (int r = 0; r < h; r++) {
+            for (int c = 0; c < w; c++) {
+                int rawIdx = r * w + c;
+                if (rawIdx < raw.size()) {
+                    out.set((minR + r) * 3 + (minC + c), raw.get(rawIdx));
+                }
+            }
+        }
+        return out;
     }
 
     public static CraftingRecipeInput craftingInput(Inventory inv, int width, int height) {

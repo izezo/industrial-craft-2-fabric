@@ -1,5 +1,5 @@
 {
-  "source_tables": 12,
+  "source_tables": 26,
   "tables": {
     "minecraft:chests/abandoned_mineshaft": [
       {

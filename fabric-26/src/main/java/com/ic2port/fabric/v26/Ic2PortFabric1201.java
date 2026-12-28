@@ -73,7 +73,7 @@ public final class Ic2PortFabric1201 implements ModInitializer {
     public static final String MOD_ID = "ic2port";
     public static final Identifier POST_CLAIM_BREAK_PHASE = Identifier.fromNamespaceAndPath(MOD_ID, "post_claim_break");
     private static final ThreadLocal<Boolean> PERMISSION_PROBE_ONLY = ThreadLocal.withInitial(() -> false);
-    private static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     /** Runs PlayerBlockBreakEvents.BEFORE as a read-only permission/claim probe without triggering side-effectful IC2 break handlers. */
     public static boolean checkBlockBreakPermission(Level world,
@@ -139,6 +139,9 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerFuel("plant_ball", 400);
         registerFuel("coal_ball", 1600);
         registerFuel("scaffold_wood", 300);
+        registerFuel("scaffold_reinforced_wood", 300);
+        registerFuel("wooden_storage_box", 300);
+        registerFuel("barrel", 300);
         registerFuel("rubber_log", 300);
         registerFuel("rubber_log_dry", 300);
         registerFuel("rubber_log_wet", 300);
@@ -232,6 +235,7 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         ServerLevelEvents.UNLOAD.register((server, world) -> {
             WorldEnergyNetworks1201.clearWorld(world);
             LogisticsBlockEntity1201.clearWorld(world);
+            NukeBlock1201.clearWorld(world);
         });
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) ->
                 WorldEnergyNetworks1201.invalidateChunk(world, chunk.getPos()));
@@ -249,6 +253,8 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                 }
             }
         });
+        ServerLifecycleEvents.SERVER_STARTING.register(server ->
+                com.ic2port.fabric.v26.util.ItemNbt1206.setActiveRegistries(server.registryAccess()));
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
                 com.ic2port.fabric.v26.util.ItemNbt1206.setActiveRegistries(server.registryAccess());
                 //? if <26.3 {
@@ -282,6 +288,10 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerCompostable("terra_wart", 0.65f);
         registerCompostable("bio_chaff", 0.85f);
         registerCompostable("plant_ball", 0.85f);
+        registerCompostable("weed", 0.3f);
+        registerCompostable("milk_wart", 0.65f);
+        registerCompostable("oil_berry", 0.65f);
+        registerCompostable("bobs_yer_uncle_ranks_berry", 0.65f);
 
         FlammableBlockRegistry fire = FlammableBlockRegistry.getDefaultInstance();
         registerFlammable(fire, "rubber_log", 5, 5);
@@ -290,6 +300,8 @@ public final class Ic2PortFabric1201 implements ModInitializer {
         registerFlammable(fire, "rubber_leaves", 30, 60);
         registerFlammable(fire, "scaffold_wood", 5, 20);
         registerFlammable(fire, "scaffold_reinforced_wood", 5, 20);
+        registerFlammable(fire, "wooden_post", 5, 20);
+        registerFlammable(fire, "sheet_resin", 30, 60);
         registerFlammable(fire, "sheet_wool", 30, 60);
 
         // Fluid bucket dispenser behavior matching vanilla buckets
@@ -381,6 +393,9 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             @Override
             protected ItemStack execute(BlockSource pointer, ItemStack stack) {
                 Direction dir = pointer.state().getValue(DispenserBlock.FACING);
+                if (!ExplosiveBlock1201.canModifyWithoutActor(pointer.level(), pointer.pos().relative(dir))) {
+                    return stack;
+                }
                 Position loc = DispenserBlock.getDispensePosition(pointer);
                 ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(pointer.level(),
                         new Vec3(loc.x(), loc.y(), loc.z()),
@@ -397,6 +412,9 @@ public final class Ic2PortFabric1201 implements ModInitializer {
             @Override public MapCodec<? extends DispenseBehavior> codec() { return codec; }
             @Override public DispenseBehavior.DispenseResult execute(BlockSource pointer, ItemStack stack) {
                 Direction dir = pointer.state().getValue(DispenserBlock.FACING);
+                if (!ExplosiveBlock1201.canModifyWithoutActor(pointer.level(), pointer.pos().relative(dir))) {
+                    return DispenseBehavior.DispenseResult.failure();
+                }
                 Position loc = DispenserBlock.getDispensePosition(pointer);
                 ExplosiveEntity1201 ent = ExplosiveBlock1201.spawn(pointer.level(),
                         new Vec3(loc.x(), loc.y(), loc.z()),

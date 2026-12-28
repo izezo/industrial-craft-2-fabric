@@ -94,7 +94,9 @@ public final class ReactorPortBlock1201 extends ModelBlockWithEntity1201 {
         }
         ReactorBlockEntity1201 reactor = findCoreReactor(world, pos);
         if (reactor == null || !reactor.isFluidReactor()) return InteractionResult.PASS;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
+        BlockPos rPos = reactor.getBlockPos();
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, rPos, world.getBlockState(rPos), reactor)) return InteractionResult.FAIL;
         if ("reactor_fluid_port".equals(portId)
                 && held.getItem() instanceof com.ic2port.fabric.v26.item.FluidCellItem1201) {
             return InteractionResult.PASS;

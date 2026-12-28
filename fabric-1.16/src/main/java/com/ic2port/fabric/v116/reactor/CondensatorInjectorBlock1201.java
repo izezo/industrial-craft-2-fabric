@@ -77,7 +77,7 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
         }
         if (player.isSneaking()) return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!world.isClient && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory) { NamedScreenHandlerFactory factory = (NamedScreenHandlerFactory) (world.getBlockEntity(pos)); 
             player.openHandledScreen(factory);
         }
@@ -94,5 +94,12 @@ public final class CondensatorInjectorBlock1201 extends ModelBlockWithEntity1201
             EnergyNetworkHooks1201.invalidate(world, pos);
         }
         super.onStateReplaced(state, world, pos, newState, moved);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

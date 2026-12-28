@@ -111,7 +111,7 @@ public final class CableDecorationItem1201 extends Item {
             if (player.isSneaking()) {
                 if (wallBe.cover == null) return ActionResult.PASS;
                 wallBe.cover = null;
-            } else if (context.getStack().getOrCreateTag().contains("cover")) {
+            } else if (context.getStack().getTag() != null && context.getStack().getTag().contains("cover")) {
                 //? if >=1.19.3 {
                 /*BlockState sampled = NbtHelper.toBlockState(Reg119.BLOCK.getReadOnlyWrapper(), context.getStack().getTag().getCompound("cover"));
                 *///?} else {
@@ -147,7 +147,8 @@ public final class CableDecorationItem1201 extends Item {
             } else if (player.isSneaking()) {
                 if (cable.cover == null) return ActionResult.PASS;
                 cable.cover = null;
-            } else if (context.getStack().getOrCreateTag().contains("cover")) {
+            } else if (context.getStack().getTag() != null && context.getStack().getTag().contains("cover")) {
+                if (!cable.foamed) return ActionResult.FAIL;
                 //? if >=1.19.3 {
                 /*BlockState sampled = NbtHelper.toBlockState(Reg119.BLOCK.getReadOnlyWrapper(), context.getStack().getTag().getCompound("cover"));
                 *///?} else {

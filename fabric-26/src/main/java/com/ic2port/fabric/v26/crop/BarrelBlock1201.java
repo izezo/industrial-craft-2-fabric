@@ -69,7 +69,7 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getItemInHand(hand))) {
             return InteractionResult.PASS;
         }
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (world.isClientSide()) return InteractionResult.SUCCESS;
         ItemStack held = player.getItemInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -83,7 +83,7 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         }
         Item waterCell = ModItems1201.byId("water_cell");
         Item uniCell = ModItems1201.byId("universal_fluid_cell");
-        boolean isUniWater = uniCell != null && held.is(uniCell)
+        boolean isUniWater = uniCell != null && FluidCellItem1201.isUniversalCell(held)
                 && TagRecipeResolver1201.isWater(FluidCellItem1201.fluid(held))
                 && FluidCellItem1201.amountMb(held) > 0;
         boolean isFixedWater = waterCell != null && held.is(waterCell)
@@ -91,8 +91,8 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         int cellWaterMb = isUniWater ? FluidCellItem1201.amountMb(held) : 1000;
         if ((isFixedWater || isUniWater) && barrel.addWater(cellWaterMb)) {
             if (!player.isCreative()) {
+                Item retItem = isUniWater ? held.getItem() : ModItems1201.byId("empty_cell");
                 held.shrink(1);
-                Item retItem = isUniWater ? uniCell : ModItems1201.byId("empty_cell");
                 if (retItem != null) com.ic2port.fabric.v26.util.World121.giveBack(player, new ItemStack(retItem));
             }
             return InteractionResult.SUCCESS;
@@ -110,12 +110,8 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
             return InteractionResult.SUCCESS;
         }
         if (player.isShiftKeyDown() && held.isEmpty() && barrel.isSpigotInstalled()) {
-            Item treetap = ModItems1201.byId("treetap");
-            if (treetap != null) {
-                ItemStack tapDrop = new ItemStack(treetap);
-                if (barrel.spigotDamage() > 0 && tapDrop.isDamageableItem()) {
-                    tapDrop.setDamageValue(Math.min(tapDrop.getMaxDamage() - 1, barrel.spigotDamage()));
-                }
+            ItemStack tapDrop = barrel.createSpigotDrop();
+            if (!tapDrop.isEmpty()) {
                 com.ic2port.fabric.v26.util.World121.giveBack(player, tapDrop);
             }
             barrel.setSpigotInstalled(false, 0);
@@ -126,7 +122,7 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
         boolean holdingMug = mugEmpty != null && held.is(mugEmpty);
         boolean holdingTap = held.is(ModItems1201.byId("treetap"));
         if (holdingTap && !barrel.isSpigotInstalled()) {
-            barrel.setSpigotInstalled(true, held.getDamageValue());
+            barrel.setSpigotInstalled(true, held.getDamageValue(), held);
             if (!player.isCreative()) held.shrink(1);
             player.sendOverlayMessage(Component.translatable("message.ic2port.barrel_spigot_installed"));
             return InteractionResult.SUCCESS;
@@ -177,12 +173,8 @@ public final class BarrelBlock1201 extends ModelBlockWithEntity1201 {
                     new ItemStack(Items.SUGAR_CANE, barrel.sugarCaneCount()));
         }
         if (barrel.isSpigotInstalled()) {
-            Item treetap = ModItems1201.byId("treetap");
-            if (treetap != null) {
-                ItemStack tapDrop = new ItemStack(treetap);
-                if (barrel.spigotDamage() > 0 && tapDrop.isDamageableItem()) {
-                    tapDrop.setDamageValue(Math.min(tapDrop.getMaxDamage() - 1, barrel.spigotDamage()));
-                }
+            ItemStack tapDrop = barrel.createSpigotDrop();
+            if (!tapDrop.isEmpty()) {
                 Containers.dropItemStack(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, tapDrop);
             }
         }

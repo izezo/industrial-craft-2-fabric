@@ -22,7 +22,8 @@ import java.util.Arrays;
 import java.util.UUID;
 
 /** Block entity matching original nuke.xml & TileEntityNuke (1 inside fuel slot + 1 shared outside iTNT slot). */
-public final class NukeBlockEntity1201 extends BlockEntity implements Inventory, NamedScreenHandlerFactory {
+public final class NukeBlockEntity1201 extends BlockEntity implements net.minecraft.inventory.SidedInventory, NamedScreenHandlerFactory {
+    private static final int[] ALL_SLOTS = {0, 1};
     public static final int FUEL_SLOT = 0;
     public static final int EXPLOSIVE_SLOT = 1;
     public static final int SIZE = 2;
@@ -101,7 +102,7 @@ public final class NukeBlockEntity1201 extends BlockEntity implements Inventory,
             }
         }
         float limit = Math.max(0.0f, Ic2Config1201.get().nukeExplosionPowerLimit());
-        return new PayloadMetrics((float) Math.min(power, limit), radRange);
+        return new PayloadMetrics((float) Math.min(power, limit), Math.min(128, radRange));
     }
 
     public float computeBlastPower() {
@@ -235,6 +236,9 @@ public final class NukeBlockEntity1201 extends BlockEntity implements Inventory,
         if (slot == EXPLOSIVE_SLOT) return isExplosiveItem(stack);
         return false;
     }
+    @Override public int[] getAvailableSlots(net.minecraft.util.math.Direction side) { return ALL_SLOTS; }
+    @Override public boolean canInsert(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return isValid(slot, stack); }
+    @Override public boolean canExtract(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return true; }
     @Override public void clear() { Arrays.fill(inventory, ItemStack.EMPTY); markDirty(); }
 
     //? if >=1.21.5 {

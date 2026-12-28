@@ -55,7 +55,8 @@ public final class CropnalyzerItem1201 extends Item {
         NbtCompound nbt = com.ic2port.fabric.v121.util.ItemNbt1206.get(analyzer);
         if (nbt == null || !nbt.contains("Items")) return inv;
         NbtList list = com.ic2port.fabric.v121.util.Nbt121.getList(nbt, "Items", 10);
-        for (int i = 0; i < list.size(); i++) {
+        int limit = Math.min(list.size(), 16);
+        for (int i = 0; i < limit; i++) {
             NbtCompound entry = com.ic2port.fabric.v121.util.Nbt121.listCompound(list, i);
             int slot = com.ic2port.fabric.v121.util.Nbt121.getByte(entry, "Slot") & 255;
             if (slot < 2 && entry.contains("id")) {
@@ -123,6 +124,11 @@ public final class CropnalyzerItem1201 extends Item {
         }
 
         CropState state = crop.state();
+        if (state.scanLevel() < 4) {
+            state.setScanLevel(4);
+            crop.markDirty();
+            crop.syncState();
+        }
         CropSpec spec = CropRegistry.find(state.cropId());
 
         // Display crop info in chat

@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "ic2port:bronze_leggings",
-    "ic2port:hazmat_leggings"
+    "ic2port:hazmat_leggings",
+    "ic2port:nano_leggings",
+    "ic2port:quantum_leggings"
   ]
 }

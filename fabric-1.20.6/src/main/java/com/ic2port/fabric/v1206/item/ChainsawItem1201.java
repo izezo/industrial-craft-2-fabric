@@ -35,7 +35,7 @@ import net.minecraft.util.Hand;
 /**
  * Chainsaw: cuts trees instantly when charged, efficient weapon.
  */
-public final class ChainsawItem1201 extends SwordItem
+public final class ChainsawItem1201 extends net.minecraft.item.Item
         implements Ic2Packets1201.ModeSwitchableItem {
     private final String toolId;
     private final VoltageTier tier;
@@ -43,13 +43,15 @@ public final class ChainsawItem1201 extends SwordItem
     private final long energyPerBlock;
     private final float miningSpeed;
     private final double chargedAttackDamage;
+    private final ToolMaterial matRef;
     private static final long ENERGY_PER_HIT = 100;
     private static final int MAX_TREE_SIZE = 128;
 
     public ChainsawItem1201(ToolMaterial material, int attackDamage, float attackSpeed, Settings settings,
             ToolCatalog.ToolSpec spec) {
-        super(material, settings.maxCount(1)
-                .attributeModifiers(SwordItem.createAttributeModifiers(material, attackDamage, attackSpeed)));
+        super(settings.maxCount(1)
+                .attributeModifiers(createChargedAttributes(0.0)));
+        this.matRef = material;
         this.toolId = spec.id();
         this.tier = spec.tier();
         this.capacity = spec.capacity();
@@ -88,7 +90,21 @@ public final class ChainsawItem1201 extends SwordItem
         com.ic2port.fabric.v1206.util.ItemNbt1206.putLong(stack, "charge", clamped);
         if (stack.getItem() instanceof ChainsawItem1201 item) {
             double dmg = clamped >= ENERGY_PER_HIT ? item.chargedAttackDamage : 0.0;
-            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, createChargedAttributes(dmg));
+            var baseComp = createChargedAttributes(dmg); /* BUG-49 */
+        var curComp = stack.get(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS);
+        if (curComp != null && !curComp.modifiers().isEmpty()) {
+            var mb = net.minecraft.component.type.AttributeModifiersComponent.builder();
+            for (var e : curComp.modifiers()) {
+                var eid = e.modifier().uuid();
+                if (!eid.equals(ATTACK_DAMAGE_MODIFIER_ID) && !eid.equals(ATTACK_SPEED_MODIFIER_ID)) mb.add(e.attribute(), e.modifier(), e.slot());
+            }
+            for (var e : baseComp.modifiers()) mb.add(e.attribute(), e.modifier(), e.slot());
+            var built = mb.build();
+            if (!curComp.showInTooltip()) built = built.withShowInTooltip(false);
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, built);
+        } else {
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, baseComp);
+        }
         }
     }
 
@@ -127,6 +143,9 @@ public final class ChainsawItem1201 extends SwordItem
         if (!isShearMode(stack) || charge(stack) < energyPerBlock) return ActionResult.PASS;
         if (entity instanceof Shearable shearable && shearable.isShearable()) {
             if (!user.getWorld().isClient) {
+                if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(user.getWorld(), user, entity.getBlockPos())) {
+                    return ActionResult.FAIL;
+                }
                 shearable.sheared(SoundCategory.PLAYERS);
                 setCharge(stack, charge(stack) - energyPerBlock);
             }
@@ -136,7 +155,7 @@ public final class ChainsawItem1201 extends SwordItem
     }
 
     public boolean isSuitableFor(BlockState state) {
-        if (state.isIn(getMaterial().getInverseTag())) {
+        if (state.isIn(matRef.getInverseTag())) {
             return false;
         }
         return state.isIn(BlockTags.AXE_MINEABLE) || state.isIn(BlockTags.LEAVES)
@@ -173,7 +192,7 @@ public final class ChainsawItem1201 extends SwordItem
             if (stored >= energyPerBlock) {
                 List<BlockPos> tree = findTree(world, pos);
                 int maxByEnergy = (int) Math.min((long) MAX_TREE_SIZE, stored / Math.max(1L, energyPerBlock));
-                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE) {
+                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE && hasAdjacentLeaves(world, tree)) {
                     int broken = 0;
                     PlayerEntity owner = miner instanceof PlayerEntity p ? p : null;
                     for (BlockPos logPos : tree) {
@@ -202,7 +221,7 @@ public final class ChainsawItem1201 extends SwordItem
                     SoundCategory.PLAYERS, 0.45f, 0.95f + world.random.nextFloat() * 0.1f);
         }
 
-        return super.postMine(stack, world, state, pos, miner);
+        return true;
     }
 
     /**
@@ -271,11 +290,11 @@ public final class ChainsawItem1201 extends SwordItem
             attacker.getWorld().playSound(null, attacker.getBlockPos(), ModSounds1201.CHAINSAW_USE,
                     SoundCategory.PLAYERS, 0.45f, 0.95f + attacker.getWorld().random.nextFloat() * 0.1f);
         }
-        return super.postHit(stack, target, attacker);
+        return true;
     }
 
     @Override public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
-        return true;
+        return miner == null || !miner.isCreative(); /* BUG-52 */
     }
 
     @Override public boolean canRepair(ItemStack stack, ItemStack ingredient) {
@@ -303,5 +322,15 @@ public final class ChainsawItem1201 extends SwordItem
         tooltip.add(Text.translatable("tooltip.ic2port.tier", tier.label()));
         tooltip.add(Text.translatable("message.ic2port.chainsaw_shear",
                 Text.translatable(isShearMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+    }
+
+    private static boolean hasAdjacentLeaves(World world, List<BlockPos> tree) {
+        for (BlockPos logPos : tree) {
+            for (net.minecraft.util.math.Direction d : net.minecraft.util.math.Direction.values()) {
+                BlockPos adj = logPos.offset(d);
+                if (world.isChunkLoaded(adj) && world.getBlockState(adj).isIn(BlockTags.LEAVES)) return true;
+            }
+        }
+        return false;
     }
 }

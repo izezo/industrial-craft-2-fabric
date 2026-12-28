@@ -97,13 +97,16 @@ public final class TransformerScreen1201 extends HandledScreen<TransformerScreen
         syncButtonState();
         renderBackground(context.getMatrices());
         super.render(context.getMatrices(), mouseX, mouseY, delta);
+        if (!playerInventory.getCursorStack().isEmpty()) {
+            return;
+        }
         if (GuiWidgets1201.inRect(mouseX, mouseY, x + 16, y + 32, 16, 16)) {
             context.drawTooltip(textRenderer,
                     com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.capacity()),
                     mouseX, mouseY);
         } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 66, 52, 16)) {
             context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Col116.listOf(
-                    com.ic2port.fabric.v116.util.Text119.translatable("0"),
+                    com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.transformer_mode_full.0"),
                     com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.transformer_redstone_desc").formatted(Formatting.GRAY)),
                     mouseX, mouseY);
         } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 62, y + 66, 52, 16)) {

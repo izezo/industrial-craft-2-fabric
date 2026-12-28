@@ -555,12 +555,6 @@ public final class UniversalParitySelfTest1201 {
             }
             AbstractContainerMenu server = captured[0];
             if (server == null) {
-                BlockEntity be = world.getBlockEntity(pos);
-                if (be instanceof MenuProvider factory) {
-                    server = factory.createMenu(1, guiPlayer.getInventory(), guiPlayer);
-                }
-            }
-            if (server == null) {
                 failures.add("contractC: " + id + " did not open a ScreenHandler via onUse");
                 continue;
             }
@@ -575,8 +569,12 @@ public final class UniversalParitySelfTest1201 {
             boolean skipSlot0 = server instanceof OreProcessorScreenHandler1201
                     || server instanceof MultiOutputScreenHandler1201
                     || server instanceof GeneratorScreenHandler1201;
-            int minSize = Math.min(server.slots.size(), client.slots.size());
-            int machineSlots = minSize >= 36 ? minSize - 36 : minSize;
+            if (server.slots.size() != client.slots.size()) {
+                failures.add("contractC: " + id + " (" + server.getClass().getSimpleName()
+                        + ") slot count mismatch: server=" + server.slots.size() + " client=" + client.slots.size());
+                continue;
+            }
+            int machineSlots = server.slots.size() >= 36 ? server.slots.size() - 36 : server.slots.size();
             for (int s = 0; s < machineSlots; s++) {
                 if (skipSlot0 && s == 0) continue; // generic recipe/fuel slot is server-authoritative like vanilla furnace
                 Slot srvSlot = server.slots.get(s);
@@ -642,7 +640,10 @@ public final class UniversalParitySelfTest1201 {
             for (int i = 0; i < n; i++) {
                 cli.set(i, srv.get(i));
             }
-        } catch (Exception ignored) { }
+        } catch (Exception e) {
+            LOGGER.warn("ic2port parity: failed to copy PropertyDelegate from {} to {}",
+                    server.getClass().getSimpleName(), client.getClass().getSimpleName(), e);
+        }
     }
 
     private static ContainerData findPropertyDelegate(AbstractContainerMenu handler) throws IllegalAccessException {
@@ -693,7 +694,9 @@ public final class UniversalParitySelfTest1201 {
             try {
                 ContainerData pd = findPropertyDelegate(h);
                 if (pd != null && pd.getCount() > 9) pd.set(9, kind);
-            } catch (Exception ignored) { }
+            } catch (Exception e) {
+                LOGGER.warn("ic2port parity: failed to set kind PropertyDelegate on logistics_{}", lid, e);
+            }
             handlers.add(h);
             bounds.add(new int[]{h.panelWidth(), h.panelHeight()});
             names.add("logistics_" + lid);
@@ -2215,6 +2218,27 @@ public final class UniversalParitySelfTest1201 {
             failures.add("P6-1: createDropRateExplosion failed to break unprotected stone block");
         }
 
+        // P6-1b. HIGH-8: createProtectedExplosion enforces claim veto (and WorldBorder) just like createDropRateExplosion.
+        BlockPos protVetoPos = base.offset(3, 4, 0);
+        BlockPos protBreakPos = base.offset(4, 4, 0);
+        placeClean(world, protVetoPos.above(), Blocks.AIR.defaultBlockState());
+        placeClean(world, protVetoPos, Blocks.STONE.defaultBlockState());
+        placeClean(world, protBreakPos, Blocks.STONE.defaultBlockState());
+        P6_VETO_POS.add(protVetoPos);
+        try {
+            com.ic2port.fabric.v26.special.ExplosiveEntity1201.createProtectedExplosion(
+                    world, p6Player, protVetoPos.getX() + 0.5, protVetoPos.getY() + 1.5, protVetoPos.getZ() + 0.5,
+                    4.0f, 0.0f, 0.0f, false);
+        } finally {
+            P6_VETO_POS.clear();
+        }
+        if (!world.getBlockState(protVetoPos).is(Blocks.STONE)) {
+            failures.add("P6-1b: createProtectedExplosion broke vetoed block despite PlayerBlockBreakEvents.BEFORE");
+        }
+        if (world.getBlockState(protBreakPos).is(Blocks.STONE)) {
+            failures.add("P6-1b: createProtectedExplosion failed to break unprotected stone block");
+        }
+
         // P6-2. NukeBlock1201.onUse blocks players without allowModifyWorld.
         BlockPos nukePos = base.offset(6, 2, 0);
         placeClean(world, nukePos, blockOf("nuke").defaultBlockState());
@@ -2287,6 +2311,7 @@ public final class UniversalParitySelfTest1201 {
         placeClean(world, logA, Blocks.OAK_LOG.defaultBlockState());
         placeClean(world, logB, Blocks.OAK_LOG.defaultBlockState());
         placeClean(world, logC, Blocks.OAK_LOG.defaultBlockState());
+        placeClean(world, logC.above(), Blocks.OAK_LEAVES.defaultBlockState());
         ItemStack chainsaw = itemStackOf("chainsaw");
         com.ic2port.fabric.v26.item.ChainsawItem1201.setCharge(chainsaw, 30_000L);
         P6_VETO_POS.add(logC);
@@ -2546,8 +2571,8 @@ public final class UniversalParitySelfTest1201 {
                     FluidConstants.BUCKET, commitTx);
             commitTx.commit();
         }
-        if (barrel.ageTicks() != 0 || barrel.waterMb() != 2000) {
-            failures.add("P7-2b: barrel failed to reset brew aging on committed outer tx (age=" + barrel.ageTicks()
+        if (barrel.ageTicks() != 3600 || barrel.waterMb() != 2000) {
+            failures.add("P7-2b: barrel failed to preserve brew aging on committed outer tx (age=" + barrel.ageTicks()
                     + ", waterMb=" + barrel.waterMb() + ")");
         }
 

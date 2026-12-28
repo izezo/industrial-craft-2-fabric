@@ -130,7 +130,9 @@ public final class ClientSelfTest1201 {
             LOGGER.error("ic2port client selftest: FAIL", t);
             try {
                 Files.writeString(Path.of(resultPath), "FAIL: " + t.getMessage() + "\n");
-            } catch (Exception ignored) { }
+            } catch (Exception e) {
+                LOGGER.warn("ic2port client selftest: failed to write result file {}", resultPath, e);
+            }
         } finally {
             client.scheduleStop();
         }
@@ -2093,6 +2095,83 @@ public final class ClientSelfTest1201 {
             RenderSystem.applyModelViewMatrix();
             RenderSystem.restoreProjectionMatrix();
         }
+        // CRIT-1: ArmorFeatureRenderer.getArmorTexture must resolve IC2 armor textures without InvalidIdentifierException.
+        {
+            net.minecraft.client.render.entity.feature.ArmorFeatureRenderer<?, ?, ?> armorFeature = null;
+            Object playerRenderer = null;
+            Object dispatcher = client.getEntityRenderDispatcher();
+            for (java.lang.reflect.Field df : dispatcher.getClass().getDeclaredFields()) {
+                if (!java.util.Map.class.isAssignableFrom(df.getType())) continue;
+                df.setAccessible(true);
+                Object mapObj = df.get(dispatcher);
+                if (mapObj instanceof java.util.Map<?, ?>) {
+                    for (Object candidate : ((java.util.Map<?, ?>) mapObj).values()) {
+                        if (!(candidate instanceof net.minecraft.client.render.entity.LivingEntityRenderer)) continue;
+                        for (Class<?> cls = candidate.getClass(); cls != null && armorFeature == null; cls = cls.getSuperclass()) {
+                            for (java.lang.reflect.Field field : cls.getDeclaredFields()) {
+                                if (!java.util.List.class.isAssignableFrom(field.getType())) continue;
+                                field.setAccessible(true);
+                                Object val = field.get(candidate);
+                                if (val instanceof java.util.List<?>) {
+                                    for (Object feat : (java.util.List<?>) val) {
+                                        if (feat instanceof net.minecraft.client.render.entity.feature.ArmorFeatureRenderer) {
+                                            armorFeature = (net.minecraft.client.render.entity.feature.ArmorFeatureRenderer<?, ?, ?>) feat;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (armorFeature != null) break;
+                            }
+                        }
+                        if (armorFeature != null) break;
+                    }
+                    if (armorFeature != null) break;
+                }
+            }
+            if (armorFeature == null) {
+                throw new AssertionError("CRIT-1: could not locate ArmorFeatureRenderer on default player renderer");
+            }
+            java.lang.reflect.Method texMethod = null;
+            for (java.lang.reflect.Method m : net.minecraft.client.render.entity.feature.ArmorFeatureRenderer.class.getDeclaredMethods()) {
+                Class<?>[] pt = m.getParameterTypes();
+                if (m.getReturnType() == Identifier.class && pt.length >= 2
+                        && pt[0] == ArmorItem.class && pt[1] == boolean.class) {
+                    texMethod = m;
+                    break;
+                }
+            }
+            if (texMethod == null) {
+                throw new AssertionError("CRIT-1: could not locate ArmorFeatureRenderer.getArmorTexture method");
+            }
+            texMethod.setAccessible(true);
+            String[][] critCases = {
+                {"bronze_chestplate", "bronze", "1"},
+                {"nano_chestplate", "nano", "1"},
+                {"quantum_leggings", "quantum", "2"},
+                {"jetpack", "jetpack", "1"}
+            };
+            for (String[] tc : critCases) {
+                Item armorItem = ModItems1201.byId(tc[0]);
+                if (!(armorItem instanceof ArmorItem)) {
+                    throw new AssertionError("CRIT-1: missing ArmorItem " + tc[0]);
+                }
+                boolean legs = "2".equals(tc[2]);
+                Object res = texMethod.getParameterCount() == 2
+                        ? texMethod.invoke(armorFeature, (ArmorItem) armorItem, legs)
+                        : texMethod.invoke(armorFeature, (ArmorItem) armorItem, legs, (String) null);
+                Identifier texId = (Identifier) res;
+                Identifier expected = new Identifier("ic2port", "textures/models/armor/" + tc[1] + "_layer_" + tc[2] + ".png");
+                if (!expected.equals(texId)) {
+                    throw new AssertionError("CRIT-1: getArmorTexture(" + tc[0] + ") returned " + texId + " expected " + expected);
+                }
+                boolean present;
+                present = client.getResourceManager().getResource(texId).isPresent();
+                if (!present) {
+                    throw new AssertionError("CRIT-1: missing armor texture resource " + texId);
+                }
+            }
+        }
+
     }
 
     private static void renderHeroBerSheet(MinecraftClient client, SimpleFramebuffer sheetFb, Path outPath) throws Exception {

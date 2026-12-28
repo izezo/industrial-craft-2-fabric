@@ -91,6 +91,7 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
                             return slot >= 0 && slot < 14;
                         }
                     }
+                    if (isSafe() && (net.minecraft.block.Block.getBlockFromItem(stack.getItem()) instanceof net.minecraft.block.ShulkerBoxBlock || "personal_safe".equals(Reg119.ITEM.getId(stack.getItem()).getPath()))) return false;
                     return inventory.isValid(slot, stack);
                 }
                 @Override public boolean canTakeItems(PlayerEntity player) { return !isCustomer(); }

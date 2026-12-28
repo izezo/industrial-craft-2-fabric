@@ -506,7 +506,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements WorldlyCon
         }
         ListTag list = com.ic2port.fabric.v26.util.Nbt121.getList(nbt, "items", 10);
         for (int i = 0; i < SIZE; i++) {
-            slots[i] = i < list.size() && !list.getCompound(i).isEmpty()
+            slots[i] = i < list.size() && !com.ic2port.fabric.v26.util.Nbt121.listCompound(list, i).isEmpty()
                     ? com.ic2port.fabric.v26.util.ItemNbt1206.fromNbtOrEmpty(registryLookup, com.ic2port.fabric.v26.util.Nbt121.listCompound(list, i)) : ItemStack.EMPTY;
         }
         applyUpgrades();

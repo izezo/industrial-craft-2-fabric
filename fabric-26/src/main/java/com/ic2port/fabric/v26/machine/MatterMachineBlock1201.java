@@ -93,6 +93,7 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
             return InteractionResult.PASS;
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (player.getItemInHand(hand).getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, player.getItemInHand(hand), hit.getDirection());
         }
@@ -150,4 +151,11 @@ public final class MatterMachineBlock1201 extends ModelBlockWithEntity1201 {
     }
     private void ic2port$neighborUpdate(BlockState state, Level world, BlockPos pos, Block source, BlockPos sourcePos, boolean notify) {
         }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, rotation.rotate(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)));
+    }
 }

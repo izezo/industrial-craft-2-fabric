@@ -53,8 +53,10 @@ public final class StorageUtil {
 
     public static boolean interactWithFluidStorage(Storage<FluidVariant> storage, PlayerEntity player, Hand hand) {
         if (storage == null || player == null) return false;
-        Storage<FluidVariant> handStorage = FluidStorage.ITEM.find(
-                player.getStackInHand(hand), ContainerItemContext.ofPlayerHand(player, hand));
+        ContainerItemContext ctx = player.abilities.creativeMode
+                ? ContainerItemContext.withInitial(player.getStackInHand(hand).copy())
+                : ContainerItemContext.ofPlayerHand(player, hand);
+        Storage<FluidVariant> handStorage = FluidStorage.ITEM.find(player.getStackInHand(hand), ctx);
         if (handStorage == null) return false;
         if (move(handStorage, storage, f -> true, Long.MAX_VALUE, null) > 0L) return true;
         return move(storage, handStorage, f -> true, Long.MAX_VALUE, null) > 0L;

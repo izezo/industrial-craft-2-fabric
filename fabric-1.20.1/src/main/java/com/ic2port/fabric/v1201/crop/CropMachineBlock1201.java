@@ -75,6 +75,15 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
     }
 
     @Override
+    public void onPlaced(World world, BlockPos pos, BlockState state, net.minecraft.entity.LivingEntity placer, ItemStack stack) {
+        super.onPlaced(world, pos, state, placer, stack);
+        if (!world.isClient && placer instanceof PlayerEntity p
+                && world.getBlockEntity(pos) instanceof CropMachineBlockEntity1201 machine) {
+            machine.claim(p);
+        }
+    }
+
+    @Override
     public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
         super.onBlockAdded(state, world, pos, oldState, notify);
         if (!world.isClient && !oldState.isOf(this)) {
@@ -110,13 +119,14 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
         if (UtilityToolItem1201.isBlockBypassTool(player.getStackInHand(hand))) {
             return ActionResult.PASS;
         }
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!world.isClient && !com.ic2port.fabric.v1201.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (world.isClient) return ActionResult.SUCCESS;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
         if (!(world.getBlockEntity(pos) instanceof CropMachineBlockEntity1201 machine)) return ActionResult.PASS;
+        if (machine.ownerUuid() == null) machine.claim(player);
 
         if (machine.isCropMatron() && held.isOf(Items.WATER_BUCKET)) {
             try (Transaction tx = Transaction.openOuter()) {
@@ -131,7 +141,7 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         Item waterCell = ModItems1201.byId("water_cell");
         Item uniCell = ModItems1201.byId("universal_fluid_cell");
-        boolean isUniWater = uniCell != null && held.isOf(uniCell)
+        boolean isUniWater = uniCell != null && FluidCellItem1201.isUniversalCell(held)
                 && FluidCellItem1201.fluid(held).isOf(Fluids.WATER)
                 && FluidCellItem1201.amountMb(held) > 0;
         boolean isFixedWater = waterCell != null && held.isOf(waterCell)
@@ -145,8 +155,8 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
                 if (inserted == addDrops) {
                     tx.commit();
                     if (!player.isCreative()) {
+                        Item retItem = isUniWater ? held.getItem() : ModItems1201.byId("empty_cell");
                         held.decrement(1);
-                        Item retItem = isUniWater ? uniCell : ModItems1201.byId("empty_cell");
                         if (retItem != null) player.getInventory().offerOrDrop(new ItemStack(retItem));
                     }
                     machine.markDirty();
@@ -199,5 +209,12 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
             }
         });
         return ActionResult.CONSUME;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

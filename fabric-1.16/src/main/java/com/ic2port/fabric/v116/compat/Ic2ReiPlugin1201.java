@@ -8,6 +8,7 @@ import com.ic2port.core.recipe.MultiOutputRecipe;
 import com.ic2port.core.recipe.MultiOutputRecipeBook;
 import com.ic2port.core.recipe.RecipeBook;
 import com.ic2port.core.recipe.ReplicationRecipes;
+import com.ic2port.fabric.v116.CreativeTabFilter1201;
 import com.ic2port.fabric.v116.Ic2PortFabric1201;
 import com.ic2port.fabric.v116.ModItems1201;
 import com.ic2port.fabric.v116.util.Misc116;
@@ -38,17 +39,25 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
     private static final String[] BOOK_SINGLE_MACHINES = {
             "macerator", "compressor", "extractor", "metal_former_rolling",
             "metal_former_extruding", "metal_former_cutting", "electric_furnace",
-            "block_cutter", "canner", "fermenter"
+            "block_cutter", "canner"
     };
     private static final String[] MULTI_MACHINES = {
             "ore_washer", "thermal_centrifuge", "blast_furnace"
     };
     private static final String[] SPECIAL_CATEGORIES = {
-            "coke_kiln", "replicator", "mass_fabricator", "recycler"
+            "fermenter", "electrolyzer", "condenser", "solar_distiller", "coke_kiln", "lathe", "replicator", "mass_fabricator", "recycler", "foam_hardening", "liquid_heat_exchanger", "steam_repressurizer"
     };
 
     private static Identifier cat(String id) {
         return new Identifier(Ic2PortFabric1201.MOD_ID, id);
+    }
+
+    private static boolean isHiddenRecipeItem(String idStr) {
+        if (idStr == null) return false;
+        String mapped = Misc116.remap116ItemId(idStr);
+        Identifier id = Identifier.tryParse(mapped);
+        return id != null && Ic2PortFabric1201.MOD_ID.equals(id.getNamespace())
+                && CreativeTabFilter1201.isHiddenItem(id.getPath());
     }
 
     private static Item findItem(String idStr) {
@@ -70,8 +79,8 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
     }
 
     private static void registerCat(RecipeHelper helper, String machineId) {
-        String blockId = machineId.startsWith("metal_former_") ? "metal_former" : machineId;
-        String titleKey = machineId.startsWith("metal_former_")
+        String blockId = machineId.startsWith("metal_former_") ? "metal_former" : ("foam_hardening".equals(machineId) ? "foam_sprayer" : machineId);
+        String titleKey = machineId.startsWith("metal_former_") || "foam_hardening".equals(machineId)
                 ? "jei.ic2port." + machineId : "block.ic2port." + machineId;
         helper.registerCategory(new Ic2MachineCategory(cat(machineId), titleKey, safeIcon(blockId)));
     }
@@ -100,11 +109,15 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
         for (String id : MULTI_MACHINES) addWorkstation(helper, id, id);
         for (String id : SPECIAL_CATEGORIES) addWorkstation(helper, id, id);
         addWorkstation(helper, "induction_furnace", "electric_furnace");
-        addWorkstation(helper, "crucible", "electric_furnace");
         addWorkstation(helper, "solid_canner", "canner");
         addWorkstation(helper, "fluid_bottler", "canner");
         addWorkstation(helper, "uu_assembly_bench", "replicator");
         addWorkstation(helper, "coke_kiln_hatch", "coke_kiln");
+        Identifier smeltingCat = new Identifier("minecraft", "plugins/smelting");
+        for (String furnace : new String[]{"iron_furnace", "electric_furnace", "induction_furnace"}) {
+            Item fw = findItem(Ic2PortFabric1201.MOD_ID + ":" + furnace);
+            if (fw != Items.AIR) helper.registerWorkingStations(smeltingCat, EntryStack.create(new ItemStack(fw)));
+        }
     }
 
     @Override
@@ -114,6 +127,7 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
             if (book == null) continue;
             Identifier cid = cat(machineId);
             for (MachineRecipe r : book.all()) {
+                if (isHiddenRecipeItem(r.input()) || isHiddenRecipeItem(r.output())) continue;
                 Item in = findItem(r.input());
                 Item out = findItem(r.output());
                 if (in == Items.AIR || out == Items.AIR) continue;
@@ -121,7 +135,10 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
                         Collections.singletonList(EntryStack.create(new ItemStack(in, Math.max(1, r.inputCount())))));
                 List<EntryStack> outputs = Collections.singletonList(
                         EntryStack.create(new ItemStack(out, Math.max(1, r.outputCount()))));
-                helper.registerDisplay(new Ic2MachineDisplay(cid, inputs, outputs));
+                String info = "canner".equals(machineId)
+                        ? "100 EU (50t)"
+                        : (r.energyCost() + " EU (" + r.duration() + "t)");
+                helper.registerDisplay(new Ic2MachineDisplay(cid, inputs, outputs, info));
             }
         }
 
@@ -130,10 +147,12 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
             if (book == null) continue;
             Identifier cid = cat(machineId);
             for (MultiOutputRecipe r : book.all()) {
+                if (isHiddenRecipeItem(r.input())) continue;
                 Item in = findItem(r.input());
                 if (in == Items.AIR) continue;
                 List<EntryStack> outputs = new ArrayList<EntryStack>();
                 for (MachineOutput mo : r.outputs()) {
+                    if (isHiddenRecipeItem(mo.itemId())) continue;
                     Item out = findItem(mo.itemId());
                     if (out != Items.AIR) {
                         outputs.add(EntryStack.create(new ItemStack(out, Math.max(1, mo.count()))));
@@ -142,7 +161,12 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
                 if (outputs.isEmpty()) continue;
                 List<List<EntryStack>> inputs = Collections.singletonList(
                         Collections.singletonList(EntryStack.create(new ItemStack(in, Math.max(1, r.inputCount())))));
-                helper.registerDisplay(new Ic2MachineDisplay(cid, inputs, outputs));
+                String info = "blast_furnace".equals(machineId)
+                        ? "6000 hU (" + r.duration() + "t)"
+                        : ("thermal_centrifuge".equals(machineId)
+                                ? (r.energyCost() + " EU | Min " + r.minHeat() + " hU")
+                                : (r.energyCost() + " EU (" + r.duration() + "t)"));
+                helper.registerDisplay(new Ic2MachineDisplay(cid, inputs, outputs, info));
             }
         }
 
@@ -151,37 +175,45 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
         if (coalCoke != null) {
             helper.registerDisplay(new Ic2MachineDisplay(cokeCat,
                     Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(Items.COAL)))),
-                    Collections.singletonList(EntryStack.create(new ItemStack(coalCoke)))));
+                    Collections.singletonList(EntryStack.create(new ItemStack(coalCoke))),
+                    "2000 hU (100t)"));
             helper.registerDisplay(new Ic2MachineDisplay(cokeCat,
                     Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(Items.OAK_LOG)))),
-                    Collections.singletonList(EntryStack.create(new ItemStack(Items.CHARCOAL)))));
+                    Collections.singletonList(EntryStack.create(new ItemStack(Items.CHARCOAL))),
+                    "2000 hU (100t)"));
         }
 
         Identifier repCat = cat("replicator");
-        Item uuCell = ModItems1201.byId("universal_fluid_cell");
+        Item uuCell = findItem("ic2port:uu_matter_cell");
         for (String itemId : ReplicationRecipes.allReplicatable()) {
+            if (isHiddenRecipeItem(itemId)) continue;
             Item target = findItem(itemId);
             if (target == Items.AIR) continue;
+            int mb = ReplicationRecipes.getCost(itemId);
+            long eu = ReplicationRecipes.getEnergyCost(itemId);
             List<List<EntryStack>> inputs = Collections.singletonList(
-                    Collections.singletonList(EntryStack.create(new ItemStack(uuCell != null ? uuCell : Items.BUCKET))));
+                    Collections.singletonList(EntryStack.create(new ItemStack(uuCell != Items.AIR ? uuCell : Items.BUCKET))));
             List<EntryStack> outputs = Collections.singletonList(EntryStack.create(new ItemStack(target)));
-            helper.registerDisplay(new Ic2MachineDisplay(repCat, inputs, outputs));
+            helper.registerDisplay(new Ic2MachineDisplay(repCat, inputs, outputs,
+                    mb + " mB UU | " + formatKEu(eu)));
         }
 
         Identifier mfCat = cat("mass_fabricator");
         Item scrap = ModItems1201.byId("scrap");
         Item scrapBox = ModItems1201.byId("scrap_box");
-        Item uu = ModItems1201.byId("uu_matter");
+        Item uu = uuCell != Items.AIR ? uuCell : ModItems1201.byId("uu_matter");
         if (uu != null) {
             if (scrap != null) {
                 helper.registerDisplay(new Ic2MachineDisplay(mfCat,
                         Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(scrap)))),
-                        Collections.singletonList(EntryStack.create(new ItemStack(uu)))));
+                        Collections.singletonList(EntryStack.create(new ItemStack(uu))),
+                        "Amplifier: 5000"));
             }
             if (scrapBox != null) {
                 helper.registerDisplay(new Ic2MachineDisplay(mfCat,
                         Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(scrapBox)))),
-                        Collections.singletonList(EntryStack.create(new ItemStack(uu)))));
+                        Collections.singletonList(EntryStack.create(new ItemStack(uu))),
+                        "Amplifier: 45000"));
             }
         }
 
@@ -189,20 +221,143 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
         if (scrap != null) {
             helper.registerDisplay(new Ic2MachineDisplay(recCat,
                     Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(Items.COBBLESTONE)))),
-                    Collections.singletonList(EntryStack.create(new ItemStack(scrap)))));
+                    Collections.singletonList(EntryStack.create(new ItemStack(scrap))),
+                    "45t | 1/8 chance"));
         }
+
+        Item distCell = findItem("ic2port:distilled_water_cell");
+        Item waterCell = findItem("ic2port:water_cell");
+        Item biomassCell = findItem("ic2port:biomass_cell");
+        Item biogasCell = findItem("ic2port:biogas_cell");
+        Item fertilizer = findItem("ic2port:fertilizer");
+        Item hotCoolantCell = findItem("ic2port:hot_coolant_cell");
+        Item coolantCell = findItem("ic2port:coolant_cell");
+        Item pahoehoeCell = findItem("ic2port:pahoehoe_lava_cell");
+        Item hydrogenCell = findItem("ic2port:hydrogen_cell");
+        Item oxygenCell = findItem("ic2port:oxygen_cell");
+        Item steamCell = findItem("ic2port:steam_cell");
+        Item superheatedSteamCell = findItem("ic2port:superheated_steam_cell");
+        if (biomassCell != Items.AIR && biogasCell != Items.AIR) {
+            List<EntryStack> fOut = new ArrayList<EntryStack>();
+            fOut.add(EntryStack.create(new ItemStack(biogasCell)));
+            if (fertilizer != Items.AIR) fOut.add(EntryStack.create(new ItemStack(fertilizer)));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("fermenter"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(biomassCell)))),
+                    fOut, "4000 hU (200t) | Fert. 4%"));
+        }
+        if (steamCell != Items.AIR && superheatedSteamCell != Items.AIR) {
+            helper.registerDisplay(new Ic2MachineDisplay(cat("steam_repressurizer"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(steamCell)))),
+                    Collections.singletonList(EntryStack.create(new ItemStack(superheatedSteamCell))),
+                    "1000 hU (1 hU/mB)"));
+        }
+        if (hydrogenCell != Items.AIR && oxygenCell != Items.AIR) {
+            List<EntryStack> eOut = new ArrayList<EntryStack>();
+            eOut.add(EntryStack.create(new ItemStack(hydrogenCell)));
+            eOut.add(EntryStack.create(new ItemStack(oxygenCell)));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("electrolyzer"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(waterCell != Items.AIR ? waterCell : Items.WATER_BUCKET)))),
+                    eOut, "1600 EU (100t)"));
+        }
+        if (distCell != Items.AIR) {
+            helper.registerDisplay(new Ic2MachineDisplay(cat("solar_distiller"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(waterCell != Items.AIR ? waterCell : Items.WATER_BUCKET)))),
+                    Collections.singletonList(EntryStack.create(new ItemStack(distCell))),
+                    "Sunlight (72t)"));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("condenser"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(steamCell != Items.AIR ? steamCell : Items.BUCKET)))),
+                    Collections.singletonList(EntryStack.create(new ItemStack(distCell))),
+                    "200 EU (25t)"));
+        }
+        Item turnBlank = findItem("ic2port:turning_blank");
+        Item ironTurnBlank = findItem("ic2port:iron_turning_blank");
+        Item bronzeShaft = findItem("ic2port:bronze_shaft");
+        Item ironShaft = findItem("ic2port:iron_shaft");
+        Item latheTool = findItem("ic2port:lathing_tool");
+        if (latheTool == Items.AIR) latheTool = findItem("ic2port:lathe_tool");
+        if (latheTool == Items.AIR) latheTool = findItem("ic2port:forge_hammer");
+        if (ironTurnBlank != Items.AIR && ironShaft != Items.AIR) {
+            List<List<EntryStack>> lIn = new ArrayList<List<EntryStack>>();
+            lIn.add(Collections.singletonList(EntryStack.create(new ItemStack(ironTurnBlank))));
+            if (latheTool != Items.AIR) lIn.add(Collections.singletonList(EntryStack.create(new ItemStack(latheTool))));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("lathe"),
+                    lIn, Collections.singletonList(EntryStack.create(new ItemStack(ironShaft))),
+                    "Profile: 5-4-3-4-5 | 400 kU"));
+        }
+        if (turnBlank != Items.AIR && bronzeShaft != Items.AIR) {
+            List<List<EntryStack>> lIn = new ArrayList<List<EntryStack>>();
+            lIn.add(Collections.singletonList(EntryStack.create(new ItemStack(turnBlank))));
+            if (latheTool != Items.AIR) lIn.add(Collections.singletonList(EntryStack.create(new ItemStack(latheTool))));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("lathe"),
+                    lIn, Collections.singletonList(EntryStack.create(new ItemStack(bronzeShaft))),
+                    "Profile: 4-3-2-3-4 | 900 kU"));
+        }
+        Item sprayer = findItem("ic2port:foam_sprayer");
+        Item ironScaffold = findItem("ic2port:scaffold_iron");
+        Item woodScaffold = findItem("ic2port:scaffold_wood");
+        Item reinforcedStone = findItem("ic2port:reinforced_stone");
+        Item foamWall = findItem("ic2port:construction_foam_wall");
+        if (sprayer != Items.AIR && ironScaffold != Items.AIR && reinforcedStone != Items.AIR) {
+            List<List<EntryStack>> fhIn = new ArrayList<List<EntryStack>>();
+            fhIn.add(Collections.singletonList(EntryStack.create(new ItemStack(sprayer))));
+            fhIn.add(Collections.singletonList(EntryStack.create(new ItemStack(ironScaffold))));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("foam_hardening"),
+                    fhIn, Collections.singletonList(EntryStack.create(new ItemStack(reinforcedStone))),
+                    "CF Harden"));
+        }
+        if (sprayer != Items.AIR && woodScaffold != Items.AIR && foamWall != Items.AIR) {
+            List<List<EntryStack>> fhIn = new ArrayList<List<EntryStack>>();
+            fhIn.add(Collections.singletonList(EntryStack.create(new ItemStack(sprayer))));
+            fhIn.add(Collections.singletonList(EntryStack.create(new ItemStack(woodScaffold))));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("foam_hardening"),
+                    fhIn, Collections.singletonList(EntryStack.create(new ItemStack(foamWall))),
+                    "CF Harden"));
+        }
+        if (sprayer != Items.AIR && foamWall != Items.AIR) {
+            List<List<EntryStack>> fhIn = new ArrayList<List<EntryStack>>();
+            fhIn.add(Collections.singletonList(EntryStack.create(new ItemStack(sprayer))));
+            fhIn.add(Collections.singletonList(EntryStack.create(new ItemStack(Items.SAND))));
+            helper.registerDisplay(new Ic2MachineDisplay(cat("foam_hardening"),
+                    fhIn, Collections.singletonList(EntryStack.create(new ItemStack(foamWall))),
+                    "CF Harden (bare)"));
+        }
+        if (hotCoolantCell != Items.AIR && coolantCell != Items.AIR) {
+            helper.registerDisplay(new Ic2MachineDisplay(cat("liquid_heat_exchanger"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(hotCoolantCell)))),
+                    Collections.singletonList(EntryStack.create(new ItemStack(coolantCell))),
+                    "Output: +10000 hU (10 hU/mB)"));
+        }
+        if (pahoehoeCell != Items.AIR) {
+            helper.registerDisplay(new Ic2MachineDisplay(cat("liquid_heat_exchanger"),
+                    Collections.singletonList(Collections.singletonList(EntryStack.create(new ItemStack(Items.LAVA_BUCKET)))),
+                    Collections.singletonList(EntryStack.create(new ItemStack(pahoehoeCell))),
+                    "Output: +10000 hU (10 hU/mB)"));
+        }
+    }
+
+    private static String formatKEu(long eu) {
+        if (eu % 1000L == 0L) return (eu / 1000L) + " kEU";
+        return String.format(java.util.Locale.ROOT, "%.1f kEU", eu / 1000.0);
     }
 
     public static final class Ic2MachineDisplay implements RecipeDisplay {
         private final Identifier category;
         private final List<List<EntryStack>> inputs;
         private final List<EntryStack> outputs;
+        private final String info;
 
         public Ic2MachineDisplay(Identifier category, List<List<EntryStack>> inputs, List<EntryStack> outputs) {
+            this(category, inputs, outputs, "");
+        }
+
+        public Ic2MachineDisplay(Identifier category, List<List<EntryStack>> inputs, List<EntryStack> outputs, String info) {
             this.category = category;
             this.inputs = inputs;
             this.outputs = outputs;
+            this.info = info == null ? "" : info;
         }
+
+        public String info() { return info; }
 
         @Override public List<List<EntryStack>> getInputEntries() { return inputs; }
         @Override public List<EntryStack> getOutputEntries() { return outputs; }
@@ -236,8 +391,9 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
             int outX = cx + 6;
 
             List<List<EntryStack>> inputs = display.getInputEntries();
-            if (!inputs.isEmpty()) {
-                widgets.add(Widgets.createSlot(new Point(inX, cy - 6)).entries(inputs.get(0)).markInput());
+            for (int i = 0; i < Math.min(2, inputs.size()); i++) {
+                int ix = inputs.size() > 1 ? (inX - 10 + i * 18) : inX;
+                widgets.add(Widgets.createSlot(new Point(ix, cy - 6)).entries(inputs.get(i)).markInput());
             }
             widgets.add(Widgets.createArrow(new Point(cx - 24, cy - 6)));
             List<EntryStack> outs = display.getOutputEntries();
@@ -245,6 +401,9 @@ public final class Ic2ReiPlugin1201 implements REIPluginV0 {
                 widgets.add(Widgets.createSlot(new Point(outX + i * 18, cy - 6)).entry(outs.get(i)).markOutput());
             }
             widgets.add(Widgets.createLabel(new Point(cx, bounds.y + 6), Text119.translatable(titleKey)));
+            if (!display.info().isEmpty()) {
+                widgets.add(Widgets.createLabel(new Point(cx, bounds.y + bounds.height - 12), Text119.literal(display.info())));
+            }
             return widgets;
         }
     }

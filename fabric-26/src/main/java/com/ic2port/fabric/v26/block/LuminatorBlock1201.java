@@ -125,7 +125,7 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Simp
                 || player.getItemInHand(hand).getItem() instanceof WrenchItem1201) {
             return InteractionResult.PASS;
         }
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (!world.isClientSide()) {
             boolean newOff = false;
@@ -167,6 +167,13 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Simp
     }
     private void ic2port$neighborUpdate(BlockState state, Level world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
         if (!world.isClientSide()) {
+            if (isFlat()) {
+                BlockPos support = pos.relative(state.getValue(FACING).getOpposite());
+                if (world.hasChunkAt(support) && world.isEmptyBlock(support)) {
+                    world.destroyBlock(pos, true);
+                    return;
+                }
+            }
             boolean nowPowered = world.hasNeighborSignal(pos);
             if (nowPowered != state.getValue(POWERED)) {
                 BlockState next = state.setValue(POWERED, nowPowered);
@@ -181,5 +188,12 @@ public class LuminatorBlock1201 extends ModelBlockWithEntity1201 implements Simp
     private static final class Flat extends LuminatorBlock1201 {
         Flat(Properties settings) { super(true, settings); }
         @Override protected boolean isFlat() { return true; }
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.hasProperty(FACING) ? state.setValue(FACING, rotation.rotate(state.getValue(FACING))) : state;
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.hasProperty(FACING) ? state.rotate(mirror.getRotation(state.getValue(FACING))) : state;
     }
 }

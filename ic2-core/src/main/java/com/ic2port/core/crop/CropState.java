@@ -16,6 +16,7 @@ public final class CropState {
     private int humidity;       // 0-100 (environment + hydration)
     private int airQuality;     // 0-100 (altitude + open neighbors)
     private int weedExTicks;    // remaining ticks of Weed-EX protection
+    private int scanLevel;      // 0 = unscanned .. 4 = fully scanned (Cropnalyzer)
     private final Random random = new Random();
 
     public CropState(String cropId, int growth, int gain, int resistance) {
@@ -45,6 +46,8 @@ public final class CropState {
     public int humidity() { return humidity; }
     public int airQuality() { return airQuality; }
     public int weedExTicks() { return weedExTicks; }
+    public int scanLevel() { return scanLevel; }
+    public void setScanLevel(int level) { this.scanLevel = Math.max(0, Math.min(4, level)); }
     public boolean isWeed() { return weedLevel >= 100; }
 
     public void setEnvironment(int humidity, int nutrientsBonus, int airQuality) {
@@ -63,7 +66,8 @@ public final class CropState {
     }
 
     public void addWeedLevel(int delta) {
-        this.weedLevel = Math.max(0, Math.min(100, this.weedLevel + delta));
+        long next = (long) this.weedLevel + delta;
+        this.weedLevel = (int) Math.max(0L, Math.min(100L, next));
     }
 
     public void restoreWeedExTicks(int ticks) {
@@ -97,17 +101,23 @@ public final class CropState {
             }
         }
         if (isWeed()) {
-            weedLevel = Math.min(100, weedLevel + random.nextInt(3));
             return false;
         }
 
         // Weed accumulation (suppressed while Weed-EX is active)
-        int weedChance = Math.max(5, 100 - resistance * 2 + (humidity > 70 ? 15 : 0));
+        int weedChance = Math.max(5, Math.min(200, 100 - resistance * 2 + (humidity > 70 ? 15 : 0)));
         if (weedExTicks <= 0 && random.nextInt(1000) < weedChance) {
             weedLevel = Math.min(100, weedLevel + 1 + random.nextInt(2));
         }
+        // High-Growth crops remain vulnerable to +5 weed pressure even when mature or paused
+        if (growth >= 24 && weedExTicks <= 0 && random.nextInt(1000) < (growth - 20) * 2) {
+            weedLevel = Math.min(100, weedLevel + 5);
+        }
 
-        if (!canGrow() || !soilRequirementMet) return false;
+        boolean allowsDarkness = "brown_mushroom".equals(cropId)
+                || "red_mushroom".equals(cropId)
+                || "nether_wart".equals(cropId);
+        if (!canGrow() || !soilRequirementMet || (lightLevel <= 0 && !allowsDarkness)) return false;
 
         // Growth chance based on stats, light, environment, fertilizer, and crop tier
         int envBonus = (humidity >= 40 ? 2 : 0) + (airQuality >= 40 ? 2 : 0);
@@ -115,9 +125,6 @@ public final class CropState {
         CropSpec spec = CropRegistry.find(cropId);
         int tier = spec != null ? Math.max(1, spec.tier()) : 1;
         int growthChance = Math.max(1, rawChance * 2 / (tier + 1));
-        if (growth >= 24 && weedExTicks <= 0 && random.nextInt(1000) < (growth - 20) * 2) {
-            weedLevel = Math.min(100, weedLevel + 5);
-        }
         if (random.nextInt(100) < growthChance) {
             growthStage++;
             nutrients = Math.max(0, nutrients - 2);
@@ -131,7 +138,8 @@ public final class CropState {
      * Fertilize the crop, restoring nutrients.
      */
     public void fertilize(int amount) {
-        nutrients = Math.max(0, Math.min(100, nutrients + amount));
+        long next = (long) nutrients + amount;
+        nutrients = (int) Math.max(0L, Math.min(100L, next));
     }
 
     /**
@@ -199,6 +207,7 @@ public final class CropState {
         copy.humidity = this.humidity;
         copy.airQuality = this.airQuality;
         copy.weedExTicks = this.weedExTicks;
+        copy.scanLevel = this.scanLevel;
         return copy;
     }
 }

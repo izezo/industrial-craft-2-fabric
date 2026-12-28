@@ -44,8 +44,9 @@ public final class CraftingToolItem1201 extends Item {
         BlockPos pos = context.getBlockPos();
         BlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof CableBlock1201)) return ActionResult.PASS;
-        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v116.special.CableAppearance1201 && ((com.ic2port.fabric.v116.special.CableAppearance1201) (world.getBlockEntity(pos))).foamed) { com.ic2port.fabric.v116.special.CableAppearance1201 app = (com.ic2port.fabric.v116.special.CableAppearance1201) (world.getBlockEntity(pos)); 
-            return ActionResult.PASS;
+        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v116.special.CableAppearance1201) {
+            com.ic2port.fabric.v116.special.CableAppearance1201 app = (com.ic2port.fabric.v116.special.CableAppearance1201) (world.getBlockEntity(pos));
+            if (app.foamed || app.cover != null) return ActionResult.PASS;
         }
         String cablePath = Reg119.BLOCK.getId(state.getBlock()).getPath();
         String nextPath = stripInsulationPath(cablePath);

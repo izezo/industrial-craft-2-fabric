@@ -41,8 +41,16 @@ public class ChargeableItem1201 extends Item {
     }
 
     public static void setCharge(ItemStack stack, long amount) {
-        NbtCompound nbt = stack.getOrCreateNbt();
-        nbt.putLong("charge", Math.max(0, Math.min(capacityOf(stack), amount)));
+        long clamped = Math.max(0, Math.min(capacityOf(stack), amount));
+        if (clamped == 0L) {
+            NbtCompound nbt = stack.getNbt();
+            if (nbt != null) {
+                nbt.remove("charge");
+                if (nbt.isEmpty()) stack.setNbt(null);
+            }
+        } else {
+            stack.getOrCreateNbt().putLong("charge", clamped);
+        }
     }
 
     public static long insert(ItemStack stack, long amount) {
@@ -329,7 +337,7 @@ public class ChargeableItem1201 extends Item {
         return TypedActionResult.pass(stack);
     }
 
-    private static boolean canBatteryChargeTarget(ItemStack target, ItemStack source, int sourceLevel) {
+    public static boolean canBatteryChargeTarget(ItemStack target, ItemStack source, int sourceLevel) {
         if (target.isEmpty() || target == source) return false;
         if (target.getItem() instanceof ChargeableItem1201
                 && !(target.getItem() instanceof UtilityToolItem1201)

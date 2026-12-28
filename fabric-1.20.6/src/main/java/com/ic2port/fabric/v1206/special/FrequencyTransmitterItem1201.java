@@ -33,7 +33,12 @@ public final class FrequencyTransmitterItem1201 extends Item {
         if (player == null || !(world.getBlockEntity(context.getBlockPos()) instanceof SpecialMachineBlockEntity1201 machine)
                 || !machine.kind().equals("teleporter")) return ActionResult.PASS;
         if (world.isClient) return ActionResult.SUCCESS;
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, context.getBlockPos())) return ActionResult.FAIL;
+        if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, player, context.getBlockPos(), world.getBlockState(context.getBlockPos()), machine)) return ActionResult.FAIL;
+        boolean adminBypass = player.isCreative() && player.hasPermissionLevel(2);
+        if (machine.ownerUuid() != null && !machine.ownedBy(player) && !adminBypass) {
+            player.sendMessage(Text.translatable("message.ic2port.locked"), true);
+            return ActionResult.FAIL;
+        }
         ItemStack stack = context.getStack();
         NbtCompound nbt = com.ic2port.fabric.v1206.util.ItemNbt1206.getOrEmpty(stack);
         if (player.isSneaking()) {
@@ -54,18 +59,23 @@ public final class FrequencyTransmitterItem1201 extends Item {
         if (!nbt.getString("dimension").equals(world.getRegistryKey().getValue().toString()) || first.equals(context.getBlockPos())) {
             player.sendMessage(Text.translatable("message.ic2port.link_failed"), true); return ActionResult.CONSUME;
         }
-        if (!world.canPlayerModifyAt(player, first)) return ActionResult.FAIL;
-        if (world instanceof ServerWorld sw && !world.isChunkLoaded(first)) {
-            sw.getChunk(first);
+        if (!world.isChunkLoaded(first)) {
+            player.sendMessage(Text.translatable("message.ic2port.link_failed"), true); return ActionResult.CONSUME;
         }
+        if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, player, first, world.getBlockState(first), world.getBlockEntity(first))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(first) instanceof SpecialMachineBlockEntity1201 other)
                 || !other.kind().equals("teleporter")) {
             player.sendMessage(Text.translatable("message.ic2port.link_failed"), true); return ActionResult.CONSUME;
+        }
+        if (other.ownerUuid() != null && !other.ownedBy(player) && !adminBypass) {
+            player.sendMessage(Text.translatable("message.ic2port.locked"), true);
+            return ActionResult.FAIL;
         }
         // Release old reciprocal partners; stale incoming links cannot move entities.
         unlink(machine); unlink(other);
         machine.link(first); other.link(context.getBlockPos());
         nbt.remove("selected"); nbt.remove("dimension");
+        com.ic2port.fabric.v1206.util.ItemNbt1206.set(stack, nbt);
         player.sendMessage(Text.translatable("message.ic2port.link_ok"), true);
         return ActionResult.CONSUME;
     }

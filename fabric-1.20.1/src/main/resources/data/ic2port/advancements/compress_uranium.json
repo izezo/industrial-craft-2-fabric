@@ -23,8 +23,7 @@
           {
             "items": [
               "ic2port:uranium_fuel_ingot",
-              "ic2port:enriched_uranium_nuclear_fuel",
-              "ic2port:uranium_235"
+              "ic2port:enriched_uranium_nuclear_fuel"
             ]
           }
         ]

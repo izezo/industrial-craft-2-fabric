@@ -43,8 +43,8 @@ public final class DrinkableMugItem1201 extends Item {
             if ("mug_cold_coffee".equals(path) || "mug_dark_coffee".equals(path) || "mug_coffee".equals(path)) {
                 int step = "mug_cold_coffee".equals(path) ? 1 : ("mug_coffee".equals(path) ? 2 : 3);
                 int baseDur = "mug_cold_coffee".equals(path) ? 200 : ("mug_coffee".equals(path) ? 600 : 1200);
-                int nextSpeedAmp = prevSpeed != null ? prevSpeed.getAmplifier() + step : (step - 1);
-                int nextHasteAmp = prevHaste != null ? prevHaste.getAmplifier() + step : (step - 1);
+                int nextSpeedAmp = (prevSpeed != null && !prevSpeed.isAmbient()) ? prevSpeed.getAmplifier() + step : (step - 1);
+                int nextHasteAmp = (prevHaste != null && !prevHaste.isAmbient()) ? prevHaste.getAmplifier() + step : (step - 1);
                 user.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, baseDur, Math.min(5, nextSpeedAmp)));
                 user.addStatusEffect(new StatusEffectInstance(StatusEffects.HASTE, baseDur, Math.min(5, nextHasteAmp)));
                 if (nextSpeedAmp >= 3) {
@@ -55,7 +55,7 @@ public final class DrinkableMugItem1201 extends Item {
                 }
             } else if ("booze_mug_black_stuff".equals(path)) {
                 switch (world.random.nextInt(5)) {
-                    case 0 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 1200, 0));
+                    case 0 -> { /* NAUSEA 1200t is already applied by FoodComponent. */ }
                     case 1 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 2400, 0));
                     case 2 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 2400, 0));
                     case 3 -> user.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 200, 2));

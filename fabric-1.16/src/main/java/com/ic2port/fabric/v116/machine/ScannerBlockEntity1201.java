@@ -43,8 +43,7 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
             PatternStorageBlockEntity1201 adjacentStorage = findAdjacentPatternStorage();
             boolean hasCrystal = isValid(CRYSTAL_SLOT, inventory[CRYSTAL_SLOT]) && inventory[OUTPUT_SLOT].isEmpty();
             boolean saved = false;
-            if (adjacentStorage != null) {
-                adjacentStorage.addPattern(lastScannedId);
+            if (adjacentStorage != null && adjacentStorage.addPattern(lastScannedId)) { /* LOW-SCAN */
                 saved = true;
             }
             if (hasCrystal) {
@@ -121,7 +120,10 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
 
     @Override public void fromTag(net.minecraft.block.BlockState state, NbtCompound nbt) {
         super.fromTag(state, nbt);
-        lastScannedId = nbt.getString("lastScanned");
+        String raw = nbt.getString("lastScanned");
+        Identifier parsed = raw.isEmpty() ? null : Identifier.tryParse(com.ic2port.fabric.v116.util.Misc116.remap116ItemId(raw));
+        lastScannedId = (parsed != null && com.ic2port.fabric.v116.util.Reg119.containsId(Reg119.ITEM, parsed)
+                && ReplicationRecipes.canReplicate(raw)) ? raw : "";
     }
 
     @Override protected int duration() { return 3_300; }

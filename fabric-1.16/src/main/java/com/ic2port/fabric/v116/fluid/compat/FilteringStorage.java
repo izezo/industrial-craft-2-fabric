@@ -37,5 +37,22 @@ public class FilteringStorage<T> implements Storage<T> {
     @Override public long extract(T r, long max, TransactionContext tx) {
         return canExtract(r) ? backing.extract(r, max, tx) : 0L;
     }
-    @Override public Iterator<StorageView<T>> iterator() { return backing.iterator(); }
+    @Override public Iterator<StorageView<T>> iterator() {
+        final Iterator<StorageView<T>> raw = backing.iterator();
+        return new Iterator<StorageView<T>>() {
+            @Override public boolean hasNext() { return raw.hasNext(); }
+            @Override public StorageView<T> next() {
+                final StorageView<T> inner = raw.next();
+                return new StorageView<T>() {
+                    @Override public long extract(T resource, long maxAmount, TransactionContext tx) {
+                        return supportsExtraction() && canExtract(resource) ? inner.extract(resource, maxAmount, tx) : 0L;
+                    }
+                    @Override public boolean isResourceBlank() { return inner.isResourceBlank(); }
+                    @Override public T getResource() { return inner.getResource(); }
+                    @Override public long getAmount() { return inner.getAmount(); }
+                    @Override public long getCapacity() { return inner.getCapacity(); }
+                };
+            }
+        };
+    }
 }

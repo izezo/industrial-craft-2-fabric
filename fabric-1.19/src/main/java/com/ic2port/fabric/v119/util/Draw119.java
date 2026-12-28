@@ -218,7 +218,14 @@ public final class Draw119 {
     }
 
     public void drawTooltip(TextRenderer tr, List<Text> lines, Optional<?> data, int x, int y) {
-        drawTooltip(tr, lines, x, y);
+        Screen s = MinecraftClient.getInstance().currentScreen;
+        if (s != null && lines != null && !lines.isEmpty()) {
+            Optional<net.minecraft.client.item.TooltipData> tooltipData =
+                    data != null && data.isPresent() && data.get() instanceof net.minecraft.client.item.TooltipData
+                            ? Optional.of((net.minecraft.client.item.TooltipData) data.get())
+                            : Optional.empty();
+            s.renderTooltip(this.matrices, lines, tooltipData, x, y);
+        }
     }
 
     public void drawItemTooltip(TextRenderer tr, ItemStack stack, int x, int y) {

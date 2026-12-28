@@ -46,7 +46,7 @@ public final class NukeScreen1201 extends HandledScreen<NukeScreenHandler1201> {
     protected void drawMouseoverTooltip(MatrixStack matrices, int mouseX, int mouseY) {
         Draw119 context = Draw119.of(matrices);
         super.drawMouseoverTooltip(matrices, mouseX, mouseY);
-        if (focusedSlot != null && !focusedSlot.hasStack()) {
+        if (handler.getCursorStack().isEmpty() && focusedSlot != null && !focusedSlot.hasStack()) {
             if (focusedSlot.id == 0) {
                 context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.nuke_core_slot"), mouseX, mouseY);
             } else if (focusedSlot.id >= 1 && focusedSlot.id <= 8) {

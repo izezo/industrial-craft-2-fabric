@@ -219,9 +219,16 @@ public final class ReplicatorBlockEntity1201 extends MatterMachineBlockEntity120
             else if (spec.type() == UpgradeCatalog.Type.ENERGY_STORAGE) storage += st.getCount();
             else if (spec.type() == UpgradeCatalog.Type.REDSTONE_INVERTER) inverter = true;
         }
-        overclockLevel = Math.min(16, oc);
+        int nextOc = Math.min(16, oc);
+        if (nextOc != overclockLevel && progress > 0 && !activePatternId.isEmpty()) {
+            int baseDur = baseDuration(activePatternId);
+            int oldDur = ProcessingMachineNode.effectiveDuration(baseDur, overclockLevel);
+            int newDur = ProcessingMachineNode.effectiveDuration(baseDur, nextOc);
+            progress = Math.max(0, Math.min(newDur - 1, (int) ((long) progress * newDur / oldDur)));
+        }
+        overclockLevel = nextOc;
         energy.setTierBonus(Math.min(4, transformers));
-        energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
+        energy.setCapacityBonus(Math.min(64L, storage) * 10_000L);
         redstoneInverter = inverter;
     }
 

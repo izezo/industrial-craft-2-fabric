@@ -56,13 +56,25 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     public static void syncAttributes(ItemStack stack) {
         if (!(stack.getItem() instanceof NanoSaberItem1201 saber)) return;
         double dmg = Math.max(0.0, saber.currentDamage(stack) - 1.0);
-        stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, buildAttributes(dmg));
+        var baseComp = buildAttributes(dmg); /* BUG-49 */
+        var curComp = stack.get(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS);
+        if (curComp != null && !curComp.modifiers().isEmpty()) {
+            var mb = net.minecraft.component.type.AttributeModifiersComponent.builder();
+            for (var e : curComp.modifiers()) {
+                var eid = e.modifier().uuid();
+                if (!eid.equals(ATTACK_DAMAGE_MODIFIER_ID) && !eid.equals(ATTACK_SPEED_MODIFIER_ID)) mb.add(e.attribute(), e.modifier(), e.slot());
+            }
+            for (var e : baseComp.modifiers()) mb.add(e.attribute(), e.modifier(), e.slot());
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, mb.build());
+        } else {
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, baseComp);
+        }
     }
 
     public static long capacity() { return CAPACITY; }
 
     public static long charge(ItemStack stack) {
-        return com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack) == null ? 0 : com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).getLong("charge");
+        return Math.max(0L, Math.min(CAPACITY, com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack) == null ? 0 : com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack).getLong("charge")));
     }
 
     public static void setCharge(ItemStack stack, long amount) {

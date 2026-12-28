@@ -37,6 +37,7 @@ public final class CropSticksItem1201 extends Item {
         if (targetState.is(Blocks.FARMLAND)) {
             BlockPos abovePos = pos.above();
             if (context.getClickedFace() == Direction.UP
+                    && world.isInWorldBounds(abovePos)
                     && world.getBlockState(abovePos).canBeReplaced()) {
                 if (!Ic2PortFabric1201.canModifyWorld(world, player, abovePos)) {
                     return InteractionResult.FAIL;
@@ -49,7 +50,7 @@ public final class CropSticksItem1201 extends Item {
         //? } else {
         /*world.playSound(null, abovePos, net.minecraft.sounds.SoundEvent.createVariableRangeEvent(net.minecraft.resources.Identifier.withDefaultNamespace("block.wood.place")), SoundSource.BLOCKS, 0.8f, 1.0f);*///? }
                 world.gameEvent(player, GameEvent.BLOCK_PLACE, abovePos);
-                if (!player.isCreative()) {
+                if (player == null || !player.isCreative()) {
                     context.getItemInHand().shrink(1);
                 }
                 return InteractionResult.SUCCESS;

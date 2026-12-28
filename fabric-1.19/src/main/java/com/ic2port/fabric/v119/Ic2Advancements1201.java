@@ -126,12 +126,17 @@ public final class Ic2Advancements1201 {
             net.minecraft.entity.damage.DamageSource source) {
             if (entity instanceof CreeperEntity
                     && source.getAttacker() instanceof ServerPlayerEntity sp
+                    && source.getSource() == sp
                     && sp.getMainHandStack().getItem() instanceof ChainsawItem1201) {
                 grant(sp, "kill_creeper_chainsaw");
             }
             if (entity instanceof EnderDragonEntity
                     && source.getAttacker() instanceof ServerPlayerEntity sp
-                    && sp.getMainHandStack().getItem() instanceof MiningLaserItem1201) {
+                    //? if >=1.19.4 {
+                    && source.isOf(Ic2DamageTypes1201.MINING_LASER)) {
+                    //?} else {
+                    /*&& Ic2DamageTypes1201.MINING_LASER.equals(source.getName())) {*/
+                    //?}
                 grant(sp, "kill_dragon_mining_laser");
             }
             if (entity instanceof ServerPlayerEntity sp) {

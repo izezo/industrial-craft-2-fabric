@@ -73,10 +73,19 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
         return new GeneratorBlockEntity1201(pos, state);
     }
 
+    @Override public void onPlaced(World world, BlockPos pos, BlockState state, net.minecraft.entity.LivingEntity placer, ItemStack stack) {
+        super.onPlaced(world, pos, state, placer, stack);
+        if (!world.isClient && placer instanceof PlayerEntity p
+                && world.getBlockEntity(pos) instanceof GeneratorBlockEntity1201 gen) {
+            gen.setOwnerUuid(p.getUuid());
+        }
+    }
+
     @Override public void onBlockAdded(BlockState state, World world, BlockPos pos,
             BlockState oldState, boolean notify) {
         super.onBlockAdded(state, world, pos, oldState, notify);
-        if (!world.isClient && !oldState.isOf(this)) {
+        if (!world.isClient && (!oldState.isOf(this)
+                || (state.contains(FACING) && oldState.contains(FACING) && state.get(FACING) != oldState.get(FACING)))) {
             EnergyNetworkHooks1201.invalidate(world, pos);
         }
     }
@@ -150,6 +159,7 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
             return allowClient ? ActionResult.SUCCESS : ActionResult.PASS;
         }
         if (!(world.getBlockEntity(pos) instanceof GeneratorBlockEntity1201)) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         GeneratorBlockEntity1201 generator = (GeneratorBlockEntity1201) world.getBlockEntity(pos);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
@@ -159,7 +169,9 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
                 player.sendMessage(Text.translatable("message.ic2port.manual_crank_hungry"), true);
                 return ActionResult.FAIL;
             }
-            generator.manualCrank();
+            if (!generator.tryManualCrank()) {
+                return ActionResult.PASS;
+            }
             if (!player.isCreative()) {
                 player.addExhaustion(0.25f);
             }
@@ -221,5 +233,12 @@ public final class GeneratorBlock1201 extends ModelBlockWithEntity1201 {
                 ? state.get(FACING).rotateYCounterclockwise()
                 : state.get(FACING).rotateYClockwise();
         world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_ALL);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

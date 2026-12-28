@@ -33,6 +33,7 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     public static final int ACTION_IMPORT = 3;
     public static final int ACTION_EXPORT = 4;
 
+    public static final int MAX_PATTERNS = 256;
     private final List<String> patterns = new ArrayList<>();
     private final ItemStack[] slots = {ItemStack.EMPTY, ItemStack.EMPTY};
     private int selectedIndex;
@@ -44,6 +45,7 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     public boolean addPattern(String itemId) {
         if (itemId == null || itemId.isEmpty() || !ReplicationRecipes.canReplicate(itemId)) return false;
         if (!patterns.contains(itemId)) {
+            if (patterns.size() >= MAX_PATTERNS) return false;
             boolean wasEmpty = patterns.isEmpty();
             patterns.add(itemId);
             if (wasEmpty) selectedIndex = 0;
@@ -124,11 +126,11 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
         }
     }
 
-    @Override public int[] getAvailableSlots(Direction side) { return new int[]{0, 1}; }
+    @Override public int[] getAvailableSlots(Direction side) { return side == null ? new int[0] : new int[]{0, 1}; }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
-        return slot == CRYSTAL_SLOT && isValid(slot, stack);
+        return dir != null && slot == CRYSTAL_SLOT && isValid(slot, stack);
     }
-    @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) { return slot == 1; }
+    @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) { return dir != null && slot == 1; }
     @Override public int size() { return SIZE; }
     @Override public boolean isEmpty() { return slots[0].isEmpty() && slots[1].isEmpty(); }
     @Override public ItemStack getStack(int slot) { return slot >= 0 && slot < SIZE ? slots[slot] : ItemStack.EMPTY; }
@@ -166,10 +168,12 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
 
     @Override protected void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);
-        NbtList list = new NbtList();
-        for (String p : patterns) list.add(NbtString.of(p));
-        nbt.put("patterns", list);
-        nbt.putInt("selected", selectedIndex);
+        if (!patterns.isEmpty()) {
+            NbtList list = new NbtList();
+            for (String p : patterns) list.add(NbtString.of(p));
+            nbt.put("patterns", list);
+            nbt.putInt("selected", selectedIndex);
+        }
         for (int i = 0; i < SIZE; i++) {
             if (!slots[i].isEmpty()) nbt.put("slot" + i, slots[i].writeNbt(new NbtCompound()));
         }
@@ -179,9 +183,9 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
         super.readNbt(nbt);
         patterns.clear();
         NbtList list = nbt.getList("patterns", NbtElement.STRING_TYPE);
-        for (int i = 0; i < list.size(); i++) {
+        for (int i = 0; i < list.size() && patterns.size() < MAX_PATTERNS; i++) {
             String p = list.getString(i);
-            if (!p.isEmpty() && ReplicationRecipes.canReplicate(p)) patterns.add(p);
+            if (!p.isEmpty() && ReplicationRecipes.canReplicate(p) && !patterns.contains(p)) patterns.add(p);
         }
         selectedIndex = patterns.isEmpty() ? 0 : Math.max(0, Math.min(patterns.size() - 1, nbt.getInt("selected")));
         for (int i = 0; i < SIZE; i++) {

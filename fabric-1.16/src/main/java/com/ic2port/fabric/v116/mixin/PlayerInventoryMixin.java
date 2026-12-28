@@ -51,7 +51,7 @@ public abstract class PlayerInventoryMixin {
     private void ic2port$dropSalvagedJetpack(DamageSource damageSource, float amount, CallbackInfo ci) {
         if ((ic2port$preBreakJetpackEu < 0L && ic2port$preBreakJetpackFuel < 0)
                 || player == null || player.world.isClient) return;
-        if (armor.get(2).isEmpty()) {
+        if (armor.get(2).isEmpty() && !JetpackSalvageGuard.consumeSalvaged()) {
             Item jetpackItem = ModItems1201.byId(ic2port$preBreakJetpackElectric ? "electric_jetpack" : "jetpack");
             if (jetpackItem != null) {
                 ItemStack salvaged = new ItemStack(jetpackItem);

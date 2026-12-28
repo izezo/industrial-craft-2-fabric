@@ -25,16 +25,20 @@ public abstract class GrindstoneScreenHandlerMixin {
         ItemStack second = repairSlots.getItem(1);
         for (int i = 0; i < repairSlots.getContainerSize(); i++) {
             if (repairSlots.getItem(i).getItem() instanceof ElectricToolItem1201) {
-                resultSlots.setItem(0, ItemStack.EMPTY);
-                ((AbstractContainerMenu) (Object) this).broadcastChanges();
+                if (!resultSlots.getItem(0).isEmpty()) {
+                    resultSlots.setItem(0, ItemStack.EMPTY);
+                    ((AbstractContainerMenu) (Object) this).broadcastChanges();
+                }
                 return;
             }
         }
         if (!first.isEmpty() && !second.isEmpty()
                 && (ElectricArmorItem1201.hasProtectedCustomNbt(first)
                 || ElectricArmorItem1201.hasProtectedCustomNbt(second))) {
-            resultSlots.setItem(0, ItemStack.EMPTY);
-            ((AbstractContainerMenu) (Object) this).broadcastChanges();
+            if (!resultSlots.getItem(0).isEmpty()) {
+                resultSlots.setItem(0, ItemStack.EMPTY);
+                ((AbstractContainerMenu) (Object) this).broadcastChanges();
+            }
         }
     }
 }

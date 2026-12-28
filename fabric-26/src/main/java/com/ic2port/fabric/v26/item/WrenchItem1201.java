@@ -73,8 +73,12 @@ public class WrenchItem1201 extends Item {
         }
         if (world.getBlockEntity(pos) instanceof SpecialMachineBlockEntity1201 special
                 && (special.isSafe() || special.isTrade() || special.isWirelessTrade())) {
-            return special.getBlockState().useWithoutItem(world, player,
-                    new BlockHitResult(context.getClickLocation(), context.getClickedFace(), pos, false));
+            var spState = special.getBlockState(); /* R3-BUG-09 */
+            var spHit = new BlockHitResult(context.getClickLocation(), context.getClickedFace(), pos, false);
+            if (spState.getBlock() instanceof com.ic2port.fabric.v26.special.SpecialMachineBlock1201 smb) {
+                return smb.onUse(spState, world, pos, player, context.getHand(), spHit);
+            }
+            return spState.useWithoutItem(world, player, spHit);
         }
         boolean adminBypass = player != null && player.isCreative() && com.ic2port.fabric.v26.util.World121.hasOpPermission(player);
         if (world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 log
@@ -248,7 +252,9 @@ public class WrenchItem1201 extends Item {
         } else if (entity instanceof PatternStorageBlockEntity1201 ps) {
             Containers.dropContents(world, pos, ps);
             ps.clearContent();
-            com.ic2port.fabric.v26.util.ItemNbt1206.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.saveWithoutMetadata(world.registryAccess()));
+            if (ps.patternCount() > 0) {
+                com.ic2port.fabric.v26.util.ItemNbt1206.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.saveWithoutMetadata(world.registryAccess()));
+            }
         } else if (entity instanceof LogisticsBlockEntity1201 log) {
             log.dropInventory();
         } else if (entity instanceof TankBlockEntity1201 tank) {

@@ -39,6 +39,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class ScaffoldBlock1201 extends Block implements SimpleWaterloggedBlock {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     private static final VoxelShape COLLISION_SHAPE = Block.box(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
+    private static final int MAX_SUPPORT_CHECKS = 4096;
+
+    private static int topYExclusive(Level world) {
+        return world.getMaxY() + 1;
+    }
 
     public ScaffoldBlock1201(Properties settings) {
         super(settings);
@@ -94,11 +100,12 @@ public final class ScaffoldBlock1201 extends Block implements SimpleWaterloggedB
         if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
         if (!player.isShiftKeyDown() && held.getItem() instanceof BlockItem bi && bi.getBlock() == state.getBlock()) {
             BlockPos scan = pos.above();
-            while (scan.getY() < world.getMaxY() && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
+            int topY = topYExclusive(world);
+            while (scan.getY() < topY && world.getBlockState(scan).getBlock() instanceof ScaffoldBlock1201) {
                 scan = scan.above();
             }
             BlockState scanState = world.getBlockState(scan);
-            if (scan.getY() < world.getMaxY() && (scanState.isAir() || scanState.is(Blocks.WATER))) {
+            if (scan.getY() < topY && (scanState.isAir() || scanState.is(Blocks.WATER))) {
                 if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
                         world, player, scan, scanState, world.isClientSide() ? null : world.getBlockEntity(scan))) {
                     return InteractionResult.FAIL;
@@ -168,9 +175,10 @@ public final class ScaffoldBlock1201 extends Block implements SimpleWaterloggedB
         queue.add(new SupportNode(origin, maxRadius));
         bestRem.put(origin.asLong(), maxRadius);
         int checked = 0;
-        while (!queue.isEmpty() && checked < 2048) {
+        while (!queue.isEmpty() && checked < MAX_SUPPORT_CHECKS) {
             SupportNode node = queue.poll();
             BlockPos cur = node.pos;
+            if (node.rem < bestRem.getOrDefault(cur.asLong(), -1)) continue;
             checked++;
             BlockPos d = cur.below();
             if (world.hasChunkAt(d)) {
@@ -189,7 +197,7 @@ public final class ScaffoldBlock1201 extends Block implements SimpleWaterloggedB
                 return true;
             }
             if (node.rem <= 0) continue;
-            for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            for (Direction dir : HORIZONTAL) {
                 BlockPos next = cur.relative(dir);
                 if (!world.hasChunkAt(next)) return true;
                 BlockState nState = world.getBlockState(next);

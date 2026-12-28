@@ -176,7 +176,6 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         int maxMb = isReplicator() ? 16000 : 8000;
         int boltX = isReplicator() ? x + 131 : (isScanner() ? x + 8 : x + 48);

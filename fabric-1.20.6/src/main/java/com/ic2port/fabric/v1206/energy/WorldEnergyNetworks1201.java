@@ -179,22 +179,13 @@ public final class WorldEnergyNetworks1201 {
         if (cached != null) return cached;
         Built built = build(world, origin);
         if (built == null) return null;
-        if (!built.truncated) {
-            for (BlockPos position : built.positions) {
-                EnergyNetwork prev = byPosition.get(position);
-                if (prev != null && prev != built.network) drop(prev);
-            }
-            builtByNetwork.put(built.network, built);
-            for (BlockPos position : built.positions) byPosition.put(position, built.network);
-        } else {
-            for (BlockPos position : built.positions) {
-                EnergyNetwork prev = byPosition.get(position);
-                if (prev != null && prev != built.network) drop(prev);
-            }
-            builtByNetwork.put(built.network, built);
-            for (BlockPos position : built.positions) {
-                byPosition.put(position, built.network);
-            }
+        for (BlockPos position : built.positions) {
+            EnergyNetwork prev = byPosition.get(position);
+            if (prev != null && prev != built.network) drop(prev);
+        }
+        builtByNetwork.put(built.network, built);
+        for (BlockPos position : built.positions) {
+            byPosition.put(position, built.network);
         }
         return built.network;
     }
@@ -294,7 +285,8 @@ public final class WorldEnergyNetworks1201 {
                     Block block = world.getBlockState(pos).getBlock();
                     world.updateNeighborsAlways(pos, block);
                     for (Direction d : Direction.values()) {
-                        world.updateNeighborsAlways(pos.offset(d), block);
+                        BlockPos adj = pos.offset(d);
+                        if (world.isChunkLoaded(adj)) world.updateNeighborsAlways(adj, block);
                     }
                 }
             }
@@ -314,7 +306,8 @@ public final class WorldEnergyNetworks1201 {
                             Block block = world.getBlockState(pos).getBlock();
                             world.updateNeighborsAlways(pos, block);
                             for (Direction d : Direction.values()) {
-                                world.updateNeighborsAlways(pos.offset(d), block);
+                                BlockPos adj = pos.offset(d);
+                                if (world.isChunkLoaded(adj)) world.updateNeighborsAlways(adj, block);
                             }
                         }
                     }
@@ -385,7 +378,12 @@ public final class WorldEnergyNetworks1201 {
                     if (!world.isChunkLoaded(cablePos)) continue;
                     CableSpec spec = cableSpec(world, cablePos);
                     if (spec != null && spec.tier().packetLimit() < event.offeredPacket()) {
-                        world.removeBlock(cablePos, false);
+                        var ovFluid = world.getFluidState(cablePos); /* LOW-OV-WATER */
+                        if (ovFluid.isOf(net.minecraft.fluid.Fluids.WATER) && ovFluid.isStill()) {
+                            world.setBlockState(cablePos, net.minecraft.block.Blocks.WATER.getDefaultState(), 3);
+                        } else {
+                            world.removeBlock(cablePos, false);
+                        }
                         world.spawnParticles(ParticleTypes.SMOKE, cablePos.getX() + 0.5, cablePos.getY() + 0.5,
                                 cablePos.getZ() + 0.5, 8, 0.2, 0.2, 0.2, 0.02);
                         world.spawnParticles(ParticleTypes.ELECTRIC_SPARK, cablePos.getX() + 0.5, cablePos.getY() + 0.5,
@@ -406,8 +404,9 @@ public final class WorldEnergyNetworks1201 {
                 world.playSound(null, sinkPos, ModSounds1201.MACHINE_OVERLOAD,
                         SoundCategory.BLOCKS, 1.0f, 0.9f);
                 world.removeBlock(sinkPos, false);
-                world.createExplosion(null, sinkPos.getX() + 0.5, sinkPos.getY() + 0.5, sinkPos.getZ() + 0.5,
-                        2.5f, false, World.ExplosionSourceType.BLOCK);
+                com.ic2port.fabric.v1206.special.ExplosiveEntity1201.createProtectedExplosion(
+                        world, null, sinkPos.getX() + 0.5, sinkPos.getY() + 0.5, sinkPos.getZ() + 0.5,
+                        2.5f, 0.4f, 1.0f, false);
                 Ic2Advancements1201.grantNearby(world, sinkPos, 24.0, "explode_machine");
             }
         }
@@ -513,7 +512,10 @@ public final class WorldEnergyNetworks1201 {
         Queue<BlockPos> pending = new ArrayDeque<BlockPos>();
 
         CableSpec originSpec = cableSpec(world, origin);
-        if (originSpec != null && !(originSpec == CableTypes.SPLITTER && world.isReceivingRedstonePower(origin))) {
+        if (originSpec == CableTypes.SPLITTER && world.isReceivingRedstonePower(origin)) {
+            return null;
+        }
+        if (originSpec != null) {
             cableSpecs.put(origin, originSpec);
         }
         if (isMachine(world, origin)) machines.add(origin);
@@ -711,8 +713,10 @@ public final class WorldEnergyNetworks1201 {
     private static long scaledCableLoss(CableSpec spec) {
         var cfg = Ic2Config1201.get();
         if (!cfg.enableCableLoss()) return 0L;
-        return Math.max(0L, Math.round(spec.lossPerBlockMilliEu() * cfg.cableLossFactor())
-                + cfg.cableLossPerBlock() * 1000L);
+        double base = spec.lossPerBlockMilliEu() * cfg.cableLossFactor(); /* LOW-LOSS */
+        long a = Double.isFinite(base) && base > 0.0 ? Math.min(Long.MAX_VALUE / 2L, Math.round(base)) : 0L;
+        long perBlock = Math.max(0L, Math.min(Long.MAX_VALUE / 2000L, cfg.cableLossPerBlock())) * 1000L;
+        return saturatingAdd(a, perBlock);
     }
 
     private CableSpec cableSpec(ServerWorld world, BlockPos pos) {

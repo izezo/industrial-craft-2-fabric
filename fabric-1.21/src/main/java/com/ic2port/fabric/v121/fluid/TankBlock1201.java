@@ -115,7 +115,7 @@ public final class TankBlock1201 extends ModelBlockWithEntity1201 {
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!world.isClient && !com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof TankBlockEntity1201 entity)) return ActionResult.PASS;
         if (!FluidStorageUtil.interactWithFluidStorage(entity.tank, player, hand)) {
             player.sendMessage(Text.translatable("screen.ic2port.tank_contents",

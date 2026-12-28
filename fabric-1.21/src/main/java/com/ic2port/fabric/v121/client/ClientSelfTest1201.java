@@ -143,6 +143,7 @@ public final class ClientSelfTest1201 {
     private static int initWaitTicks;
     private static List<ScreenCase> screens;
     private static final AtomicInteger fittedTextCount = new AtomicInteger();
+    private static final AtomicInteger layoutWarnings = new AtomicInteger();
     private static final List<String> rawKeyErrors = new ArrayList<>();
     private static String currentScreenId = "";
 
@@ -168,7 +169,9 @@ public final class ClientSelfTest1201 {
         try {
             Files.writeString(Path.of(resultPath),
                     "FAIL: " + t.getClass().getSimpleName() + ": " + t.getMessage() + "\n");
-        } catch (Exception ignored) { }
+        } catch (Exception e) {
+            LOGGER.warn("ic2port client selftest: failed to write result file {}", resultPath, e);
+        }
         client.scheduleStop();
     }
 
@@ -260,6 +263,11 @@ public final class ClientSelfTest1201 {
                 screens = buildScreens(client);
                 OriginalGui1201.FITTED_TEXT_OBSERVER = (raw, fitted, x, y, w, h, truncated) -> {
                     fittedTextCount.incrementAndGet();
+                    if (truncated) {
+                        layoutWarnings.incrementAndGet();
+                        LOGGER.warn("ic2port client selftest: truncated label on {}: '{}' -> '{}'",
+                                currentScreenId, raw, fitted);
+                    }
                     if (raw != null && (raw.startsWith("tooltip.ic2port.")
                             || raw.startsWith("screen.ic2port.")
                             || raw.startsWith("block.ic2port.")
@@ -324,8 +332,8 @@ public final class ClientSelfTest1201 {
             check(rawKeyErrors.isEmpty(), "raw translation keys in GUI labels: " + rawKeyErrors);
             String resultPath = System.getProperty("ic2port.clientselftest.result", "result.txt");
             Files.writeString(Path.of(resultPath), "PASS\n");
-            LOGGER.info("ic2port client selftest: ALL CHECKS PASS (screens={}, scannedFrames={}, fittedLabels={}, showcaseFrames={}, advs={}, placedFeatures={})",
-                    screens.size(), scannedFrames.get(), fittedTextCount.get(), showcaseTicks, checkedAdvancements, checkedPlacedFeatures);
+            LOGGER.info("ic2port client selftest: ALL CHECKS PASS (screens={}, scannedFrames={}, fittedLabels={}, layoutWarnings={}, showcaseFrames={}, advs={}, placedFeatures={})",
+                    screens.size(), scannedFrames.get(), fittedTextCount.get(), layoutWarnings.get(), showcaseTicks, checkedAdvancements, checkedPlacedFeatures);
             client.scheduleStop();
         } catch (Throwable t) {
             fail(client, t);
@@ -700,7 +708,7 @@ public final class ClientSelfTest1201 {
             }
         }
         check(nonBlack > 100, "blank framebuffer on " + label + " (nonBlack=" + nonBlack + ")");
-        check(magentaChecker < 24, "missing-texture magenta checkerboard detected on " + label
+        check(magentaChecker == 0, "missing-texture magenta checkerboard detected on " + label
                 + " (magentaCheckerPixels=" + magentaChecker + ")");
         scannedFrames.incrementAndGet();
         LOGGER.info("ic2port client selftest: framebuffer scan OK ({}: {}x{}, nonBlack={}, magentaChecker={})",
@@ -1147,7 +1155,13 @@ public final class ClientSelfTest1201 {
                             return;
                         }
                         long rem = NanoSaberItem1201.charge(hs);
-                        if (rem >= 50_000L || (50_000L - rem) % 64L != 0L) {
+                        if (rem >= 50_000L) {
+                            if (isFinalAttempt) {
+                                netErr = "expected unselected hotbar nano_saber to drain 64 EU/tick16 from 50000, got " + rem;
+                            }
+                            return;
+                        }
+                        if ((50_000L - rem) % 64L != 0L) {
                             netErr = "expected unselected hotbar nano_saber to drain 64 EU/tick16 from 50000, got " + rem;
                             return;
                         }

@@ -315,7 +315,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
                     com.ic2port.fabric.v116.util.Text119.literal(heatPct + "%"), 10, 36, 30, heatPct >= 50 ? 0xA03010 : 0x404040);
         } else if ("liquid_heat_exchanger".equals(key)) {
             OriginalGui1201.drawFittedTitle(context, textRenderer,
-                    com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_rate", handler.heat()), 20, 31, 136, 0x60FF60);
+                    com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_buffer", handler.heat()), 20, 31, 136, 0x60FF60);
         }
         boolean omitInvTitle = "canner".equals(key) || "solid_canner".equals(key) || "blast_furnace".equals(key)
                 || "fermenter".equals(key) || "liquid_heat_exchanger".equals(key)
@@ -327,7 +327,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
 
     private static boolean hasRecipeViewerOverlay() {
         FabricLoader loader = FabricLoader.getInstance();
-        return loader.isModLoaded("jei") || loader.isModLoaded("roughlyenoughitems");
+        return loader.isModLoaded("jei");
     }
 
     private static boolean hasRecipeClickArea(String key) {
@@ -352,6 +352,8 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
     case "coke_kiln":
     case "crucible":
     case "recycler":
+    case "liquid_heat_exchanger":
+    case "uu_assembly_bench":
 return true;
     default:
 return false;
@@ -399,10 +401,16 @@ return false;
         if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + l.bolt().x(), y + l.bolt().y(), 16, 16)) {
             context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
-            int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
-            context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Col116.listOf(
-                    com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
-                    com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+            if (hasRecipeViewerOverlay() && hasRecipeClickArea(key)) {
+                context.drawTooltip(textRenderer,
+                        com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
+                        mouseX, mouseY);
+            } else {
+                int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
+                context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Col116.listOf(
+                        com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
+                        com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+            }
         } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
             context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
         } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))

@@ -53,6 +53,9 @@ public final class MiningLaserRenderer1201 {
             int argb = beam.color;
             float a = ((argb >>> 24) & 0xFF) / 255.0f;
             if (a <= 0.0f) a = 0.92f;
+            float fade = Math.max(0.0f, Math.min(1.0f, (beam.expiresAtMs - System.currentTimeMillis()) / 250.0f));
+            a *= fade;
+            if (a <= 0.01f) continue;
             float r = ((argb >>> 16) & 0xFF) / 255.0f;
             float g = ((argb >>> 8) & 0xFF) / 255.0f;
             float b = (argb & 0xFF) / 255.0f;
@@ -63,29 +66,30 @@ public final class MiningLaserRenderer1201 {
             float halfW = teslaArc ? 0.09f : 0.065f;
             float uMax = Math.max(1.0f, (float) len);
 
-            drawRibbon(vc, mat, norm, beam.start, beam.end, sideA.multiply(halfW), r, g, b, a, uMax);
-            drawRibbon(vc, mat, norm, beam.start, beam.end, sideB.multiply(halfW), r, g, b, a, uMax);
+            drawRibbon(vc, mat, norm, beam.start, beam.end, sideA.multiply(halfW), sideB, r, g, b, a, uMax);
+            drawRibbon(vc, mat, norm, beam.start, beam.end, sideB.multiply(halfW), sideA, r, g, b, a, uMax);
         }
         matrices.pop();
     }
 
     private static void drawRibbon(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
-            Vec3d start, Vec3d end, Vec3d offset,
+            Vec3d start, Vec3d end, Vec3d offset, Vec3d nVec,
             float r, float g, float b, float a, float uMax) {
         int fullBright = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        float nx = (float) nVec.x, ny = (float) nVec.y, nz = (float) nVec.z;
         float sx1 = (float) (start.x - offset.x), sy1 = (float) (start.y - offset.y), sz1 = (float) (start.z - offset.z);
         float sx2 = (float) (start.x + offset.x), sy2 = (float) (start.y + offset.y), sz2 = (float) (start.z + offset.z);
         float ex1 = (float) (end.x - offset.x), ey1 = (float) (end.y - offset.y), ez1 = (float) (end.z - offset.z);
         float ex2 = (float) (end.x + offset.x), ey2 = (float) (end.y + offset.y), ez2 = (float) (end.z + offset.z);
 
-        vc.vertex(mat, sx1, sy1, sz1).color(r, g, b, a).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, 1, 0).next();
-        vc.vertex(mat, sx2, sy2, sz2).color(r, g, b, a).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, 1, 0).next();
-        vc.vertex(mat, ex2, ey2, ez2).color(r, g, b, a).texture(uMax, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, 1, 0).next();
-        vc.vertex(mat, ex1, ey1, ez1).color(r, g, b, a).texture(uMax, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, 1, 0).next();
+        vc.vertex(mat, sx1, sy1, sz1).color(r, g, b, a).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, nx, ny, nz).next();
+        vc.vertex(mat, sx2, sy2, sz2).color(r, g, b, a).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, nx, ny, nz).next();
+        vc.vertex(mat, ex2, ey2, ez2).color(r, g, b, a).texture(uMax, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, nx, ny, nz).next();
+        vc.vertex(mat, ex1, ey1, ez1).color(r, g, b, a).texture(uMax, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, nx, ny, nz).next();
 
-        vc.vertex(mat, sx2, sy2, sz2).color(r, g, b, a).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, -1, 0).next();
-        vc.vertex(mat, sx1, sy1, sz1).color(r, g, b, a).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, -1, 0).next();
-        vc.vertex(mat, ex1, ey1, ez1).color(r, g, b, a).texture(uMax, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, -1, 0).next();
-        vc.vertex(mat, ex2, ey2, ez2).color(r, g, b, a).texture(uMax, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, 0, -1, 0).next();
+        vc.vertex(mat, sx2, sy2, sz2).color(r, g, b, a).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, -nx, -ny, -nz).next();
+        vc.vertex(mat, sx1, sy1, sz1).color(r, g, b, a).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, -nx, -ny, -nz).next();
+        vc.vertex(mat, ex1, ey1, ez1).color(r, g, b, a).texture(uMax, 0f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, -nx, -ny, -nz).next();
+        vc.vertex(mat, ex2, ey2, ez2).color(r, g, b, a).texture(uMax, 1f).overlay(OverlayTexture.DEFAULT_UV).light(fullBright).normal(norm, -nx, -ny, -nz).next();
     }
 }

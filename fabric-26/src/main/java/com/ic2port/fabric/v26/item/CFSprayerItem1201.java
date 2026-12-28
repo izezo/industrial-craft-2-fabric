@@ -44,7 +44,11 @@ public final class CFSprayerItem1201 extends Item {
 
     public static void setFoam(ItemStack stack, int foam) {
         int clamped = Math.max(0, Math.min(MAX_FOAM, foam));
-        com.ic2port.fabric.v26.util.ItemNbt1206.putInt(stack, NBT_FOAM, clamped);
+        if (clamped == 0) {
+            com.ic2port.fabric.v26.util.ItemNbt1206.remove(stack, NBT_FOAM);
+        } else {
+            com.ic2port.fabric.v26.util.ItemNbt1206.putInt(stack, NBT_FOAM, clamped);
+        }
     }
 
     public static void addFoam(ItemStack stack, int delta) {
@@ -175,7 +179,7 @@ public final class CFSprayerItem1201 extends Item {
         if (!canModifyWithEvents(world, player, targetPos)) {
             return InteractionResult.FAIL;
         }
-        world.setBlockAndUpdate(targetPos, foamBlock.defaultBlockState());
+        if (!world.setBlockAndUpdate(targetPos, foamBlock.defaultBlockState())) return InteractionResult.FAIL; /* LOW-CF */
         if (!creative) {
             if (usePack) {
                 ElectricArmorItem1201.addCfFoam(chest, -Math.min(10, ElectricArmorItem1201.getCfFoam(chest)));
@@ -204,7 +208,7 @@ public final class CFSprayerItem1201 extends Item {
                     && "ic2port:construction_foam".equals(
                             BuiltInRegistries.FLUID.getKey(FluidCellItem1201.fluid(inv).getFluid()).toString());
             boolean univCf = false;
-            if (inv.is(ModItems1201.byId("universal_fluid_cell"))) {
+            if (FluidCellItem1201.isUniversalCell(inv)) {
                 var fv = FluidCellItem1201.fluid(inv);
                 univCf = !fv.isBlank() && FluidCellItem1201.amountMb(inv) >= 1000 && "ic2port:construction_foam".equals(
                         BuiltInRegistries.FLUID.getKey(fv.getFluid()).toString());

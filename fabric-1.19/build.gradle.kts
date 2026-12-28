@@ -307,6 +307,10 @@ tasks.processResources {
     inputs.property("loader_version", loaderVersion)
     inputs.property("fapi_min", fapiMin)
 
+    doFirst {
+        if (destinationDir.exists()) destinationDir.deleteRecursively()
+    }
+
     from(srcResourcesDir) {
         include("assets/**")
         if (!is119OrNewer) {

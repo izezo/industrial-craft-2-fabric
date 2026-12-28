@@ -87,12 +87,16 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
             if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201 && !player.isShiftKeyDown()) {
                 return InteractionResult.PASS;
             }
-            return InteractionResult.SUCCESS;
+            return com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, null)
+                    ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getDirection());
         }
         if (world.getBlockEntity(pos) instanceof MagnetizerBlockEntity1201 mag) {
+            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, mag)) {
+                return InteractionResult.FAIL;
+            }
             player.sendOverlayMessage(Component.translatable("message.ic2port.magnetizer_status",
                     mag.energy.buffer().stored(), mag.energy.buffer().capacity()));
             return InteractionResult.CONSUME;
@@ -136,7 +140,7 @@ public final class MagnetizerBlock1201 extends ModelBlockWithEntity1201 {
                         fencePos.getX() + 1.1, maxY + 1.0, fencePos.getZ() + 1.1);
                 for (Player player : world.getEntitiesOfClass(Player.class,
                         poleBox, p -> !p.isSpectator() && !p.getAbilities().flying && hasMetalBoots(p))) {
-                    if (player.isShiftKeyDown() && player.onGround()) continue;
+                    if (player.isPassenger() || player.isFallFlying() || (player.isShiftKeyDown() && player.onGround())) continue; /* LOW-MAG */
                     if (!lifted.add(player.getUUID())) continue;
                     if (mag.energy.buffer().stored() < 10) return;
                     if (mag.energy.buffer().extract(10) < 10) return;

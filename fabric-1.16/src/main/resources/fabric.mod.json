@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "ic2port",
   "version": "${version}",
-  "name": "Industrial Craft 2 (Unofficial Fabric Port)",
+  "name": "Industrial Craft 2",
   "description": "IndustrialCraft 2 Experimental 2.8.222-ex112 ported to Minecraft 1.16.5 (Fabric).",
   "authors": ["izezo"],
   "contact": {

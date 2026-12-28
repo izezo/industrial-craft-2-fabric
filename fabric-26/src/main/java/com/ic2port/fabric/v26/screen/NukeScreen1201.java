@@ -57,7 +57,7 @@ public final class NukeScreen1201 extends AbstractContainerScreen<NukeScreenHand
         //? if >=26.4 {
         /*var _hw = getHoveredSlot();
         net.minecraft.world.inventory.Slot hoveredSlot = _hw != null ? _hw.slot() : null;*///? }
-        if (hoveredSlot != null && !hoveredSlot.hasItem()) {
+        if (menu.getCarried().isEmpty() && hoveredSlot != null && !hoveredSlot.hasItem()) {
             if (hoveredSlot.index == 0) {
                 context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.nuke_core_slot"), mouseX, mouseY);
             } else if (hoveredSlot.index >= 1 && hoveredSlot.index <= 8) {

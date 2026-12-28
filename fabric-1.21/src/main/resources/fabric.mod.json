@@ -5,6 +5,7 @@
   "name": "Industrial Craft 2",
   "description": "Unofficial faithful port of IndustrialCraft 2 Experimental (1.12.2) to Fabric 1.21.x.",
   "authors": ["izezo"],
+  "license": "All Rights Reserved",
   "contact": {
     "homepage": "https://github.com/izezo/industrial-craft-2-fabric",
     "sources": "https://github.com/izezo/industrial-craft-2-fabric",
@@ -27,5 +28,11 @@
     "fabric-api": "${fapi_min}",
     "minecraft": "${mc_range}",
     "java": ">=21"
+  },
+  "suggests": {
+    "roughlyenoughitems": "*",
+    "jei": "*",
+    "jade": "*",
+    "modmenu": "*"
   }
 }

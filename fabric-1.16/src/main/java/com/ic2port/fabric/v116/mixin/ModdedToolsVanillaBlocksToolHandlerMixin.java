@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Workaround for Fabric API 0.42.0+1.16 returning null when DynamicAttributeTool.getMiningLevel < 0. */
 @Mixin(value = ModdedToolsVanillaBlocksToolHandler.class, remap = false)
 public abstract class ModdedToolsVanillaBlocksToolHandlerMixin {
-    @Inject(method = "getMiningSpeedMultiplier", at = @At("RETURN"), cancellable = true, remap = false)
+    @Inject(method = "getMiningSpeedMultiplier", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
     private void ic2port$avoidNullMiningSpeed(Tag<Item> tag, BlockState state, ItemStack stack, LivingEntity user,
             CallbackInfoReturnable<TypedActionResult<Float>> cir) {
         if (cir.getReturnValue() == null) {

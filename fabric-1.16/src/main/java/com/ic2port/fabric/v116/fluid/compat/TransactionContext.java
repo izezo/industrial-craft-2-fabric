@@ -67,23 +67,30 @@ public interface TransactionContext {
         public void close() {
             if (closed) return;
             closed = true;
-            CURRENT.set(parent);
             Result res = committed ? Result.COMMITTED : Result.ABORTED;
-            if (parent != null && committed) {
-                parent.closeCallbacks.addAll(closeCallbacks);
-                parent.outerCallbacks.addAll(outerCallbacks);
-            } else {
-                for (int i = closeCallbacks.size() - 1; i >= 0; i--) {
-                    closeCallbacks.get(i).onClose(this, res);
-                }
-                if (parent == null) {
-                    for (int i = outerCallbacks.size() - 1; i >= 0; i--) {
-                        outerCallbacks.get(i).afterOuterClose(res);
+            try {
+                if (parent != null && committed) {
+                    parent.closeCallbacks.addAll(closeCallbacks);
+                    parent.outerCallbacks.addAll(outerCallbacks);
+                } else {
+                    for (int i = closeCallbacks.size() - 1; i >= 0; i--) {
+                        closeCallbacks.get(i).onClose(this, res);
+                    }
+                    if (parent == null) {
+                        for (int i = outerCallbacks.size() - 1; i >= 0; i--) {
+                            outerCallbacks.get(i).afterOuterClose(res);
+                        }
                     }
                 }
+            } finally {
+                closeCallbacks.clear();
+                outerCallbacks.clear();
+                if (parent == null) {
+                    CURRENT.remove();
+                } else {
+                    CURRENT.set(parent);
+                }
             }
-            closeCallbacks.clear();
-            outerCallbacks.clear();
         }
     }
 }

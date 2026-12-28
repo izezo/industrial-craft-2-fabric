@@ -83,10 +83,10 @@ public final class ReactorScreen1201 extends AbstractContainerScreen<ReactorScre
                 ? menu.outputRate() + " hU/t"
                 : menu.outputRate() + " EU/t";
         OriginalGui1201.drawFittedTitle(context, font, Component.literal(outText),
-                112, 139, menu.melted() ? 44 : 90, 0xFFE0E0E0);
+                112, 139, menu.melted() ? 34 : 90, 0xFFE0E0E0);
         if (menu.melted()) {
             OriginalGui1201.drawFittedTitle(context, font,
-                    Component.translatable("screen.ic2port.reactor_melted"), 160, 139, 46, 0xFFFF5555);
+                    Component.translatable("screen.ic2port.reactor_melted"), 148, 139, 58, 0xFFFF5555);
         }
     }
 
@@ -99,14 +99,14 @@ public final class ReactorScreen1201 extends AbstractContainerScreen<ReactorScre
         super.extractRenderState(context, mouseX, mouseY, delta);
         //? } else {
         /*super.extractRenderState(context);*///? }
-        if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 137, 98, 11)) {
+        if (menu.getCarried().isEmpty() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 137, 98, 11)) {
             context.setTooltipForNextFrame(font,
                     Component.translatable("tooltip.ic2port.heat", menu.heat(), Math.max(1, menu.maxHeat())),
                     mouseX, mouseY);
-        } else if (menu.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 10, topPos + 54, 12, 47)) {
+        } else if (menu.getCarried().isEmpty() && menu.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 10, topPos + 54, 12, 47)) {
             context.setTooltipForNextFrame(font,
                     GuiWidgets1201.fluidAmountTooltip(fluidOrDefault("coolant", Fluids.WATER), menu.coolantMb(), 10000), mouseX, mouseY);
-        } else if (menu.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 190, topPos + 54, 12, 47)) {
+        } else if (menu.getCarried().isEmpty() && menu.fluidMode() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 190, topPos + 54, 12, 47)) {
             context.setTooltipForNextFrame(font,
                     GuiWidgets1201.fluidAmountTooltip(fluidOrDefault("hot_coolant", Fluids.LAVA), menu.hotCoolantMb(), 10000), mouseX, mouseY);
         } else {

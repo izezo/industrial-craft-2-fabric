@@ -40,4 +40,13 @@ public class CombinedStorage<T, S extends Storage<T>> implements Storage<T> {
         }
         return views.iterator();
     }
+
+    @Override public boolean supportsInsertion() {
+        for (S p : parts) if (p.supportsInsertion()) return true;
+        return false;
+    }
+    @Override public boolean supportsExtraction() {
+        for (S p : parts) if (p.supportsExtraction()) return true;
+        return false;
+    }
 }

@@ -207,14 +207,17 @@ return null;
         if (stack.getItem() instanceof ContainmentBoxItem1201) return null;
         int[] direct = radiationProfile(stack);
         if (direct != null) return direct;
+        net.minecraft.nbt.NbtCompound tag = stack.getTag();
         if (stack.getItem() instanceof UtilityToolItem1201
                 && ((UtilityToolItem1201) (stack.getItem())).kind() == UtilityToolItem1201.Kind.TOOLBOX
-                && stack.getTag() != null && stack.getTag().contains("toolbox")) { UtilityToolItem1201 tool = (UtilityToolItem1201) (stack.getItem()); 
-            NbtList list = stack.getTag().getList("toolbox", 10);
+                && tag != null && tag.contains("toolbox")) {
+            NbtList list = tag.getList("toolbox", 10);
+            int limit = Math.min(list.size(), 9);
             int[] best = null;
-            for (int i = 0; i < list.size(); i++) {
-                if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
+            for (int i = 0; i < limit; i++) {
+                net.minecraft.nbt.NbtCompound entry = list.getCompound(i);
+                if (!entry.isEmpty()) {
+                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(entry), depth + 1));
                 }
             }
             return best;
@@ -222,28 +225,20 @@ return null;
         String p = itemPath(stack);
         boolean isSafeOrShulker = "personal_safe".equals(p) || "personal_chest".equals(p)
                 || (stack.getItem() instanceof BlockItem && ((BlockItem) stack.getItem()).getBlock() instanceof ShulkerBoxBlock);
-        if (isSafeOrShulker && stack.getTag() != null && stack.getTag().contains("BlockEntityTag")) {
-            net.minecraft.nbt.NbtCompound beTag = stack.getTag().getCompound("BlockEntityTag");
+        if (isSafeOrShulker && tag != null && tag.contains("BlockEntityTag")) {
+            net.minecraft.nbt.NbtCompound beTag = tag.getCompound("BlockEntityTag");
             if (beTag.contains("Items")) {
                 NbtList list = beTag.getList("Items", 10);
+                int limit = Math.min(list.size(), 64);
                 int[] best = null;
-                for (int i = 0; i < list.size(); i++) {
-                    if (!list.getCompound(i).isEmpty()) {
-                        best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
+                for (int i = 0; i < limit; i++) {
+                    net.minecraft.nbt.NbtCompound entry = list.getCompound(i);
+                    if (!entry.isEmpty()) {
+                        best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(entry), depth + 1));
                     }
                 }
                 return best;
             }
-        }
-        if (com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.AIR) && stack.getTag() != null && stack.getTag().contains("Items")) {
-            NbtList list = stack.getTag().getList("Items", 10);
-            int[] best = null;
-            for (int i = 0; i < list.size(); i++) {
-                if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
-                }
-            }
-            return best;
         }
         return null;
     }

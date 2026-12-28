@@ -100,6 +100,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
     private static final RecipeType<JeiMachineRecipe> RECYCLER = type("recycler");
     private static final RecipeType<JeiMachineRecipe> FOAM_HARDENING = type("foam_hardening");
     private static final RecipeType<JeiMachineRecipe> LIQUID_HEAT_EXCHANGER = type("liquid_heat_exchanger");
+    private static final RecipeType<JeiMachineRecipe> STEAM_REPRESSURIZER = type("steam_repressurizer");
 
     private static RecipeType<JeiMachineRecipe> type(String path) {
         return RecipeType.create(Ic2PortFabric1201.MOD_ID, path, JeiMachineRecipe.class);
@@ -151,7 +152,8 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                 cat(guiHelper, MASS_FABRICATOR, "mass_fabricator", "block.ic2port.mass_fabricator"),
                 cat(guiHelper, RECYCLER, "recycler", "block.ic2port.recycler"),
                 cat(guiHelper, FOAM_HARDENING, "foam_sprayer", "jei.ic2port.foam_hardening"),
-                cat(guiHelper, LIQUID_HEAT_EXCHANGER, "liquid_heat_exchanger", "block.ic2port.liquid_heat_exchanger")
+                cat(guiHelper, LIQUID_HEAT_EXCHANGER, "liquid_heat_exchanger", "block.ic2port.liquid_heat_exchanger"),
+                cat(guiHelper, STEAM_REPRESSURIZER, "steam_repressurizer", "block.ic2port.steam_repressurizer")
         );
     }
 
@@ -300,7 +302,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     Collections.emptyList(),
                     outs,
                     Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_heat_ticks", Math.max(100, recipe.minHeat()), recipe.duration())
+                    Text.translatable("jei.ic2port.info_heat_ticks", 6000, recipe.duration())
             ));
         }
         reg.addRecipes(BLAST_FURNACE, list);
@@ -310,26 +312,23 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         List<JeiMachineRecipe> list = new ArrayList<>();
         List<ItemStack> emptyRods = new ArrayList<>();
         addIfPresent(emptyRods, "ic2port:fuel_rod");
-        addIfPresent(emptyRods, "ic2port:empty_fuel_rod");
         List<ItemStack> uraniumFuels = new ArrayList<>();
-        addIfPresent(uraniumFuels, "ic2port:enriched_uranium_nuclear_fuel");
         addIfPresent(uraniumFuels, "ic2port:uranium_fuel_ingot");
         List<ItemStack> moxFuels = new ArrayList<>();
         addIfPresent(moxFuels, "ic2port:mox_nuclear_fuel");
-        addIfPresent(moxFuels, "ic2port:mox_fuel");
         addIfPresent(moxFuels, "ic2port:mox_fuel_ingot");
 
         Item uRod = findItem("ic2port:uranium_fuel_rod");
         if (!emptyRods.isEmpty() && !uraniumFuels.isEmpty() && uRod != Items.AIR) {
             list.add(new JeiMachineRecipe(List.of(emptyRods, uraniumFuels), Collections.emptyList(),
                     List.of(new ItemStack(uRod)), Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
         Item mRod = findItem("ic2port:mox_fuel_rod");
         if (!emptyRods.isEmpty() && !moxFuels.isEmpty() && mRod != Items.AIR) {
             list.add(new JeiMachineRecipe(List.of(emptyRods, moxFuels), Collections.emptyList(),
                     List.of(new ItemStack(mRod)), Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
 
         Item tinCan = findItem("ic2port:tin_can");
@@ -340,7 +339,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     Collections.emptyList(),
                     List.of(new ItemStack(filledCan, 4)),
                     Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
 
         Item emptyFuelCan = findItem("ic2port:fuel_can_empty");
@@ -355,7 +354,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     Collections.emptyList(),
                     List.of(new ItemStack(fullFuelCan)),
                     Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
 
         Fluid coolant = findFluid("ic2port:coolant");
@@ -368,11 +367,10 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(biomass, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
         List<ItemStack> cfPowders = new ArrayList<>();
         addIfPresent(cfPowders, "ic2port:cf_powder");
-        addIfPresent(cfPowders, "ic2port:construction_foam_powder");
         Fluid cfFluid = findFluid("ic2port:construction_foam");
         if (!cfPowders.isEmpty() && cfFluid != Fluids.EMPTY) {
             list.add(new JeiMachineRecipe(
@@ -380,7 +378,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(cfFluid, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
         Fluid distilledWater = findFluid("ic2port:distilled_water");
         if (distilledWater != Fluids.EMPTY && coolant != Fluids.EMPTY) {
@@ -389,7 +387,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(distilledWater, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(coolant, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
         if (coolant != Fluids.EMPTY) {
             list.add(new JeiMachineRecipe(
@@ -397,7 +395,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(coolant, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
 
         Item emptyCell = findItem("ic2port:empty_cell");
@@ -408,7 +406,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(Fluids.WATER, FluidConstants.BUCKET)),
                     List.of(new ItemStack(waterCell)),
                     Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_canner", 50)));
+                    Text.translatable("jei.ic2port.info_eu_ticks", 100, 50)));
         }
 
         RecipeBook book = RecipeBooks.book("canner");
@@ -442,7 +440,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(biomass, 20L * FluidConstants.BUCKET / 1000L)),
                     outs,
                     List.of(new FluidSpec(biogas, 400L * FluidConstants.BUCKET / 1000L)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200))));
+                    Text.translatable("jei.ic2port.info_heat_ticks", 4000, 200).copy().append(Text.translatable("jei.ic2port.fert_chance")))));
         }
 
         Fluid distilled = findFluid("ic2port:distilled_water");
@@ -496,6 +494,14 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     Text.translatable("jei.ic2port.info_sunlight", 72))));
         }
 
+        if (steam != Fluids.EMPTY && superheatedSteam != Fluids.EMPTY) {
+            reg.addRecipes(STEAM_REPRESSURIZER, List.of(new JeiMachineRecipe(
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(steam, FluidConstants.BUCKET)),
+                    Collections.emptyList(),
+                    List.of(new FluidSpec(superheatedSteam, FluidConstants.BUCKET)),
+                    Text.literal("1000 hU (1 hU/mB)"))));
+        }
         Fluid hotCoolant = findFluid("ic2port:hot_coolant");
         Fluid coolant = findFluid("ic2port:coolant");
         Fluid pahoehoe = findFluid("ic2port:pahoehoe_lava");
@@ -506,7 +512,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(hotCoolant, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(coolant, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 10000, 100)));
+                    Text.literal("Output: +10000 hU (10 hU/mB)")));
         }
         if (pahoehoe != Fluids.EMPTY) {
             lhxList.add(new JeiMachineRecipe(
@@ -514,13 +520,20 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                     List.of(new FluidSpec(Fluids.LAVA, FluidConstants.BUCKET)),
                     Collections.emptyList(),
                     List.of(new FluidSpec(pahoehoe, FluidConstants.BUCKET)),
-                    Text.translatable("jei.ic2port.info_heat_ticks", 10000, 100)));
+                    Text.literal("Output: +10000 hU (10 hU/mB)")));
         }
         if (!lhxList.isEmpty()) reg.addRecipes(LIQUID_HEAT_EXCHANGER, lhxList);
 
         Item coke = findItem("ic2port:coke");
         Fluid creosote = findFluid("ic2port:creosote");
         if (coke != Items.AIR && creosote != Fluids.EMPTY) {
+            List<ItemStack> logs = new ArrayList<>();
+            for (RegistryEntry<Item> entry : Registries.ITEM.iterateEntries(net.minecraft.registry.tag.ItemTags.LOGS_THAT_BURN)) {
+                Item logItem = entry.value();
+                if (logItem != Items.AIR && !isHiddenRecipeItem(Registries.ITEM.getId(logItem).toString())) {
+                    logs.add(new ItemStack(logItem));
+                }
+            }
             reg.addRecipes(COKE_KILN, List.of(
                     new JeiMachineRecipe(
                             List.of(List.of(new ItemStack(Items.COAL))),
@@ -529,9 +542,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
                             List.of(new FluidSpec(creosote, FluidConstants.BUCKET / 2)),
                             Text.translatable("jei.ic2port.info_heat_ticks", 2000, 100)),
                     new JeiMachineRecipe(
-                            List.of(List.of(new ItemStack(Items.OAK_LOG), new ItemStack(Items.SPRUCE_LOG),
-                                    new ItemStack(Items.BIRCH_LOG), new ItemStack(Items.JUNGLE_LOG),
-                                    new ItemStack(Items.ACACIA_LOG), new ItemStack(Items.DARK_OAK_LOG))),
+                            List.of(logs),
                             Collections.emptyList(),
                             List.of(new ItemStack(Items.CHARCOAL)),
                             List.of(new FluidSpec(creosote, FluidConstants.BUCKET / 4)),
@@ -581,6 +592,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         Item uuCell = findItem("ic2port:uu_matter_cell");
         List<JeiMachineRecipe> list = new ArrayList<>();
         for (String itemId : ReplicationRecipes.allReplicatable()) {
+            if (isHiddenRecipeItem(itemId)) continue;
             Item out = findItem(itemId);
             if (out == Items.AIR) continue;
             int mb = ReplicationRecipes.getCost(itemId);
@@ -591,12 +603,14 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
             List<List<ItemStack>> itemIns = (uuFluid == Fluids.EMPTY && uuCell != Items.AIR)
                     ? List.of(List.of(new ItemStack(uuCell)))
                     : Collections.emptyList();
+            String kEu = (eu % 1000L == 0L) ? String.valueOf(eu / 1000L)
+                    : String.format(java.util.Locale.ROOT, "%.1f", eu / 1000.0);
             list.add(new JeiMachineRecipe(
                     itemIns,
                     fluidIns,
                     List.of(new ItemStack(out)),
                     Collections.emptyList(),
-                    Text.translatable("jei.ic2port.info_replicator", mb, eu / 1000L)));
+                    Text.translatable("jei.ic2port.info_replicator", mb, kEu)));
         }
         reg.addRecipes(REPLICATOR, list);
     }
@@ -697,7 +711,6 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         addCatalyst(registration, "block_cutter", BLOCK_CUTTER);
         addCatalyst(registration, "electric_furnace", ELECTRIC_FURNACE);
         addCatalyst(registration, "induction_furnace", ELECTRIC_FURNACE);
-        addCatalyst(registration, "crucible", ELECTRIC_FURNACE);
         addCatalyst(registration, "ore_washer", ORE_WASHER);
         addCatalyst(registration, "thermal_centrifuge", THERMAL_CENTRIFUGE);
         addCatalyst(registration, "blast_furnace", BLAST_FURNACE);
@@ -709,6 +722,8 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         addCatalyst(registration, "condenser", CONDENSER);
         addCatalyst(registration, "solar_distiller", SOLAR_DISTILLER);
         addCatalyst(registration, "coke_kiln", COKE_KILN);
+        addCatalyst(registration, "coke_kiln_hatch", COKE_KILN);
+        addCatalyst(registration, "steam_repressurizer", STEAM_REPRESSURIZER);
         addCatalyst(registration, "lathe", LATHE);
         addCatalyst(registration, "replicator", REPLICATOR);
         addCatalyst(registration, "uu_assembly_bench", REPLICATOR);
@@ -721,7 +736,6 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         addCatalyst(registration, "iron_furnace", RecipeTypes.SMELTING);
         addCatalyst(registration, "electric_furnace", RecipeTypes.SMELTING);
         addCatalyst(registration, "induction_furnace", RecipeTypes.SMELTING);
-        addCatalyst(registration, "crucible", RecipeTypes.SMELTING);
     }
 
     @SafeVarargs
@@ -743,7 +757,7 @@ public final class Ic2JeiPlugin1201 implements IModPlugin {
         machineMap.put("block_cutter", List.of(BLOCK_CUTTER));
         machineMap.put("electric_furnace", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
         machineMap.put("induction_furnace", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
-        machineMap.put("crucible", List.of(ELECTRIC_FURNACE, RecipeTypes.SMELTING));
+        machineMap.put("steam_repressurizer", List.of(STEAM_REPRESSURIZER));
         machineMap.put("ore_washer", List.of(ORE_WASHER));
         machineMap.put("thermal_centrifuge", List.of(THERMAL_CENTRIFUGE));
         machineMap.put("blast_furnace", List.of(BLAST_FURNACE));

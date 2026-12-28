@@ -114,9 +114,13 @@ return 7;
             @Override public boolean canInsert(ItemStack stack) {
                 if (!isEnabled()) return false;
                 if (machineInventory instanceof SimpleInventory) {
+                    int maxTier = clientChargeTierLevel();
                     return ("electric_heat_generator".equals(generatorId) || "electric_kinetic_generator".equals(generatorId))
-                            ? ChargeableItem1201.isDischargeable(stack)
-                            : ChargeableItem1201.capacityOf(stack) > 0;
+                            ? (ChargeableItem1201.isDischargeable(stack)
+                            && (ChargeableItem1201.capacityOf(stack) <= 0L
+                            || ChargeableItem1201.tierOf(stack).level() <= maxTier))
+                            : (ChargeableItem1201.capacityOf(stack) > 0
+                            && ChargeableItem1201.tierOf(stack).level() <= maxTier);
                 }
                 return machineInventory.isValid(2, stack);
             }
@@ -130,6 +134,15 @@ return 7;
     }
 
     public String generatorId() { return generatorId; }
+    private int clientChargeTierLevel() {
+        switch (generatorId) {
+            case "creative_generator": return 4;
+            case "kinetic_generator":
+            case "electric_heat_generator":
+            case "electric_kinetic_generator": return 3;
+            default: return 1;
+        }
+    }
     public int panelWidth() { return 176; }
     public int panelHeight() {
         switch (generatorId) {
@@ -274,8 +287,8 @@ return new int[]{80, 18};
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) addSlot(new Slot(inv, col + row * 9 + 9, 8 + col * 18, invY + row * 18));
         for (int col = 0; col < 9; col++) addSlot(new Slot(inv, col, 8 + col * 18, invY + 58));
     }
-    public int burnTicks() { return properties.get(0); }
-    public int totalBurnTicks() { return properties.get(1); }
+    public int burnTicks() { return properties.get(0) & 0xFFFF; } /* R3-BUG-06 */
+    public int totalBurnTicks() { return properties.get(1) & 0xFFFF; }
     public long energy() {
         if (properties.size() > 8) return EnergyProperties1201.read32(properties, 2, 8);
         return properties.size() > 2 ? (properties.get(2) & 0xFFFFL) : 0L;
@@ -285,7 +298,7 @@ return new int[]{80, 18};
                 ? Math.max(1L, EnergyProperties1201.read32(properties, 9, 10))
                 : 4000L;
     }
-    public int heat() { return properties.size() > 3 ? properties.get(3) : 0; }
+    public int heat() { return properties.size() > 3 ? (properties.get(3) & 0xFFFF) : 0; }
     public int kinetic() { return properties.size() > 4 ? properties.get(4) : 0; }
     public int boilerTemp() { return properties.size() > 5 ? properties.get(5) : 0; }
     public int fluidInMb() { return properties.size() > 6 ? properties.get(6) : 0; }
@@ -298,8 +311,8 @@ return new int[]{80, 18};
     public int kineticStatus() { return properties.size() > 16 ? properties.get(16) : 0; }
     public int requiredWind() { return properties.size() > 17 ? properties.get(17) : 0; }
     public int boilerCalcificationPct() { return properties.size() > 18 ? properties.get(18) : 0; }
-    public int inputFluidRawId() { return properties.size() > 19 ? properties.get(19) : 0; }
-    public int outputFluidRawId() { return properties.size() > 20 ? properties.get(20) : 0; }
+    public int inputFluidRawId() { return properties.size() > 19 ? (properties.get(19) & 0xFFFF) : 0; }
+    public int outputFluidRawId() { return properties.size() > 20 ? (properties.get(20) & 0xFFFF) : 0; }
     public int slotMask() { return properties.size() > 21 ? properties.get(21) : 7; }
 
     @Override
@@ -386,27 +399,28 @@ return "coil".equals(path);
     case "electric_kinetic_generator":
 return "electric_motor".equals(path);
     case "wind_kinetic_generator":
-return path.startsWith("rotor_") || path.endsWith("_rotor");
+return (path.startsWith("rotor_") || path.endsWith("_rotor")) && !"water_kinetic_generator_rotor".equals(path);
     case "water_kinetic_generator":
 return path.startsWith("rotor_") || path.endsWith("_rotor");
     case "steam_kinetic_generator":
 return "steam_turbine".equals(path);
+    case "water_generator":
+return com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.WATER_BUCKET)
+    || (stack.getItem() instanceof com.ic2port.fabric.v116.item.FluidCellItem1201
+    && com.ic2port.fabric.v116.item.FluidCellItem1201.fluid(stack).isOf(net.minecraft.fluid.Fluids.WATER));
     case "geothermal_generator":
+return com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.LAVA_BUCKET)
+    || (stack.getItem() instanceof com.ic2port.fabric.v116.item.FluidCellItem1201
+    && com.ic2port.fabric.v116.item.FluidCellItem1201.fluid(stack).isOf(net.minecraft.fluid.Fluids.LAVA));
     case "semifluid_generator":
     case "fluid_heat_generator":
-    case "water_generator":
-return stack.getItem() instanceof net.minecraft.item.BucketItem
-    || stack.getItem() instanceof com.ic2port.fabric.v116.item.FluidCellItem1201;
+return (stack.getItem() instanceof net.minecraft.item.BucketItem && !com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.BUCKET))
+    || (stack.getItem() instanceof com.ic2port.fabric.v116.item.FluidCellItem1201
+    && !com.ic2port.fabric.v116.item.FluidCellItem1201.fluid(stack).isBlank())
+    || "biofuel_cell".equals(path);
     default:
-return net.fabricmc.fabric.api.registry.FuelRegistry.INSTANCE.get(stack.getItem()) != null
-    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.COAL)
-    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.CHARCOAL)
-    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.COAL_BLOCK)
-    || "fuel_can_full".equals(path)
-    || "scrap".equals(path)
-    || "scrap_box".equals(path)
-    || "biofuel_cell".equals(path)
-    || "coal_fuel".equals(path);
+return !com.ic2port.fabric.v116.util.Misc116.isOf(stack, net.minecraft.item.Items.LAVA_BUCKET)
+    && net.fabricmc.fabric.api.registry.FuelRegistry.INSTANCE.get(stack.getItem()) != null;
 }
             }
             return inventory.isValid(this.slotIndex, stack);

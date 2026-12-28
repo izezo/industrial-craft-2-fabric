@@ -68,12 +68,33 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override public int getComparatorOutput(BlockState state, World world, BlockPos pos) {
         if (world.getBlockEntity(pos) instanceof ProcessingMachineBlockEntity1201 m) {
-            ItemStack in = m.getStack(ProcessingMachineBlockEntity1201.INPUT_SLOT);
-            ItemStack out = m.getStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT);
-            int sum = 0, total = 0;
-            if (!in.isEmpty()) { sum += in.getCount() * 14 / Math.max(1, in.getMaxCount()); total++; }
-            if (!out.isEmpty()) { sum += out.getCount() * 14 / Math.max(1, out.getMaxCount()); total++; }
-            return total == 0 ? 0 : Math.min(15, 1 + sum / 2);
+            int flags = ProcessingMachineBlockEntity1201.auxSlotFlagsFor(machineId);
+            int slots = 0;
+            float fill = 0f;
+            int[] checked = {
+                    ProcessingMachineBlockEntity1201.INPUT_SLOT,
+                    ProcessingMachineBlockEntity1201.OUTPUT_SLOT,
+                    ProcessingMachineBlockEntity1201.AUX_INPUT_SLOT,
+                    ProcessingMachineBlockEntity1201.AUX_OUTPUT_SLOT
+            };
+            boolean[] active = {
+                    (flags & 32) == 0,
+                    (flags & 32) == 0,
+                    (flags & 1) != 0,
+                    (flags & 2) != 0
+            };
+            for (int i = 0; i < checked.length; i++) {
+                if (!active[i]) continue;
+                slots++;
+                ItemStack s = m.getStack(checked[i]);
+                if (!s.isEmpty()) fill += (float) s.getCount() / Math.max(1, s.getMaxCount());
+            }
+            if (slots == 0 && m.hasFluidTanks()) {
+                long cap = m.fluidTank().getCapacity();
+                return cap <= 0L || m.fluidTank().getAmount() <= 0L ? 0
+                        : Math.min(15, 1 + (int) (m.fluidTank().getAmount() * 14L / cap));
+            }
+            return fill <= 0f || slots == 0 ? 0 : Math.min(15, 1 + (int) Math.floor(fill / slots * 14f));
         }
         return 0;
     }
@@ -117,6 +138,7 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
         }
         if (world.isClient) return ActionResult.SUCCESS;
         if (!(world.getBlockEntity(pos) instanceof ProcessingMachineBlockEntity1201)) return ActionResult.PASS;
+        if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         ProcessingMachineBlockEntity1201 machine = (ProcessingMachineBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -127,7 +149,9 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
                 || (held.getItem() instanceof com.ic2port.fabric.v1204.item.FluidCellItem1201
                         && ("fermenter".equals(machineId) || "electrolyzer".equals(machineId)
                                 || "condenser".equals(machineId) || "solar_distiller".equals(machineId)
-                                || "coke_kiln".equals(machineId) || "liquid_heat_exchanger".equals(machineId))))
+                                || "coke_kiln".equals(machineId) || "liquid_heat_exchanger".equals(machineId)
+                                || "canner".equals(machineId) || "fluid_bottler".equals(machineId)
+                                || "blast_furnace".equals(machineId) || "uu_assembly_bench".equals(machineId))))
                 && machine.interactBucket(player, hand)) {
             return ActionResult.CONSUME;
         }
@@ -144,9 +168,8 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.CONSUME;
         }
         if (!held.isEmpty() && machine.isValid(ProcessingMachineBlockEntity1201.INPUT_SLOT, held)) {
-            int moved = machine.insertInput(held);
+            int moved = machine.insertInput(player.getAbilities().creativeMode ? held.copy() : held);
             if (moved > 0) {
-                if (player.getAbilities().creativeMode) held.increment(moved);
                 return ActionResult.CONSUME;
             }
         }
@@ -214,5 +237,12 @@ public final class ProcessingMachineBlock1201 extends ModelBlockWithEntity1201 {
                 ? state.get(FACING).rotateYCounterclockwise()
                 : state.get(FACING).rotateYClockwise();
         world.setBlockState(pos, state.with(FACING, next), Block.NOTIFY_LISTENERS);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

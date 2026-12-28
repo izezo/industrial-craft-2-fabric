@@ -34,6 +34,7 @@ public enum Ic2ArmorMaterials {
     COMPOSITE("composite", 50, new int[]{0, 0, 9, 0}, 12, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 2.0f, 0.0f, false),
     HAZMAT("hazmat", 8, new int[]{2, 3, 4, 2}, 12, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, false),
     RUBBER("rubber", 5, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, false),
+    STATIC("static", 5, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, true),
     BATPACK("batpack", 10, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, true),
     ADV_BATPACK("advbatpack", 15, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, true),
     LAPPACK("lappack", 15, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, true),
@@ -76,8 +77,8 @@ public enum Ic2ArmorMaterials {
                 defense,
                 enchantability,
                 equipSound,
-                () -> Ingredient.EMPTY,
-                List.of(new ArmorMaterial.Layer(Identifier.of(Ic2PortFabric1201.MOD_ID, name))),
+                () -> { Item r = switch (name) { case "bronze" -> com.ic2port.fabric.v121.ModItems1201.byId("bronze_ingot"); case "composite" -> com.ic2port.fabric.v121.ModItems1201.byId("advanced_alloy"); case "hazmat", "rubber" -> com.ic2port.fabric.v121.ModItems1201.byId("rubber"); default -> null; }; return r != null ? Ingredient.ofItems(r) : Ingredient.EMPTY; },
+                List.of(new ArmorMaterial.Layer(Identifier.of(Ic2PortFabric1201.MOD_ID, "static".equals(name) ? "rubber" : name))),
                 toughness,
                 knockbackResistance);
         this.entry = Registry.registerReference(
@@ -93,18 +94,19 @@ public enum Ic2ArmorMaterials {
         defense.put(EquipmentType.BODY, protectionAmounts[2]);
         TagKey<Item> repairTag = switch (name) {
             case "bronze" -> TagKey.of(RegistryKeys.ITEM, Identifier.of("c", "ingots/bronze"));
+            case "composite" -> TagKey.of(RegistryKeys.ITEM, Identifier.of(Ic2PortFabric1201.MOD_ID, "repairs_composite_armor"));
             case "hazmat", "rubber" -> TagKey.of(RegistryKeys.ITEM, Identifier.of("c", "rubbers"));
             default -> TagKey.of(RegistryKeys.ITEM, Identifier.of(Ic2PortFabric1201.MOD_ID, "non_repairable"));
         };
         this.material1212 = new ArmorMaterial(
                 indestructible ? 0 : durabilityMultiplier,
                 defense,
-                Math.max(1, enchantability),
+                enchantability,
                 equipSound,
                 toughness,
                 knockbackResistance,
                 repairTag,
-                Identifier.of(Ic2PortFabric1201.MOD_ID, name));*/
+                Identifier.of(Ic2PortFabric1201.MOD_ID, "static".equals(name) ? "rubber" : name));*/
         //? } else {
         /*Map<EquipmentType, Integer> defense = new EnumMap<>(EquipmentType.class);
         defense.put(EquipmentType.BOOTS, protectionAmounts[0]);
@@ -114,19 +116,20 @@ public enum Ic2ArmorMaterials {
         defense.put(EquipmentType.BODY, protectionAmounts[2]);
         TagKey<Item> repairTag = switch (name) {
             case "bronze" -> TagKey.of(RegistryKeys.ITEM, Identifier.of("c", "ingots/bronze"));
+            case "composite" -> TagKey.of(RegistryKeys.ITEM, Identifier.of(Ic2PortFabric1201.MOD_ID, "repairs_composite_armor"));
             case "hazmat", "rubber" -> TagKey.of(RegistryKeys.ITEM, Identifier.of("c", "rubbers"));
             default -> TagKey.of(RegistryKeys.ITEM, Identifier.of(Ic2PortFabric1201.MOD_ID, "non_repairable"));
         };
         this.material1212 = new ArmorMaterial(
                 indestructible ? 0 : durabilityMultiplier,
                 defense,
-                Math.max(1, enchantability),
+                enchantability,
                 equipSound,
                 toughness,
                 knockbackResistance,
                 repairTag,
                 RegistryKey.of(net.minecraft.item.equipment.EquipmentAssetKeys.REGISTRY_KEY,
-                        Identifier.of(Ic2PortFabric1201.MOD_ID, name)));*/
+                        Identifier.of(Ic2PortFabric1201.MOD_ID, "static".equals(name) ? "rubber" : name)));*/
         //? }
     }
 

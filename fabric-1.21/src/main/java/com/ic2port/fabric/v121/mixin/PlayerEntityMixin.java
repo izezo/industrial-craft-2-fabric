@@ -24,8 +24,9 @@ public abstract class PlayerEntityMixin {
         if (main.getItem() instanceof ElectricToolItem1201 tool && tool.isElectricDrill()
                 && ElectricToolItem1201.charge(main) >= tool.spec().energyPerUse()) {
             float speed = cir.getReturnValueF();
-            if (self.isSubmergedIn(FluidTags.WATER) && self.getAttributeValue(net.minecraft.entity.attribute.EntityAttributes.PLAYER_SUBMERGED_MINING_SPEED) < 1.0) {
-                speed *= 5.0f;
+            double subSpeed = self.getAttributeValue(net.minecraft.entity.attribute.EntityAttributes.PLAYER_SUBMERGED_MINING_SPEED);
+            if (self.isSubmergedIn(FluidTags.WATER) && subSpeed > 0.0 && subSpeed < 1.0) {
+                speed /= (float) subSpeed;
             }
             if (!self.isOnGround()) {
                 speed *= 5.0f;

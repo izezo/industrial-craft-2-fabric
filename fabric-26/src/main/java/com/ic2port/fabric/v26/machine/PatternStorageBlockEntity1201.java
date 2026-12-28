@@ -32,6 +32,7 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     public static final int ACTION_IMPORT = 3;
     public static final int ACTION_EXPORT = 4;
 
+    public static final int MAX_PATTERNS = 256;
     private final List<String> patterns = new ArrayList<>();
     private final ItemStack[] slots = {ItemStack.EMPTY, ItemStack.EMPTY};
     private int selectedIndex;
@@ -43,6 +44,7 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     public boolean addPattern(String itemId) {
         if (itemId == null || itemId.isEmpty() || !com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate(itemId)) return false;
         if (!patterns.contains(itemId)) {
+            if (patterns.size() >= MAX_PATTERNS) return false;
             boolean wasEmpty = patterns.isEmpty();
             patterns.add(itemId);
             if (wasEmpty) selectedIndex = 0;
@@ -123,11 +125,11 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
         }
     }
 
-    @Override public int[] getSlotsForFace(Direction side) { return new int[]{0, 1}; }
+    @Override public int[] getSlotsForFace(Direction side) { return side == null ? new int[0] : new int[]{0, 1}; }
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction dir) {
-        return slot == CRYSTAL_SLOT && canPlaceItem(slot, stack);
+        return dir != null && slot == CRYSTAL_SLOT && canPlaceItem(slot, stack);
     }
-    @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction dir) { return slot == 1; }
+    @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction dir) { return dir != null && slot == 1; }
     @Override public int getContainerSize() { return SIZE; }
     @Override public boolean isEmpty() { return slots[0].isEmpty() && slots[1].isEmpty(); }
     @Override public ItemStack getItem(int slot) { return slot >= 0 && slot < SIZE ? slots[slot] : ItemStack.EMPTY; }
@@ -169,10 +171,13 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
         writeIc2Nbt(_ic2Nbt, getLevel() != null ? getLevel().registryAccess() : com.ic2port.fabric.v26.util.ItemNbt1206.registries());
         com.ic2port.fabric.v26.util.View121.putAll(view, _ic2Nbt);
     }
-    private void writeIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registryLookup) {ListTag list = new ListTag();
-        for (String p : patterns) list.add(StringTag.valueOf(p));
-        nbt.put("patterns", list);
-        nbt.putInt("selected", selectedIndex);
+    private void writeIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registryLookup) {
+        if (!patterns.isEmpty()) {
+            ListTag list = new ListTag();
+            for (String p : patterns) list.add(StringTag.valueOf(p));
+            nbt.put("patterns", list);
+            nbt.putInt("selected", selectedIndex);
+        }
         for (int i = 0; i < SIZE; i++) {
             if (!slots[i].isEmpty()) nbt.put("slot" + i, com.ic2port.fabric.v26.util.ItemNbt1206.toNbtAllowEmpty(slots[i], registryLookup));
         }
@@ -187,9 +192,9 @@ public final class PatternStorageBlockEntity1201 extends BlockEntity
     //? } else {
     /*private void readIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderGetter.Provider registryLookup) {patterns.clear();*///? }
         ListTag list = com.ic2port.fabric.v26.util.Nbt121.getList(nbt, "patterns", Tag.TAG_STRING);
-        for (int i = 0; i < list.size(); i++) {
+        for (int i = 0; i < list.size() && patterns.size() < MAX_PATTERNS; i++) {
             String p = com.ic2port.fabric.v26.util.Nbt121.listString(list, i);
-            if (!p.isEmpty() && com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate(p)) patterns.add(p);
+            if (!p.isEmpty() && com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate(p) && !patterns.contains(p)) patterns.add(p);
         }
         selectedIndex = patterns.isEmpty() ? 0 : Math.max(0, Math.min(patterns.size() - 1, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "selected")));
         for (int i = 0; i < SIZE; i++) {

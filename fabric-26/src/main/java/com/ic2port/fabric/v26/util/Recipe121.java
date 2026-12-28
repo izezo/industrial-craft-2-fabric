@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v26.util;
 
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -27,6 +28,42 @@ public final class Recipe121 {
 
     public static CraftingInput craftingInput(TransientCraftingContainer inv) {
         return inv.asCraftInput();
+    }
+
+    /** Computes 3x3-indexed recipe remainders so smaller trimmed inputs never shift or throw IndexOutOfBoundsException. */
+    public static NonNullList<ItemStack> remainders3x3(TransientCraftingContainer inv, CraftingRecipe recipe) {
+        NonNullList<ItemStack> out = NonNullList.withSize(9, ItemStack.EMPTY);
+        int minR = 3, maxR = -1, minC = 3, maxC = -1;
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                if (!inv.getItem(r * 3 + c).isEmpty()) {
+                    if (r < minR) minR = r;
+                    if (r > maxR) maxR = r;
+                    if (c < minC) minC = c;
+                    if (c > maxC) maxC = c;
+                }
+            }
+        }
+        if (maxR < minR) return out;
+        int w = maxC - minC + 1;
+        int h = maxR - minR + 1;
+        List<ItemStack> trimmed = new ArrayList<>(w * h);
+        for (int r = 0; r < h; r++) {
+            for (int c = 0; c < w; c++) {
+                trimmed.add(inv.getItem((minR + r) * 3 + (minC + c)));
+            }
+        }
+        CraftingInput input = CraftingInput.of(w, h, trimmed);
+        NonNullList<ItemStack> raw = recipe.getRemainingItems(input);
+        for (int r = 0; r < h; r++) {
+            for (int c = 0; c < w; c++) {
+                int rawIdx = r * w + c;
+                if (rawIdx < raw.size()) {
+                    out.set((minR + r) * 3 + (minC + c), raw.get(rawIdx));
+                }
+            }
+        }
+        return out;
     }
 
     public static CraftingInput craftingInput(Container inv, int width, int height) {

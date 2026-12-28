@@ -21,6 +21,7 @@ public final class CfWallRenderer1201 extends BlockEntityRenderer<CfWallBlockEnt
                 int bestSky = 0;
                 for (net.minecraft.util.math.Direction dir : net.minecraft.util.math.Direction.values()) {
                     net.minecraft.util.math.BlockPos adj = entity.getPos().offset(dir);
+                    if (!entity.getWorld().isChunkLoaded(adj.getX() >> 4, adj.getZ() >> 4)) continue;
                     int packed = net.minecraft.client.render.WorldRenderer.getLightmapCoordinates(entity.getWorld(), adj);
                     bestBlock = Math.max(bestBlock, net.minecraft.client.render.LightmapTextureManager.getBlockLightCoordinates(packed));
                     bestSky = Math.max(bestSky, net.minecraft.client.render.LightmapTextureManager.getSkyLightCoordinates(packed));

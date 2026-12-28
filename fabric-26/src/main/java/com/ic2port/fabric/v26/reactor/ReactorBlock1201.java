@@ -63,6 +63,15 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
         return true;
     }
 
+    @Override public void setPlacedBy(Level world, BlockPos pos, BlockState state,
+            @org.jetbrains.annotations.Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack itemStack) {
+        super.setPlacedBy(world, pos, state, placer, itemStack);
+        if (!world.isClientSide() && placer instanceof Player p
+                && world.getBlockEntity(pos) instanceof ReactorBlockEntity1201 reactor) {
+            reactor.setOwnerUuid(p.getUUID());
+        }
+    }
+
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ReactorBlockEntity1201(pos, state);
     }
@@ -118,7 +127,7 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
             return InteractionResult.PASS;
         }
         if (world.isClientSide()) return InteractionResult.SUCCESS;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof ReactorBlockEntity1201)) return InteractionResult.PASS;
         ReactorBlockEntity1201 reactor = (ReactorBlockEntity1201) world.getBlockEntity(pos);
         ItemStack held = player.getItemInHand(hand);
@@ -160,5 +169,12 @@ public final class ReactorBlock1201 extends ModelBlockWithEntity1201 {
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

@@ -30,20 +30,19 @@ public final class CondensatorInjectorScreen1201 extends HandledScreen<Condensat
         OriginalGui1201.drawCenteredTitle(context, textRenderer, title, backgroundWidth, 6, 0x404040);
         Text hint = Text.translatable(handler.isLzh() ? "screen.ic2port.rci_lzh_hint" : "screen.ic2port.rci_rsh_hint");
         var wrapped = textRenderer.wrapLines(hint, 52);
-        int lines = Math.min(2, wrapped.size());
+        int lines = Math.min(3, wrapped.size());
         for (int i = 0; i < lines; i++) {
-            context.drawText(textRenderer, wrapped.get(i), 6, 20 + i * 9, 0x404040, false);
+            context.drawText(textRenderer, wrapped.get(i), 6, 17 + i * 8, 0x404040, false);
         }
         OriginalGui1201.drawFittedTitle(context, textRenderer,
-                Text.translatable("screen.ic2port.rci_repaired", handler.repairedTotal()), 6, 40, 52, 0x404040);
+                Text.translatable("screen.ic2port.rci_repaired", handler.repairedTotal()), 6, 42, 52, 0x404040);
         context.drawText(textRenderer, playerInventoryTitle, 8, 72, 0x404040, false);
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
-        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 7, y + 52, 16, 16)) {
+        if (handler.getCursorStack().isEmpty() && GuiWidgets1201.inRect(mouseX, mouseY, x + 7, y + 52, 16, 16)) {
             context.drawTooltip(textRenderer,
                     Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()),
                     mouseX, mouseY);

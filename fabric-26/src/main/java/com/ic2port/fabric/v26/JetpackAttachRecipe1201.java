@@ -79,7 +79,8 @@ public final class JetpackAttachRecipe1201 extends CustomRecipe {
                 if (jetpack != null) return null;
                 jetpack = st;
                 jetpackPath = path;
-            } else if (st.has(net.minecraft.core.component.DataComponents.EQUIPPABLE)
+            } else if (!st.is(net.minecraft.world.item.Items.ELYTRA)
+                    && st.has(net.minecraft.core.component.DataComponents.EQUIPPABLE)
                     && st.get(net.minecraft.core.component.DataComponents.EQUIPPABLE).slot() == net.minecraft.world.entity.EquipmentSlot.CHEST
                     && !(isIc2 && ("quantum_chestplate".equals(path)
                             || "hazmat_chestplate".equals(path)

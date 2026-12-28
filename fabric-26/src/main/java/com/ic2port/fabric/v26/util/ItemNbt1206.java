@@ -56,7 +56,9 @@ public final class ItemNbt1206 {
     /*public static ItemStack fromNbtOrEmpty(net.minecraft.core.HolderGetter.Provider lookup, CompoundTag tag) {*///? }
         if (tag == null || tag.isEmpty()) return ItemStack.EMPTY;
         /*return ItemStack.fromNbt(lookup, tag).orElse(ItemStack.EMPTY);*/
-        return ItemStack.CODEC.parse(lookup.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag).result().orElse(ItemStack.EMPTY);
+        return ItemStack.CODEC.parse(lookup.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag)
+                .resultOrPartial(err -> com.ic2port.fabric.v26.Ic2PortFabric1201.LOGGER.warn("Failed to decode ItemStack NBT {}: {}", tag, err))
+                .orElse(ItemStack.EMPTY);
     }
 
     //? if <26.4 {
@@ -65,19 +67,25 @@ public final class ItemNbt1206 {
     /*public static net.minecraft.nbt.Tag toNbtAllowEmpty(ItemStack stack, net.minecraft.core.HolderGetter.Provider lookup) {*///? }
         /*return stack.toNbtAllowEmpty(lookup);*/
         if (stack.isEmpty()) return new CompoundTag();
-        return ItemStack.CODEC.encodeStart(lookup.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).result().orElseGet(CompoundTag::new);
+        return ItemStack.CODEC.encodeStart(lookup.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                .resultOrPartial(err -> com.ic2port.fabric.v26.Ic2PortFabric1201.LOGGER.warn("Failed to encode ItemStack {}: {}", stack, err))
+                .orElseGet(CompoundTag::new);
     }
 
     public static CompoundTag encodeItem(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return new CompoundTag();
         /*return (NbtCompound) stack.toNbt(registries());*/
-        return (CompoundTag) ItemStack.CODEC.encodeStart(registries().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).result().orElseGet(CompoundTag::new);
+        return (CompoundTag) ItemStack.CODEC.encodeStart(registries().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                .resultOrPartial(err -> com.ic2port.fabric.v26.Ic2PortFabric1201.LOGGER.warn("Failed to encode ItemStack {}: {}", stack, err))
+                .orElseGet(CompoundTag::new);
     }
 
     public static CompoundTag encodeItemInto(ItemStack stack, CompoundTag target) {
         if (stack == null || stack.isEmpty()) return target;
         /*NbtCompound encoded = (NbtCompound) stack.toNbt(registries());*/
-        CompoundTag encoded = (CompoundTag) ItemStack.CODEC.encodeStart(registries().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack).result().orElseGet(CompoundTag::new);
+        CompoundTag encoded = (CompoundTag) ItemStack.CODEC.encodeStart(registries().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), stack)
+                .resultOrPartial(err -> com.ic2port.fabric.v26.Ic2PortFabric1201.LOGGER.warn("Failed to encode ItemStack {}: {}", stack, err))
+                .orElseGet(CompoundTag::new);
         target.merge(encoded);
         return target;
     }
@@ -216,6 +224,8 @@ public final class ItemNbt1206 {
     public static boolean customDataEquals(ItemStack a, ItemStack b) {
         CustomData ca = a.get(DataComponents.CUSTOM_DATA);
         CustomData cb = b.get(DataComponents.CUSTOM_DATA);
+        if (ca != null && ca.isEmpty()) ca = null;
+        if (cb != null && cb.isEmpty()) cb = null;
         if (ca == null && cb == null) return true;
         if (ca == null || cb == null) return false;
         return ca.equals(cb);

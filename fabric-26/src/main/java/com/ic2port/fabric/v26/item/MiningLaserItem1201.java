@@ -78,7 +78,7 @@ public final class MiningLaserItem1201 extends Item
     }
 
     public static long charge(ItemStack stack) {
-        return com.ic2port.fabric.v26.util.ItemNbt1206.get(stack) == null ? 0 : com.ic2port.fabric.v26.util.Nbt121.getLong(com.ic2port.fabric.v26.util.ItemNbt1206.get(stack), "charge");
+        return Math.max(0L, Math.min(CAPACITY, com.ic2port.fabric.v26.util.ItemNbt1206.get(stack) == null ? 0 : com.ic2port.fabric.v26.util.Nbt121.getLong(com.ic2port.fabric.v26.util.ItemNbt1206.get(stack), "charge")));
     }
 
     public static void setCharge(ItemStack stack, long amount) {
@@ -200,11 +200,14 @@ public final class MiningLaserItem1201 extends Item
         Vec3 firstEntityHit = null;
         LivingEntity firstEntity = null;
         double firstEntityDistSq = Double.MAX_VALUE;
+        Set<java.util.UUID> hitEntities = new java.util.HashSet<>();
         for (LivingEntity victim : world.getEntitiesOfClass(LivingEntity.class, searchBox,
                 e -> e != player && e.isAlive() && !e.isSpectator())) {
             var hitOpt = victim.getBoundingBox().inflate(0.35).clip(start, end);
             if (hitOpt.isPresent()) {
+                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, victim.blockPosition())) continue;
                 hitEntity = true;
+                hitEntities.add(victim.getUUID());
                 double dSq = start.distanceToSqr(hitOpt.get());
                 if (dSq < firstEntityDistSq) {
                     firstEntityDistSq = dSq;
@@ -258,7 +261,10 @@ public final class MiningLaserItem1201 extends Item
                     AABB outerBox = new AABB(start, beamEnd).inflate(0.5);
                     for (LivingEntity victim : world.getEntitiesOfClass(LivingEntity.class, outerBox,
                             e -> e != player && e.isAlive() && !e.isSpectator())) {
-                        if (victim.getBoundingBox().inflate(0.25).clip(start, beamEnd).isPresent()) {
+                        if (!hitEntities.contains(victim.getUUID())
+                                && victim.getBoundingBox().inflate(0.25).clip(start, beamEnd).isPresent()) {
+                            if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, victim.blockPosition())) continue;
+                            hitEntities.add(victim.getUUID());
                             boolean hurt = com.ic2port.fabric.v26.util.Damage121.damage(victim, world, Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
                                     player, player.damageSources().playerAttack(player)), dmg);
                             if (hurt) victim.igniteForSeconds(fireSeconds);
@@ -273,7 +279,7 @@ public final class MiningLaserItem1201 extends Item
             for (int a = 0; a < 5; a++) targets.add(target.relative(forward, a));
         } else if (mode == LaserMode.MINING || mode == LaserMode.LONG_RANGE || mode == LaserMode.SUPER_HEAT) {
             int maxPierce = mode == LaserMode.SUPER_HEAT ? 3 : 5;
-            Vec3 stepDir = mode == LaserMode.HORIZONTAL ? look : player.getViewVector(1.0f);
+            Vec3 stepDir = look;
             for (int a = 1; a < maxPierce; a++) {
                 targets.add(BlockPos.containing(end.add(stepDir.scale(a * 0.9))));
             }
@@ -328,8 +334,14 @@ public final class MiningLaserItem1201 extends Item
                     var recipeEntry = com.ic2port.fabric.v26.util.Recipe121.matchSmelting(world, single).orElse(null);
                     SmeltingRecipe recipe = recipeEntry == null ? null : recipeEntry.value();
                     ItemStack result = recipe == null ? drop : recipe.assemble(single);
-                    if (recipe != null && !result.isEmpty() && drop.getCount() > 1) {
-                        result.setCount(Math.min(result.getMaxStackSize(), result.getCount() * drop.getCount()));
+                    if (recipe != null && !result.isEmpty() && drop.getCount() > 1) { /* LOW-SH-SPLIT */
+                        int total = result.getCount() * drop.getCount();
+                        while (total > 0) {
+                            int chunk = Math.min(result.getMaxStackSize(), total);
+                            Block.popResource(world, pos, result.copyWithCount(chunk));
+                            total -= chunk;
+                        }
+                        continue;
                     }
                     Block.popResource(world, pos, result);
                 }

@@ -106,7 +106,7 @@ public final class CableDecorationItem1201 extends Item {
             if (player.isSneaking()) {
                 if (wallBe.cover == null) return ActionResult.PASS;
                 wallBe.cover = null;
-            } else if (context.getStack().getOrCreateNbt().contains("cover")) {
+            } else if (context.getStack().getNbt() != null && context.getStack().getNbt().contains("cover")) {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
                 if (sampled.equals(wallBe.cover)) return ActionResult.PASS;
@@ -138,10 +138,11 @@ public final class CableDecorationItem1201 extends Item {
             } else if (player.isSneaking()) {
                 if (cable.cover == null) return ActionResult.PASS;
                 cable.cover = null;
-            } else if (context.getStack().getOrCreateNbt().contains("cover")) {
+            } else if (context.getStack().getNbt() != null && context.getStack().getNbt().contains("cover")) {
                 BlockState sampled = NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), context.getStack().getNbt().getCompound("cover"));
                 if (!sampled.isOpaqueFullCube(world, pos) || sampled.hasBlockEntity()) return ActionResult.FAIL;
                 if (sampled.equals(cable.cover)) return ActionResult.PASS;
+                if (!cable.foamed) return ActionResult.FAIL;
                 if (ChargeableItem1201.charge(context.getStack()) < OBSCURATOR_COST) {
                     player.sendMessage(Text.translatable("message.ic2port.obscurator_needs_eu", OBSCURATOR_COST), true);
                     return ActionResult.FAIL;

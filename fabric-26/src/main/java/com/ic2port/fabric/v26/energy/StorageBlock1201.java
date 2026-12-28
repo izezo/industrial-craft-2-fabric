@@ -106,7 +106,7 @@ public final class StorageBlock1201 extends BaseEntityBlock {
 
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
 
-    @Override public boolean isSignalSource(BlockState state) { return true; }
+    @Override public boolean isSignalSource(BlockState state) { return !storageId.startsWith("chargepad_"); }
 
     @Override public int getSignal(BlockState state, BlockGetter world, BlockPos pos, Direction direction) {
         if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage) {
@@ -130,7 +130,8 @@ public final class StorageBlock1201 extends BaseEntityBlock {
     @Override public void onPlace(BlockState state, Level world, BlockPos pos,
             BlockState oldState, boolean notify) {
         super.onPlace(state, world, pos, oldState, notify);
-        if (!world.isClientSide() && !oldState.is(this)) {
+        if (!world.isClientSide() && (!oldState.is(this)
+                || (state.hasProperty(FACING) && oldState.hasProperty(FACING) && state.getValue(FACING) != oldState.getValue(FACING)))) {
             EnergyNetworkHooks1201.invalidate(world, pos);
         }
     }
@@ -180,6 +181,7 @@ public final class StorageBlock1201 extends BaseEntityBlock {
             return WrenchItem1201.wrench(world, pos, player, held, hit.getDirection());
         }
         if (player.isShiftKeyDown()) return InteractionResult.PASS;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof StorageBlockEntity1201 storage)) return InteractionResult.PASS;
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inventory, ignored) -> new StorageScreenHandler1201(
@@ -192,5 +194,12 @@ public final class StorageBlock1201 extends BaseEntityBlock {
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             Level world, BlockState state, BlockEntityType<T> type) {
         return world.isClientSide() ? null : createTickerHelper(type, ModBlocks1201.STORAGE_ENTITY, StorageBlockEntity1201::tick);
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

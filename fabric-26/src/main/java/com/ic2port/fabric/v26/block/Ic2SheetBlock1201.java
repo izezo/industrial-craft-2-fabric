@@ -36,7 +36,12 @@ public final class Ic2SheetBlock1201 extends Block implements SimpleWaterloggedB
     private final String sheetId;
 
     public Ic2SheetBlock1201(String sheetId, Properties settings) {
-        super(settings);
+        super(settings.pushReaction(
+                //? if <26.3 {
+                net.minecraft.world.level.material.PushReaction.DESTROY
+                //? } else {
+                /*net.minecraft.world.level.material.PushReaction.POPPED*///? }
+        ));
         this.sheetId = sheetId;
         registerDefaultState(getStateDefinition().any().setValue(WATERLOGGED, false));
     }
@@ -57,9 +62,15 @@ public final class Ic2SheetBlock1201 extends Block implements SimpleWaterloggedB
         return state.getValue(WATERLOGGED) ? com.ic2port.fabric.v26.util.World121.waterSource() : super.getFluidState(state);
     }
 
+    @Override
+    public boolean canSurvive(BlockState state, net.minecraft.world.level.LevelReader world, BlockPos pos) {
+        return !world.isEmptyBlock(pos.below());
+    }
+
     @Override public BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader world,
             net.minecraft.world.level.ScheduledTickAccess tickView, BlockPos pos, Direction direction, BlockPos neighborPos,
             BlockState neighborState, net.minecraft.util.RandomSource random) {
+        if (!state.canSurvive(world, pos)) return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         if (state.getValue(WATERLOGGED)) tickView.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         return super.updateShape(state, world, tickView, pos, direction, neighborPos, neighborState, random);
     }

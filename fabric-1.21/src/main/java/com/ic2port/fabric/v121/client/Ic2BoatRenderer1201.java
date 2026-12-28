@@ -96,6 +96,7 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
     private static final Identifier ELECTRIC_TEX = Identifier.of(Ic2PortFabric1201.MOD_ID, "textures/entity/boat_electric.png");
 
     private final BoatEntityModel model;
+    private final BoatEntityModel electricModel;
     private final net.minecraft.client.model.Model waterMask;
 
     public static final class State extends net.minecraft.client.render.entity.state.BoatEntityRenderState {
@@ -106,6 +107,10 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
         super(context);
         this.shadowRadius = 0.8f;
         this.model = new BoatEntityModel(context.getPart(EntityModelLayers.OAK_BOAT));
+        net.minecraft.client.model.ModelPart elecPart = context.getPart(EntityModelLayers.OAK_BOAT);
+        if (elecPart.hasChild("left_paddle")) elecPart.getChild("left_paddle").visible = false;
+        if (elecPart.hasChild("right_paddle")) elecPart.getChild("right_paddle").visible = false;
+        this.electricModel = new BoatEntityModel(elecPart);
         this.waterMask = new net.minecraft.client.model.Model.SinglePartModel(
                 context.getPart(EntityModelLayers.BOAT), id -> RenderLayer.getWaterMask());
     }
@@ -144,11 +149,12 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
         }
         matrices.scale(-1.0f, -1.0f, 1.0f);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
-        model.setAngles(state);
+        BoatEntityModel activeModel = Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? electricModel : model;
+        activeModel.setAngles(state);
         Identifier tex = Ic2BoatEntity1201.KIND_CARBON.equals(state.kind) ? CARBON_TEX
                 : Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? ELECTRIC_TEX : RUBBER_TEX;
-        VertexConsumer vc = consumers.getBuffer(model.getLayer(tex));
-        model.render(matrices, vc, light, OverlayTexture.DEFAULT_UV);
+        VertexConsumer vc = consumers.getBuffer(activeModel.getLayer(tex));
+        activeModel.render(matrices, vc, light, OverlayTexture.DEFAULT_UV);
         if (!state.submergedInWater) {
             VertexConsumer maskVc = consumers.getBuffer(RenderLayer.getWaterMask());
             waterMask.render(matrices, maskVc, light, OverlayTexture.DEFAULT_UV);
@@ -164,6 +170,7 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
     private static final Identifier ELECTRIC_TEX = Identifier.of(Ic2PortFabric1201.MOD_ID, "textures/entity/boat_electric.png");
 
     private final BoatEntityModel model;
+    private final BoatEntityModel electricModel;
     private final net.minecraft.client.model.Model.SinglePartModel waterMask;
 
     public static final class State extends net.minecraft.client.render.entity.state.BoatEntityRenderState {
@@ -174,6 +181,10 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
         super(context);
         this.shadowRadius = 0.8f;
         this.model = new BoatEntityModel(context.getPart(EntityModelLayers.OAK_BOAT));
+        net.minecraft.client.model.ModelPart elecPart = context.getPart(EntityModelLayers.OAK_BOAT);
+        if (elecPart.hasChild("left_paddle")) elecPart.getChild("left_paddle").visible = false;
+        if (elecPart.hasChild("right_paddle")) elecPart.getChild("right_paddle").visible = false;
+        this.electricModel = new BoatEntityModel(elecPart);
         this.waterMask = new net.minecraft.client.model.Model.SinglePartModel(
                 context.getPart(EntityModelLayers.BOAT), id -> com.ic2port.fabric.v121.util.Draw121.waterMask());
     }
@@ -216,7 +227,8 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
         Identifier tex = Ic2BoatEntity1201.KIND_CARBON.equals(state.kind) ? CARBON_TEX
                 : Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? ELECTRIC_TEX : RUBBER_TEX;
-        queue.submitModel(model, state, matrices, model.getLayer(tex), state.light, OverlayTexture.DEFAULT_UV, state.outlineColor, null);
+        BoatEntityModel activeModel = Ic2BoatEntity1201.KIND_ELECTRIC.equals(state.kind) ? electricModel : model;
+        queue.submitModel(activeModel, state, matrices, activeModel.getLayer(tex), state.light, OverlayTexture.DEFAULT_UV, state.outlineColor, null);
         if (!state.submergedInWater) {
             queue.submitModel(waterMask, net.minecraft.util.Unit.INSTANCE, matrices,
                     waterMask.getLayer(tex), state.light, OverlayTexture.DEFAULT_UV, state.outlineColor, null);

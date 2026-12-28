@@ -163,7 +163,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
             // Retract pipes when drill is removed
             if (cooldown > 0) { cooldown--; return true; }
             BlockPos checkPipe = new BlockPos(pos.getX(), currentY + 1, pos.getZ());
-            if (!world.isChunkLoaded(checkPipe)) return false;
+            if (!canMinePosition(world, checkPipe)) return false;
             Block pipeBlock = Registries.BLOCK.get(new Identifier("ic2port:mining_pipe"));
             if (currentY < pos.getY() - 1) {
                 if (world.getBlockState(checkPipe).isOf(pipeBlock)) {
@@ -204,7 +204,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 BlockPos target = new BlockPos(pos.getX() + dx, currentY, pos.getZ() + dz);
                 if (!canMinePosition(world, target)) continue;
                 BlockState targetState = world.getBlockState(target);
-                if (isMineableOre(targetState)
+                if (isMineableOre(targetState) /* LOW-MINER */
+                        && targetState.getHardness(world, target) >= 0.0f
+                        && world.getBlockEntity(target) == null
                         && (highTierDrill || !targetState.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
                     if (!consumeOreEnergy(drill, drillCost(drill))) return false;
                     if ((dx != 0 || dz != 0) && !scannerStack.isEmpty()) {
@@ -233,7 +235,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
                     && (highTierDrill || !below.isIn(BlockTags.NEEDS_DIAMOND_TOOL))) {
                 if (!below.getFluidState().isEmpty() && !hasAdjacentPump(world, pos)) return false;
                 if (!energyNode.tryConsume(20)) return false;
-                if (!below.isAir() && below.getFluidState().isEmpty()) {
+                if (!below.isAir() && !(below.getBlock() instanceof net.minecraft.block.FluidBlock)) {
                     mineBlock(world, pipeTarget, below, false);
                 }
                 world.setBlockState(pipeTarget, pipeBlock.getDefaultState(), Block.NOTIFY_ALL);
@@ -250,7 +252,8 @@ public final class MinerBlockEntity1201 extends BlockEntity
     private static boolean hasAdjacentPump(World world, BlockPos pos) {
         for (Direction dir : Direction.values()) {
             BlockPos adj = pos.offset(dir);
-            if (world.isChunkLoaded(adj) && world.getBlockEntity(adj) instanceof PumpBlockEntity1201) {
+            if (world.isChunkLoaded(adj) && world.getBlockEntity(adj) instanceof PumpBlockEntity1201 pump
+                    && pump.energyNode().stored() >= 200L && pump.tank().getAmount() < pump.tank().getCapacity()) {
                 return true;
             }
         }
@@ -288,6 +291,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
 
     public static boolean canMinePosition(ServerWorld world, BlockPos target) {
         return world.isInBuildLimit(target)
+                && !com.ic2port.fabric.v1204.special.ExplosiveBlock1201.hasClaimModLoaded()
                 && world.isChunkLoaded(target)
                 && world.getWorldBorder().contains(target)
                 && world.canSetBlock(target)
@@ -374,7 +378,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
             return true;
         }
         String path = Registries.BLOCK.getId(state.getBlock()).getPath();
-        return path.contains("_ore") || path.equals("ancient_debris");
+        return path.endsWith("_ore") || path.startsWith("ore_") || path.equals("ancient_debris");
     }
 
     private static int drillInterval(ItemStack drill) {
@@ -513,12 +517,14 @@ public final class MinerBlockEntity1201 extends BlockEntity
     @Override public boolean canEmitTo(Direction side) { return false; }
 
     @Override public int[] getAvailableSlots(Direction side) {
+        if (side == null) return new int[0];
         return side == Direction.DOWN ? DOWN_SLOTS : ALL_SLOTS;
     }
     @Override public boolean canInsert(int slot, ItemStack stack, Direction dir) {
-        return ((slot >= 0 && slot < OUTPUT_START) || slot == DISCHARGE_SLOT) && isValid(slot, stack);
+        return dir != null && dir != Direction.DOWN && ((slot >= 0 && slot < OUTPUT_START) || slot == DISCHARGE_SLOT) && isValid(slot, stack);
     }
     @Override public boolean canExtract(int slot, ItemStack stack, Direction dir) {
+        if (dir == null) return false;
         if (slot == DISCHARGE_SLOT) {
             return ChargeableItem1201.consumableEnergyOf(stack) == 0L && ChargeableItem1201.charge(stack) == 0L;
         }

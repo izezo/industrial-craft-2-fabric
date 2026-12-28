@@ -152,7 +152,7 @@ public final class IndustrialWorkbenchScreenHandler1201 extends ScreenHandler im
     }
 
     public void updateResultPreview() {
-        if (world == null) return;
+        if (world == null || world.isClient) return;
         CraftingInventory grid = new CraftingInventory(new ScreenHandler(null, 0) {
             @Override public ItemStack quickMove(PlayerEntity player, int slot) { return ItemStack.EMPTY; }
             @Override public boolean canUse(PlayerEntity player) { return true; }

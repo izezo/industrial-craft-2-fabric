@@ -34,7 +34,7 @@ public final class AccessCardItem1201 extends Item {
 
         BlockEntity be = world.getBlockEntity(pos);
         if (!(be instanceof SpecialMachineBlockEntity1201 machine)) return ActionResult.PASS;
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!com.ic2port.fabric.v1204.Ic2PortFabric1201.canModifyWorld(world, player, pos, world.getBlockState(pos), machine)) return ActionResult.FAIL;
 
         String path = Registries.ITEM.getId(this).getPath();
         ItemStack stack = context.getStack();
@@ -56,6 +56,7 @@ public final class AccessCardItem1201 extends Item {
                 if (issuer.equals(machine.ownerUuid())) {
                     if (machine.canAccessSafe(player)) return ActionResult.PASS;
                     machine.addAllowedPlayer(player.getUuid());
+                    if (!player.isCreative()) stack.decrement(1);
                     player.sendMessage(Text.translatable("message.ic2port.safe_access_granted"), true);
                     return ActionResult.CONSUME;
                 }

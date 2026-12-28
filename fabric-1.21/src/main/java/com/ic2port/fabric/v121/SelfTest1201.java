@@ -322,15 +322,16 @@ public final class SelfTest1201 {
         }
         Files.writeString(Paths.get("registered-blockstates.json"), blockStates.toString());
         int recipeCount = 0;
-        for (Identifier resource : server.getResourceManager().findResources("recipes", id ->
+        for (Identifier resource : server.getResourceManager().findResources("recipe", id ->
                 id.getNamespace().equals("ic2port") && id.getPath().endsWith(".json")).keySet()) {
             Identifier id = Identifier.of(resource.getNamespace(),
-                    resource.getPath().substring(8, resource.getPath().length() - 5));
+                    resource.getPath().substring(7, resource.getPath().length() - 5));
             Recipe<?> recipe = com.ic2port.fabric.v121.util.Recipe121.get(server, id).orElseThrow(() ->
                     new IllegalStateException("Recipe failed to load: " + id)).value();
             check(com.ic2port.fabric.v121.util.Recipe121.hasNonEmptyIngredients(recipe), "empty ingredient tag in " + id);
             recipeCount++;
         }
+        check(recipeCount >= 500, "expected >=500 IC2 recipes loaded, got " + recipeCount);
         LOGGER.info("ic2port selftest: {} recipes loaded with populated ingredients", recipeCount);
         checkContentRegistration();
         int entities = 0;
@@ -3134,7 +3135,7 @@ public final class SelfTest1201 {
                 br.waterFluidStorage().insert(FluidVariant.of(Fluids.WATER), FluidConstants.BUCKET, tx);
                 tx.commit();
             }
-            check(br.ageTicks() == 0 && br.servings() == 0, "barrel piped water resets aging and servings");
+            check(br.ageTicks() == BarrelBlockEntity1201.MATURE_TICKS, "barrel piped water preserves brew aging when ingredients present");
             br.setSpigotInstalled(true, 10);
             NbtCompound brNbt = br.createNbt(world.getRegistryManager());
             com.ic2port.fabric.v121.util.View121.readBlockEntity(br, brNbt, world.getRegistryManager());
@@ -5431,6 +5432,14 @@ public final class SelfTest1201 {
         MassFabricatorBlockEntity1201.tick(world, mfTestPos, world.getBlockState(mfTestPos), mfTest);
         check(mfTest.getStack(MassFabricatorBlockEntity1201.OUTPUT_SLOT).isOf(ModItems1201.byId("uu_matter_bucket")),
                 "wave9: mass_fabricator fills vanilla bucket into uu_matter_bucket at 1000 mB");
+
+        // R9-BUG-01: uranium raw ore and deepslate uranium ore must not be replicatable
+        check(!ReplicationRecipes.canReplicate("ic2port:raw_uranium")
+                        && !com.ic2port.fabric.v121.recipe.ModernVanillaCompat121.canReplicate("ic2port:raw_uranium"),
+                "R9-BUG-01: ic2port:raw_uranium must not be replicatable");
+        check(!ReplicationRecipes.canReplicate("ic2port:deepslate_uranium_ore")
+                        && !com.ic2port.fabric.v121.recipe.ModernVanillaCompat121.canReplicate("ic2port:deepslate_uranium_ore"),
+                "R9-BUG-01: ic2port:deepslate_uranium_ore must not be replicatable");
 
         LOGGER.info("ic2port selftest: wave 9 creative 0-EU & regression checks PASS");
     }

@@ -65,7 +65,6 @@ public final class SpecialScreen1201 extends HandledScreen<SpecialScreenHandler1
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         for (var child : children()) if (child instanceof ButtonWidget button) button.visible = handler.isCustomer();
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         if (!handler.isTrade() && !handler.isSafe() && GuiWidgets1201.inRect(mouseX, mouseY, x + 52, y + 36, 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), 100_000L), mouseX, mouseY);

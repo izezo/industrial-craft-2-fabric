@@ -41,6 +41,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     private String brewType = "";
     private boolean spigotInstalled;
     private int spigotDamage;
+    private ItemStack spigotStack = ItemStack.EMPTY;
     private boolean tapped;
 
     public BarrelBlockEntity1201(BlockPos pos, BlockState state) {
@@ -51,12 +52,34 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     public boolean isTapped() { return tapped; }
     public int spigotDamage() { return spigotDamage; }
     public void setSpigotInstalled(boolean installed) {
-        setSpigotInstalled(installed, 0);
+        setSpigotInstalled(installed, 0, ItemStack.EMPTY);
     }
     public void setSpigotInstalled(boolean installed, int damage) {
+        setSpigotInstalled(installed, damage, ItemStack.EMPTY);
+    }
+    public void setSpigotInstalled(boolean installed, int damage, ItemStack source) {
         this.spigotInstalled = installed;
         this.spigotDamage = installed ? Math.max(0, damage) : 0;
+        if (installed && source != null && !source.isEmpty()) {
+            ItemStack copy = source.copy();
+            copy.setCount(1);
+            this.spigotStack = copy;
+        } else {
+            this.spigotStack = ItemStack.EMPTY;
+        }
         markDirty();
+    }
+    public ItemStack createSpigotDrop() {
+        if (!spigotStack.isEmpty()) {
+            return spigotStack.copy();
+        }
+        Item treetap = ModItems1201.byId("treetap");
+        if (treetap == null) return ItemStack.EMPTY;
+        ItemStack tapDrop = new ItemStack(treetap);
+        if (spigotDamage > 0 && tapDrop.isDamageable()) {
+            tapDrop.setDamage(Math.min(tapDrop.getMaxDamage() - 1, spigotDamage));
+        }
+        return tapDrop;
     }
 
     public SingleFluidStorage waterTank() { return waterTank; }
@@ -75,7 +98,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
                     TransactionContext transaction) {
                 long inserted = super.insert(resource, maxAmount, transaction);
                 if (inserted > 0) {
-                    transaction.addOuterCloseCallback(result -> {
+                    if (transaction != null) transaction.addOuterCloseCallback(result -> {
                         if (result.wasCommitted()) {
                             ageTicks = 0;
                             servings = 0;
@@ -105,8 +128,11 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
         if (sugarCaneCount > 0 || tapped) return false;
         if (waterMb() + mb > MAX_WATER_MB) return false;
         long droplets = mb * FluidConstants.BUCKET / 1000L;
+        FluidVariant existing = waterTank.getResource();
+        FluidVariant insertVariant = (!existing.isBlank() && TagRecipeResolver1201.isWater(existing))
+                ? existing : FluidVariant.of(Fluids.WATER);
         try (Transaction tx = Transaction.openOuter()) {
-            long inserted = waterTank.insert(FluidVariant.of(Fluids.WATER), droplets, tx);
+            long inserted = waterTank.insert(insertVariant, droplets, tx);
             if (inserted == droplets) {
                 tx.commit();
                 ageTicks = 0;
@@ -158,7 +184,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     }
 
     private void updateBrewState() {
-        if (waterMb() > 0 && wheatCount > 0 && hopsCount > 0 && sugarCaneCount == 0) {
+        if (waterMb() >= 250 && wheatCount > 0 && hopsCount > 0 && sugarCaneCount == 0) {
             brewType = "beer";
         } else if (waterMb() == 0 && sugarCaneCount > 0 && wheatCount == 0 && hopsCount == 0) {
             brewType = "rum";
@@ -283,6 +309,9 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
         nbt.putString("brewType", brewType);
         nbt.putBoolean("spigot", spigotInstalled);
         nbt.putInt("spigotDamage", spigotDamage);
+        if (!spigotStack.isEmpty()) {
+            nbt.put("spigotStack", spigotStack.writeNbt(new NbtCompound()));
+        }
         nbt.putBoolean("tapped", tapped);
     }
 
@@ -301,11 +330,12 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
         hopsCount = Math.max(0, Math.min(64, nbt.getInt("hops")));
         sugarCaneCount = Math.max(0, Math.min(64, nbt.getInt("sugarCane")));
         ageTicks = Math.max(0, Math.min(10_000_000, nbt.getInt("ageTicks")));
-        servings = Math.max(0, Math.min(32, nbt.getInt("servings")));
+        servings = Math.max(0, Math.min(64, nbt.getInt("servings")));
         batchWaterMb = Math.max(0, Math.min(32_000, nbt.getInt("batchWaterMb")));
         brewType = nbt.getString("brewType");
         spigotInstalled = nbt.getBoolean("spigot");
         spigotDamage = Math.max(0, nbt.getInt("spigotDamage"));
+        spigotStack = nbt.contains("spigotStack") ? ItemStack.fromNbt(nbt.getCompound("spigotStack")) : ItemStack.EMPTY;
         tapped = nbt.getBoolean("tapped");
     }
 }

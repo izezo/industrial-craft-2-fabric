@@ -31,11 +31,24 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
     private static final Identifier CARBON_PADDLE_TEX = new Identifier("minecraft", "textures/entity/boat/dark_oak.png");
 
     private final BoatEntityModel model;
+    private final BoatEntityModel electricModel;
 
     public Ic2BoatRenderer1201(EntityRenderDispatcher context) {
         super(context);
         this.shadowRadius = 0.8f;
         this.model = new BoatEntityModel();
+        this.electricModel = new BoatEntityModel();
+        try {
+            for (java.lang.reflect.Field f : BoatEntityModel.class.getDeclaredFields()) {
+                if (f.getType() == ModelPart[].class) {
+                    f.setAccessible(true);
+                    ModelPart[] arr = (ModelPart[]) f.get(this.electricModel);
+                    if (arr != null && arr.length == 2) {
+                        for (ModelPart mp : arr) mp.visible = false;
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
     }
 
     @Override
@@ -69,9 +82,10 @@ public final class Ic2BoatRenderer1201 extends EntityRenderer<Ic2BoatEntity1201>
         }
         matrices.scale(-1.0f, -1.0f, 1.0f);
         matrices.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(90.0f));
-        model.setAngles(entity, tickDelta, 0.0f, -0.1f, 0.0f, 0.0f);
+        BoatEntityModel activeModel = Ic2BoatEntity1201.KIND_ELECTRIC.equals(entity.boatKind()) ? electricModel : model;
+        activeModel.setAngles(entity, tickDelta, 0.0f, -0.1f, 0.0f, 0.0f);
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(getTexture(entity)));
-        model.render(matrices, vc, light, OverlayTexture.DEFAULT_UV, 1.0f, 1.0f, 1.0f, 1.0f);
+        activeModel.render(matrices, vc, light, OverlayTexture.DEFAULT_UV, 1.0f, 1.0f, 1.0f, 1.0f);
         
         matrices.pop();
         super.render(entity, yaw, tickDelta, matrices, consumers, light);

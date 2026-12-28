@@ -80,7 +80,7 @@ public final class ArmorCatalog {
     private static final Map<String, ArmorSpec> ARMOR = new LinkedHashMap<String, ArmorSpec>();
 
     static {
-        // Bronze Armor (no charge, iron-tier 2/5/6/2 = 15)
+        // Bronze Armor (no charge, iron-tier 2/6/5/2 = 15)
         add(new ArmorSpec("bronze_helmet", ArmorType.HELMET, 2, 0, 0, 0, VoltageTier.LV));
         add(new ArmorSpec("bronze_chestplate", ArmorType.CHESTPLATE, 6, 0, 0, 0, VoltageTier.LV));
         add(new ArmorSpec("bronze_leggings", ArmorType.LEGGINGS, 5, 0, 0, 0, VoltageTier.LV));

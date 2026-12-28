@@ -44,7 +44,7 @@ public final class NanoSaberItem1201 extends Item
     public static long capacity() { return CAPACITY; }
 
     public static long charge(ItemStack stack) {
-        return stack.getTag() == null ? 0 : stack.getTag().getLong("charge");
+        return Math.max(0L, Math.min(CAPACITY, stack.getTag() == null ? 0 : stack.getTag().getLong("charge")));
     }
 
     public static void setCharge(ItemStack stack, long amount) {

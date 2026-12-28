@@ -40,6 +40,7 @@ public final class TurningTableBlock1201 extends ModelBlockWithEntity1201 {
             if (world.isClient) return ActionResult.SUCCESS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getSide());
         }
+        if (!world.isClient && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!world.isClient && world.getBlockEntity(pos) instanceof NamedScreenHandlerFactory) { NamedScreenHandlerFactory factory = (NamedScreenHandlerFactory) (world.getBlockEntity(pos)); 
             player.openHandledScreen(factory);
         }

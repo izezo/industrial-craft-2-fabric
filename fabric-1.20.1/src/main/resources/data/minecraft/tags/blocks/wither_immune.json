@@ -10,6 +10,12 @@
     "ic2port:trade_o_mat",
     "ic2port:wireless_trade_o_mat",
     "ic2port:trading_terminal",
-    "ic2port:energy_o_mat"
+    "ic2port:energy_o_mat",
+    "ic2port:reactor_vessel",
+    "ic2port:nuclear_reactor",
+    "ic2port:reactor_chamber",
+    "ic2port:reactor_access_hatch",
+    "ic2port:reactor_fluid_port",
+    "ic2port:reactor_redstone_port"
   ]
 }

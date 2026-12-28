@@ -1,6 +1,9 @@
 {
   "variants": {
-    "": {
+    "waterlogged=false": {
+      "model": "ic2port:block/industrial_tnt"
+    },
+    "waterlogged=true": {
       "model": "ic2port:block/industrial_tnt"
     }
   }

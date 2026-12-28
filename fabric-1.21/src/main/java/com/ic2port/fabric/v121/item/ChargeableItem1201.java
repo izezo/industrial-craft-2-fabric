@@ -42,7 +42,11 @@ public class ChargeableItem1201 extends Item {
 
     public static void setCharge(ItemStack stack, long amount) {
         long clamped = Math.max(0, Math.min(capacityOf(stack), amount));
-        com.ic2port.fabric.v121.util.ItemNbt1206.putLong(stack, "charge", clamped);
+        if (clamped == 0L) {
+            com.ic2port.fabric.v121.util.ItemNbt1206.remove(stack, "charge");
+        } else {
+            com.ic2port.fabric.v121.util.ItemNbt1206.putLong(stack, "charge", clamped);
+        }
         if (stack.getItem() instanceof ElectricArmorItem1201 ea) {
             ea.syncArmorAttributes(stack);
         } else if (stack.getItem() instanceof NanoSaberItem1201) {
@@ -365,7 +369,7 @@ public class ChargeableItem1201 extends Item {
         return TypedActionResult.pass(stack);
     }
 
-    private static boolean canBatteryChargeTarget(ItemStack target, ItemStack source, int sourceLevel) {
+    public static boolean canBatteryChargeTarget(ItemStack target, ItemStack source, int sourceLevel) {
         if (target.isEmpty() || target == source) return false;
         if (target.getItem() instanceof ChargeableItem1201
                 && !(target.getItem() instanceof UtilityToolItem1201)

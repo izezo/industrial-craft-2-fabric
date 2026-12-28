@@ -116,6 +116,7 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;
+        if (!com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         if (!(world.getBlockEntity(pos) instanceof PumpBlockEntity1201 pump)) return ActionResult.PASS;
         ItemStack held = player.getStackInHand(hand);
         if (!held.isEmpty() && held.getItem() instanceof WrenchItem1201) {
@@ -142,7 +143,7 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
             }
         }
         boolean isEmptyCell = !held.isEmpty() && held.isOf(ModItems1201.byId("empty_cell"));
-        boolean isBlankUniversal = !held.isEmpty() && held.isOf(ModItems1201.byId("universal_fluid_cell"))
+        boolean isBlankUniversal = FluidCellItem1201.isUniversalCell(held)
                 && FluidCellItem1201.fluid(held).isBlank();
         if (isEmptyCell || isBlankUniversal) {
             ItemStack cur = pump.getStack(PumpBlockEntity1201.CELL_INPUT_SLOT);
@@ -178,5 +179,12 @@ public final class PumpBlock1201 extends ModelBlockWithEntity1201 {
                 (syncId, inv, p) -> new PumpScreenHandler1201(syncId, inv, pump, props),
                 state.getBlock().getName()));
         return ActionResult.CONSUME;
+    }
+
+    @Override public BlockState rotate(BlockState state, net.minecraft.util.BlockRotation rotation) {
+        return state.with(FACING, rotation.rotate(state.get(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, net.minecraft.util.BlockMirror mirror) {
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 }

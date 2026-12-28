@@ -319,7 +319,6 @@ public final class ModernVanillaCompat121 {
         map.put("ic2port:raw_tin", 1);
         map.put("ic2port:raw_lead", 1);
         map.put("ic2port:raw_silver", 2);
-        map.put("ic2port:raw_uranium", 25);
         map.put("minecraft:deepslate", 1);
         map.put("minecraft:cobbled_deepslate", 1);
         map.put("minecraft:tuff", 1);
@@ -359,7 +358,6 @@ public final class ModernVanillaCompat121 {
         map.put("ic2port:deepslate_tin_ore", 2);
         map.put("ic2port:deepslate_lead_ore", 2);
         map.put("ic2port:deepslate_silver_ore", 3);
-        map.put("ic2port:deepslate_uranium_ore", 25);
         map.put("ic2port:deepslate_iridium_ore", 120);
 
         // 1.21 Tricky Trials

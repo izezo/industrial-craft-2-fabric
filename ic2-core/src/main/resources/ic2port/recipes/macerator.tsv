@@ -146,3 +146,10 @@ minecraft:pink_petals	16	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:big_dripleaf	8	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:kelp	8	ic2port:bio_chaff	1	600	300	0	0	0
 minecraft:ender_pearl	1	ic2port:ender_pearl_dust	1	600	300	0	0	0
+ic2port:plate_steel	1	ic2port:iron_dust	1	600	300	0	0	0
+ic2port:dense_plate_steel	1	ic2port:iron_dust	9	600	300	0	0	0
+ic2port:plate_silver	1	ic2port:silver_dust	1	600	300	0	0	0
+ic2port:dense_plate_silver	1	ic2port:silver_dust	9	600	300	0	0	0
+ic2port:plate_uranium	1	ic2port:uranium_dust	1	600	300	0	0	0
+ic2port:dense_plate_uranium	1	ic2port:uranium_dust	9	600	300	0	0	0
+minecraft:red_sandstone	1	minecraft:red_sand	1	600	300	0	0	0

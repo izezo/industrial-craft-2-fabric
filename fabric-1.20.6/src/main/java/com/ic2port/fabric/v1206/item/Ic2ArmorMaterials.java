@@ -23,6 +23,7 @@ public enum Ic2ArmorMaterials {
     COMPOSITE("composite", 50, new int[]{0, 0, 9, 0}, 12, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 2.0f, 0.0f, false),
     HAZMAT("hazmat", 8, new int[]{2, 3, 4, 2}, 12, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, false),
     RUBBER("rubber", 5, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, false),
+    STATIC("static", 5, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, true),
     BATPACK("batpack", 10, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, true),
     ADV_BATPACK("advbatpack", 15, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, true),
     LAPPACK("lappack", 15, new int[]{0, 0, 0, 0}, 0, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, true),
@@ -61,7 +62,7 @@ public enum Ic2ArmorMaterials {
                 enchantability,
                 equipSound,
                 () -> Ingredient.EMPTY,
-                List.of(new ArmorMaterial.Layer(new Identifier(Ic2PortFabric1201.MOD_ID, name))),
+                List.of(new ArmorMaterial.Layer(new Identifier(Ic2PortFabric1201.MOD_ID, "static".equals(name) ? "rubber" : name))),
                 toughness,
                 knockbackResistance);
         this.entry = Registry.registerReference(

@@ -23,18 +23,18 @@ public final class CropSpec {
         this.growthGain = growthGain;
         this.gainGain = gainGain;
         this.resistanceGain = resistanceGain;
-        this.drops = drops;
+        this.drops = drops == null ? new String[0] : drops.clone();
         this.maxGrowthStage = maxGrowthStage;
         this.tier = tier;
-        this.attributes = attributes == null ? new String[0] : attributes;
+        this.attributes = attributes == null ? new String[0] : attributes.clone();
     }
 
     public String id() { return id; }
     public int growthGain() { return growthGain; }
     public int gainGain() { return gainGain; }
     public int resistanceGain() { return resistanceGain; }
-    public String[] drops() { return drops; }
+    public String[] drops() { return drops.clone(); }
     public int maxGrowthStage() { return maxGrowthStage; }
     public int tier() { return tier; }
-    public String[] attributes() { return attributes; }
+    public String[] attributes() { return attributes.clone(); }
 }

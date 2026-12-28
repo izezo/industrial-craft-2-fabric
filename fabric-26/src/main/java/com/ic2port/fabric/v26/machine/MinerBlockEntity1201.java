@@ -162,7 +162,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
             // Retract pipes when drill is removed
             if (cooldown > 0) { cooldown--; return true; }
             BlockPos checkPipe = new BlockPos(worldPosition.getX(), currentY + 1, worldPosition.getZ());
-            if (!world.hasChunkAt(checkPipe)) return false;
+            if (!canMinePosition(world, checkPipe)) return false;
             Block pipeBlock = BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:mining_pipe"));
             if (currentY < worldPosition.getY() - 1) {
                 if (world.getBlockState(checkPipe).is(pipeBlock)) {
@@ -203,7 +203,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
                 BlockPos target = new BlockPos(worldPosition.getX() + dx, currentY, worldPosition.getZ() + dz);
                 if (!canMinePosition(world, target)) continue;
                 BlockState targetState = world.getBlockState(target);
-                if (isMineableOre(targetState)
+                if (isMineableOre(targetState) /* LOW-MINER */
+                        && targetState.getDestroySpeed(world, target) >= 0.0f
+                        && world.getBlockEntity(target) == null
                         && (highTierDrill || !targetState.is(BlockTags.NEEDS_DIAMOND_TOOL))) {
                     if (!consumeOreEnergy(drill, drillCost(drill))) return false;
                     if ((dx != 0 || dz != 0) && !scannerStack.isEmpty()) {
@@ -232,7 +234,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
                     && (highTierDrill || !below.is(BlockTags.NEEDS_DIAMOND_TOOL))) {
                 if (!below.getFluidState().isEmpty() && !hasAdjacentPump(world, worldPosition)) return false;
                 if (!energyNode.tryConsume(20)) return false;
-                if (!below.isAir() && below.getFluidState().isEmpty()) {
+                if (!below.isAir() && !(below.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) {
                     mineBlock(world, pipeTarget, below, false);
                 }
                 world.setBlock(pipeTarget, pipeBlock.defaultBlockState(), Block.UPDATE_ALL);
@@ -249,7 +251,8 @@ public final class MinerBlockEntity1201 extends BlockEntity
     private static boolean hasAdjacentPump(Level world, BlockPos pos) {
         for (Direction dir : Direction.values()) {
             BlockPos adj = pos.relative(dir);
-            if (world.hasChunkAt(adj) && world.getBlockEntity(adj) instanceof PumpBlockEntity1201) {
+            if (world.hasChunkAt(adj) && world.getBlockEntity(adj) instanceof PumpBlockEntity1201 pump
+                    && pump.energyNode().stored() >= 200L && pump.tank().getAmount() < pump.tank().getCapacity()) {
                 return true;
             }
         }
@@ -287,6 +290,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
 
     public static boolean canMinePosition(ServerLevel world, BlockPos target) {
         return world.isInWorldBounds(target)
+                && !com.ic2port.fabric.v26.special.ExplosiveBlock1201.hasClaimModLoaded()
                 && world.hasChunkAt(target)
                 && world.getWorldBorder().isWithinBounds(target)
                 && world.isInWorldBounds(target)
@@ -380,7 +384,7 @@ public final class MinerBlockEntity1201 extends BlockEntity
             return true;
         }
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        return path.contains("_ore") || path.equals("ancient_debris");
+        return path.endsWith("_ore") || path.startsWith("ore_") || path.equals("ancient_debris");
     }
 
     private static int drillInterval(ItemStack drill) {
@@ -519,12 +523,14 @@ public final class MinerBlockEntity1201 extends BlockEntity
     @Override public boolean canEmitTo(Direction side) { return false; }
 
     @Override public int[] getSlotsForFace(Direction side) {
+        if (side == null) return new int[0];
         return side == Direction.DOWN ? DOWN_SLOTS : ALL_SLOTS;
     }
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction dir) {
-        return ((slot >= 0 && slot < OUTPUT_START) || slot == DISCHARGE_SLOT) && canPlaceItem(slot, stack);
+        return dir != null && dir != Direction.DOWN && ((slot >= 0 && slot < OUTPUT_START) || slot == DISCHARGE_SLOT) && canPlaceItem(slot, stack);
     }
     @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction dir) {
+        if (dir == null) return false;
         if (slot == DISCHARGE_SLOT) {
             return ChargeableItem1201.consumableEnergyOf(stack) == 0L && ChargeableItem1201.charge(stack) == 0L;
         }
@@ -607,8 +613,9 @@ public final class MinerBlockEntity1201 extends BlockEntity
         if (nbt.contains("blacklistFilter")) blacklistFilter = com.ic2port.fabric.v26.util.Nbt121.getBoolean(nbt, "blacklistFilter");
         ListTag list = com.ic2port.fabric.v26.util.Nbt121.getList(nbt, "items", 10);
         for (int i = 0; i < SIZE; i++) {
-            slots[i] = i < list.size() && !list.getCompound(i).isEmpty()
-                    ? com.ic2port.fabric.v26.util.ItemNbt1206.fromNbtOrEmpty(registryLookup, com.ic2port.fabric.v26.util.Nbt121.listCompound(list, i)) : ItemStack.EMPTY;
+            CompoundTag itemNbt = com.ic2port.fabric.v26.util.Nbt121.listCompound(list, i);
+            slots[i] = i < list.size() && !itemNbt.isEmpty()
+                    ? com.ic2port.fabric.v26.util.ItemNbt1206.fromNbtOrEmpty(registryLookup, itemNbt) : ItemStack.EMPTY;
         }
     }
 

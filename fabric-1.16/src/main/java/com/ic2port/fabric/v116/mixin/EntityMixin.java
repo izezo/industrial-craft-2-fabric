@@ -33,8 +33,7 @@ public abstract class EntityMixin {
                 && ((Ic2BoatEntity1201) (self.getVehicle())).canFloatOnLava()
                 && !((Ic2BoatEntity1201) (self.getVehicle())).isSubmergedInWater()
                 && !((Ic2BoatEntity1201) (self.getVehicle())).isSubmergedIn(net.minecraft.tag.FluidTags.LAVA)) { Ic2BoatEntity1201 boat = (Ic2BoatEntity1201) (self.getVehicle()); 
-            self.extinguish();
-            ci.cancel();
+            ci.cancel(); /* BUG-54 */
         }
     }
 }

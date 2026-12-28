@@ -232,7 +232,7 @@ return Fluids.WATER;
         break;
     case "wind_generator":
         GuiWidgets1201.drawWindGauge(c, x + 82, y + 45,
-                    Math.min(1.0, handler.windStrength() / 30.0));
+                    Math.min(1.0, handler.windStrength() / 300.0));
         break;
     case "water_generator":
         GuiWidgets1201.drawWaterBucket(c, x + 82, y + 36,
@@ -297,7 +297,7 @@ return Fluids.WATER;
                 c.fill(x + 90, y + 158, x + 134, y + 171, 0xFFC6C6C6);
                 c.fill(x + 90, y + 185, x + 134, y + 198, 0xFFC6C6C6);
                 int th = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerTemp() / 500.0)) * 76.0);
-                if (th > 0) c.drawTexture(STEAM_GEN_TEX, x + 13, y + 70, 0, 177.0f, 1.0f, 7, th, 256, 256);
+                if (th > 0) c.drawTexture(STEAM_GEN_TEX, x + 13, y + 70 + (76 - th), 0, 177.0f, 1.0f + (76 - th), 7, th, 256, 256);
                 int ch = (int) Math.round(Math.min(1.0, Math.max(0.0, handler.boilerCalcificationPct() / 100.0)) * 58.0);
                 if (ch > 0) c.drawTexture(STEAM_GEN_TEX, x + 155, y + 61 + (58 - ch), 0, 187.0f, 1.0f + (58 - ch), 7, ch, 256, 256);
                 GuiWidgets1201.drawFluidSpriteFill(c, x + 10, y + 155, 75, 47, resolveInputFluid(key),
@@ -333,19 +333,19 @@ return Fluids.WATER;
     case "solid_heat_generator":
     case "rt_heat_generator":
         OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_rate", handler.heat()), 51, 69, 75, 0x60FF60);
+                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_buffer", handler.heat()), 51, 69, 75, 0x60FF60);
         break;
     case "fluid_heat_generator":
         {
             OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_rate", handler.heat()), 97, 33, 69, 0x60FF60);
+                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_buffer", handler.heat()), 97, 33, 69, 0x60FF60);
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
                         com.ic2port.fabric.v116.util.Text119.literal(handler.fluidInMb() + " mB"), 97, 52, 69, 0x60FF60);
         }
         break;
     case "electric_heat_generator":
         OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_rate", handler.heat()), 37, 69, 102, 0x60FF60);
+                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_buffer", handler.heat()), 37, 69, 102, 0x60FF60);
         break;
     case "electric_kinetic_generator":
         OriginalGui1201.drawFittedTitle(c, textRenderer,
@@ -385,6 +385,8 @@ return Fluids.WATER;
                 return com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.wind_too_weak", handler.windStrength(), handler.requiredWind());
             case 5:
                 return com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.water_no_water");
+            case 6:
+                return com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.water_needs_biome");
             default:
                 return com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.kinetic_active");
         } })).get();
@@ -406,7 +408,7 @@ return Fluids.WATER;
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
                         com.ic2port.fabric.v116.util.Text119.literal(handler.boilerTemp() + "\u00B0C"), 69, 28, 75, 0x60FF60);
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
-                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_rate", handler.heat()), 69, 48, 94, 0x60FF60);
+                        com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.hu_buffer", handler.heat()), 69, 48, 94, 0x60FF60);
                 OriginalGui1201.drawFittedTitle(c, textRenderer,
                         com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.steam_calcification", handler.boilerCalcificationPct()), 34, 136, 105,
                         handler.boilerCalcificationPct() >= 80 ? 0xFF6060 : 0x60FF60);
@@ -453,6 +455,9 @@ return Fluids.WATER;
         String key = generatorKey();
         boolean rotorKinetic = isRotorKinetic(key);
         int fluidCapMb = "stirling_kinetic_generator".equals(key) ? 2000 : 8000;
+        if (!playerInventory.getCursorStack().isEmpty()) {
+            return;
+        }
         if ("generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 100, y + 39, 24, 9)) {
             context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if ("generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 57, y + 36, 16, 16)) {
@@ -480,7 +485,8 @@ return Fluids.WATER;
         } else if ("wind_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 102, y + 34, 66, 12)) {
             context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if ("water_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 36, 14, 16)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, handler.fluidInMb(), 2000), mouseX, mouseY);
+            int waterMb = Math.min(2000, Math.max(handler.fluidInMb(), handler.burnTicks() * 2));
+            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, waterMb, 2000), mouseX, mouseY);
         } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 13, y + 70, 7, 76)) {
             context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.literal(handler.boilerTemp() + "\u00B0C / 500\u00B0C"), mouseX, mouseY);
         } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 155, y + 61, 7, 58)) {

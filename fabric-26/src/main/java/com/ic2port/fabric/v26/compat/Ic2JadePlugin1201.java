@@ -2,6 +2,7 @@ package com.ic2port.fabric.v26.compat;
 
 import com.ic2port.core.crop.CropState;
 import com.ic2port.fabric.v26.Ic2PortFabric1201;
+import com.ic2port.fabric.v26.block.LuminatorBlockEntity1201;
 import com.ic2port.fabric.v26.crop.BarrelBlockEntity1201;
 import com.ic2port.fabric.v26.crop.CropBlockEntity1201;
 import com.ic2port.fabric.v26.crop.CropMachineBlockEntity1201;
@@ -16,6 +17,7 @@ import com.ic2port.fabric.v26.machine.LogisticsBlockEntity1201;
 import com.ic2port.fabric.v26.machine.MatterMachineBlockEntity1201;
 import com.ic2port.fabric.v26.machine.MinerBlockEntity1201;
 import com.ic2port.fabric.v26.machine.MultiOutputMachineBlockEntity1201;
+import com.ic2port.fabric.v26.machine.PatternStorageBlockEntity1201;
 import com.ic2port.fabric.v26.machine.ProcessingMachineBlockEntity1201;
 import com.ic2port.fabric.v26.machine.PumpBlockEntity1201;
 import com.ic2port.fabric.v26.machine.TurningTableBlockEntity1201;
@@ -53,8 +55,26 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
     private static final Identifier UID = Identifier.fromNamespaceAndPath(Ic2PortFabric1201.MOD_ID, "block_info");
 
     @Override
+    @SuppressWarnings("unchecked")
     public void register(IWailaCommonRegistration registration) {
-        registration.registerBlockDataProvider(ServerProvider.INSTANCE, BlockEntity.class);
+        Class<? extends BlockEntity>[] entityTypes = new Class[]{
+                ReactorChamberBlockEntity1201.class, ReactorPortBlockEntity1201.class,
+                ReactorBlockEntity1201.class, StorageBlockEntity1201.class,
+                TransformerBlockEntity1201.class, ProcessingMachineBlockEntity1201.class,
+                MultiOutputMachineBlockEntity1201.class, GeneratorBlockEntity1201.class,
+                MatterMachineBlockEntity1201.class, MinerBlockEntity1201.class,
+                PumpBlockEntity1201.class, CropMachineBlockEntity1201.class,
+                IronFurnaceBlockEntity1201.class, LogisticsBlockEntity1201.class,
+                SpecialMachineBlockEntity1201.class, TurningTableBlockEntity1201.class,
+                CondensatorInjectorBlockEntity1201.class, TankBlockEntity1201.class,
+                FluidPipeBlockEntity1201.class, BarrelBlockEntity1201.class,
+                CropBlockEntity1201.class, PatternStorageBlockEntity1201.class,
+                com.ic2port.fabric.v26.special.CableAppearance1201.class,
+                LuminatorBlockEntity1201.class
+        };
+        for (Class<? extends BlockEntity> cls : entityTypes) {
+            registration.registerBlockDataProvider(ServerProvider.INSTANCE, cls);
+        }
     }
 
     @Override
@@ -106,6 +126,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 }
                 if (proc.fluidTank().getAmount() > 0) {
                     putFluid(data, proc.fluidTank());
+                    if (proc.fluidOutputTank().getAmount() > 0) putOutFluid(data, proc.fluidOutputTank());
                 } else if (proc.fluidOutputTank().getAmount() > 0) {
                     putFluid(data, proc.fluidOutputTank());
                 }
@@ -133,6 +154,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 if (gen.usesFluids()) {
                     if (gen.fluidTank().getAmount() > 0) {
                         putFluid(data, gen.fluidTank());
+                        if (gen.fluidOutputTank().getAmount() > 0) putOutFluid(data, gen.fluidOutputTank());
                     } else if (gen.fluidOutputTank().getAmount() > 0) {
                         putFluid(data, gen.fluidOutputTank());
                     }
@@ -224,13 +246,19 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 data.putInt("ic2_barrel_water", barrel.waterMb());
                 data.putInt("ic2_barrel_age", barrel.ageTicks());
                 data.putInt("ic2_barrel_servings", barrel.servings());
+            } else if (be instanceof PatternStorageBlockEntity1201 ps) {
+                data.putInt("ic2_pat_count", ps.patternCount());
+                String sel = ps.selectedPattern();
+                if (sel != null && !sel.isEmpty()) data.putString("ic2_pat_sel", sel);
             } else if (be instanceof CropBlockEntity1201 crop && crop.hasCrop()) {
                 CropState cs = crop.state();
-                data.putString("ic2_crop_id", cs.isWeed() ? "weed" : cs.cropId());
+                int scan = cs.isWeed() ? 4 : cs.scanLevel();
+                data.putInt("ic2_crop_scan", scan);
                 data.putInt("ic2_crop_stage", cs.growthStage());
-                data.putInt("ic2_crop_g", cs.growth());
-                data.putInt("ic2_crop_ga", cs.gain());
-                data.putInt("ic2_crop_r", cs.resistance());
+                if (scan >= 1) data.putString("ic2_crop_id", cs.isWeed() ? "weed" : cs.cropId());
+                if (scan >= 2) data.putInt("ic2_crop_g", cs.growth());
+                if (scan >= 3) data.putInt("ic2_crop_ga", cs.gain());
+                if (scan >= 4) data.putInt("ic2_crop_r", cs.resistance());
             } else if (be instanceof com.ic2port.fabric.v26.special.CableAppearance1201) {
                 var cableSpec = com.ic2port.fabric.v26.ModBlocks1201.cableSpec(be.getBlockState());
                 if (cableSpec != null) {
@@ -286,6 +314,15 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 data.putString("ic2_fluid_id", BuiltInRegistries.FLUID.getKey(tank.variant.getFluid()).toString());
             }
         }
+        private static void putOutFluid(CompoundTag data, SingleFluidStorage tank) {
+            long mb = tank.getAmount() * 1000L / FluidConstants.BUCKET;
+            long maxMb = tank.getCapacity() * 1000L / FluidConstants.BUCKET;
+            data.putLong("ic2_out_mb", mb);
+            data.putLong("ic2_out_maxMb", maxMb);
+            if (!tank.isResourceBlank()) {
+                data.putString("ic2_out_fluid_id", BuiltInRegistries.FLUID.getKey(tank.variant.getFluid()).toString());
+            }
+        }
     }
 
     private enum ClientProvider implements IBlockComponentProvider {
@@ -308,7 +345,7 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
 
             if (data.contains("ic2_xf_in")) {
                 tooltip.add(Component.translatable("tooltip.ic2port.energy",
-                        data.getLong("ic2_eu"), data.getLong("ic2_maxEu")));
+                        com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_eu"), com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_maxEu")));
                 String high = com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_xf_in");
                 String low = com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_xf_out");
                 String from = com.ic2port.fabric.v26.util.Nbt121.getBoolean(data, "ic2_xf_up") ? low : high;
@@ -318,36 +355,36 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 tooltip.add(Component.translatable("screen.ic2port.transformer_mode_full." + mode));
             } else if (data.contains("ic2_maxEu")) {
                 tooltip.add(Component.translatable("tooltip.ic2port.jade_eu_cap",
-                        data.getLong("ic2_eu"), data.getLong("ic2_maxEu"), data.getString("ic2_tier")));
+                        com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_eu"), com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_maxEu"), com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_tier")));
             } else if (data.contains("ic2_eu")) {
                 tooltip.add(Component.translatable("tooltip.ic2port.jade_eu",
-                        data.getLong("ic2_eu"), data.getString("ic2_tier")));
+                        com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_eu"), com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_tier")));
             } else if (data.contains("ic2_tier")) {
-                tooltip.add(Component.translatable("tooltip.ic2port.jade_tier", data.getString("ic2_tier")));
+                tooltip.add(Component.translatable("tooltip.ic2port.jade_tier", com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_tier")));
             }
 
             if (data.contains("ic2_prog")) {
-                tooltip.add(Component.translatable("tooltip.ic2port.progress", data.getInt("ic2_prog")));
+                tooltip.add(Component.translatable("tooltip.ic2port.progress", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_prog")));
             }
-            if (data.contains("ic2_heat")) tooltip.add(Component.translatable("tooltip.ic2port.jade_heat", data.getInt("ic2_heat")));
-            if (data.contains("ic2_hu")) tooltip.add(Component.translatable("tooltip.ic2port.jade_hu", data.getInt("ic2_hu")));
-            if (data.contains("ic2_ku")) tooltip.add(Component.translatable("tooltip.ic2port.jade_ku", data.getInt("ic2_ku")));
+            if (data.contains("ic2_heat")) tooltip.add(Component.translatable("tooltip.ic2port.jade_heat", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_heat") + " hU"));
+            if (data.contains("ic2_hu")) tooltip.add(Component.translatable("tooltip.ic2port.jade_hu", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_hu")));
+            if (data.contains("ic2_ku")) tooltip.add(Component.translatable("tooltip.ic2port.jade_ku", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_ku")));
             if (data.contains("ic2_uu_mb")) {
-                tooltip.add(Component.translatable("tooltip.ic2port.jade_uu_matter", data.getInt("ic2_uu_mb")));
+                tooltip.add(Component.translatable("tooltip.ic2port.jade_uu_matter", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_uu_mb")));
             }
             if (data.contains("ic2_miner_y")) {
-                tooltip.add(Component.translatable("tooltip.ic2port.jade_miner_y", data.getInt("ic2_miner_y")));
+                tooltip.add(Component.translatable("tooltip.ic2port.jade_miner_y", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_miner_y")));
             }
             if (data.contains("ic2_eom_price")) {
                 tooltip.add(Component.translatable("tooltip.ic2port.jade_eom",
-                        data.getLong("ic2_eom_price"), data.getLong("ic2_eom_credit")));
+                        com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_eom_price"), com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_eom_credit")));
             }
             if (data.contains("ic2_chunk_r")) {
                 tooltip.add(Component.translatable(
                         com.ic2port.fabric.v26.util.Nbt121.getBoolean(data, "ic2_chunk_on")
                                 ? "tooltip.ic2port.jade_chunk_active"
                                 : "tooltip.ic2port.jade_chunk_idle",
-                        data.getInt("ic2_chunk_r")));
+                        com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_chunk_r")));
             }
             if (data.contains("ic2_linked")) {
                 tooltip.add(Component.translatable(com.ic2port.fabric.v26.util.Nbt121.getBoolean(data, "ic2_linked")
@@ -360,21 +397,21 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                         : "tooltip.ic2port.jade_unclaimed"));
             }
             if (data.contains("ic2_rci_repaired")) {
-                tooltip.add(Component.translatable("screen.ic2port.rci_repaired", data.getInt("ic2_rci_repaired")));
+                tooltip.add(Component.translatable("screen.ic2port.rci_repaired", com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_rci_repaired")));
             }
             if (data.contains("ic2_rMaxHeat")) {
                 tooltip.add(Component.translatable(com.ic2port.fabric.v26.util.Nbt121.getBoolean(data, "ic2_rActive")
                         ? "tooltip.ic2port.jade_reactor_active"
                         : "tooltip.ic2port.jade_reactor_idle",
-                        data.getInt("ic2_rChambers")));
+                        com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_rChambers")));
                 tooltip.add(Component.translatable("tooltip.ic2port.jade_reactor_heat",
-                        data.getLong("ic2_rHeat"), data.getLong("ic2_rMaxHeat")));
+                        com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_rHeat"), com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_rMaxHeat")));
                 tooltip.add(Component.translatable(com.ic2port.fabric.v26.util.Nbt121.getBoolean(data, "ic2_rFluid")
                         ? "tooltip.ic2port.jade_output_hu" : "tooltip.ic2port.jade_output_eu",
-                        data.getLong("ic2_rOut")));
+                        com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_rOut")));
                 if (data.contains("ic2_rCool")) {
                     tooltip.add(Component.translatable("tooltip.ic2port.jade_reactor_coolant",
-                            data.getLong("ic2_rCool"), data.getLong("ic2_rHot")));
+                            com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_rCool"), com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_rHot")));
                 }
             }
             if (data.contains("ic2_maxMb")) {
@@ -386,12 +423,21 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                 tooltip.add(fluidAmountTooltip(fluid,
                         (int) com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_mb"), (int) com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_maxMb")));
             }
+            if (data.contains("ic2_out_maxMb")) {
+                Fluid fluid = Fluids.EMPTY;
+                if (data.contains("ic2_out_fluid_id")) {
+                    Identifier parsed = Identifier.tryParse(com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_out_fluid_id"));
+                    if (parsed != null) fluid = BuiltInRegistries.FLUID.getValue(parsed);
+                }
+                tooltip.add(fluidAmountTooltip(fluid,
+                        (int) com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_out_mb"), (int) com.ic2port.fabric.v26.util.Nbt121.getLong(data, "ic2_out_maxMb")));
+            }
             if (data.contains("ic2_pipe_rate")) {
                 tooltip.add(Component.translatable("tooltip.ic2port.jade_pipe_rate",
-                        data.getInt("ic2_pipe_rate")));
+                        com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_pipe_rate")));
                 if (data.contains("ic2_pipe_covers")) {
                     tooltip.add(Component.translatable("tooltip.ic2port.jade_pipe_covers",
-                            data.getInt("ic2_pipe_covers")));
+                            com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_pipe_covers")));
                 }
             }
             if (data.contains("ic2_barrel_brew")) {
@@ -401,20 +447,31 @@ public final class Ic2JadePlugin1201 implements IWailaPlugin {
                         : Component.translatable("tooltip.ic2port.jade_barrel_idle");
                 tooltip.add(Component.translatable("tooltip.ic2port.jade_barrel",
                         brewText,
-                        data.getInt("ic2_barrel_water"),
-                        data.getInt("ic2_barrel_age"),
+                        com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_barrel_water"),
+                        com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_barrel_age"),
                         BarrelBlockEntity1201.MATURE_TICKS,
-                        data.getInt("ic2_barrel_servings")));
+                        com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_barrel_servings")));
             }
-            if (data.contains("ic2_crop_id")) {
-                String cropId = com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_crop_id");
-                tooltip.add(Component.translatable("tooltip.ic2port.jade_crop_species",
-                        Component.translatable("crop.ic2port." + cropId),
-                        data.getInt("ic2_crop_stage")));
-                tooltip.add(Component.translatable("tooltip.ic2port.jade_crop_stats",
-                        data.getInt("ic2_crop_g"),
-                        data.getInt("ic2_crop_ga"),
-                        data.getInt("ic2_crop_r")));
+            if (data.contains("ic2_pat_count")) {
+                int patCount = com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_pat_count");
+                String sel = com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_pat_sel");
+                tooltip.add(Component.translatable("jade.ic2port.patterns", patCount + (sel != null && !sel.isEmpty() ? " (" + sel + ")" : "")));
+            }
+            if (data.contains("ic2_crop_scan")) {
+                int scan = com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_crop_scan");
+                int stage = com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_crop_stage");
+                if (scan >= 1 && data.contains("ic2_crop_id")) {
+                    String cropId = com.ic2port.fabric.v26.util.Nbt121.getString(data, "ic2_crop_id");
+                    tooltip.add(Component.translatable("tooltip.ic2port.jade_crop_species",
+                            Component.translatable("crop.ic2port." + cropId), stage));
+                    String g = scan >= 2 ? String.valueOf(com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_crop_g")) : "?";
+                    String ga = scan >= 3 ? String.valueOf(com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_crop_ga")) : "?";
+                    String r = scan >= 4 ? String.valueOf(com.ic2port.fabric.v26.util.Nbt121.getInt(data, "ic2_crop_r")) : "?";
+                    tooltip.add(Component.translatable("tooltip.ic2port.jade_crop_stats", g, ga, r));
+                } else {
+                    tooltip.add(Component.translatable("tooltip.ic2port.jade_crop_species",
+                            Component.translatable("screen.ic2port.unknown"), stage));
+                }
             }
         }
     }

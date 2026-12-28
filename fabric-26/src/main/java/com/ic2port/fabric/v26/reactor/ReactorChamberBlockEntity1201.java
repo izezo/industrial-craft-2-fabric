@@ -17,7 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ReactorChamberBlockEntity1201 extends BlockEntity implements EnergyNodeProvider1201, WorldlyContainer {
     private static final EnergyNode DUMMY_NODE = new EnergyNode() {
         @Override public VoltageTier tier() { return VoltageTier.HV; }
-        @Override public long packetLimit() { return VoltageTier.HV.packetLimit(); }
+        @Override public long packetLimit() { return 0; }
+        @Override public long demand() { return 0; }
         @Override public long offer(long requested) { return 0; }
         @Override public long accept(long offered) { return 0; }
         @Override public void refund(long amount) { }
@@ -26,6 +27,10 @@ public final class ReactorChamberBlockEntity1201 extends BlockEntity implements 
     public ReactorChamberBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.REACTOR_CHAMBER_ENTITY, pos, state);
     }
+
+    @Override public boolean canAcceptFrom(Direction side) { return false; }
+
+    @Override public boolean canEmitTo(Direction side) { return delegate() != null; }
 
     @Override public EnergyNode energyNode() {
         ReactorBlockEntity1201 reactor = ReactorChamberBlock1201.findAdjacentReactor(level, worldPosition);

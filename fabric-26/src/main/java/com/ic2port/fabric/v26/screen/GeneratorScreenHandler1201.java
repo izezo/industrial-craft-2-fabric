@@ -200,8 +200,8 @@ public final class GeneratorScreenHandler1201 extends AbstractContainerMenu
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) addSlot(new com.ic2port.fabric.v26.util.Ic2Slot1201(inv, col + row * 9 + 9, 8 + col * 18, invY + row * 18));
         for (int col = 0; col < 9; col++) addSlot(new com.ic2port.fabric.v26.util.Ic2Slot1201(inv, col, 8 + col * 18, invY + 58));
     }
-    public int burnTicks() { return properties.get(0); }
-    public int totalBurnTicks() { return properties.get(1); }
+    public int burnTicks() { return properties.get(0) & 0xFFFF; } /* R3-BUG-06 */
+    public int totalBurnTicks() { return properties.get(1) & 0xFFFF; }
     public long energy() {
         if (properties.getCount() > 8) return EnergyProperties1201.read32(properties, 2, 8);
         return properties.getCount() > 2 ? (properties.get(2) & 0xFFFFL) : 0L;
@@ -211,7 +211,7 @@ public final class GeneratorScreenHandler1201 extends AbstractContainerMenu
                 ? Math.max(1L, EnergyProperties1201.read32(properties, 9, 10))
                 : 4000L;
     }
-    public int heat() { return properties.getCount() > 3 ? properties.get(3) : 0; }
+    public int heat() { return properties.getCount() > 3 ? (properties.get(3) & 0xFFFF) : 0; }
     public int kinetic() { return properties.getCount() > 4 ? properties.get(4) : 0; }
     public int boilerTemp() { return properties.getCount() > 5 ? properties.get(5) : 0; }
     public int fluidInMb() { return properties.getCount() > 6 ? properties.get(6) : 0; }
@@ -224,8 +224,8 @@ public final class GeneratorScreenHandler1201 extends AbstractContainerMenu
     public int kineticStatus() { return properties.getCount() > 16 ? properties.get(16) : 0; }
     public int requiredWind() { return properties.getCount() > 17 ? properties.get(17) : 0; }
     public int boilerCalcificationPct() { return properties.getCount() > 18 ? properties.get(18) : 0; }
-    public int inputFluidRawId() { return properties.getCount() > 19 ? properties.get(19) : 0; }
-    public int outputFluidRawId() { return properties.getCount() > 20 ? properties.get(20) : 0; }
+    public int inputFluidRawId() { return properties.getCount() > 19 ? (properties.get(19) & 0xFFFF) : 0; }
+    public int outputFluidRawId() { return properties.getCount() > 20 ? (properties.get(20) & 0xFFFF) : 0; }
     public int slotMask() { return properties.getCount() > 21 ? properties.get(21) : 7; }
 
     @Override
@@ -302,21 +302,23 @@ public final class GeneratorScreenHandler1201 extends AbstractContainerMenu
                     case "rt_generator", "rt_heat_generator" -> "radioisotope_heat_generator_pellet".equals(path);
                     case "electric_heat_generator" -> "coil".equals(path);
                     case "electric_kinetic_generator" -> "electric_motor".equals(path);
-                    case "wind_kinetic_generator" -> path.startsWith("rotor_") || path.endsWith("_rotor");
+                    case "wind_kinetic_generator" -> (path.startsWith("rotor_") || path.endsWith("_rotor"))
+                            && !"water_kinetic_generator_rotor".equals(path);
                     case "water_kinetic_generator" -> path.startsWith("rotor_") || path.endsWith("_rotor");
                     case "steam_kinetic_generator" -> "steam_turbine".equals(path);
-                    case "geothermal_generator", "semifluid_generator", "fluid_heat_generator", "water_generator" ->
-                            stack.getItem() instanceof net.minecraft.world.item.BucketItem
-                                    || stack.getItem() instanceof com.ic2port.fabric.v26.item.FluidCellItem1201;
-                    default -> com.ic2port.fabric.v26.util.Fuel121.get(stack.getItem()) != null
-                            || stack.is(net.minecraft.world.item.Items.COAL)
-                            || stack.is(net.minecraft.world.item.Items.CHARCOAL)
-                            || stack.is(net.minecraft.world.item.Items.COAL_BLOCK)
-                            || "fuel_can_full".equals(path)
-                            || "scrap".equals(path)
-                            || "scrap_box".equals(path)
-                            || "biofuel_cell".equals(path)
-                            || "coal_fuel".equals(path);
+                    case "water_generator" -> stack.is(net.minecraft.world.item.Items.WATER_BUCKET)
+                            || (stack.getItem() instanceof com.ic2port.fabric.v26.item.FluidCellItem1201
+                            && com.ic2port.fabric.v26.item.FluidCellItem1201.fluid(stack).isOf(net.minecraft.world.level.material.Fluids.WATER));
+                    case "geothermal_generator" -> stack.is(net.minecraft.world.item.Items.LAVA_BUCKET)
+                            || (stack.getItem() instanceof com.ic2port.fabric.v26.item.FluidCellItem1201
+                            && com.ic2port.fabric.v26.item.FluidCellItem1201.fluid(stack).isOf(net.minecraft.world.level.material.Fluids.LAVA));
+                    case "semifluid_generator", "fluid_heat_generator" ->
+                            (stack.getItem() instanceof net.minecraft.world.item.BucketItem && !stack.is(net.minecraft.world.item.Items.BUCKET))
+                                    || (stack.getItem() instanceof com.ic2port.fabric.v26.item.FluidCellItem1201
+                                    && !com.ic2port.fabric.v26.item.FluidCellItem1201.fluid(stack).isBlank())
+                                    || "biofuel_cell".equals(path);
+                    default -> !stack.is(net.minecraft.world.item.Items.LAVA_BUCKET)
+                            && com.ic2port.fabric.v26.util.Fuel121.get(stack.getItem()) != null;
                 };
             }
             return container.canPlaceItem(getContainerSlot(), stack);

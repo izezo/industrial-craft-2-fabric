@@ -20,6 +20,9 @@ public abstract class ExplosionMixin {
     @Inject(method = "interactWithBlocks", at = @At("HEAD"))
     private void ic2port$captureChainNukes(List<BlockPos> positions, CallbackInfo ci) {
         if (level == null || !Ic2Config1201.get().enableNuke()) return;
+        net.minecraft.world.level.Explosion.BlockInteraction bi = ((ServerExplosion) (Object) this).getBlockInteraction();
+        if (bi != net.minecraft.world.level.Explosion.BlockInteraction.DESTROY
+                && bi != net.minecraft.world.level.Explosion.BlockInteraction.DESTROY_WITH_DECAY) return;
         for (BlockPos pos : positions) {
             if (level.hasChunkAt(pos) && level.getBlockState(pos).getBlock() instanceof NukeBlock1201) {
                 NukeBlock1201.prepareChainDetonation(level, pos);

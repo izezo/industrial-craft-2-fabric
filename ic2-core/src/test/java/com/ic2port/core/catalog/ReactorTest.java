@@ -275,6 +275,25 @@ public final class ReactorTest {
         check(lastTickEu > 0L && "depleted_uranium_fuel_rod".equals(exactEnd.get(0)),
                 "fuel rod produces EU on final durability tick before converting to depleted rod");
 
+        // HIGH-1 regression: non-adjacent reactor_heat_vent cannot mask Phase-1 hull heat exceeding maxHeat.
+        ReactorLayout bypassLayout = new ReactorLayout();
+        bypassLayout.set(0, "quad_uranium_fuel_rod");
+        bypassLayout.set(8, "reactor_heat_vent");
+        ReactorState bypassState = new ReactorState(ReactorNode.defaultSpec(), bypassLayout);
+        int bypassTicks = 0;
+        while (!bypassState.melted() && bypassTicks < 10_000) {
+            bypassState.tick(true);
+            bypassTicks++;
+        }
+        check(bypassState.melted() && bypassState.tick(true) == 0,
+                "reactor with uncooled quad rod and distant reactor_heat_vent still melts down");
+
+        // LOW-2 regression: ReactorNode.depositPerTickEu clamps negative values when multiplier == 1.0.
+        ReactorNode negGuardNode = new ReactorNode(new ReactorState(ReactorNode.defaultSpec()), VoltageTier.HV, 1_000);
+        negGuardNode.restore(100);
+        check(negGuardNode.depositPerTickEu(-50, 1.0) == 0 && negGuardNode.stored() == 100,
+                "ReactorNode.depositPerTickEu ignores negative input at multiplier 1.0");
+
         System.out.println("ReactorTest: OK");
     }
 

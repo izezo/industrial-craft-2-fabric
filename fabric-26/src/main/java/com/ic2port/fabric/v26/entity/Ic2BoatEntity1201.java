@@ -118,8 +118,10 @@ public final class Ic2BoatEntity1201 extends Boat {
         double stepSpeed = hasPrevServerPos ? Math.hypot(getX() - prevServerX, getZ() - prevServerZ) : 0.0;
         if (!world.isClientSide() && KIND_RUBBER.equals(kind) && horizontalCollision
                 && ((lastStepSpeed > 0.35 && stepSpeed < 0.08) || preVelSq > 0.14)) {
-            Item broken = ModItems1201.byId("broken_rubber_boat");
-            if (broken != null && world instanceof net.minecraft.server.level.ServerLevel swd) spawnAtLocation(swd, broken);
+            if (world instanceof net.minecraft.server.level.ServerLevel swd && com.ic2port.fabric.v26.util.World121.doEntityDrops(swd)) {
+                Item broken = ModItems1201.byId("broken_rubber_boat");
+                if (broken != null) spawnAtLocation(swd, broken);
+            }
             discard();
             return;
         }
@@ -148,8 +150,7 @@ public final class Ic2BoatEntity1201 extends Boat {
                 boolean onLiquid = isInWater() || isInLava();
                 boolean riderInput = getPaddleState(0) || getPaddleState(1)
                         || Math.abs(rider.zza) > 0.01f
-                        || Math.abs(rider.xxa) > 0.01f
-                        || stepSpeed > 0.02;
+                        || Math.abs(rider.xxa) > 0.01f;
                 boolean moving = riderInput && (onLiquid || getDeltaMovement().horizontalDistanceSqr() > 0.00001);
                 boolean powered;
                 if (world.isClientSide()) {

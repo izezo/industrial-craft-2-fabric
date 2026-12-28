@@ -70,12 +70,14 @@ public final class MachineStatusScreen1201 extends HandledScreen<StorageScreenHa
             c.drawText(textRenderer, modeLines.get(i), 84, 80 + i * 10, 0x7a1c1c, false);
         }
         c.drawText(textRenderer, playerInventoryTitle, 8, 104, 0x404040, false);
+            c.drawItem(REDSTONE_ICON, 154, 6); /* LOW-ZORDER */
     }
 
     @Override public void render(DrawContext c, int mouseX, int mouseY, float delta) {
-        renderBackground(c, mouseX, mouseY, delta);
         super.render(c, mouseX, mouseY, delta);
-        c.drawItem(REDSTONE_ICON, x + 154, y + 6);
+        if (!handler.getCursorStack().isEmpty()) {
+            return;
+        }
         if (GuiWidgets1201.inRect(mouseX, mouseY, x + 152, y + 4, 20, 20)
                 || GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 76, 88, 26)) {
             int mode = Math.max(0, Math.min(6, handler.modeOrdinal()));

@@ -218,6 +218,7 @@ public final class ModItems1201 {
                                 ? state.get(StorageBlock1201.FACING)
                                 : Direction.NORTH;
                         oldStorage.clear();
+                        oldStorage.clearLegacyArmor();
                         world.setBlockState(pos, mfsuBlock.getDefaultState()
                                 .with(StorageBlock1201.FACING, facing));
                         if (world.getBlockEntity(pos) instanceof StorageBlockEntity1201 newStorage) {
@@ -432,6 +433,10 @@ public final class ModItems1201 {
                             return ActionResult.FAIL;
                         }
                         if (world.isClient) return ActionResult.SUCCESS;
+                        if (world.getBlockEntity(pos) instanceof com.ic2port.fabric.v121.special.CableAppearance1201 app
+                                && (app.foamed || app.cover != null)) {
+                            return ActionResult.PASS;
+                        }
                         if (!CraftingToolItem1201.swapCableVariant(world, pos, nextPath)) {
                             return ActionResult.PASS;
                         }
@@ -568,7 +573,8 @@ public final class ModItems1201 {
 
     private static Ic2ArmorMaterials getMaterial(ArmorCatalog.ArmorSpec spec) {
         String id = spec.id();
-        if (id.startsWith("rubber_") || id.equals("static_boots")) return Ic2ArmorMaterials.RUBBER;
+        if (id.equals("static_boots")) return Ic2ArmorMaterials.STATIC;
+        if (id.startsWith("rubber_")) return Ic2ArmorMaterials.RUBBER;
         if (id.startsWith("hazmat_") || id.startsWith("scuba_")) return Ic2ArmorMaterials.HAZMAT;
         if (id.equals("solar_helmet")) return Ic2ArmorMaterials.SOLAR;
         if (id.equals("nightvision_goggles")) return Ic2ArmorMaterials.NIGHTVISION;

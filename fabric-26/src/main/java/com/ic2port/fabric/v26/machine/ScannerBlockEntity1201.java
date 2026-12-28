@@ -43,8 +43,7 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
             PatternStorageBlockEntity1201 adjacentStorage = findAdjacentPatternStorage();
             boolean hasCrystal = canPlaceItem(CRYSTAL_SLOT, inventory[CRYSTAL_SLOT]) && inventory[OUTPUT_SLOT].isEmpty();
             boolean saved = false;
-            if (adjacentStorage != null) {
-                adjacentStorage.addPattern(lastScannedId);
+            if (adjacentStorage != null && adjacentStorage.addPattern(lastScannedId)) { /* LOW-SCAN */
                 saved = true;
             }
             if (hasCrystal) {
@@ -123,9 +122,13 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
         readIc2Nbt(com.ic2port.fabric.v26.util.View121.toNbt(view), view.lookup());
     }
     //? if <26.4 {
-    private void readIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registryLookup) {lastScannedId = com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "lastScanned");
+    private void readIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registryLookup) {
     //? } else {
-    /*private void readIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderGetter.Provider registryLookup) {lastScannedId = com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "lastScanned");*///? }
+    /*private void readIc2Nbt(CompoundTag nbt, net.minecraft.core.HolderGetter.Provider registryLookup) {*///? }
+        String saved = com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "lastScanned");
+        Identifier sid = Identifier.tryParse(saved);
+        lastScannedId = sid != null && BuiltInRegistries.ITEM.containsKey(sid)
+                && com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate(saved) ? saved : "";
     }
 
     @Override protected int duration() { return 3_300; }

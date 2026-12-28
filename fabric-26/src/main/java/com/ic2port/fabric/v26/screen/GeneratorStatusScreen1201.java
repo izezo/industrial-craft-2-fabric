@@ -193,7 +193,7 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
             }
             case "solar_generator" -> com.ic2port.fabric.v26.util.Draw121.tex(c, SOLAR_SUN, x + 81, y + 45, 0, menu.isLit() ? 14.0f : 0.0f, 0.0f, 14, 14, 28, 14);
             case "wind_generator" -> GuiWidgets1201.drawWindGauge(c, x + 82, y + 45,
-                    Math.min(1.0, menu.windStrength() / 30.0));
+                    Math.min(1.0, menu.windStrength() / 300.0));
             case "water_generator" -> GuiWidgets1201.drawWaterBucket(c, x + 82, y + 36,
                     Math.min(1.0, Math.max(bRatio, menu.fluidInMb() / 2000.0)));
             case "rt_generator", "creative_generator" -> GuiWidgets1201.drawEnergyBar(c, x + ("rt_generator".equals(key) ? 115 : 110), y + 39, eRatio);
@@ -236,7 +236,7 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
                 c.fill(x + 90, y + 158, x + 134, y + 171, 0xFFC6C6C6);
                 c.fill(x + 90, y + 185, x + 134, y + 198, 0xFFC6C6C6);
                 int th = (int) Math.round(Math.min(1.0, Math.max(0.0, menu.boilerTemp() / 500.0)) * 76.0);
-                if (th > 0) com.ic2port.fabric.v26.util.Draw121.tex(c, STEAM_GEN_TEX, x + 13, y + 70, 0, 177.0f, 1.0f, 7, th, 256, 256);
+                if (th > 0) com.ic2port.fabric.v26.util.Draw121.tex(c, STEAM_GEN_TEX, x + 13, y + 70 + (76 - th), 0, 177.0f, 1.0f + (76 - th), 7, th, 256, 256);
                 int ch = (int) Math.round(Math.min(1.0, Math.max(0.0, menu.boilerCalcificationPct() / 100.0)) * 58.0);
                 if (ch > 0) com.ic2port.fabric.v26.util.Draw121.tex(c, STEAM_GEN_TEX, x + 155, y + 61 + (58 - ch), 0, 187.0f, 1.0f + (58 - ch), 7, ch, 256, 256);
                 GuiWidgets1201.drawFluidSpriteFill(c, x + 10, y + 155, 75, 47, resolveInputFluid(key),
@@ -268,16 +268,16 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
         switch (key) {
             case "solid_heat_generator", "rt_heat_generator" ->
                 OriginalGui1201.drawFittedTitle(c, font,
-                        Component.translatable("screen.ic2port.hu_rate", menu.heat()), 51, 69, 75, 0xFF60FF60);
+                        Component.translatable("screen.ic2port.hu_buffer", menu.heat()), 51, 69, 75, 0xFF60FF60);
             case "fluid_heat_generator" -> {
                 OriginalGui1201.drawFittedTitle(c, font,
-                        Component.translatable("screen.ic2port.hu_rate", menu.heat()), 97, 33, 69, 0xFF60FF60);
+                        Component.translatable("screen.ic2port.hu_buffer", menu.heat()), 97, 33, 69, 0xFF60FF60);
                 OriginalGui1201.drawFittedTitle(c, font,
                         Component.literal(menu.fluidInMb() + " mB"), 97, 52, 69, 0xFF60FF60);
             }
             case "electric_heat_generator" ->
                 OriginalGui1201.drawFittedTitle(c, font,
-                        Component.translatable("screen.ic2port.hu_rate", menu.heat()), 37, 69, 102, 0xFF60FF60);
+                        Component.translatable("screen.ic2port.hu_buffer", menu.heat()), 37, 69, 102, 0xFF60FF60);
             case "electric_kinetic_generator" ->
                 OriginalGui1201.drawFittedTitle(c, font,
                         Component.literal(menu.kinetic() + " kU"), 32, 69, 113, 0xFF60FF60);
@@ -304,6 +304,7 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
                     case 3 -> Component.translatable("screen.ic2port.wind_obstructed");
                     case 4 -> Component.translatable("screen.ic2port.wind_too_weak", menu.windStrength(), menu.requiredWind());
                     case 5 -> Component.translatable("screen.ic2port.water_no_water");
+                    case 6 -> Component.translatable("screen.ic2port.water_needs_biome");
                     default -> Component.translatable("screen.ic2port.kinetic_active");
                 };
                 OriginalGui1201.drawFittedTitle(c, font, statusText, 20, 69, 137, statusCode == 0 ? 0xFF60FF60 : 0xFFFF6060);
@@ -320,7 +321,7 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
                 OriginalGui1201.drawFittedTitle(c, font,
                         Component.literal(menu.boilerTemp() + "\u00B0C"), 69, 28, 75, 0xFF60FF60);
                 OriginalGui1201.drawFittedTitle(c, font,
-                        Component.translatable("screen.ic2port.hu_rate", menu.heat()), 69, 48, 94, 0xFF60FF60);
+                        Component.translatable("screen.ic2port.hu_buffer", menu.heat()), 69, 48, 94, 0xFF60FF60);
                 OriginalGui1201.drawFittedTitle(c, font,
                         Component.translatable("screen.ic2port.steam_calcification", menu.boilerCalcificationPct()), 34, 136, 105,
                         menu.boilerCalcificationPct() >= 80 ? 0xFFFF6060 : 0xFF60FF60);
@@ -362,6 +363,9 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
         String key = generatorKey();
         boolean rotorKinetic = isRotorKinetic(key);
         int fluidCapMb = "stirling_kinetic_generator".equals(key) ? 2000 : 8000;
+        if (!menu.getCarried().isEmpty()) {
+            return;
+        }
         if ("generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 100, topPos + 39, 24, 9)) {
             context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
         } else if ("generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 57, topPos + 36, 16, 16)) {
@@ -389,7 +393,8 @@ public final class GeneratorStatusScreen1201 extends AbstractContainerScreen<Gen
         } else if ("wind_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 102, topPos + 34, 66, 12)) {
             context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
         } else if ("water_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 82, topPos + 36, 14, 16)) {
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, menu.fluidInMb(), 2000), mouseX, mouseY);
+            int waterMb = Math.min(2000, Math.max(menu.fluidInMb(), menu.burnTicks() * 2));
+            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, waterMb, 2000), mouseX, mouseY);
         } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 13, topPos + 70, 7, 76)) {
             context.setTooltipForNextFrame(font, Component.literal(menu.boilerTemp() + "\u00B0C / 500\u00B0C"), mouseX, mouseY);
         } else if ("steam_generator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 155, topPos + 61, 7, 58)) {

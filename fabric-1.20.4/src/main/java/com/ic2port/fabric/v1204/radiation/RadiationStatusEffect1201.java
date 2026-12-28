@@ -168,14 +168,17 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         if (stack.getItem() instanceof ContainmentBoxItem1201) return null;
         int[] direct = radiationProfile(stack);
         if (direct != null) return direct;
+        var nbt = stack.getNbt();
         if (stack.getItem() instanceof UtilityToolItem1201 tool
                 && tool.kind() == UtilityToolItem1201.Kind.TOOLBOX
-                && stack.getNbt() != null && stack.getNbt().contains("toolbox")) {
-            NbtList list = stack.getNbt().getList("toolbox", 10);
+                && nbt != null && nbt.contains("toolbox")) {
+            NbtList list = nbt.getList("toolbox", 10);
+            int limit = Math.min(list.size(), 9);
             int[] best = null;
-            for (int i = 0; i < list.size(); i++) {
-                if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
+            for (int i = 0; i < limit; i++) {
+                var entry = list.getCompound(i);
+                if (!entry.isEmpty()) {
+                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(entry), depth + 1));
                 }
             }
             return best;
@@ -183,25 +186,29 @@ public final class RadiationStatusEffect1201 extends StatusEffect {
         String p = itemPath(stack);
         boolean isSafeOrShulker = "personal_safe".equals(p) || "personal_chest".equals(p)
                 || (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof ShulkerBoxBlock);
-        if (isSafeOrShulker && stack.getNbt() != null && stack.getNbt().contains("BlockEntityTag")) {
-            var beTag = stack.getNbt().getCompound("BlockEntityTag");
+        if (isSafeOrShulker && nbt != null && nbt.contains("BlockEntityTag")) {
+            var beTag = nbt.getCompound("BlockEntityTag");
             if (beTag.contains("Items")) {
                 NbtList list = beTag.getList("Items", 10);
+                int limit = Math.min(list.size(), 64);
                 int[] best = null;
-                for (int i = 0; i < list.size(); i++) {
-                    if (!list.getCompound(i).isEmpty()) {
-                        best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
+                for (int i = 0; i < limit; i++) {
+                    var entry = list.getCompound(i);
+                    if (!entry.isEmpty()) {
+                        best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(entry), depth + 1));
                     }
                 }
                 return best;
             }
         }
-        if (stack.isOf(Items.BUNDLE) && stack.getNbt() != null && stack.getNbt().contains("Items")) {
-            NbtList list = stack.getNbt().getList("Items", 10);
+        if (stack.isOf(Items.BUNDLE) && nbt != null && nbt.contains("Items")) {
+            NbtList list = nbt.getList("Items", 10);
+            int limit = Math.min(list.size(), 64);
             int[] best = null;
-            for (int i = 0; i < list.size(); i++) {
-                if (!list.getCompound(i).isEmpty()) {
-                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(list.getCompound(i)), depth + 1));
+            for (int i = 0; i < limit; i++) {
+                var entry = list.getCompound(i);
+                if (!entry.isEmpty()) {
+                    best = strongerProfile(best, profileRecursive(ItemStack.fromNbt(entry), depth + 1));
                 }
             }
             return best;

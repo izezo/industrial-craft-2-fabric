@@ -43,6 +43,14 @@ import net.minecraft.util.math.Vec3d;
 public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
     public TeslaCoilBlock1201(Settings settings) { super(settings); }
 
+    @Override public void onPlaced(World world, BlockPos pos, BlockState state, @org.jetbrains.annotations.Nullable LivingEntity placer, ItemStack stack) {
+        super.onPlaced(world, pos, state, placer, stack);
+        if (!world.isClient && placer instanceof PlayerEntity p && world.getBlockEntity(pos) instanceof TeslaCoilBlockEntity1201 coil) {
+            coil.owner = p.getUuid();
+            coil.markDirty();
+        }
+    }
+
     @Override public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         return new TeslaCoilBlockEntity1201(pos, state);
     }
@@ -117,6 +125,8 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
     public static final class TeslaCoilBlockEntity1201 extends BlockEntity implements EnergyNodeProvider1201 {
         private final BufferedEnergyNode energy = new BufferedEnergyNode(VoltageTier.MV, 10_000);
         private int cooldown;
+        @org.jetbrains.annotations.Nullable
+        private java.util.UUID owner;
 
         public TeslaCoilBlockEntity1201(BlockPos pos, BlockState state) {
             super(ModBlocks1201.TESLA_COIL_ENTITY, pos, state);
@@ -133,11 +143,19 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
             if (stored < 400) return;
             if (++coil.cooldown < 10) return;
             coil.cooldown = 0;
+            PlayerEntity ownerPlayer = coil.owner != null && world instanceof ServerWorld sv && sv.getServer() != null
+                    ? sv.getServer().getPlayerManager().getPlayer(coil.owner) : null;
             List<LivingEntity> targets = world.getEntitiesByClass(LivingEntity.class, new Box(pos).expand(4.0),
                     e -> e.isAlive() && !e.isSpectator() && !e.isInvulnerable()
-                            && !(e instanceof ArmorStandEntity)
-                            && !(e instanceof PlayerEntity p && p.isCreative())
-                            && !RadiationStatusEffect1201.hasHazmatProtection(e));
+                            && !(e instanceof ArmorStandEntity) /* R2-BUG-13 */
+                            && !(coil.owner != null && coil.owner.equals(e.getUuid()))
+                            && !(e instanceof net.minecraft.entity.passive.VillagerEntity)
+                            && !(e instanceof net.minecraft.entity.passive.TameableEntity ta && ta.isTamed())
+                            && !(e instanceof PlayerEntity p && (p.isCreative() || (world instanceof ServerWorld sv && !sv.getServer().isPvpEnabled())))
+                            && !RadiationStatusEffect1201.hasHazmatProtection(e)
+                            && (ownerPlayer != null
+                                    ? com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, ownerPlayer, e.getBlockPos())
+                                    : !ExplosiveBlock1201.hasClaimModLoaded()));
             if (targets.isEmpty()) return;
             int maxTargets = (int) Math.min(targets.size(), stored / 400L);
             long zapCost = Math.min(5_000L, stored / maxTargets);
@@ -172,11 +190,13 @@ public final class TeslaCoilBlock1201 extends ModelBlockWithEntity1201 {
             super.writeNbt(nbt, registryLookup);
             nbt.putLong("energy", energy.buffer().stored());
             nbt.putInt("cooldown", cooldown);
+            if (owner != null) nbt.putUuid("owner", owner);
         }
         @Override public void readNbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
             super.readNbt(nbt, registryLookup);
             energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), nbt.getLong("energy"))));
             cooldown = Math.max(0, nbt.getInt("cooldown"));
+            owner = nbt.containsUuid("owner") ? nbt.getUuid("owner") : null;
         }
     }
 }

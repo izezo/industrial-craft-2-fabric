@@ -211,6 +211,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
             } else if (wantsHeat && (HeatSourceProvider1201.pullAdjacentHeat(world, pos, 1) > 0
                     || entity.machine.consumeEnergy(1))) {
                 heating = true;
+                dirty = true;
             }
             if (wantsHeat && !heating && entity.heat < 5000 && entity.machine.consumeEnergy(1)) {
                 entity.heat = Math.min(5000, entity.heat + 2);
@@ -246,8 +247,9 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
         MultiMachineOutput result = entity.machine.tick(id);
         boolean progressed = result != null || entity.machine.progress() != prevProgress;
         if (result != null) {
-            entity.consumeFluidForRecipe(id);
-            entity.insertOutputs(result, id, entity.machine.requiredInputCount(id));
+            if (entity.insertOutputs(result, id, entity.machine.requiredInputCount(id))) {
+                entity.consumeFluidForRecipe(id);
+            }
             dirty = true;
         } else if (progressed) {
             dirty = true;
@@ -406,8 +408,10 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
                     int space = maxAllowed - (input.isEmpty() ? 0 : input.getCount());
                     int amount = Math.min(candidate.getCount(), space);
                     if (amount <= 0) continue;
-                    if (input.isEmpty()) input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(candidate, amount); else input.increment(amount);
-                    source.removeStack(slot, amount);
+                    ItemStack taken = source.removeStack(slot, amount); /* BUG-38 */
+                    if (taken.isEmpty()) continue;
+                    int actual = taken.getCount();
+                    if (input.isEmpty()) input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(taken, actual); else input.increment(actual);
                     markDirty();
                     inputMax = maxAllowed;
                     if (input.getCount() >= inputMax) break;
@@ -468,7 +472,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
         return moved;
     }
 
-    private void insertOutputs(MultiMachineOutput result, String consumedInputId, int consumedInputCount) {
+    private boolean insertOutputs(MultiMachineOutput result, String consumedInputId, int consumedInputCount) {
         // Validate all outputs first
         Item[] items = new Item[result.outputs().size()];
         for (int i = 0; i < result.outputs().size(); i++) {
@@ -477,7 +481,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
             Item item = id == null ? null : Reg119.ITEM.get(id);
             if (item == null || item == Items.AIR) {
                 restoreInput(consumedInputId, consumedInputCount);
-                return;
+                return false;
             }
             items[i] = item;
         }
@@ -496,7 +500,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
 
         if (!canFit) {
             restoreInput(consumedInputId, consumedInputCount);
-            return;
+            return false;
         }
 
         // Insert all outputs
@@ -524,6 +528,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
                 }
             }
         }
+        return true;
     }
 
     private ItemStack getOutputSlot(int index) {
@@ -740,7 +745,11 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity impleme
         if (nbt.contains("waterTank")) {
             waterTank.readNbt(nbt.getCompound("waterTank"));
             waterTank.amount = Math.max(0, Math.min(
-                    FluidConstants.BUCKET * 8, waterTank.amount));
+                    FluidConstants.BUCKET * 8, waterTank.amount)); /* LOW-MO-NBT */
+            if (waterTank.amount == 0L || waterTank.variant.isBlank()) {
+                waterTank.amount = 0L;
+                waterTank.variant = FluidVariant.blank();
+            }
         }
         String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
         try {

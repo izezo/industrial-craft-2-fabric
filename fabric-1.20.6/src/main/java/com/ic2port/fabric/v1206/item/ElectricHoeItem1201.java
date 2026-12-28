@@ -23,15 +23,17 @@ import net.minecraft.world.event.GameEvent;
 /**
  * Electric Hoe: tills 3x3 area when shift+right-clicking.
  */
-public final class ElectricHoeItem1201 extends HoeItem {
+public final class ElectricHoeItem1201 extends net.minecraft.item.Item {
     private static final long CAPACITY = 10_000;
     private static final long ENERGY_PER_TILL = 50;
+    private final ToolMaterial matRef;
 
     public static long capacity() { return CAPACITY; }
 
     public ElectricHoeItem1201(ToolMaterial material, int attackDamage, float attackSpeed, Settings settings) {
-        super(material, settings.maxCount(1)
+        super(settings.maxCount(1)
                 .attributeModifiers(HoeItem.createAttributeModifiers(material, attackDamage, attackSpeed)));
+        this.matRef = material;
     }
 
     public static long charge(ItemStack stack) {
@@ -83,7 +85,7 @@ public final class ElectricHoeItem1201 extends HoeItem {
     }
 
     public boolean isSuitableFor(BlockState state) {
-        return !state.isIn(getMaterial().getInverseTag())
+        return !state.isIn(matRef.getInverseTag())
                 && state.isIn(BlockTags.HOE_MINEABLE);
     }
 

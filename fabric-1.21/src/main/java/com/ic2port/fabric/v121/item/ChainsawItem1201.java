@@ -89,7 +89,23 @@ public final class ChainsawItem1201 extends net.minecraft.item.Item
         com.ic2port.fabric.v121.util.ItemNbt1206.putLong(stack, "charge", clamped);
         if (stack.getItem() instanceof ChainsawItem1201 item) {
             double dmg = clamped >= ENERGY_PER_HIT ? item.chargedAttackDamage : 0.0;
-            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, createChargedAttributes(dmg));
+            var baseComp = createChargedAttributes(dmg); /* BUG-49 */
+        var curComp = stack.get(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS);
+        if (curComp != null && !curComp.modifiers().isEmpty()) {
+            var mb = net.minecraft.component.type.AttributeModifiersComponent.builder();
+            for (var e : curComp.modifiers()) {
+                var eid = e.modifier().id();
+                if (!eid.equals(BASE_ATTACK_DAMAGE_MODIFIER_ID) && !eid.equals(BASE_ATTACK_SPEED_MODIFIER_ID)) mb.add(e.attribute(), e.modifier(), e.slot());
+            }
+            for (var e : baseComp.modifiers()) mb.add(e.attribute(), e.modifier(), e.slot());
+            var built = mb.build();
+            //? if <1.21.5 {
+            if (!curComp.showInTooltip()) built = built.withShowInTooltip(false);
+            //? }
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, built);
+        } else {
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, baseComp);
+        }
         }
     }
 
@@ -128,6 +144,10 @@ public final class ChainsawItem1201 extends net.minecraft.item.Item
         if (!isShearMode(stack) || charge(stack) < energyPerBlock) return ActionResult.PASS;
         if (entity instanceof Shearable shearable && shearable.isShearable()) {
             if (!com.ic2port.fabric.v121.util.World121.entityWorld(user).isClient) {
+                if (!com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(
+                        com.ic2port.fabric.v121.util.World121.entityWorld(user), user, entity.getBlockPos())) {
+                    return ActionResult.FAIL;
+                }
                 //? if <1.21.2 {
                 shearable.sheared(SoundCategory.PLAYERS);
                 //? } else {
@@ -186,7 +206,7 @@ public final class ChainsawItem1201 extends net.minecraft.item.Item
             if (stored >= energyPerBlock) {
                 List<BlockPos> tree = findTree(world, pos);
                 int maxByEnergy = (int) Math.min((long) MAX_TREE_SIZE, stored / Math.max(1L, energyPerBlock));
-                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE) {
+                if (maxByEnergy > 1 && tree.size() <= MAX_TREE_SIZE && hasAdjacentLeaves(world, tree)) {
                     int broken = 0;
                     PlayerEntity owner = miner instanceof PlayerEntity p ? p : null;
                     for (BlockPos logPos : tree) {
@@ -289,7 +309,7 @@ public final class ChainsawItem1201 extends net.minecraft.item.Item
     }
 
     @Override public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
-        return true;
+        return miner == null || !miner.isCreative(); /* BUG-52 */
     }
     //? } else {
     /*@Override
@@ -304,7 +324,7 @@ public final class ChainsawItem1201 extends net.minecraft.item.Item
     }
 
     @Override public boolean canMine(ItemStack stack, BlockState state, World world, BlockPos pos, LivingEntity miner) {
-        return true;
+        return miner == null || !(miner instanceof PlayerEntity p && p.isCreative());
     }*/
     //? }
 
@@ -348,5 +368,15 @@ public final class ChainsawItem1201 extends net.minecraft.item.Item
         tooltip.add(Text.translatable("tooltip.ic2port.tier", tier.label()));
         tooltip.add(Text.translatable("message.ic2port.chainsaw_shear",
                 Text.translatable(isShearMode(stack) ? "message.ic2port.on" : "message.ic2port.off")));
+    }
+
+    private static boolean hasAdjacentLeaves(World world, List<BlockPos> tree) {
+        for (BlockPos logPos : tree) {
+            for (net.minecraft.util.math.Direction d : net.minecraft.util.math.Direction.values()) {
+                BlockPos adj = logPos.offset(d);
+                if (world.isChunkLoaded(adj) && world.getBlockState(adj).isIn(BlockTags.LEAVES)) return true;
+            }
+        }
+        return false;
     }
 }

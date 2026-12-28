@@ -62,8 +62,21 @@ public final class Ic2SheetBlock1201 extends Block implements Waterloggable {
     }
 
     @Override
+    public net.minecraft.block.piston.PistonBehavior getPistonBehavior(BlockState state) {
+        return net.minecraft.block.piston.PistonBehavior.DESTROY;
+    }
+
+    @Override
+    public boolean canPlaceAt(BlockState state, net.minecraft.world.WorldView world, BlockPos pos) {
+        return !world.isAir(pos.down());
+    }
+
+    @Override
     public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState,
             WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+        if (!state.canPlaceAt(world, pos)) {
+            return net.minecraft.block.Blocks.AIR.getDefaultState();
+        }
         if (state.get(WATERLOGGED)) {
             world.getFluidTickScheduler().schedule(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
         }

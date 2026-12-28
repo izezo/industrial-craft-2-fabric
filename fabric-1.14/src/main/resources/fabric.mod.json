@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "ic2port",
+  "version": "${version}",
+  "name": "Industrial Craft 2",
+  "description": "IndustrialCraft 2 Experimental 2.8.222-ex112 ported to Minecraft 1.14.4 (Fabric).",
+  "authors": ["izezo"],
+  "contact": {
+    "homepage": "https://github.com/izezo/industrial-craft-2-fabric",
+    "sources": "https://github.com/izezo/industrial-craft-2-fabric",
+    "issues": "https://github.com/izezo/industrial-craft-2-fabric/issues"
+  },
+  "license": "All Rights Reserved",
+  "icon": "assets/ic2port/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.ic2port.fabric.v114.Ic2PortFabric1201"
+    ],
+    "client": [
+      "com.ic2port.fabric.v114.Ic2PortFabric1201Client"
+    ],
+    "rei_plugins_v0": [
+      "com.ic2port.fabric.v114.compat.Ic2ReiPlugin1201"
+    ],
+    "modmenu": [
+      "com.ic2port.fabric.v114.compat.Ic2ModMenuApi1201"
+    ]
+  },
+  "custom": {
+    "waila:plugins": [
+      {
+        "id": "ic2port:waila",
+        "initializer": "com.ic2port.fabric.v114.compat.Ic2HwylaPlugin114"
+      }
+    ]
+  },
+  "accessWidener": "ic2port.accesswidener",
+  "mixins": [
+    "ic2port.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.11.3",
+    "fabric": "*",
+    "minecraft": "1.14.4",
+    "java": ">=8"
+  },
+  "suggests": {
+    "roughlyenoughitems": "*",
+    "waila": "*",
+    "modmenu": "*"
+  }
+}

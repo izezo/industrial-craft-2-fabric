@@ -121,12 +121,13 @@ public final class Ic2Advancements1201 {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof CreeperEntity
                     && source.getAttacker() instanceof ServerPlayerEntity sp
+                    && source.getSource() == sp
                     && sp.getMainHandStack().getItem() instanceof ChainsawItem1201) {
                 grant(sp, "kill_creeper_chainsaw");
             }
             if (entity instanceof EnderDragonEntity
                     && source.getAttacker() instanceof ServerPlayerEntity sp
-                    && sp.getMainHandStack().getItem() instanceof MiningLaserItem1201) {
+                    && source.isOf(Ic2DamageTypes1201.MINING_LASER)) {
                 grant(sp, "kill_dragon_mining_laser");
             }
             if (entity instanceof ServerPlayerEntity sp) {

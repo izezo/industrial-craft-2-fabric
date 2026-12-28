@@ -43,24 +43,30 @@ public final class ContainmentBoxItem1201 extends Item {
     }
 
     private static SimpleContainer readInventory(ItemStack box, boolean autoSave) {
+        final boolean[] loading = {true};
         SimpleContainer inv = autoSave
                 ? new SimpleContainer(SLOTS) {
                     @Override public void setChanged() {
                         super.setChanged();
-                        writeInventory(box, this);
+                        if (!loading[0]) writeInventory(box, this);
                     }
                 }
                 : new SimpleContainer(SLOTS);
         CompoundTag nbt = com.ic2port.fabric.v26.util.ItemNbt1206.get(box);
-        if (nbt == null || !nbt.contains("Items")) return inv;
+        if (nbt == null || !nbt.contains("Items")) {
+            loading[0] = false;
+            return inv;
+        }
         ListTag list = com.ic2port.fabric.v26.util.Nbt121.getList(nbt, "Items", 10);
-        for (int i = 0; i < list.size(); i++) {
+        int limit = Math.min(list.size(), 64);
+        for (int i = 0; i < limit; i++) {
             CompoundTag entry = com.ic2port.fabric.v26.util.Nbt121.listCompound(list, i);
             int slot = com.ic2port.fabric.v26.util.Nbt121.getByte(entry, "Slot") & 255;
             if (slot < SLOTS && entry.contains("id")) {
                 inv.setItem(slot, com.ic2port.fabric.v26.util.ItemNbt1206.decodeItem(entry));
             }
         }
+        loading[0] = false;
         return inv;
     }
 
@@ -97,8 +103,9 @@ public final class ContainmentBoxItem1201 extends Item {
     }
 
     public static int storedSlotCount(ItemStack box) {
-        if (com.ic2port.fabric.v26.util.ItemNbt1206.get(box) == null || !com.ic2port.fabric.v26.util.ItemNbt1206.get(box).contains("Items")) return 0;
-        return com.ic2port.fabric.v26.util.Nbt121.getList(com.ic2port.fabric.v26.util.ItemNbt1206.get(box), "Items", 10).size();
+        CompoundTag nbt = com.ic2port.fabric.v26.util.ItemNbt1206.get(box);
+        if (nbt == null || !nbt.contains("Items")) return 0;
+        return Math.min(SLOTS, com.ic2port.fabric.v26.util.Nbt121.getList(nbt, "Items", 10).size());
     }
 
     @Override public void appendHoverText(ItemStack stack, net.minecraft.world.item.Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay _td, java.util.function.Consumer<Component> _out, net.minecraft.world.item.TooltipFlag type) {

@@ -30,6 +30,23 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
         return new ReactorChamberBlockEntity1201(pos, state);
     }
 
+    @Override public BlockState getPlacementState(net.minecraft.item.ItemPlacementContext context) {
+        BlockPos pos = context.getBlockPos();
+        World world = context.getWorld();
+        PlayerEntity player = context.getPlayer();
+        if (player != null && world != null) {
+            for (Direction dir : Direction.values()) {
+                BlockPos p = pos.offset(dir);
+                if (world.getBlockState(p).isOf(ModBlocks1201.REACTOR)
+                        && !com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(
+                                world, player, p, world.getBlockState(p), world.isClient ? null : world.getBlockEntity(p))) {
+                    return null;
+                }
+            }
+        }
+        return getDefaultState();
+    }
+
     @Override public boolean canPlaceAt(BlockState state, WorldView world, BlockPos pos) {
         int adjacentReactors = 0;
         for (Direction dir : Direction.values()) {
@@ -141,9 +158,11 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
             return WrenchItem1201.wrench(world, pos, player, held);
         }
         if (player.isSneaking()) return ActionResult.PASS;
-        if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player, pos)) return ActionResult.FAIL;
+        if (!com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return ActionResult.FAIL;
         ReactorBlockEntity1201 reactor = findAdjacentReactor(world, pos);
         if (reactor == null) return ActionResult.PASS;
+        BlockPos rPos = reactor.getPos();
+        if (!com.ic2port.fabric.v121.Ic2PortFabric1201.canModifyWorld(world, player, rPos, world.getBlockState(rPos), reactor)) return ActionResult.FAIL;
         player.openHandledScreen(new SimpleNamedScreenHandlerFactory(
                 (syncId, inventory, ignored) -> new ReactorScreenHandler1201(
                         syncId, inventory, reactor, reactor.properties()),

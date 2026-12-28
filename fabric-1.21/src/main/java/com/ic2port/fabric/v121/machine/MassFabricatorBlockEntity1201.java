@@ -245,7 +245,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             }
         }
         energy.setTierBonus(Math.min(4, transformers));
-        energy.setCapacityBonus(Math.min(16L, storage) * 10_000L);
+        energy.setCapacityBonus(Math.min(64L, storage) * 10_000L);
         redstoneInverter = inverter;
         fluidEjector = ejectFluid;
         fluidEjectorRange = advEjectFluid ? 2 : 1;
@@ -256,7 +256,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
     @Override protected int matterStored() { return (int) (uuTank.getAmount() / DROPLETS_PER_MB); }
     @Override protected int outputSlot() { return OUTPUT_SLOT; }
     @Override protected String[] inventoryKeys() {
-        return new String[]{"scrap", "output", "cellInput", "up0", "up1", "up2", "up3"};
+        return new String[]{"scrap", "cellInput", "output", "up0", "up1", "up2", "up3"};
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
         if (stack.isEmpty()) return false;
@@ -300,7 +300,9 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         com.ic2port.fabric.v121.util.View121.putAll(view, _ic2Nbt);
     }*/
     //? }
-    private void writeIc2Nbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {nbt.putLong("invested", invested);
+    private void writeIc2Nbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+        nbt.putInt("nbtV", 2);
+        nbt.putLong("invested", invested);
         nbt.putLong("amplifier", amplifierRemaining);
         NbtCompound tNbt = new NbtCompound();
         com.ic2port.fabric.v121.util.View121.writeTank(uuTank, tNbt, registryLookup);
@@ -317,7 +319,13 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
         readIc2Nbt(com.ic2port.fabric.v121.util.View121.toNbt(view), view.getRegistries());
     }*/
     //? }
-    private void readIc2Nbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {applyUpgrades();
+    private void readIc2Nbt(NbtCompound nbt, net.minecraft.registry.RegistryWrapper.WrapperLookup registryLookup) {
+        if (com.ic2port.fabric.v121.util.Nbt121.getInt(nbt, "nbtV") < 2) {
+            ItemStack tmp = inventory[CELL_INPUT_SLOT];
+            inventory[CELL_INPUT_SLOT] = inventory[OUTPUT_SLOT];
+            inventory[OUTPUT_SLOT] = tmp;
+        }
+        applyUpgrades();
         energy.buffer().setStored(Math.max(0, Math.min(energy.buffer().capacity(), com.ic2port.fabric.v121.util.Nbt121.getLong(nbt, "energy"))));
         invested = Math.max(0, com.ic2port.fabric.v121.util.Nbt121.getLong(nbt, "invested"));
         amplifierRemaining = Math.max(0, Math.min(45_000, com.ic2port.fabric.v121.util.Nbt121.getLong(nbt, "amplifier")));

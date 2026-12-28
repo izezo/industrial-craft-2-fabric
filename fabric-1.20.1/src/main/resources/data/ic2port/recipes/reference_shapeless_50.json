@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {
-      "tag": "c:rubber"
+      "tag": "c:rubbers"
     },
     {
       "item": "ic2port:insulated_gold_cable"

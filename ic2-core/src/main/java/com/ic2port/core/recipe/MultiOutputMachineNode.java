@@ -15,6 +15,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
     private int overclockLevel;
     private int tierBonus;
     private long capacityBonus;
+    private long lastMinOverclockCapacity;
 
     public MultiOutputMachineNode(VoltageTier tier, long energyCapacity, MultiOutputRecipeBook recipes) {
         if (tier == null || recipes == null) throw new NullPointerException("tier and recipes are required");
@@ -41,12 +42,17 @@ public final class MultiOutputMachineNode implements EnergyNode {
     public boolean canStart(String input) {
         MultiOutputRecipe recipe = recipes.find(input);
         if (activeRecipe != null || recipe == null) return false;
-        return energy.stored() >= scaledEnergy(energyForTick(recipe, 0, overclockLevel));
+        long needed = scaledEnergy(energyForTick(recipe, 0, overclockLevel));
+        ensureOverclockCapacity(needed);
+        return energy.stored() >= needed;
     }
 
     /** Consumes internal stored EU without packetLimit clamping. */
     public boolean consumeEnergy(long amount) {
         if (amount <= 0L) return true;
+        if (amount > energy.capacity()) {
+            energy.ensureCapacity(amount);
+        }
         if (energy.stored() < amount) return false;
         energy.setStored(energy.stored() - amount);
         return true;
@@ -63,6 +69,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
     @Override public long accept(long offered) { return energy.insert(Math.min(offered, packetLimit())); }
     @Override public void refund(long amount) { energy.insert(amount); }
     @Override public long demand() { return Math.max(0L, energy.capacity() - energy.stored()); }
+    @Override public long peekAvailable() { return Math.min(energy.stored(), packetLimit()); }
 
     public int overclockLevel() { return overclockLevel; }
     public int tierBonus() { return tierBonus; }
@@ -70,7 +77,15 @@ public final class MultiOutputMachineNode implements EnergyNode {
 
     public void setOverclockLevel(int level) {
         if (level < 0 || level > 16) throw new IllegalArgumentException("overclock level outside bounds");
+        if (level == overclockLevel) return;
+        if (activeRecipe != null && progress > 0) {
+            int oldDur = ProcessingMachineNode.effectiveDuration(activeRecipe.duration(), overclockLevel);
+            int newDur = ProcessingMachineNode.effectiveDuration(activeRecipe.duration(), level);
+            progress = Math.max(0, Math.min(newDur - 1, (int) ((long) progress * newDur / oldDur)));
+        }
         overclockLevel = level;
+        lastMinOverclockCapacity = 0L;
+        recalculateCapacity();
     }
 
     public void setTierBonus(int bonus) {
@@ -81,8 +96,32 @@ public final class MultiOutputMachineNode implements EnergyNode {
     public void setCapacityBonus(long bonus) {
         if (bonus < 0) throw new IllegalArgumentException("capacity bonus must not be negative");
         capacityBonus = bonus;
-        long cap = bonus > Long.MAX_VALUE - baseCapacity ? Long.MAX_VALUE : baseCapacity + bonus;
-        energy.setCapacity(cap);
+        recalculateCapacity();
+    }
+
+    private void ensureOverclockCapacity(long needed) {
+        if (needed > lastMinOverclockCapacity) {
+            lastMinOverclockCapacity = needed;
+        }
+        if (needed > energy.capacity()) {
+            energy.ensureCapacity(needed);
+        }
+    }
+
+    private long requiredCapacity() {
+        long minCap = Math.max(baseCapacity, lastMinOverclockCapacity);
+        if (activeRecipe != null) {
+            long firstTick = scaledEnergy(energyForTick(activeRecipe, 0, overclockLevel));
+            long activeTick = scaledEnergy(energyForTick(activeRecipe, progress, overclockLevel));
+            if (firstTick > minCap) minCap = firstTick;
+            if (activeTick > minCap) minCap = activeTick;
+        }
+        return minCap;
+    }
+
+    private void recalculateCapacity() {
+        long bonusCap = capacityBonus > Long.MAX_VALUE - baseCapacity ? Long.MAX_VALUE : baseCapacity + capacityBonus;
+        energy.setCapacity(Math.max(bonusCap, requiredCapacity()));
     }
 
     public void restoreEnergy(long amount) {
@@ -124,6 +163,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
         }
         int targetDuration = ProcessingMachineNode.effectiveDuration(activeRecipe.duration(), overclockLevel);
         long perTick = scaledEnergy(energyForTick(activeRecipe, progress, overclockLevel));
+        ensureOverclockCapacity(perTick);
         if (energy.stored() < perTick) return null;
         energy.extract(perTick);
         progress++;

@@ -138,6 +138,7 @@ public final class GuideBookScreen1201 extends Screen {
                 .dimensions(x + VIS_X_OFF + VIS_W - 22, y + 201, 22, 16).build());
 
         rebuildSearchHits();
+        sidebarScroll = Math.max(0, sidebarScroll);
         updateNavButtons();
     }
 
@@ -242,6 +243,14 @@ public final class GuideBookScreen1201 extends Screen {
                     if (idx >= entryCount) break;
                     int rowY = y + 30 + r * ROW_H;
                     if (mouseY >= rowY && mouseY < rowY + 20) {
+                        if (searchField != null) {
+                            //? if >=1.19.4 {
+                            searchField.setFocused(false);
+                            //?} else {
+                            /*searchField.changeFocus(false);*/
+                            //?}
+                        }
+                        setFocused(null);
                         if (isSearchActive()) {
                             SearchHit hit = searchHits.get(idx);
                             select(hit.chapter(), hit.page());

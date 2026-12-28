@@ -160,7 +160,15 @@ fun rewriteLootPredicates(node: Any?): Boolean {
             if (pred is MutableMap<*, *>) {
                 val pmap = pred as MutableMap<String, Any?>
                 if (pmap.containsKey("enchantments") && pmap["enchantments"] is List<*>) {
-                    val ench = pmap.remove("enchantments")
+                    val ench = pmap.remove("enchantments") as List<*>
+                    for (entry in ench) {
+                        if (entry is MutableMap<*, *>) {
+                            val emap = entry as MutableMap<String, Any?>
+                            if (emap.containsKey("enchantment") && !emap.containsKey("enchantments")) {
+                                emap["enchantments"] = emap.remove("enchantment")
+                            }
+                        }
+                    }
                     val sub = (pmap["predicates"] as? MutableMap<String, Any?>) ?: linkedMapOf()
                     sub["minecraft:enchantments"] = ench
                     pmap["predicates"] = sub
@@ -390,9 +398,14 @@ val generate26Data = tasks.register("generate26Data") {
                     }
                 }
             }
-            if (is263Plus && rel.startsWith("ic2port/loot_table/")) {
+            if (rel.startsWith("ic2port/loot_table/")) {
+                text = text.replace("\"minecraft:set_nbt\"", "\"minecraft:set_custom_data\"")
                 val parsed = slurper.parseText(text)
-                text = JsonOutput.prettyPrint(JsonOutput.toJson(convertLootTable263(parsed)))
+                if (is263Plus) {
+                    text = JsonOutput.prettyPrint(JsonOutput.toJson(convertLootTable263(parsed)))
+                } else if (rewriteLootPredicates(parsed)) {
+                    text = JsonOutput.prettyPrint(JsonOutput.toJson(parsed))
+                }
             } else if (is263Plus && rel.startsWith("ic2port/worldgen/")) {
                 val parsed = slurper.parseText(text)
                 if (parsed is MutableMap<*, *>) {
@@ -500,12 +513,6 @@ val generate26Data = tasks.register("generate26Data") {
                         text = JsonOutput.prettyPrint(JsonOutput.toJson(map))
                     }
                 }
-            } else if (rel.startsWith("ic2port/loot_table/")) {
-                text = text.replace("\"minecraft:set_nbt\"", "\"minecraft:set_custom_data\"")
-                val parsed = slurper.parseText(text)
-                if (rewriteLootPredicates(parsed)) {
-                    text = JsonOutput.prettyPrint(JsonOutput.toJson(parsed))
-                }
             }
             dst.writeText(text, Charsets.UTF_8)
         }
@@ -517,8 +524,17 @@ val generate26Data = tasks.register("generate26Data") {
         if (srcItemModels.exists()) {
             val outItems = File(outRoot, "assets/ic2port/items")
             outItems.mkdirs()
+            val regFile = File(srcResourcesDir, "../../../build/selftest-server/registered-items.txt")
+            val regIds: Set<String>? = if (regFile.exists()) {
+                regFile.readLines(Charsets.UTF_8)
+                    .mapNotNull { it.trim().takeIf { s -> s.startsWith("ic2port:") }?.substringAfter(':') }
+                    .toSet()
+            } else null
             srcItemModels.listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
                 val id = f.nameWithoutExtension
+                if (regIds != null && id !in regIds && !id.startsWith("universal_fluid_cell") && !id.startsWith("crystal_memory")) {
+                    return@forEach
+                }
                 val baseModel = "ic2port:item/$id"
                 val baseNode: MutableMap<String, Any?> = linkedMapOf(
                     "type" to "minecraft:model",
@@ -598,7 +614,8 @@ val generate26Data = tasks.register("generate26Data") {
                             }
                         }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    logger.warn("Failed to parse item model overrides for {}: {}", f.name, e.message)
                 }
                 File(outItems, "$id.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(modelDef)), Charsets.UTF_8)
             }
@@ -678,6 +695,7 @@ tasks.processResources {
         exclude("assets/ic2port/models/block/dynamite.json")
         exclude("assets/ic2port/models/block/fluid_dynamite.json")
         exclude("assets/ic2port/lang/en_us.json")
+        exclude("assets/ic2port/textures/models/armor/*.png")
         exclude("assets/ic2port/lang/ru_ru.json")
     }
     from(generatedDataDir)

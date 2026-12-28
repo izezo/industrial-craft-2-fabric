@@ -30,6 +30,23 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
         return new ReactorChamberBlockEntity1201(pos, state);
     }
 
+    @Override public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        BlockPos pos = context.getClickedPos();
+        Level world = context.getLevel();
+        Player player = context.getPlayer();
+        if (player != null && world != null) {
+            for (Direction dir : Direction.values()) {
+                BlockPos p = pos.relative(dir);
+                if (world.getBlockState(p).is(ModBlocks1201.REACTOR)
+                        && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(
+                                world, player, p, world.getBlockState(p), world.isClientSide() ? null : world.getBlockEntity(p))) {
+                    return null;
+                }
+            }
+        }
+        return defaultBlockState();
+    }
+
     @Override public boolean canSurvive(BlockState state, LevelReader world, BlockPos pos) {
         int adjacentReactors = 0;
         for (Direction dir : Direction.values()) {
@@ -110,9 +127,11 @@ public final class ReactorChamberBlock1201 extends ModelBlockWithEntity1201 {
             return WrenchItem1201.wrench(world, pos, player, held);
         }
         if (player.isShiftKeyDown()) return InteractionResult.PASS;
-        if (!player.mayBuild() || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         ReactorBlockEntity1201 reactor = findAdjacentReactor(world, pos);
         if (reactor == null) return InteractionResult.PASS;
+        BlockPos rPos = reactor.getBlockPos();
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, rPos, world.getBlockState(rPos), reactor)) return InteractionResult.FAIL;
         player.openMenu(new SimpleMenuProvider(
                 (syncId, inventory, ignored) -> new ReactorScreenHandler1201(
                         syncId, inventory, reactor, reactor.properties()),

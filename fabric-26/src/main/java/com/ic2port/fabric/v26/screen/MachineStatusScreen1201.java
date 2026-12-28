@@ -79,6 +79,7 @@ public final class MachineStatusScreen1201 extends AbstractContainerScreen<Stora
             c.text(font, modeLines.get(i), 84, 80 + i * 10, 0xFF7a1c1c, false);
         }
         c.text(font, playerInventoryTitle, 8, 104, 0xFF404040, false);
+        c.item(REDSTONE_ICON, 154, 6); /* LOW-ZORDER */
     }
 
     //? if <26.4 {
@@ -90,15 +91,14 @@ public final class MachineStatusScreen1201 extends AbstractContainerScreen<Stora
         super.extractRenderState(c, mouseX, mouseY, delta);
         //? } else {
         /*super.extractRenderState(c);*///? }
-        c.item(REDSTONE_ICON, leftPos + 154, topPos + 6);
-        if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 152, topPos + 4, 20, 20)
-                || GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 82, topPos + 76, 88, 26)) {
+        if (menu.getCarried().isEmpty() && (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 152, topPos + 4, 20, 20)
+                || GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 82, topPos + 76, 88, 26))) {
             int mode = Math.max(0, Math.min(6, menu.modeOrdinal()));
             c.setComponentTooltipForNextFrame(font, List.of(
                     Component.translatable("screen.ic2port.redstone_mode." + mode).withStyle(ChatFormatting.RED),
                     Component.translatable("tooltip.ic2port.click_cycle_mode").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 79, topPos + 38, 26, 10)) {
+        } else if (menu.getCarried().isEmpty() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 79, topPos + 38, 26, 10)) {
             c.setTooltipForNextFrame(font,
                     Component.translatable("tooltip.ic2port.energy", menu.stored(), menu.capacity()),
                     mouseX, mouseY);

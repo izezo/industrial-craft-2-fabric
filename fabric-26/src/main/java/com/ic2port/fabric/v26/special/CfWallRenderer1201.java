@@ -40,6 +40,7 @@ public final class CfWallRenderer1201 implements BlockEntityRenderer<CfWallBlock
                 int bestSky = 0;
                 for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
                     var adj = entity.getBlockPos().relative(dir);
+                    if (!entity.getLevel().hasChunk(adj.getX() >> 4, adj.getZ() >> 4)) continue;
                     //? if <26.2 {
                     int packed = net.minecraft.client.renderer.LevelRenderer.getLightCoords(entity.getLevel(), adj);
                     //? } else {

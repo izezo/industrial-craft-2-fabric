@@ -43,7 +43,7 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
     public static long capacity() { return CAPACITY; }
 
     public static long charge(ItemStack stack) {
-        return stack.getNbt() == null ? 0 : stack.getNbt().getLong("charge");
+        return stack.getNbt() == null ? 0 : Math.max(0L, Math.min(CAPACITY, stack.getNbt().getLong("charge")));
     }
 
     public static void setCharge(ItemStack stack, long amount) {

@@ -269,7 +269,7 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
                     Text.literal(heatPct + "%"), 10, 36, 30, heatPct >= 50 ? 0xA03010 : 0x404040);
         } else if ("liquid_heat_exchanger".equals(key)) {
             OriginalGui1201.drawFittedTitle(context, textRenderer,
-                    Text.translatable("screen.ic2port.hu_rate", handler.heat()), 20, 31, 136, 0x60FF60);
+                    Text.translatable("screen.ic2port.hu_buffer", handler.heat()), 20, 31, 136, 0x60FF60);
         }
         boolean omitInvTitle = "canner".equals(key) || "solid_canner".equals(key) || "blast_furnace".equals(key)
                 || "fermenter".equals(key) || "liquid_heat_exchanger".equals(key)
@@ -289,7 +289,8 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             case "macerator", "compressor", "extractor", "metal_former", "block_cutter",
                     "electric_furnace", "induction_furnace", "ore_washer", "thermal_centrifuge",
                     "blast_furnace", "canner", "solid_canner", "fluid_bottler", "fermenter",
-                    "electrolyzer", "condenser", "solar_distiller", "coke_kiln", "crucible", "recycler" -> true;
+                    "electrolyzer", "condenser", "solar_distiller", "coke_kiln", "crucible", "recycler",
+                    "liquid_heat_exchanger", "uu_assembly_bench" -> true;
             default -> false;
         };
     }
@@ -299,7 +300,6 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         if (modeBtn != null) {
             modeBtn.setMessage(currentModeLabel(machineKey()));
         }
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         String key = machineKey();
         MachineGuiLayout1201.Layout l = handler.layout();
@@ -320,10 +320,14 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
         if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + l.bolt().x(), y + l.bolt().y(), 16, 16)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
         } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
-            int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
-            context.drawTooltip(textRenderer, java.util.List.of(
-                    Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
-                    Text.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+            if (hasRecipeViewerOverlay() && hasRecipeClickArea(key)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
+            } else {
+                int pct = handler.duration() <= 0 ? 0 : Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
+                context.drawTooltip(textRenderer, java.util.List.of(
+                        Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())),
+                        Text.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+            }
         } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
             context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.heat", handler.heat(), Math.max(1, handler.maxHeat())), mouseX, mouseY);
         } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))

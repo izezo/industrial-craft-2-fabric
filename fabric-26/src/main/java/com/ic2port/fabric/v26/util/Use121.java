@@ -7,7 +7,7 @@ public final class Use121 {
     private Use121() { }
 
     public static InteractionResult toItemResult(InteractionResult r) {
-        return r;
+        return r == InteractionResult.PASS ? InteractionResult.TRY_WITH_EMPTY_HAND : r;
     }
 
     public static InteractionResult success(boolean isClient) {

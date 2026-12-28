@@ -47,7 +47,8 @@ public final class ContainmentBoxItem1201 extends Item {
         NbtCompound nbt = box.getTag();
         if (nbt == null || !nbt.contains("Items")) return inv;
         NbtList list = nbt.getList("Items", 10);
-        for (int i = 0; i < list.size(); i++) {
+        int limit = Math.min(list.size(), 64);
+        for (int i = 0; i < limit; i++) {
             NbtCompound entry = list.getCompound(i);
             int slot = entry.getByte("Slot") & 255;
             if (slot < SLOTS && entry.contains("id")) {
@@ -93,8 +94,9 @@ public final class ContainmentBoxItem1201 extends Item {
     }
 
     public static int storedSlotCount(ItemStack box) {
-        if (box.getTag() == null || !box.getTag().contains("Items")) return 0;
-        return box.getTag().getList("Items", 10).size();
+        NbtCompound nbt = box.getTag();
+        if (nbt == null || !nbt.contains("Items")) return 0;
+        return Math.min(SLOTS, nbt.getList("Items", 10).size());
     }
 
     @Override

@@ -109,7 +109,7 @@ public final class TransformerBlockEntity1201 extends BlockEntity implements Ene
             case FIXED_STEP_UP:
                 return "screen.ic2port.transformer_mode_full.2";
             default:
-                return "0";
+                return "screen.ic2port.transformer_mode_full.0";
         } })).get();
             player.sendMessage(com.ic2port.fabric.v116.util.Text119.translatable("message.ic2port.transformer_mode", com.ic2port.fabric.v116.util.Text119.translatable(modeKey)), true);
         }

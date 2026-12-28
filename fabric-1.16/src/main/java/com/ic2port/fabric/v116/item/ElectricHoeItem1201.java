@@ -50,20 +50,13 @@ public final class ElectricHoeItem1201 extends HoeItem implements DynamicAttribu
         BlockState soil = world.getBlockState(pos);
         if (charge(stack) < ENERGY_PER_TILL || !world.getBlockState(pos.up()).isAir()) return false;
         BlockState result;
-        boolean dropRoots = false;
         if (soil.isOf(Blocks.COARSE_DIRT)) result = Blocks.DIRT.getDefaultState();
-        else if (soil.isOf(Blocks.COARSE_DIRT)) {
-            result = Blocks.DIRT.getDefaultState();
-            dropRoots = true;
-        } else if (soil.isOf(Blocks.DIRT) || soil.isOf(Blocks.GRASS_BLOCK)
+        else if (soil.isOf(Blocks.DIRT) || soil.isOf(Blocks.GRASS_BLOCK)
                 || soil.isOf(Blocks.GRASS_PATH) || soil.isOf(Blocks.MYCELIUM)) result = Blocks.FARMLAND.getDefaultState();
         else return false;
         if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(
                 world, player, pos, soil, world.getBlockEntity(pos))) {
             return false;
-        }
-        if (dropRoots) {
-            /* no HANGING_ROOTS in 1.16.5 */
         }
         world.setBlockState(pos, result, 3);
         setCharge(stack, charge(stack) - ENERGY_PER_TILL);
@@ -100,7 +93,7 @@ public final class ElectricHoeItem1201 extends HoeItem implements DynamicAttribu
     }
 
     public boolean isSuitableFor(ItemStack stack, BlockState state) {
-        return charge(stack) >= ENERGY_PER_TILL && isSuitableFor(state);
+        return charge(stack) >= ENERGY_PER_TILL && com.ic2port.fabric.v116.util.Misc116.isHoeEffective116(state);
     }
 
     @Override
@@ -116,7 +109,7 @@ public final class ElectricHoeItem1201 extends HoeItem implements DynamicAttribu
     private static boolean isTillable(World world, BlockPos pos) {
         if (!world.getBlockState(pos.up()).isAir()) return false;
         BlockState soil = world.getBlockState(pos);
-        return soil.isOf(Blocks.COARSE_DIRT) || soil.isOf(Blocks.COARSE_DIRT)
+        return soil.isOf(Blocks.COARSE_DIRT)
                 || soil.isOf(Blocks.DIRT) || soil.isOf(Blocks.GRASS_BLOCK)
                 || soil.isOf(Blocks.GRASS_PATH) || soil.isOf(Blocks.MYCELIUM);
     }

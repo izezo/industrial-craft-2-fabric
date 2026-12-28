@@ -8,6 +8,11 @@
           "type": "minecraft:item",
           "name": "ic2port:personal_safe"
         }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
       ]
     }
   ]

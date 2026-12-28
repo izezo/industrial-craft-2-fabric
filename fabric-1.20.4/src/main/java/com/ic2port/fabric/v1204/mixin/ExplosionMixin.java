@@ -18,11 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ExplosionMixin {
     @Shadow @Final private World world;
     @Shadow @Final private ObjectArrayList<BlockPos> affectedBlocks;
+    @Shadow @Final private Explosion.DestructionType destructionType;
 
     @Inject(method = "affectWorld", at = @At("HEAD"))
     private void ic2port$captureChainNukes(boolean particles, CallbackInfo ci) {
         if (world == null || world.isClient || !Ic2Config1201.get().enableNuke()
-                || !((Explosion) (Object) this).shouldDestroy()) return;
+                || (destructionType != Explosion.DestructionType.DESTROY
+                    && destructionType != Explosion.DestructionType.DESTROY_WITH_DECAY)) return;
         for (BlockPos pos : affectedBlocks) {
             if (world.isChunkLoaded(pos) && world.getBlockState(pos).getBlock() instanceof NukeBlock1201) {
                 NukeBlock1201.prepareChainDetonation(world, pos);

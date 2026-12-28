@@ -89,9 +89,10 @@ public final class ItemNbt1206 {
         return comp != null && comp.contains(key);
     }
 
+    @SuppressWarnings("deprecation")
     public static boolean contains(ItemStack stack, String key, int type) {
-        NbtCompound nbt = get(stack);
-        return nbt != null && nbt.contains(key, type);
+        NbtComponent comp = stack == null || stack.isEmpty() ? null : stack.get(DataComponentTypes.CUSTOM_DATA);
+        return comp != null && comp.getNbt().contains(key, type);
     }
 
     public static long getLong(ItemStack stack, String key) {
@@ -177,6 +178,8 @@ public final class ItemNbt1206 {
     public static boolean customDataEquals(ItemStack a, ItemStack b) {
         NbtComponent ca = a.get(DataComponentTypes.CUSTOM_DATA);
         NbtComponent cb = b.get(DataComponentTypes.CUSTOM_DATA);
+        if (ca != null && ca.isEmpty()) ca = null;
+        if (cb != null && cb.isEmpty()) cb = null;
         if (ca == null && cb == null) return true;
         if (ca == null || cb == null) return false;
         return ca.equals(cb);

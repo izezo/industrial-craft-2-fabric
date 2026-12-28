@@ -33,8 +33,14 @@ public final class Ic2ClientPackets1201 {
         Ic2Packets1201.registerPayloadTypes();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clearBeams());
         ClientPlayNetworking.registerGlobalReceiver(Ic2Packets1201.LaserBeamPayload.ID, (payload, context) -> {
-            Vec3 start = new Vec3(payload.sx(), payload.sy(), payload.sz());
-            Vec3 end = new Vec3(payload.ex(), payload.ey(), payload.ez());
+            double sx = payload.sx(), sy = payload.sy(), sz = payload.sz();
+            double ex = payload.ex(), ey = payload.ey(), ez = payload.ez();
+            if (!Double.isFinite(sx) || !Double.isFinite(sy) || !Double.isFinite(sz)
+                    || !Double.isFinite(ex) || !Double.isFinite(ey) || !Double.isFinite(ez)) {
+                return;
+            }
+            Vec3 start = new Vec3(sx, sy, sz);
+            Vec3 end = new Vec3(ex, ey, ez);
             int color = payload.color();
             context.client().execute(() -> {
                 if (context.client().level == null) return;

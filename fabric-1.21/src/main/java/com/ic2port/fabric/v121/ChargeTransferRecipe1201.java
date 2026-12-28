@@ -29,19 +29,14 @@ public final class ChargeTransferRecipe1201 extends ShapedRecipe {
     private final RawShapedRecipe rawRef;
     private final ItemStack resultRef;
 
+    //? if <1.21.2 {
     public ChargeTransferRecipe1201(ShapedRecipe base) {
-        //? if <1.21.2 {
         this(base.getGroup(), base.getCategory(),
                 new RawShapedRecipe(base.getWidth(), base.getHeight(),
                         base.getIngredients(), java.util.Optional.empty()),
                 base.getResult(null), base.showNotification());
-        //? } else {
-        /*this(base.getGroup(), base.getCategory(),
-                new RawShapedRecipe(base.getWidth(), base.getHeight(),
-                        base.getIngredients(), java.util.Optional.empty()),
-                ItemStack.EMPTY, base.showNotification());*/
-        //? }
     }
+    //? }
 
     public ChargeTransferRecipe1201(String group, CraftingRecipeCategory category,
             RawShapedRecipe raw, ItemStack result, boolean showNotification) {

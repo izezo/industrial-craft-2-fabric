@@ -39,7 +39,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         public String translationKey() { return translationKey; }
     }
 
-    private record OptionRow(Text label, ClickableWidget control, int baseY) { }
+    private record OptionRow(Text label, ClickableWidget control, int baseY, String tooltipKey) { }
 
     private static final int ROW_H = 24;
     private static final int ROW_STEP = 26;
@@ -76,7 +76,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         rows.clear();
         tabButtons.clear();
 
-        panelWidth = Math.min(460, Math.max(300, width - 32));
+        panelWidth = Math.min(460, Math.max(300, width - 16));
         panelLeft = (width - panelWidth) / 2;
 
         // Top category tabs
@@ -86,7 +86,12 @@ public final class Ic2ConfigScreen1201 extends Screen {
         for (int i = 0; i < cats.length; i++) {
             Category cat = cats[i];
             int x = panelLeft + i * (tabW + tabGap);
-            ButtonWidget tab = ButtonWidget.builder(Text.translatable(cat.translationKey()), b -> selectCategory(cat))
+            String fullLabel = Text.translatable(cat.translationKey()).getString();
+            int maxLabelW = Math.max(12, tabW - 6);
+            String shownLabel = textRenderer.getWidth(fullLabel) > maxLabelW
+                    ? textRenderer.trimToWidth(fullLabel, Math.max(4, maxLabelW - textRenderer.getWidth(".."))) + ".."
+                    : fullLabel;
+            ButtonWidget tab = ButtonWidget.builder(Text.literal(shownLabel), b -> selectCategory(cat))
                     .dimensions(x, 26, tabW, 20)
                     .build();
             tab.active = cat != activeCategory;
@@ -111,7 +116,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         int startX = (width - totalFooterW) / 2;
 
         addDrawableChild(ButtonWidget.builder(Text.translatable("config.ic2port.reset"), b -> {
-            this.draft = PortConfig.defaults().toBuilder();
+            this.draft = PortConfig.defaults().toBuilder().recyclerBlacklist(this.draft.build().recyclerBlacklist());
             this.scrollOffset = 0;
             /*? >=1.19 {*/clearAndInit();/*?} else {*//*clearChildren(); init();*//*?}*/
         }).dimensions(startX, footerY, btnW, 20).build());
@@ -227,7 +232,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
                 //?}
                 .build(controlX, 0, controlW, 20, Text.translatable(baseKey), (button, val) -> setter.accept(val));
         addSelectableChild(btn);
-        rows.add(new OptionRow(Text.translatable(baseKey), btn, baseY));
+        rows.add(new OptionRow(Text.translatable(baseKey), btn, baseY, baseKey + ".tooltip"));
     }
 
     private void addDoubleSlider(String keySuffix, double initial, double min, double max, double step,
@@ -242,7 +247,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
         slider.setTooltip(Tooltip.of(Text.translatable(baseKey + ".tooltip")));
         //?}
         addSelectableChild(slider);
-        rows.add(new OptionRow(Text.translatable(baseKey), slider, baseY));
+        rows.add(new OptionRow(Text.translatable(baseKey), slider, baseY, baseKey + ".tooltip"));
     }
 
     private int maxScroll() {
@@ -260,7 +265,10 @@ public final class Ic2ConfigScreen1201 extends Screen {
         for (OptionRow row : rows) {
             int y = listTop + 4 + row.baseY() - scroll;
             row.control().setY(y + 2);
-            row.control().visible = (y + ROW_H) > listTop && y < listBottom;
+            boolean vis = (y + ROW_H) > listTop && y < listBottom;
+            row.control().visible = vis;
+            row.control().active = vis;
+            if (!vis && getFocused() == row.control()) setFocused(null);
         }
     }
 
@@ -292,6 +300,7 @@ public final class Ic2ConfigScreen1201 extends Screen {
                 return true;
             }
         }
+        setFocused(null);
         return false;
     }
 
@@ -323,16 +332,21 @@ public final class Ic2ConfigScreen1201 extends Screen {
         boolean inList = mouseY >= listTop && mouseY < listBottom;
         int rowMouseX = inList ? mouseX : -1;
         int rowMouseY = inList ? mouseY : -1;
-        context.enableScissor(panelLeft + 1, listTop + 1, panelLeft + panelWidth - 1, listBottom - 1);
-        for (OptionRow row : rows) {
-            int y = listTop + 4 + row.baseY() - scroll;
-            if (y + ROW_H <= listTop || y >= listBottom) continue;
-            context.fill(panelLeft + 4, y, panelLeft + panelWidth - 10, y + ROW_H, 0x33222222);
-            OriginalGui1201.drawFittedTitle(context, textRenderer, row.label(),
-                    panelLeft + 10, y + 8, labelMaxW, 0xEAEAEA);
-            row.control().render(context.getMatrices(), rowMouseX, rowMouseY, delta);
+        if (listBottom > listTop + 2) {
+            context.enableScissor(panelLeft + 1, listTop + 1, panelLeft + panelWidth - 1, listBottom - 1);
+            try {
+            for (OptionRow row : rows) {
+                int y = listTop + 4 + row.baseY() - scroll;
+                if (y + ROW_H <= listTop || y >= listBottom) continue;
+                context.fill(panelLeft + 4, y, panelLeft + panelWidth - 10, y + ROW_H, 0x33222222);
+                OriginalGui1201.drawFittedTitle(context, textRenderer, row.label(),
+                        panelLeft + 10, y + 8, labelMaxW, 0xEAEAEA);
+                row.control().render(context.getMatrices(), rowMouseX, rowMouseY, delta);
+            }
+            } finally {
+                context.disableScissor();
+            }
         }
-        context.disableScissor();
 
         // Scrollbar
         int maxS = maxScroll();
@@ -346,6 +360,19 @@ public final class Ic2ConfigScreen1201 extends Screen {
         }
 
         super.render(context.getMatrices(), mouseX, mouseY, delta);
+        //? if <1.19.3 {
+        if (inList) {
+            for (OptionRow row : rows) {
+                int y = listTop + 4 + row.baseY() - scroll;
+                if (y + ROW_H <= listTop || y >= listBottom) continue;
+                if (mouseX >= panelLeft + 4 && mouseX < panelLeft + panelWidth - 10
+                        && mouseY >= y && mouseY < y + ROW_H) {
+                    context.drawTooltip(textRenderer, Text.translatable(row.tooltipKey()), mouseX, mouseY);
+                    break;
+                }
+            }
+        }
+        //?}
     }
 
     @Override

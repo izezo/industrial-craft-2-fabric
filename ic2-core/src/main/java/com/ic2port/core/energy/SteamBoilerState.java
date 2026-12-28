@@ -16,6 +16,33 @@ public final class SteamBoilerState {
     private double heatBuffer = 0.0;
     private boolean wasDry = false;
 
+    public SteamBoilerState() { }
+
+    public SteamBoilerState(SteamBoilerState other) {
+        if (other != null) restoreFrom(other);
+    }
+
+    public SteamBoilerState snapshot() {
+        return new SteamBoilerState(this);
+    }
+
+    public void restoreFrom(SteamBoilerState snapshot) {
+        if (snapshot == null) return;
+        this.temperature = snapshot.temperature;
+        this.pressureSetting = snapshot.pressureSetting;
+        this.inputRateMb = snapshot.inputRateMb;
+        this.calcification = snapshot.calcification;
+        this.heatBuffer = snapshot.heatBuffer;
+        this.wasDry = snapshot.wasDry;
+    }
+
+    /** Cools the boiler when idle without jumping sub-20C temperatures upward. */
+    public void coolIdle() {
+        if (temperature > 20.0) {
+            temperature = Math.max(20.0, temperature - 0.1);
+        }
+    }
+
     public double temperature() { return temperature; }
     public int pressureSetting() { return pressureSetting; }
     public int inputRateMb() { return inputRateMb; }
@@ -62,8 +89,9 @@ public final class SteamBoilerState {
         double huPerMb = 100.0 + (Math.min(220, pressureSetting) / 220.0) * 100.0;
         long maxWater = Math.min(waterAvailableMb, inputRateMb);
         int capRoom = (int) Math.ceil(Math.max(0.0, 2000.0 - heatBuffer));
+        if (capRoom <= 0) return 0;
         int waterNeed = (int) Math.ceil(Math.max(1.0, maxWater * huPerMb - heatBuffer));
-        return Math.max(1, Math.min(1200, Math.min(Math.max(1, capRoom), waterNeed)));
+        return Math.max(1, Math.min(1200, Math.min(capRoom, waterNeed)));
     }
 
     public static final class StepResult {
@@ -89,15 +117,16 @@ public final class SteamBoilerState {
      * Advances one server tick given incoming hU and available water in tank.
      */
     public StepResult tick(int heatInputHu, long waterAvailableMb, boolean distilledWater) {
+        int effectiveHeat = Math.max(0, heatInputHu);
         if (calcification >= MAX_CALCIFICATION) {
             if (waterAvailableMb <= 0) {
                 wasDry = true;
-                if (heatInputHu > 0) {
-                    temperature += heatInputHu * 0.0005;
+                if (effectiveHeat > 0) {
+                    temperature = Math.min(1000.0, temperature + effectiveHeat * 0.0005);
                 } else {
-                    temperature = Math.max(20.0, temperature - 0.1);
+                    coolIdle();
                 }
-                boolean explode = heatInputHu > 0 && temperature > MAX_TEMP;
+                boolean explode = effectiveHeat > 0 && temperature > MAX_TEMP;
                 return new StepResult(0, 0, false, explode);
             }
             if (wasDry && temperature >= 150.0) {
@@ -105,19 +134,19 @@ public final class SteamBoilerState {
                 return new StepResult(0, 0, false, true);
             }
             wasDry = false;
-            if (heatInputHu <= 0) {
-                temperature = Math.max(20.0, temperature - 0.1);
+            if (effectiveHeat <= 0) {
+                coolIdle();
             }
             return new StepResult(0, 0, false, false);
         }
         if (waterAvailableMb <= 0) {
             wasDry = true;
-            if (heatInputHu > 0) {
-                temperature += heatInputHu * 0.0005;
+            if (effectiveHeat > 0) {
+                temperature = Math.min(1000.0, temperature + effectiveHeat * 0.0005);
             } else {
-                temperature = Math.max(20.0, temperature - 0.1);
+                coolIdle();
             }
-            boolean explode = heatInputHu > 0 && temperature > MAX_TEMP;
+            boolean explode = effectiveHeat > 0 && temperature > MAX_TEMP;
             return new StepResult(0, 0, false, explode);
         }
 
@@ -127,24 +156,24 @@ public final class SteamBoilerState {
         }
         wasDry = false;
 
-        if (heatInputHu > 0) {
+        if (effectiveHeat > 0) {
             double targetMax = Math.min(MAX_TEMP - 10.0, boilingPoint() + 10.0);
             if (temperature > targetMax) {
                 temperature = Math.max(targetMax, temperature - 0.5);
             } else {
-                temperature = Math.min(targetMax, temperature + heatInputHu * 0.05);
+                temperature = Math.min(targetMax, temperature + effectiveHeat * 0.05);
             }
         } else {
-            temperature = Math.max(20.0, temperature - 0.1);
+            coolIdle();
         }
 
         double boil = boilingPoint();
-        if (temperature < boil || heatInputHu <= 0) {
+        double huPerMb = 100.0 + (Math.min(220, pressureSetting) / 220.0) * 100.0;
+        if (temperature < boil || (effectiveHeat <= 0 && heatBuffer < huPerMb)) {
             return new StepResult(0, 0, false, false);
         }
 
-        heatBuffer = Math.min(2000.0, heatBuffer + heatInputHu);
-        double huPerMb = 100.0 + (Math.min(220, pressureSetting) / 220.0) * 100.0;
+        heatBuffer = Math.min(2000.0, heatBuffer + Math.max(0.0, (double) effectiveHeat));
         long maxByWater = Math.min(waterAvailableMb, inputRateMb);
         long maxByHeat = (long) (heatBuffer / huPerMb);
         long consumed = Math.min(maxByWater, maxByHeat);
@@ -158,7 +187,9 @@ public final class SteamBoilerState {
         boolean superheated = isSuperheated();
         long steam = consumed * 100L;
         // Boiling cools the boiler slightly
-        temperature = Math.max(20.0, temperature - consumed * 0.02);
+        if (temperature > 20.0) {
+            temperature = Math.max(20.0, temperature - consumed * 0.02);
+        }
         return new StepResult(consumed, steam, superheated, false);
     }
 }

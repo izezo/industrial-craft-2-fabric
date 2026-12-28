@@ -56,6 +56,7 @@ public final class TurningTableBlock1201 extends ModelBlockWithEntity1201 {
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             return WrenchItem1201.wrench(world, pos, player, held, hit.getDirection());
         }
+        if (!world.isClientSide() && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, pos, state, world.getBlockEntity(pos))) return InteractionResult.FAIL;
         if (!world.isClientSide() && world.getBlockEntity(pos) instanceof MenuProvider factory) {
             player.openMenu(factory);
         }

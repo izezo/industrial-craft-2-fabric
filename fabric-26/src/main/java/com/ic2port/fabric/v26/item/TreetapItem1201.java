@@ -55,7 +55,7 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
             return InteractionResult.FAIL;
         }
         ItemStack stack = context.getItemInHand();
-        if (electric && charge(stack) < 50) return InteractionResult.FAIL;
+        if (electric && !player.isCreative() && charge(stack) < 50) return InteractionResult.FAIL;
         if (!context.getLevel().isClientSide()) {
             var dirFacing = state.hasProperty(RubberLogBlock1201.FACING)
                     ? state.getValue(RubberLogBlock1201.FACING)
@@ -80,8 +80,9 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
             }
             context.getLevel().playSound(null, context.getClickedPos(), ModSounds1201.TREETAP,
                     SoundSource.BLOCKS, 0.7f, 1.0f);
-            if (electric) extract(stack, 50);
-            else if (!player.isCreative()) stack.hurtAndBreak(1, player, com.ic2port.fabric.v26.util.World121.slotForHand(context.getHand()));
+            if (electric) {
+                if (!player.isCreative()) extract(stack, 50);
+            } else if (!player.isCreative()) stack.hurtAndBreak(1, player, com.ic2port.fabric.v26.util.World121.slotForHand(context.getHand()));
         }
         return com.ic2port.fabric.v26.util.Use121.success(context.getLevel().isClientSide());
     }

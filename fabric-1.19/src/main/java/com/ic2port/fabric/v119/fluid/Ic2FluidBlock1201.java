@@ -37,7 +37,9 @@ public final class Ic2FluidBlock1201 extends FluidBlock {
         if ("pahoehoe_lava".equals(fluidId) && state.getFluidState().isStill() && random.nextInt(4) == 0) {
             boolean exposed = false;
             for (Direction dir : Direction.values()) {
-                BlockState adj = world.getBlockState(pos.offset(dir));
+                BlockPos adjPos = pos.offset(dir);
+                if (!world.isChunkLoaded(adjPos)) continue;
+                BlockState adj = world.getBlockState(adjPos);
                 if (adj.isAir() || adj.isOf(Blocks.WATER) || adj.isOf(Blocks.BASALT)) {
                     exposed = true;
                     break;

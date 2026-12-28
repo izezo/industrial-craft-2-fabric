@@ -147,10 +147,10 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity implemen
     private final PropertyDelegate properties = new PropertyDelegate() {
         @Override public int get(int index) {
             if (index == 0) return EnergyProperties1201.low16(machine.storedEnergy());
-            if (index == 1) return currentProgress();
-            if (index == 2) return currentDuration();
+            if (index == 1) return EnergyProperties1201.low16(currentProgress());
+            if (index == 2) return EnergyProperties1201.low16(currentDuration());
             if (index == 3) return machine.overclockLevel();
-            if (index == 4) return heat;
+            if (index == 4) return Math.max(0, Math.min(10_000, heat));
             if (index == 5) return machineMode;
             if (index == 6) return (int) (fluidTank.getAmount() * 1000L
                     / FluidConstants.BUCKET);
@@ -169,10 +169,12 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity implemen
                     / FluidConstants.BUCKET);
             if (index == 16) return fluidByproductTank.isResourceBlank() ? 0
                     : Reg119.FLUID.getRawId(fluidByproductTank.getResource().getFluid());
+            if (index == 17) return EnergyProperties1201.high16(currentProgress());
+            if (index == 18) return EnergyProperties1201.high16(currentDuration());
             return 0;
         }
         @Override public void set(int index, int value) { }
-        @Override public int size() { return 17; }
+        @Override public int size() { return 19; }
     };
 
     public static int auxSlotFlagsFor(String machineId) {
@@ -281,12 +283,12 @@ return 5_000;
             return ProcessingMachineNode.effectiveDuration(100, oc);
         }
         if ("condenser".equals(machineId)) {
-            int baseDur = Math.max(10, 25 / (1 + heatVentCount()));
+            int baseDur = Math.max(5, 25 / (1 + heatVentCount()));
             return machine.storedEnergy() >= ProcessingMachineNode.scaledCost(8L, oc)
                     ? ProcessingMachineNode.effectiveDuration(baseDur, oc) : 100;
         }
         if ("uu_assembly_bench".equals(machineId)) {
-            String sampleId = !auxInput.isEmpty() && auxInput.getTag() != null ? auxInput.getTag().getString("scanned") : "";
+            String sampleId = uuSampleId(auxInput);
             return (int) uuBenchTiming(sampleId, oc)[1];
         }
         if ("fermenter".equals(machineId)) return 200;
@@ -557,6 +559,11 @@ return 5_000;
         MachineOutput result = machine.tick(id);
         boolean progressed = result != null || machine.progress() != prevProgress;
         if (result != null) {
+            if ("block_cutter".equals(machineId) && !toolSlot.isEmpty() && toolSlot.isDamageable()) {
+                if (toolSlot.damage(1, world.random, null)) {
+                    toolSlot = ItemStack.EMPTY;
+                }
+            }
             insertOutput(result, id, machine.requiredInputCount(id));
         }
         return progressed;
@@ -916,21 +923,27 @@ return 0;
         }
         if (heat < 20) return false;
         heat -= 20;
-        if (++fluidProgress >= 200) {
+        if (++fluidProgress >= 200) { /* BUG-39-F */
+            boolean committed = false;
             try (com.ic2port.fabric.v116.fluid.compat.Transaction tx = Transaction.openOuter()) {
                 if (fluidTank.extract(biomassIn, inAmount, tx) == inAmount
                         && fluidOutputTank.insert(biogas, outAmount, tx) == outAmount) {
                     tx.commit();
+                    committed = true;
                 }
             }
-            fluidProgress = 0;
-            if ((fermenterCycle + 1) % 25 == 0) {
-                if (canAcceptInto(output, "ic2port:fertilizer", 1)) {
-                    output = insertStackInto(output, "ic2port:fertilizer", 1);
+            if (committed) {
+                fluidProgress = 0;
+                if ((fermenterCycle + 1) % 25 == 0) {
+                    if (canAcceptInto(output, "ic2port:fertilizer", 1)) {
+                        output = insertStackInto(output, "ic2port:fertilizer", 1);
+                        fermenterCycle++;
+                    }
+                } else {
                     fermenterCycle++;
                 }
             } else {
-                fermenterCycle++;
+                fluidProgress = 199;
             }
         }
         return true;
@@ -955,7 +968,8 @@ return 0;
         }
         if (outVariant.isBlank() || fluidTank.getAmount() <= 0) return false;
         long dropletPerMb = FluidConstants.BUCKET / 1000L;
-        int mbNeeded = Math.min(conductors * 10, (maxBuffer - heat) / 10);
+        int roomHu = maxBuffer - heat;
+        int mbNeeded = Math.min(conductors, (roomHu + 9) / 10);
         if (mbNeeded <= 0) return false;
         long maxDroplets = Math.min(fluidTank.getAmount(), mbNeeded * dropletPerMb);
         long mb = maxDroplets / dropletPerMb;
@@ -966,7 +980,7 @@ return 0;
             long ins = ext > 0 ? fluidOutputTank.insert(outVariant, ext, tx) : 0;
             if (ins == ext && ext > 0) {
                 tx.commit();
-                heat += (int) ((ext / dropletPerMb) * 10L);
+                heat = Math.min(maxBuffer, heat + (int) ((ext / dropletPerMb) * 10L));
                 return true;
             }
         }
@@ -1054,9 +1068,11 @@ return 0;
                 }
                 if (!machine.consumeEnergy(cannerEu)) return false;
                 if (++fluidProgress >= eff50) {
+                    ItemStack rem = cannerAuxRemainder(auxInput);
                     input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(input, input.getCount() - 1);
                     auxInput = com.ic2port.fabric.v116.util.Misc119.copyWithCount(auxInput, auxInput.getCount() - 1);
                     output = insertStackInto(output, rodOut, 1);
+                    if (!rem.isEmpty()) scatter(rem);
                     fluidProgress = 0;
                 }
                 return true;
@@ -1078,9 +1094,11 @@ return 0;
                 }
                 if (!machine.consumeEnergy(cannerEu)) return false;
                 if (++fluidProgress >= eff50) {
+                    ItemStack rem = cannerAuxRemainder(auxInput);
                     input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(input, input.getCount() - 1);
                     auxInput = com.ic2port.fabric.v116.util.Misc119.copyWithCount(auxInput, auxInput.getCount() - 1);
                     output = insertStackInto(output, "ic2port:fuel_can_full", 1);
+                    if (!rem.isEmpty()) scatter(rem);
                     fluidProgress = 0;
                 }
                 return true;
@@ -1102,9 +1120,11 @@ return 0;
             }
             if (!machine.consumeEnergy(cannerEu)) return false;
             if (++fluidProgress >= eff50) {
+                ItemStack rem = cannerAuxRemainder(auxInput);
                 input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(input, input.getCount() - cans);
                 auxInput = com.ic2port.fabric.v116.util.Misc119.copyWithCount(auxInput, auxInput.getCount() - 1);
                 output = insertStackInto(output, "ic2port:filled_tin_can", cans);
+                if (!rem.isEmpty()) scatter(rem);
                 fluidProgress = 0;
             }
             return true;
@@ -1319,6 +1339,24 @@ return 0;
         return 1;
     }
 
+    public static boolean isCannerAuxInput(String machineId, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        String path = Reg119.ITEM.getId(stack.getItem()).getPath();
+        return (stack.isFood() && !com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("filled_tin_can")))
+                        || com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.COAL)
+                        || com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.CHARCOAL)
+                        || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("biofuel_cell"))
+                        || "coal_fuel".equals(path)
+                        || "coal_fuel_cell".equals(path)
+                        || "coalfuel_cell".equals(path)
+                        || "enriched_uranium_nuclear_fuel".equals(path)
+                        || "uranium_fuel_ingot".equals(path)
+                        || "mox_nuclear_fuel".equals(path)
+                        || "mox_fuel".equals(path)
+                        || "mox_fuel_ingot".equals(path)
+                        || ("canner".equals(machineId) && isFluidEnrichAdditive(stack));
+    }
+
     private static boolean isFluidEnrichAdditive(ItemStack stack) {
         String id = Reg119.ITEM.getId(stack.getItem()).toString();
         return "ic2port:bio_chaff".equals(id) || "ic2port:cf_powder".equals(id)
@@ -1370,6 +1408,173 @@ return 0;
         return Boolean.TRUE.equals(checkCokeKilnMultiblockComplete(world, controllerPos));
     }
 
+    public static boolean isPartOfAssembledCokeKiln(World world, BlockPos controllerPos, BlockPos memberPos) {
+        if (world == null || controllerPos == null || memberPos == null) return false;
+        Block kiln = Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln"));
+        Block bricks = Reg119.BLOCK.get(new Identifier("ic2port:refractory_bricks"));
+        Block grate = Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln_grate"));
+        Block hatch = Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln_hatch"));
+        for (Direction inward : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            BlockPos center = controllerPos.offset(inward);
+            int maxDist = Math.max(Math.abs(memberPos.getX() - center.getX()),
+                    Math.max(Math.abs(memberPos.getY() - center.getY()),
+                            Math.abs(memberPos.getZ() - center.getZ())));
+            if (maxDist != 1) continue;
+            if (!world.isChunkLoaded(center) || !world.getBlockState(center).isAir()) continue;
+            boolean valid = true;
+            boolean hasGrate = false;
+            boolean hasHatch = false;
+            for (int dx = -1; dx <= 1 && valid; dx++) {
+                for (int dy = -1; dy <= 1 && valid; dy++) {
+                    for (int dz = -1; dz <= 1 && valid; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        BlockPos p = center.add(dx, dy, dz);
+                        if (!world.isChunkLoaded(p)) {
+                            valid = false;
+                            break;
+                        }
+                        BlockState bs = world.getBlockState(p);
+                        if (bs.isOf(grate)) hasGrate = true;
+                        else if (bs.isOf(hatch)) hasHatch = true;
+                        else if (!bs.isOf(kiln) && !bs.isOf(bricks)) valid = false;
+                    }
+                }
+            }
+            if (valid && hasGrate && hasHatch) return true;
+        }
+        return false;
+    }
+
+    private static ItemStack cannerAuxRemainder(ItemStack aux) {
+        if (aux.isEmpty()) return ItemStack.EMPTY;
+        Item rem = aux.getItem().getRecipeRemainder();
+        if (rem != null && rem != Items.AIR) return new ItemStack(rem);
+        if (com.ic2port.fabric.v116.util.Misc116.isOf(aux, Items.MUSHROOM_STEW)
+                || com.ic2port.fabric.v116.util.Misc116.isOf(aux, Items.SUSPICIOUS_STEW)
+                || com.ic2port.fabric.v116.util.Misc116.isOf(aux, Items.BEETROOT_SOUP)
+                || com.ic2port.fabric.v116.util.Misc116.isOf(aux, Items.RABBIT_STEW)) {
+            return new ItemStack(Items.BOWL);
+        }
+        if (com.ic2port.fabric.v116.util.Misc116.isOf(aux, Items.HONEY_BOTTLE)) {
+            return new ItemStack(Items.GLASS_BOTTLE);
+        }
+        if (com.ic2port.fabric.v116.util.Misc116.isOf(aux, ModItems1201.byId("biofuel_cell"))) {
+            return new ItemStack(ModItems1201.byId("empty_cell"));
+        }
+        String p = Reg119.ITEM.getId(aux.getItem()).getPath();
+        if ("coal_fuel_cell".equals(p) || "coalfuel_cell".equals(p)) {
+            return new ItemStack(ModItems1201.byId("empty_cell"));
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static String uuSampleId(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return "";
+        NbtCompound nbt = stack.getTag();
+        if (nbt == null) return "";
+        String direct = nbt.getString("scanned");
+        if (direct != null && !direct.isEmpty()) return direct;
+        if (nbt.contains("BlockEntityTag")) {
+            NbtCompound beTag = nbt.getCompound("BlockEntityTag");
+            NbtList patterns = beTag.getList("patterns", 8);
+            if (!patterns.isEmpty()) {
+                int idx = Math.max(0, Math.min(patterns.size() - 1, beTag.getInt("selected")));
+                String selected = patterns.getString(idx);
+                if (selected != null && !selected.isEmpty()) return selected;
+            }
+        }
+        return "";
+    }
+
+    private static ItemStack findVanillaSmeltOutputStatic(World world, ItemStack stack) {
+        if (world == null || stack.isEmpty()) return ItemStack.EMPTY;
+        java.util.Optional<net.minecraft.recipe.SmeltingRecipe> match = world.getRecipeManager().getFirstMatch(
+                RecipeType.SMELTING,
+                new SimpleInventory(com.ic2port.fabric.v116.util.Misc119.copyWithCount(stack, 1)), world);
+        if (!match.isPresent()) return ItemStack.EMPTY;
+        //? if >=1.19.4 {
+        /*return match.get().getOutput().copy();
+        *///?} else {
+        return match.get().getOutput().copy();
+        //?}
+    }
+
+    public static boolean isValidClientInput(String machineId, ItemStack stack, World world) {
+        if (stack == null || stack.isEmpty()) return false;
+        String id = Reg119.ITEM.getId(stack.getItem()).toString();
+        if ("recycler".equals(machineId)) {
+            return !Ic2Config1201.get().isRecyclerBlacklisted(id);
+        }
+        if ("coke_kiln".equals(machineId)) {
+            return com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.COAL)
+                    || com.ic2port.fabric.v116.util.Misc116.isIn(stack, ItemTags.LOGS);
+        }
+        if ("burning_box".equals(machineId)) {
+            return fuelBurnTicks(stack.getItem()) > 0;
+        }
+        if ("crucible".equals(machineId)) {
+            RecipeBook furnace = RecipeBooks.book("electric_furnace");
+            return (furnace != null && TagRecipeResolver1201.resolveMachineInputId(stack, furnace) != null)
+                    || !findVanillaSmeltOutputStatic(world, stack).isEmpty();
+        }
+        if ("solid_canner".equals(machineId)) {
+            MachineSpec ms = MachineCatalog.find(machineId);
+            return com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("tin_can"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("fuel_can_empty"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("fuel_rod"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("empty_fuel_rod"))
+                    || (ms != null && TagRecipeResolver1201.resolveMachineInputId(stack, ms.recipes()) != null);
+        }
+        if ("uu_assembly_bench".equals(machineId)) {
+            return stack.getItem() instanceof FluidCellItem1201
+                    && TagRecipeResolver1201.isFluid(FluidCellItem1201.fluid(stack), TagRecipeResolver1201.FLUID_UU_MATTER);
+        }
+        if ("fluid_bottler".equals(machineId)) {
+            return com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("empty_cell"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("cf_pack"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("foam_sprayer"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("jetpack"))
+                    || (ElectricArmorItem1201.isJetpackAttached(stack) && !ElectricArmorItem1201.isAttachedElectricJetpack(stack))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("biofuel_cell"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.BUCKET)
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.MILK_BUCKET)
+                    || stack.getItem() instanceof BucketItem
+                    || stack.getItem() instanceof FluidCellItem1201;
+        }
+        if (isCanner(machineId)) {
+            MachineSpec ms = MachineCatalog.find(machineId);
+            return com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("empty_cell"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("tin_can"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("fuel_can_empty"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("fuel_rod"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("empty_fuel_rod"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("cf_pack"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("foam_sprayer"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("jetpack"))
+                    || (ElectricArmorItem1201.isJetpackAttached(stack) && !ElectricArmorItem1201.isAttachedElectricJetpack(stack))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, ModItems1201.byId("biofuel_cell"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.BUCKET)
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(stack, Items.MILK_BUCKET)
+                    || stack.getItem() instanceof BucketItem
+                    || stack.getItem() instanceof FluidCellItem1201
+                    || (ms != null && TagRecipeResolver1201.resolveMachineInputId(stack, ms.recipes()) != null);
+        }
+        if ("electric_furnace".equals(machineId) || "induction_furnace".equals(machineId)) {
+            MachineSpec ms = MachineCatalog.find(machineId);
+            return (ms != null && TagRecipeResolver1201.resolveMachineInputId(stack, ms.recipes()) != null)
+                    || !findVanillaSmeltOutputStatic(world, stack).isEmpty();
+        }
+        if ("metal_former".equals(machineId)) {
+            for (String b : new String[]{"metal_former_rolling", "metal_former_extruding", "metal_former_cutting"}) {
+                RecipeBook rb = RecipeBooks.book(b);
+                if (rb != null && TagRecipeResolver1201.resolveMachineInputId(stack, rb) != null) return true;
+            }
+            return false;
+        }
+        MachineSpec ms = MachineCatalog.find(machineId);
+        return ms != null && TagRecipeResolver1201.resolveMachineInputId(stack, ms.recipes()) != null;
+    }
+
     private boolean tickCokeKiln(World world, BlockPos pos) {
         int pulled = heat < 4000
                 ? HeatSourceProvider1201.pullAdjacentHeat(world, pos, Math.min(50, 4000 - heat))
@@ -1411,13 +1616,21 @@ return 0;
         }
         if (heat < 20) return false;
         heat -= 20;
-        if (++fluidProgress >= 100) {
-            input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(input, input.getCount() - 1);
-            output = insertStackInto(output, outItem, 1);
+        if (++fluidProgress >= 100) { /* BUG-39-C */
+            boolean committed = false;
             try (com.ic2port.fabric.v116.fluid.compat.Transaction tx = Transaction.openOuter()) {
-                if (fluidOutputTank.insert(creosote, creosoteAmount, tx) == creosoteAmount) tx.commit();
+                if (fluidOutputTank.insert(creosote, creosoteAmount, tx) == creosoteAmount) {
+                    tx.commit();
+                    committed = true;
+                }
             }
-            fluidProgress = 0;
+            if (committed) {
+                input = com.ic2port.fabric.v116.util.Misc119.copyWithCount(input, input.getCount() - 1);
+                output = insertStackInto(output, outItem, 1);
+                fluidProgress = 0;
+            } else {
+                fluidProgress = 99;
+            }
         }
         return true;
     }
@@ -1540,6 +1753,52 @@ return 0;
         return slotStack;
     }
 
+    private int activeFluidBaseDuration() {
+        if ("condenser".equals(machineId)) return Math.max(5, 25 / (1 + heatVentCount()));
+        if ("electrolyzer".equals(machineId)) return 100;
+        if ("uu_assembly_bench".equals(machineId)) {
+            long[] base = uuBenchTiming(uuSampleId(auxInput), 0);
+            return (int) Math.max(1L, base[1]);
+        }
+        if (isCanner(machineId) || "solid_canner".equals(machineId)) {
+            boolean cf = machineMode == 0 && !input.isEmpty()
+                    && (com.ic2port.fabric.v116.util.Misc116.isOf(input, ModItems1201.byId("cf_pack"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(input, ModItems1201.byId("foam_sprayer"))
+                    || com.ic2port.fabric.v116.util.Misc116.isOf(input, ModItems1201.byId("jetpack"))
+                    || (ElectricArmorItem1201.isJetpackAttached(input)
+                    && !ElectricArmorItem1201.isAttachedElectricJetpack(input)));
+            return cf ? 20 : 50;
+        }
+        return 0;
+    }
+
+    private int activeAuxBaseDuration() {
+        if (auxActiveInput != null) {
+            MachineRecipe r = machine.findRecipe(auxActiveInput);
+            if (r != null) return Math.max(1, r.duration());
+        }
+        return 100;
+    }
+
+    private long activeOverclockBaseEu() {
+        long base = 0L;
+        if ("recycler".equals(machineId)) base = 1L;
+        else if ("induction_furnace".equals(machineId)) base = 16L;
+        else if ("electric_furnace".equals(machineId)) base = !dynamicSmeltInput.isEmpty() ? 3L : 0L;
+        else if ("electrolyzer".equals(machineId)) base = 16L;
+        else if ("condenser".equals(machineId)) base = 8L;
+        else if (isCanner(machineId) || "solid_canner".equals(machineId)) base = 2L;
+        else if ("uu_assembly_bench".equals(machineId)) base = uuBenchTiming(uuSampleId(auxInput), 0)[0];
+        if (machine.active()) {
+            MachineRecipe r = machine.findRecipe(machine.activeInput());
+            if (r != null && r.duration() > 0) {
+                long rPerTick = (r.energyCost() + r.duration() - 1L) / r.duration();
+                if (rPerTick > base) base = rPerTick;
+            }
+        }
+        return base;
+    }
+
     private void applyUpgrades() {
         int overclocks = 0;
         int transformers = 0;
@@ -1603,9 +1862,44 @@ return 0;
                 default: break;
             }
         }
-        machine.setOverclockLevel(Math.min(16, overclocks));
+        int oldOc = machine.overclockLevel();
+        int newOc = Math.min(16, overclocks);
+        if (newOc != oldOc) {
+            int fluidBase = activeFluidBaseDuration();
+            if (fluidProgress > 0 && fluidBase > 0) {
+                int oldD = ProcessingMachineNode.effectiveDuration(fluidBase, oldOc);
+                int newD = ProcessingMachineNode.effectiveDuration(fluidBase, newOc);
+                fluidProgress = Math.max(0, Math.min(newD - 1, (int) ((long) fluidProgress * newD / oldD)));
+            }
+            if (dynamicSmeltProgress > 0) {
+                int oldD = ProcessingMachineNode.effectiveDuration(100, oldOc);
+                int newD = ProcessingMachineNode.effectiveDuration(100, newOc);
+                dynamicSmeltProgress = Math.max(0, Math.min(newD - 1, (int) ((long) dynamicSmeltProgress * newD / oldD)));
+            }
+            if (auxProgress > 0) {
+                int auxBase = activeAuxBaseDuration();
+                int oldD = ProcessingMachineNode.effectiveDuration(auxBase, oldOc);
+                int newD = ProcessingMachineNode.effectiveDuration(auxBase, newOc);
+                auxProgress = Math.max(0, Math.min(newD - 1, (int) ((long) auxProgress * newD / oldD)));
+            }
+            if (recyclerProgress > 0) {
+                int oldD = ProcessingMachineNode.effectiveDuration(45, oldOc);
+                int newD = ProcessingMachineNode.effectiveDuration(45, newOc);
+                recyclerProgress = Math.max(0, Math.min(newD - 1, (int) ((long) recyclerProgress * newD / oldD)));
+            }
+        }
+        machine.setOverclockLevel(newOc);
         machine.setTierBonus(Math.min(4, transformers));
-        machine.setCapacityBonus(10_000L * storage);
+        long capBonus = 10_000L * storage;
+        long baseEu = activeOverclockBaseEu();
+        if (baseEu > 0L && newOc > 0) {
+            long minNeeded = ProcessingMachineNode.scaledCost(baseEu, newOc);
+            long baseCap = spec != null ? spec.energyCapacity() : machine.energyCapacity();
+            if (baseCap + capBonus < minNeeded) {
+                capBonus = minNeeded - baseCap;
+            }
+        }
+        machine.setCapacityBonus(capBonus);
         itemEjectorRange = advancedEjectors > 0 ? 2 : (ejectors > 0 ? 1 : 0);
         itemPullingRange = advancedPullers > 0 ? 2 : (pullers > 0 ? 1 : 0);
         fluidEjectorRange = advancedFluidEjectors > 0 ? 2 : (fluidEjectors > 0 ? 1 : 0);
@@ -1624,7 +1918,7 @@ return 0;
             if (world == null || !world.getDimension().hasSkyLight()
                     || !world.isDay() || !world.isSkyVisible(pos.up())) return false;
             boolean rainingHere = world.isRaining() && world.getBiome(pos).getPrecipitation() != net.minecraft.world.biome.Biome.Precipitation.NONE;
-            if (rainingHere || world.isThundering()) return false;
+            if (rainingHere) return false;
         }
         FluidVariant inputFluid = fluid(recipe.inputFluid);
         if ("electrolyzer".equals(machineId)
@@ -1651,7 +1945,7 @@ return 0;
             fluidProgress = 0;
             return false;
         }
-        int baseDur = "condenser".equals(machineId) ? Math.max(10, 25 / (1 + heatVentCount())) : recipe.duration;
+        int baseDur = "condenser".equals(machineId) ? Math.max(5, 25 / (1 + heatVentCount())) : recipe.duration;
         int effDur = "solar_distiller".equals(machineId)
                 ? solarDistillerDuration()
                 : ProcessingMachineNode.effectiveDuration(baseDur, machine.overclockLevel());
@@ -1685,10 +1979,6 @@ return 0;
         long euPerTickBase = Math.min(512L, Math.max(64L, (totalEu + 99L) / 100L));
         int baseDur = Math.max(100, (int) Math.ceil((double) totalEu / euPerTickBase));
         long euStep = ProcessingMachineNode.scaledCost(euPerTickBase, oc);
-        if (euStep > machine.energyCapacity()) {
-            euStep = Math.max(64L, machine.energyCapacity() / 2L);
-            return new long[]{euStep, Math.max(1L, (long) Math.ceil((double) totalEu / euStep))};
-        }
         return new long[]{euStep, ProcessingMachineNode.effectiveDuration(baseDur, oc)};
     }
 
@@ -1721,8 +2011,7 @@ return 0;
             fluidProgress = 0;
             return false;
         }
-        NbtCompound scanNbt = auxInput.getTag();
-        String sampleId = scanNbt != null ? scanNbt.getString("scanned") : "";
+        String sampleId = uuSampleId(auxInput);
         Identifier sampleIdent = Identifier.tryParse(sampleId);
         if (sampleIdent == null || !com.ic2port.fabric.v116.util.Reg119.containsId(Reg119.ITEM, sampleIdent)
                 || !ReplicationRecipes.canReplicate(sampleId)) {
@@ -1850,25 +2139,41 @@ return null;
                             || (source instanceof SidedInventory
                             && !((SidedInventory) source).canExtract(slot, candidate, sourceSide))) continue;
                     if (isValid(INPUT_SLOT, candidate) && (input.isEmpty() || input.getCount() < 64)) {
+                        ItemStack prevIn = input.copy();
                         ItemStack moved = candidate.copy();
                         int amount = insertInput(moved);
-                        if (amount > 0) {
-                            source.removeStack(slot, amount);
+                        if (amount > 0) { /* BUG-38 */
+                            ItemStack taken = source.removeStack(slot, amount);
+                            if (taken.getCount() < amount) {
+                                input = prevIn;
+                                if (!taken.isEmpty()) insertInput(taken);
+                            }
                             continue;
                         }
                     }
                     if ((auxSlotFlags() & 1) != 0 && isValid(AUX_INPUT_SLOT, candidate)
                             && (auxInput.isEmpty() || (com.ic2port.fabric.v116.util.Misc116.canCombine(auxInput, candidate)
-                                    && auxInput.getCount() < auxInput.getMaxCount()))) {
+                                    && auxInput.getCount() < Math.min(getMaxCountPerStack(), auxInput.getMaxCount())))) {
+                        int maxCount = Math.min(getMaxCountPerStack(), candidate.getMaxCount());
                         int room = auxInput.isEmpty()
-                                ? candidate.getMaxCount()
-                                : (auxInput.getMaxCount() - auxInput.getCount());
+                                ? maxCount
+                                : (maxCount - auxInput.getCount());
                         int move = Math.min(room, candidate.getCount());
                         if (move > 0) {
-                            if (auxInput.isEmpty()) auxInput = com.ic2port.fabric.v116.util.Misc119.copyWithCount(candidate, move);
-                            else auxInput.increment(move);
-                            source.removeStack(slot, move);
-                            markDirty();
+                            ItemStack taken = source.removeStack(slot, move);
+                            if (!taken.isEmpty()) {
+                                if (auxInput.isEmpty()) {
+                                    auxInput = taken.copy();
+                                } else if (com.ic2port.fabric.v116.util.Misc116.canCombine(auxInput, taken)) {
+                                    int canFit = Math.max(0, Math.min(getMaxCountPerStack(), auxInput.getMaxCount()) - auxInput.getCount());
+                                    int add = Math.min(canFit, taken.getCount());
+                                    auxInput.increment(add);
+                                    if (taken.getCount() > add) scatter(com.ic2port.fabric.v116.util.Misc119.copyWithCount(taken, taken.getCount() - add));
+                                } else {
+                                    scatter(taken);
+                                }
+                                markDirty();
+                            }
                         }
                     }
                 }
@@ -1999,36 +2304,50 @@ return null;
     private void insertOutput(MachineOutput result, String consumedInputId, int consumedInputCount) {
         String outputId = result.itemId();
         FluidVariant cannedFluid = null;
+        boolean universalCellOut = false;
+        boolean blankFluidCellOut = false;
+        ItemStack produced = null;
         if (isCanner(machineId) && "ic2port:water_cell".equals(outputId) && !cannerFluidId.isEmpty()) {
-            boolean universal = cannerFluidId.startsWith("universal|");
-            boolean blankFluidCell = cannerFluidId.startsWith("fluidcell|");
-            String rawFluid = universal ? cannerFluidId.substring("universal|".length())
-                    : (blankFluidCell ? cannerFluidId.substring("fluidcell|".length()) : cannerFluidId);
+            universalCellOut = cannerFluidId.startsWith("universal|");
+            blankFluidCellOut = cannerFluidId.startsWith("fluidcell|");
+            String rawFluid = universalCellOut ? cannerFluidId.substring("universal|".length())
+                    : (blankFluidCellOut ? cannerFluidId.substring("fluidcell|".length()) : cannerFluidId);
             Fluid fluid = Reg119.FLUID.get(Identifier.tryParse(rawFluid));
             if (fluid != Fluids.EMPTY) {
-                if (universal) {
-                    outputId = "ic2port:universal_fluid_cell";
-                } else if (blankFluidCell) {
-                    outputId = "ic2port:fluid_cell";
-                } else {
-                    Identifier cellId = new Identifier("ic2port", Reg119.FLUID.getId(fluid).getPath() + "_cell");
-                    if (!com.ic2port.fabric.v116.util.Reg119.containsId(Reg119.ITEM, cellId)) cellId = new Identifier("ic2port", "fluid_cell");
-                    outputId = cellId.toString();
-                }
                 cannedFluid = FluidVariant.of(fluid);
+                if (universalCellOut) {
+                    outputId = "ic2port:universal_fluid_cell";
+                    produced = new ItemStack(ModItems1201.byId("universal_fluid_cell"), result.count());
+                    FluidCellItem1201.setFluid(produced, cannedFluid);
+                } else if (blankFluidCellOut) {
+                    outputId = "ic2port:fluid_cell";
+                    produced = new ItemStack(ModItems1201.byId("fluid_cell"), result.count());
+                    FluidCellItem1201.setFluid(produced, cannedFluid);
+                } else {
+                    ItemStack filled = FluidCellItem1201.filledCell(cannedFluid);
+                    if (!filled.isEmpty()) {
+                        produced = com.ic2port.fabric.v116.util.Misc119.copyWithCount(filled, result.count());
+                        outputId = Reg119.ITEM.getId(filled.getItem()).toString();
+                    }
+                }
                 cannerFluidId = "";
             }
         }
-        Identifier identifier = Identifier.tryParse(com.ic2port.fabric.v116.util.Misc116.remap116ItemId(outputId));
-        Item item = identifier == null ? null : Reg119.ITEM.get(identifier);
-        if (item == null || item == Items.AIR) {
-            restoreInput(consumedInputId, consumedInputCount);
-            return;
-        }
-        ItemStack produced = new ItemStack(item, result.count());
-        if (cannedFluid != null && ("ic2port:universal_fluid_cell".equals(outputId)
-                || "ic2port:fluid_cell".equals(outputId))) {
-            FluidCellItem1201.setFluid(produced, cannedFluid);
+        if (produced == null) {
+            Identifier identifier = Identifier.tryParse(com.ic2port.fabric.v116.util.Misc116.remap116ItemId(outputId));
+            Item item = identifier == null ? null : Reg119.ITEM.get(identifier);
+            if (item == null || item == Items.AIR) {
+                if (cannedFluid != null) {
+                    try (com.ic2port.fabric.v116.fluid.compat.Transaction tx = Transaction.openOuter()) {
+                        if (fluidTank.insert(cannedFluid, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
+                            tx.commit();
+                        }
+                    }
+                }
+                restoreInput(consumedInputId, consumedInputCount);
+                return;
+            }
+            produced = new ItemStack(item, result.count());
         }
         if (output.isEmpty()) {
             output = produced;
@@ -2036,12 +2355,18 @@ return null;
                 && output.getCount() + result.count() <= output.getMaxCount()) {
             output.increment(result.count());
         } else {
-            if (cannedFluid != null) {
+            if (cannedFluid != null) { /* BUG-34 */
+                boolean restoredFluid = false;
                 try (com.ic2port.fabric.v116.fluid.compat.Transaction tx = Transaction.openOuter()) {
-                    if (fluidTank.insert(cannedFluid, FluidConstants.BUCKET, tx)
-                            == FluidConstants.BUCKET) {
+                    if (fluidTank.insert(cannedFluid, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
                         tx.commit();
+                        restoredFluid = true;
                     }
+                }
+                if (!restoredFluid) {
+                    String prefix = universalCellOut ? "universal|" : (blankFluidCellOut ? "fluidcell|" : "");
+                    cannerFluidId = prefix + Reg119.FLUID.getId(cannedFluid.getFluid()).toString();
+                    return;
                 }
             }
             restoreInput(consumedInputId, consumedInputCount);
@@ -2086,20 +2411,16 @@ return null;
     }
 
     private boolean outputCanAcceptCell(FluidVariant fluid, boolean universal, boolean blankFluidCell) {
-        Identifier id;
+        ItemStack probe;
         if (universal) {
-            id = new Identifier("ic2port", "universal_fluid_cell");
-        } else if (blankFluidCell) {
-            id = new Identifier("ic2port", "fluid_cell");
-        } else {
-            String path = Reg119.FLUID.getId(fluid.getFluid()).getPath() + "_cell";
-            id = new Identifier("ic2port", path);
-            if (!com.ic2port.fabric.v116.util.Reg119.containsId(Reg119.ITEM, id)) id = new Identifier("ic2port", "fluid_cell");
-        }
-        Item item = Reg119.ITEM.get(id);
-        ItemStack probe = new ItemStack(item, 1);
-        if (universal || blankFluidCell || id.getPath().equals("fluid_cell")) {
+            probe = new ItemStack(ModItems1201.byId("universal_fluid_cell"), 1);
             FluidCellItem1201.setFluid(probe, fluid);
+        } else if (blankFluidCell) {
+            probe = new ItemStack(ModItems1201.byId("fluid_cell"), 1);
+            FluidCellItem1201.setFluid(probe, fluid);
+        } else {
+            probe = FluidCellItem1201.filledCell(fluid);
+            if (probe.isEmpty()) return false;
         }
         return output.isEmpty() || (com.ic2port.fabric.v116.util.Misc116.canCombine(output, probe) && output.getCount() < output.getMaxCount());
     }
@@ -2184,7 +2505,7 @@ return TagRecipeResolver1201.isWater(variant);
 return TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_BIOMASS);
     case "liquid_heat_exchanger":
 return TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_HOT_COOLANT)
-    || variant.isOf(Fluids.LAVA);
+    || TagRecipeResolver1201.isLava(variant);
     case "uu_assembly_bench":
 return TagRecipeResolver1201.isFluid(variant, TagRecipeResolver1201.FLUID_UU_MATTER);
     case "blast_furnace":
@@ -2410,9 +2731,9 @@ return false;
                 recyclerProgress = 0;
             }
             if (itemChanged && ("coke_kiln".equals(machineId) || "crucible".equals(machineId)
-                    || "blast_furnace".equals(machineId) || "canner".equals(machineId)
-                    || "solid_canner".equals(machineId) || "fluid_bottler".equals(machineId)
-                    || "uu_assembly_bench".equals(machineId))) {
+                    || "blast_furnace".equals(machineId) || "solid_canner".equals(machineId)
+                    || "fluid_bottler".equals(machineId)
+                    || ("canner".equals(machineId) && machineMode != 3))) {
                 fluidProgress = 0;
             }
             input = stack;
@@ -2625,13 +2946,14 @@ return false;
         auxOutput = nbt.contains("auxOutput") ? ItemStack.fromNbt(nbt.getCompound("auxOutput")) : ItemStack.EMPTY;
         toolSlot = nbt.contains("toolSlot") ? ItemStack.fromNbt(nbt.getCompound("toolSlot")) : ItemStack.EMPTY;
         dischargeSlot = nbt.contains("discharge") ? ItemStack.fromNbt(nbt.getCompound("discharge")) : ItemStack.EMPTY;
-        machineMode = Math.max(0, Math.min(3, nbt.getInt("machineMode")));
+        int maxMode = "metal_former".equals(machineId) ? 2
+                : ("fluid_bottler".equals(machineId) ? 1
+                : ("canner".equals(machineId) ? 3 : 0));
+        machineMode = "solid_canner".equals(machineId) ? 2
+                : Math.max(0, Math.min(maxMode, nbt.getInt("machineMode")));
         if ("metal_former".equals(machineId)) applyMetalFormerMode();
-        else if ("solid_canner".equals(machineId)) machineMode = 2;
         heat = Math.max(0, Math.min(100_000, nbt.getInt("heat")));
-        auxProgress = Math.max(0, nbt.getInt("auxProgress"));
         auxActiveInput = nbt.contains("auxActiveInput") ? nbt.getString("auxActiveInput") : null;
-        recyclerProgress = Math.max(0, nbt.getInt("recyclerProgress"));
         fermenterCycle = Math.max(0, nbt.getInt("fermenterCycle"));
         burningTicks = Math.max(0, nbt.getInt("burningTicks"));
         burningDuration = Math.max(0, nbt.getInt("burningDuration"));
@@ -2640,10 +2962,12 @@ return false;
             upgrades[i] = i < upgradeList.size() && !upgradeList.getCompound(i).isEmpty()
                     ? ItemStack.fromNbt(upgradeList.getCompound(i)) : ItemStack.EMPTY;
         }
-        // Upgrades must be installed before energy is restored: an energy
-        // storage upgrade grows the buffer, and restoring first would clamp
-        // the saved charge to the unexpanded capacity.
+        // Upgrades must be installed before energy and progress are restored: an energy
+        // storage upgrade grows the buffer, and restoring progress before applyUpgrades()
+        // would re-compress it by 0.7^N on every chunk reload.
         applyUpgrades();
+        auxProgress = Math.max(0, nbt.getInt("auxProgress"));
+        recyclerProgress = Math.max(0, nbt.getInt("recyclerProgress"));
         machine.restoreEnergy(nbt.getLong("energy"));
         if (nbt.contains("fluidTank")) {
             fluidTank.readNbt(nbt.getCompound("fluidTank"));
@@ -2669,7 +2993,7 @@ return false;
                 fluidByproductTank.variant = FluidVariant.blank();
             }
         }
-        fluidProgress = Math.max(0, Math.min(20000, nbt.getInt("fluidProgress")));
+        fluidProgress = Math.max(0, nbt.getInt("fluidProgress"));
         cannerFluidId = nbt.getString("cannerFluid");
         if (nbt.contains("dynamicSmeltInput")) {
             dynamicSmeltInput = ItemStack.fromNbt(nbt.getCompound("dynamicSmeltInput"));

@@ -1,6 +1,9 @@
 package com.ic2port.core.machine;
 
+import com.ic2port.core.recipe.MachineOutput;
 import com.ic2port.core.recipe.MachineRecipe;
+import com.ic2port.core.recipe.MultiOutputRecipe;
+import com.ic2port.core.recipe.MultiOutputRecipeBook;
 import com.ic2port.core.recipe.RecipeBook;
 
 import java.io.BufferedReader;
@@ -22,6 +25,7 @@ import java.util.Set;
  */
 public final class RecipeBooks {
     private static final Map<String, RecipeBook> BOOKS = new LinkedHashMap<String, RecipeBook>();
+    private static final Map<String, MultiOutputRecipeBook> MULTI_BOOKS = new LinkedHashMap<String, MultiOutputRecipeBook>();
 
     static {
         register("macerator", loadWithExtras("macerator", extraMacerator()));
@@ -54,22 +58,39 @@ public final class RecipeBooks {
     }
 
     public static RecipeBook book(String id) { return BOOKS.get(id); }
+    /** Full multi-output recipe book (including secondary outputs from TSV wildcard entries). */
+    public static MultiOutputRecipeBook multiBook(String id) { return MULTI_BOOKS.get(id); }
     public static List<String> ids() {
         return Collections.unmodifiableList(new ArrayList<String>(BOOKS.keySet()));
     }
 
     private static RecipeBook loadWithExtras(String resourceName, List<MachineRecipe> extras) {
         List<MachineRecipe> list = new ArrayList<MachineRecipe>();
+        List<MultiOutputRecipe> multiList = new ArrayList<MultiOutputRecipe>();
         Set<String> seen = new HashSet<String>();
-        loadTsv("/ic2port/recipes/" + resourceName + ".tsv", list, seen);
+        loadTsv("/ic2port/recipes/" + resourceName + ".tsv", list, multiList, seen);
         for (MachineRecipe extra : extras) {
             String key = extra.input() + ":" + extra.inputCount();
-            if (seen.add(key)) list.add(extra);
+            if (seen.add(key)) {
+                list.add(extra);
+                multiList.add(new MultiOutputRecipe(
+                        extra.input(),
+                        extra.inputCount(),
+                        Collections.singletonList(new MachineOutput(extra.output(), extra.outputCount())),
+                        extra.energyCost(),
+                        extra.duration(),
+                        extra.minHeat(),
+                        extra.hardness(),
+                        extra.fluidRequired()));
+            }
+        }
+        if (!multiList.isEmpty()) {
+            MULTI_BOOKS.put(resourceName, new MultiOutputRecipeBook(multiList));
         }
         return new RecipeBook(list);
     }
 
-    private static void loadTsv(String resourcePath, List<MachineRecipe> out, Set<String> seen) {
+    private static void loadTsv(String resourcePath, List<MachineRecipe> out, List<MultiOutputRecipe> multiOut, Set<String> seen) {
         InputStream stream = RecipeBooks.class.getResourceAsStream(resourcePath);
         if (stream == null) return;
         BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
@@ -81,18 +102,48 @@ public final class RecipeBooks {
                 if (parts.length < 6) continue;
                 String inId = parts[0];
                 int inCnt = Integer.parseInt(parts[1]);
-                String outId = parts[2];
+                String rawOut = parts[2];
+                String outId = rawOut;
                 int outCnt;
                 long energy;
                 int duration;
                 int heat;
                 int hardness;
                 int fluid;
-                if (outId.indexOf('*') >= 0) {
-                    String firstOut = outId.split(",")[0];
-                    int star = firstOut.indexOf('*');
-                    outId = firstOut.substring(0, star);
-                    outCnt = Integer.parseInt(firstOut.substring(star + 1));
+                List<MachineOutput> parsedOutputs = new ArrayList<MachineOutput>();
+                if (rawOut.indexOf('*') >= 0 || rawOut.indexOf(',') >= 0) {
+                    String[] outputs = rawOut.split(",");
+                    String chosen = null;
+                    for (int oi = 0; oi < outputs.length; oi++) {
+                        String cand = outputs[oi].trim();
+                        if (cand.isEmpty()) continue;
+                        int candStar = cand.indexOf('*');
+                        String candId = candStar >= 0 ? cand.substring(0, candStar).trim() : cand;
+                        int candCnt = candStar >= 0 ? Integer.parseInt(cand.substring(candStar + 1).trim()) : 1;
+                        parsedOutputs.add(new MachineOutput(candId, candCnt));
+                        if (chosen == null && !candId.contains(":small_") && !candId.contains(":tiny_") && !candId.endsWith(":stone_dust")) {
+                            chosen = cand;
+                        }
+                    }
+                    if (parsedOutputs.isEmpty()) continue;
+                    MachineOutput primary = parsedOutputs.get(0);
+                    if (chosen != null) {
+                        int star = chosen.indexOf('*');
+                        outId = star >= 0 ? chosen.substring(0, star).trim() : chosen.trim();
+                        outCnt = star >= 0 ? Integer.parseInt(chosen.substring(star + 1).trim()) : 1;
+                        // Place the chosen primary output first while preserving all secondary outputs.
+                        for (int pi = 0; pi < parsedOutputs.size(); pi++) {
+                            MachineOutput mo = parsedOutputs.get(pi);
+                            if (mo.itemId().equals(outId) && mo.count() == outCnt && pi > 0) {
+                                parsedOutputs.remove(pi);
+                                parsedOutputs.add(0, mo);
+                                break;
+                            }
+                        }
+                    } else {
+                        outId = primary.itemId();
+                        outCnt = primary.count();
+                    }
                     energy = Long.parseLong(parts[3]);
                     duration = Integer.parseInt(parts[4]);
                     heat = parts.length > 5 ? Integer.parseInt(parts[5]) : 0;
@@ -100,6 +151,7 @@ public final class RecipeBooks {
                     fluid = parts.length > 7 ? Integer.parseInt(parts[7]) : 0;
                 } else {
                     outCnt = Integer.parseInt(parts[3]);
+                    parsedOutputs.add(new MachineOutput(outId, outCnt));
                     energy = Long.parseLong(parts[4]);
                     duration = Integer.parseInt(parts[5]);
                     heat = parts.length > 6 ? Integer.parseInt(parts[6]) : 0;
@@ -109,6 +161,7 @@ public final class RecipeBooks {
                 String key = inId + ":" + inCnt;
                 if (seen.add(key)) {
                     out.add(new MachineRecipe(inId, inCnt, outId, outCnt, energy, duration, heat, hardness, fluid));
+                    multiOut.add(new MultiOutputRecipe(inId, inCnt, parsedOutputs, energy, duration, heat, hardness, fluid));
                 }
             }
         } catch (IOException ex) {

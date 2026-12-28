@@ -21,6 +21,9 @@ public final class StorageNode implements EnergyNode {
     public long demand() { return Math.max(0L, buffer.capacity() - buffer.stored()); }
 
     @Override
+    public long peekAvailable() { return Math.min(buffer.stored(), packetLimit()); }
+
+    @Override
     public long offer(long requested) {
         if (requested < 0) throw new IllegalArgumentException("requested must not be negative");
         return buffer.extract(Math.min(requested, packetLimit()));

@@ -24,8 +24,7 @@ public abstract class LivingEntityMixin {
                 && !boat.isSubmergedInWater()
                 && !boat.isSubmergedIn(net.minecraft.registry.tag.FluidTags.LAVA)
                 && (source.isOf(DamageTypes.LAVA)
-                        || (boat.isInLava() && (source.isOf(DamageTypes.ON_FIRE) || source.isOf(DamageTypes.IN_FIRE))))) {
-            self.extinguish();
+                        || (boat.isInLava() && (source.isOf(DamageTypes.ON_FIRE) || source.isOf(DamageTypes.IN_FIRE))))) { /* BUG-54 */
             cir.setReturnValue(false);
         }
     }
@@ -33,8 +32,8 @@ public abstract class LivingEntityMixin {
     @Inject(method = "applyArmorToDamage", at = @At("HEAD"), cancellable = true)
     private void ic2port$skipDoubleArmorMitigation(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (ElectricArmorItem1201.isReducingElectricHit(self)
-                || ElectricArmorItem1201.hasNanoOrQuantumEquipped(self)) {
+        if (self instanceof net.minecraft.entity.player.PlayerEntity && (ElectricArmorItem1201.isReducingElectricHit(self)
+                || ElectricArmorItem1201.hasNanoOrQuantumEquipped(self))) {
             cir.setReturnValue(ElectricArmorItem1201.applyNonElectricArmor(self, source, amount));
         }
     }

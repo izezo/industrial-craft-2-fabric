@@ -36,7 +36,12 @@ public final class FrequencyTransmitterItem1201 extends Item {
         if (player == null || !(world.getBlockEntity(context.getClickedPos()) instanceof SpecialMachineBlockEntity1201 machine)
                 || !machine.kind().equals("teleporter")) return InteractionResult.PASS;
         if (world.isClientSide()) return InteractionResult.SUCCESS;
-        if (!player.mayBuild() || !world.mayInteract(player, context.getClickedPos())) return InteractionResult.FAIL;
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, context.getClickedPos(), world.getBlockState(context.getClickedPos()), machine)) return InteractionResult.FAIL;
+        boolean adminBypass = player.isCreative() && com.ic2port.fabric.v26.util.World121.hasOpPermission(player);
+        if (machine.ownerUuid() != null && !machine.ownedBy(player) && !adminBypass) {
+            player.sendOverlayMessage(Component.translatable("message.ic2port.locked"));
+            return InteractionResult.FAIL;
+        }
         ItemStack stack = context.getItemInHand();
         CompoundTag nbt = com.ic2port.fabric.v26.util.ItemNbt1206.getOrEmpty(stack);
         if (player.isShiftKeyDown()) {
@@ -57,13 +62,17 @@ public final class FrequencyTransmitterItem1201 extends Item {
         if (!com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "dimension").equals(world.dimension().identifier().toString()) || first.equals(context.getClickedPos())) {
             player.sendOverlayMessage(Component.translatable("message.ic2port.link_failed")); return InteractionResult.CONSUME;
         }
-        if (!world.mayInteract(player, first)) return InteractionResult.FAIL;
-        if (world instanceof ServerLevel sw && !world.hasChunkAt(first)) {
-            sw.getChunk(first);
+        if (!world.hasChunkAt(first)) {
+            player.sendOverlayMessage(Component.translatable("message.ic2port.link_failed")); return InteractionResult.CONSUME;
         }
+        if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(world, player, first, world.getBlockState(first), world.getBlockEntity(first))) return InteractionResult.FAIL;
         if (!(world.getBlockEntity(first) instanceof SpecialMachineBlockEntity1201 other)
                 || !other.kind().equals("teleporter")) {
             player.sendOverlayMessage(Component.translatable("message.ic2port.link_failed")); return InteractionResult.CONSUME;
+        }
+        if (other.ownerUuid() != null && !other.ownedBy(player) && !adminBypass) {
+            player.sendOverlayMessage(Component.translatable("message.ic2port.locked"));
+            return InteractionResult.FAIL;
         }
         // Release old reciprocal partners; stale incoming links cannot move entities.
         unlink(machine); unlink(other);

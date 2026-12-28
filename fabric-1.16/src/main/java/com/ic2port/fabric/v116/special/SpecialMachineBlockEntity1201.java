@@ -67,6 +67,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         public void refund(long amount) { }
     };
     private UUID owner;
+    private static final int MAX_ALLOWED_PLAYERS = 64;
     private final Set<UUID> allowedPlayers = new HashSet<>();
     private final Map<UUID, CachedRelayLink> linkedRelayCache = new HashMap<>();
     private int relayScanCount;
@@ -95,7 +96,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return ownedBy(player) || (player != null && allowedPlayers.contains(player.getUuid()));
     }
     public void addAllowedPlayer(UUID uuid) {
-        if (uuid != null && allowedPlayers.add(uuid)) markDirty();
+        if (uuid != null && (allowedPlayers.contains(uuid) || allowedPlayers.size() < MAX_ALLOWED_PLAYERS) && allowedPlayers.add(uuid)) markDirty();
     }
     public void claim(PlayerEntity player) { if (owner == null && player != null) { owner = player.getUuid(); markDirty(); } }
     public void link(BlockPos destination) {
@@ -189,7 +190,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         int weight = teleportWeight(entity);
         long cost = teleportCost(Math.sqrt(pos.getSquaredDistance(target.getX(), target.getY(), target.getZ(), false)), weight);
         if (energy.buffer().stored() < cost) return false;
-        if (!world.isChunkLoaded(target)) server.getChunk(target);
+        if (!world.isChunkLoaded(target)) { cooldown = 19; return false; }
         if (!(world.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201)
                 || !((SpecialMachineBlockEntity1201) (world.getBlockEntity(target))).kind().equals("teleporter")
                 || !pos.equals(((SpecialMachineBlockEntity1201) (world.getBlockEntity(target))).target())) {
@@ -203,6 +204,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (box.maxY > 256 || !world.isSpaceEmpty(entity, box)
                 || !world.getBlockState(target.up()).getFluidState().isEmpty()
                 || !world.getBlockState(target.up(2)).getFluidState().isEmpty()) {
+            cooldown = 19;
             return false;
         }
         //? if >=1.19.4 {
@@ -367,6 +369,15 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         break;
 }
         if (next == null || next.equals(server.getBlockState(p))) return false;
+        if (server.getServer() != null) { /* R2-BUG-22-TF */
+            PlayerEntity tfOwner = owner != null ? server.getServer().getPlayerManager().getPlayer(owner) : null;
+            if (tfOwner != null) {
+                if (!com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(server, tfOwner, p)) return false;
+                if (soilPos != null && !com.ic2port.fabric.v116.Ic2PortFabric1201.canModifyWorld(server, tfOwner, soilPos)) return false;
+            } else if (com.ic2port.fabric.v116.special.ExplosiveBlock1201.hasClaimModLoaded()) {
+                return false;
+            }
+        }
         if (isWithinSpawnProtection(server, p)) return false;
         if (soilPos != null && isWithinSpawnProtection(server, soilPos)) return false;
         if (soilPos != null && soilReplacement != null) {

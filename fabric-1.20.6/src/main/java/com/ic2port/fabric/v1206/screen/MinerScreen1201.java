@@ -38,9 +38,9 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         filterBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.miner_filter"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_TOGGLE_BLACKLIST, -1))
                 .dimensions(x + 126, y + 26, 22, 16).build());
-        resetBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.lathe_reset"), btn ->
+        resetBtn = addDrawableChild(ButtonWidget.builder(Text.translatable("screen.ic2port.miner_reset"), btn ->
                 Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, MinerBlockEntity1201.ACTION_RESET, 0))
-                .tooltip(Tooltip.of(Text.translatable("screen.ic2port.lathe_reset")))
+                .tooltip(Tooltip.of(Text.translatable("screen.ic2port.miner_reset")))
                 .dimensions(x + 126, y + 66, 22, 16).build());
         lastSilk = null;
         lastBlacklist = null;
@@ -113,7 +113,6 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         updateModeButtons();
-        renderBackground(context, mouseX, mouseY, delta);
         super.render(context, mouseX, mouseY, delta);
         int boltX = handler.isAdvanced() ? x + 8 : x + 152;
         int boltY = handler.isAdvanced() ? y + 51 : y + 40;

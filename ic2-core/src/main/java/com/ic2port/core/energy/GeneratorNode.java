@@ -42,15 +42,16 @@ public final class GeneratorNode implements EnergyNode {
             long production;
             if (productionMultiplier == 0) {
                 production = 0;
-            } else if (productionPerTick == Long.MAX_VALUE || productionMultiplier == 100) {
+            } else if (productionMultiplier == 100) {
                 production = productionPerTick;
             } else {
-                // Avoid overflow: check if multiplication would overflow
-                if (productionPerTick > Long.MAX_VALUE / productionMultiplier) {
-                    production = Long.MAX_VALUE;
-                } else {
-                    production = productionPerTick * productionMultiplier / 100;
-                }
+                long q = productionPerTick / 100L;
+                long r = productionPerTick % 100L;
+                long scaledQ = q > Long.MAX_VALUE / productionMultiplier
+                        ? Long.MAX_VALUE
+                        : q * productionMultiplier;
+                long scaledR = (r * productionMultiplier) / 100L;
+                production = scaledQ > Long.MAX_VALUE - scaledR ? Long.MAX_VALUE : scaledQ + scaledR;
             }
             available = production >= capacity - available ? capacity : available + production;
         }
@@ -64,10 +65,7 @@ public final class GeneratorNode implements EnergyNode {
     }
 
     public void setProductionMultiplier(int percentage) {
-        if (percentage < 0 || percentage > 100_000) {
-            throw new IllegalArgumentException("production multiplier outside bounds");
-        }
-        this.productionMultiplier = percentage;
+        this.productionMultiplier = Math.max(0, Math.min(100_000, percentage));
     }
 
     public void produce(long amount) {
@@ -84,6 +82,9 @@ public final class GeneratorNode implements EnergyNode {
 
     @Override
     public long packetLimit() { return packetLimitOverride > 0L ? packetLimitOverride : tier.packetLimit(); }
+
+    @Override
+    public long peekAvailable() { return Math.min(available, packetLimit()); }
 
     @Override
     public long offer(long requested) {

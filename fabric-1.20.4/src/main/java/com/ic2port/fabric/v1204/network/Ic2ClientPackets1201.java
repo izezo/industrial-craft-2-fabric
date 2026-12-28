@@ -36,9 +36,16 @@ public final class Ic2ClientPackets1201 {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 clearBeams());
         ClientPlayNetworking.registerGlobalReceiver(Ic2Packets1201.S2C_LASER_BEAM, (client, handler, buf, responseSender) -> {
-            Vec3d start = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
-            Vec3d end = new Vec3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+            if (buf.readableBytes() < 52) return;
+            double sx = buf.readDouble(), sy = buf.readDouble(), sz = buf.readDouble();
+            double ex = buf.readDouble(), ey = buf.readDouble(), ez = buf.readDouble();
             int color = buf.readInt();
+            if (!Double.isFinite(sx) || !Double.isFinite(sy) || !Double.isFinite(sz)
+                    || !Double.isFinite(ex) || !Double.isFinite(ey) || !Double.isFinite(ez)) {
+                return;
+            }
+            Vec3d start = new Vec3d(sx, sy, sz);
+            Vec3d end = new Vec3d(ex, ey, ez);
             client.execute(() -> {
                 if (client.world == null) return;
                 long now = System.currentTimeMillis();

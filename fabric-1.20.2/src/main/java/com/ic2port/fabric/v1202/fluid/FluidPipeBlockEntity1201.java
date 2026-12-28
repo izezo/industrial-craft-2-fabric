@@ -36,8 +36,11 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
     private final String[] pumpCovers = new String[6];
     private String installedPipeId = "";
     private int pipeRateMb = 250;
+    private int activePumpRateMb;
+    private int activePumpRateTicks;
     private int recentPipeInputMask;
     private int receivedFromPipeTicks;
+    private java.util.UUID owner;
 
     public FluidPipeBlockEntity1201(BlockPos pos, BlockState state) {
         super(ModBlocks1201.FLUID_PIPE_ENTITY, pos, state);
@@ -46,6 +49,31 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
     public int pipeRateMb() { return pipeRateMb; }
     public String installedPipeId() { return installedPipeId; }
     public String pumpCover(Direction side) { return side == null ? null : pumpCovers[side.ordinal()]; }
+    public java.util.UUID owner() { return owner; }
+    public void claim(net.minecraft.entity.player.PlayerEntity player) {
+        if (owner == null && player != null) { owner = player.getUuid(); markDirty(); }
+    }
+    private int effectivePumpRateMb() {
+        int rate = pipeRateMb;
+        for (String ct : pumpCovers) {
+            if (ct != null) rate = Math.max(rate, rateForPumpCover(ct));
+        }
+        if (activePumpRateTicks > 0) rate = Math.max(rate, activePumpRateMb);
+        return rate;
+    }
+    private boolean canAccessNeighbor(World world, BlockPos adjPos) {
+        BlockEntity adjBe = world.getBlockEntity(adjPos);
+        if (adjBe instanceof FluidPipeBlockEntity1201 other && other.owner != null && owner != null && !owner.equals(other.owner)) {
+            return false;
+        }
+        if (owner != null && world instanceof net.minecraft.server.world.ServerWorld sw) {
+            var player = sw.getServer().getPlayerManager().getPlayer(owner);
+            if (player != null && !com.ic2port.fabric.v1202.Ic2PortFabric1201.canModifyWorld(sw, player, adjPos)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     public Storage<FluidVariant> sideStorage(Direction side) {
         if (side == null) return buffer;
@@ -58,7 +86,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             @Override public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
                 long inserted = buffer.insert(resource, maxAmount, transaction);
                 if (inserted > 0L) {
-                    transaction.addOuterCloseCallback(result -> {
+                    if (transaction != null) transaction.addOuterCloseCallback(result -> {
                         if (result.wasCommitted()) {
                             recentPipeInputMask |= (1 << side.ordinal());
                             externalInputCooldown[side.ordinal()] = 10;
@@ -189,6 +217,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             if (pipe.externalInputCooldown[i] > 0) pipe.externalInputCooldown[i]--;
         }
         if (pipe.receivedFromPipeTicks > 0) pipe.receivedFromPipeTicks--;
+        if (pipe.activePumpRateTicks > 0 && --pipe.activePumpRateTicks == 0) pipe.activePumpRateMb = 0;
 
         long stepAmount = (long) pipe.pipeRateMb * FluidConstants.BUCKET / 1000L;
         int pulledMask = 0;
@@ -198,12 +227,18 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             if (coverTier == null || pipe.buffer.getAmount() >= pipe.buffer.getCapacity()) continue;
             BlockPos adjPos = pos.offset(dir);
             if (!world.isChunkLoaded(adjPos) || world.getBlockEntity(adjPos) instanceof FluidPipeBlockEntity1201) continue;
+            if (!pipe.canAccessNeighbor(world, adjPos)) continue;
             Storage<FluidVariant> adjStorage = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
             if (adjStorage == null) continue;
-            long coverStep = (long) rateForPumpCover(coverTier) * FluidConstants.BUCKET / 1000L;
+            int coverRate = rateForPumpCover(coverTier);
+            long coverStep = (long) coverRate * FluidConstants.BUCKET / 1000L;
             long moved = StorageUtil.move(adjStorage, pipe.buffer,
                     fv -> pipe.buffer.isResourceBlank() || fv.equals(pipe.buffer.variant), coverStep, null);
-            if (moved > 0) pulledMask |= (1 << dir.ordinal());
+            if (moved > 0) {
+                pulledMask |= (1 << dir.ordinal());
+                pipe.activePumpRateMb = Math.max(pipe.activePumpRateMb, coverRate);
+                pipe.activePumpRateTicks = 4;
+            }
         }
 
         // Pass 1: pull from the fullest non-pipe neighbor that wasn't recently pushed to
@@ -212,20 +247,30 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             Direction bestDir = null;
             Storage<FluidVariant> bestStorage = null;
             long bestAmount = 0L;
+            boolean bestBidirectional = false;
+            long maxOtherBidirectional = 0L;
             for (Direction dir : Direction.values()) {
-                if (pipe.pushCooldown[dir.ordinal()] > 0) continue;
+                if (pipe.pushCooldown[dir.ordinal()] > 0 || pipe.externalInputCooldown[dir.ordinal()] > 0
+                        || (pipe.recentPipeInputMask & (1 << dir.ordinal())) != 0) continue;
                 BlockPos adjPos = pos.offset(dir);
                 if (!world.isChunkLoaded(adjPos) || world.getBlockEntity(adjPos) instanceof FluidPipeBlockEntity1201) continue;
+                if (!pipe.canAccessNeighbor(world, adjPos)) continue;
                 Storage<FluidVariant> adjStorage = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
                 if (adjStorage == null) continue;
                 long amt = extractableAmount(adjStorage, pipe.buffer.variant);
+                boolean bidir = adjStorage.supportsInsertion() && adjStorage.supportsExtraction();
                 if (amt > bestAmount) {
+                    if (bestBidirectional) maxOtherBidirectional = Math.max(maxOtherBidirectional, bestAmount);
                     bestAmount = amt;
                     bestDir = dir;
                     bestStorage = adjStorage;
+                    bestBidirectional = bidir;
+                } else if (bidir) {
+                    maxOtherBidirectional = Math.max(maxOtherBidirectional, amt);
                 }
             }
-            if (bestDir != null && bestStorage != null) {
+            if (bestDir != null && bestStorage != null
+                    && (!bestBidirectional || bestAmount > maxOtherBidirectional + PIPE_HYSTERESIS)) {
                 long moved = StorageUtil.move(bestStorage, pipe.buffer,
                         fv -> pipe.buffer.isResourceBlank() || fv.equals(pipe.buffer.variant),
                         stepAmount, null);
@@ -235,6 +280,8 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
 
         // Pass 2: equalize along connected FluidPipe chains
         for (Direction dir : Direction.values()) {
+            if (pipe.externalInputCooldown[dir.ordinal()] > 0
+                    || (pipe.recentPipeInputMask & (1 << dir.ordinal())) != 0) continue;
             BlockPos adjPos = pos.offset(dir);
             if (!world.isChunkLoaded(adjPos)) continue;
             BlockEntity adjBe = world.getBlockEntity(adjPos);
@@ -245,17 +292,24 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                     transferAmount = diff / 2;
                 } else if (diff > 0L && pipe.buffer.getAmount() <= PIPE_HYSTERESIS
                         && pipe.pushCooldown[dir.ordinal()] == 0
-                        && hasOtherFluidNeighbor(world, adjPos, dir.getOpposite())) {
+                        && otherPipe.pushCooldown[dir.getOpposite().ordinal()] == 0
+                        && hasPushableNonPipeNeighbor(world, adjPos, dir.getOpposite(), pipe.buffer.variant)) {
                     transferAmount = pipe.buffer.getAmount();
                 }
                 if (transferAmount > 0L) {
-                    long clamped = Math.min(transferAmount, stepAmount);
+                    long effRate = Math.max(pipe.effectivePumpRateMb(), otherPipe.effectivePumpRateMb());
+                    long clamped = Math.min(transferAmount, effRate * FluidConstants.BUCKET / 1000L);
                     long moved = StorageUtil.move(pipe.buffer, otherPipe.buffer, fv -> true, clamped, null);
                     if (moved > 0) {
+                        int srcPump = pipe.effectivePumpRateMb();
+                        if (srcPump > pipe.pipeRateMb) {
+                            otherPipe.activePumpRateMb = Math.max(otherPipe.activePumpRateMb, srcPump);
+                            otherPipe.activePumpRateTicks = Math.max(otherPipe.activePumpRateTicks, 4);
+                        }
                         otherPipe.recentPipeInputMask |= (1 << dir.getOpposite().ordinal());
                         otherPipe.receivedFromPipeTicks = 20;
                         if (diff <= PIPE_HYSTERESIS) {
-                            otherPipe.pushCooldown[dir.getOpposite().ordinal()] = 4;
+                            otherPipe.pushCooldown[dir.getOpposite().ordinal()] = 20;
                         }
                     }
                 }
@@ -264,12 +318,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
 
         // Pass 3: push downstream to non-pipe storages we didn't just pull from
         if (pipe.buffer.getAmount() > 0) {
-            long pushStep = stepAmount;
-            for (String ct : pipe.pumpCovers) {
-                if (ct != null) {
-                    pushStep = Math.max(pushStep, (long) rateForPumpCover(ct) * FluidConstants.BUCKET / 1000L);
-                }
-            }
+            long pushStep = (long) pipe.effectivePumpRateMb() * FluidConstants.BUCKET / 1000L;
             int skipMask = pulledMask | pipe.recentPipeInputMask;
             for (int i = 0; i < 6; i++) {
                 if (pipe.pumpCovers[i] != null || pipe.externalInputCooldown[i] > 0) skipMask |= (1 << i);
@@ -295,13 +344,14 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         return false;
     }
 
-    private static boolean hasOtherFluidNeighbor(World world, BlockPos pipePos, Direction excludeDir) {
+    private static boolean hasPushableNonPipeNeighbor(World world, BlockPos pipePos, Direction excludeDir, FluidVariant variant) {
+        if (variant == null || variant.isBlank()) return false;
         for (Direction d : Direction.values()) {
             if (d == excludeDir) continue;
             BlockPos np = pipePos.offset(d);
-            if (!world.isChunkLoaded(np)) continue;
-            if (world.getBlockEntity(np) instanceof FluidPipeBlockEntity1201
-                    || FluidStorage.SIDED.find(world, np, d.getOpposite()) != null) {
+            if (!world.isChunkLoaded(np) || world.getBlockEntity(np) instanceof FluidPipeBlockEntity1201) continue;
+            Storage<FluidVariant> s = FluidStorage.SIDED.find(world, np, d.getOpposite());
+            if (s != null && s.supportsInsertion() && StorageUtil.simulateInsert(s, variant, 1L, null) > 0L) {
                 return true;
             }
         }
@@ -336,6 +386,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
             if (pumpCovers[i] != null) coverNbt.putString("d" + i, pumpCovers[i]);
         }
         if (!coverNbt.isEmpty()) nbt.put("covers", coverNbt);
+        if (owner != null) nbt.putUuid("owner", owner);
     }
 
     @Override public void readNbt(NbtCompound nbt) {
@@ -354,7 +405,8 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
         NbtCompound coverNbt = nbt.getCompound("covers");
         for (int i = 0; i < 6; i++) {
             String t = coverNbt.getString("d" + i);
-            pumpCovers[i] = t.isEmpty() ? null : t;
+            pumpCovers[i] = rateForPumpCover(t) > 0 ? t : null;
         }
+        owner = nbt.containsUuid("owner") ? nbt.getUuid("owner") : null;
     }
 }

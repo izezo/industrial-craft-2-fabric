@@ -625,11 +625,20 @@ public final class ModBlocks1201 {
             if (def.id().equals("iron_furnace")) {
                 block = new IronFurnaceBlock1201(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.FURNACE)));
             } else if (def.id().equals("reinforced_glass")) {
-                block = new TransparentBlock(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS)).strength(3.0f, 1200.0f).requiresCorrectToolForDrops());
+                //? if <26.3 {
+                block = new TransparentBlock(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS)).strength(3.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
+                //? } else {
+                /*block = new TransparentBlock(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS)).strength(3.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE));*///? }
             } else if (def.id().equals("reinforced_glass_pane")) {
-                block = new IronBarsBlock(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS_PANE)).strength(3.0f, 1200.0f).requiresCorrectToolForDrops());
+                //? if <26.3 {
+                block = new IronBarsBlock(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS_PANE)).strength(3.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
+                //? } else {
+                /*block = new IronBarsBlock(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS_PANE)).strength(3.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE));*///? }
             } else if (def.id().equals("reinforced_door")) {
-                block = new DoorBlock(BlockSetType.IRON, com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_DOOR)).strength(50.0f, 1200.0f).requiresCorrectToolForDrops());
+                //? if <26.3 {
+                block = new DoorBlock(BlockSetType.IRON, com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_DOOR)).strength(50.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
+                //? } else {
+                /*block = new DoorBlock(BlockSetType.IRON, com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_DOOR)).strength(50.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE));*///? }
             } else if (def.id().equals("luminator")) {
                 //? if <26.4 {
                 block = LuminatorBlock1201.create(false, com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(.5f).sound(SoundType.GLASS));
@@ -645,7 +654,10 @@ public final class ModBlocks1201 {
             } else if (def.id().equals("mining_pipe")) {
                 block = new MiningPipeBlock1201(metalSettings(def.id(), def.hardness()).noOcclusion());
             } else if (def.id().equals("coke_kiln_hatch")) {
-                block = new CokeKilnHatchBlock1201(metalSettings(def.id(), def.hardness()).requiresCorrectToolForDrops());
+                //? if <26.3 {
+                block = new CokeKilnHatchBlock1201(metalSettings(def.id(), def.hardness()).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
+                //? } else {
+                /*block = new CokeKilnHatchBlock1201(metalSettings(def.id(), def.hardness()).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE));*///? }
             } else if (def.id().equals("teleporter") || def.id().equals("terraformer") || def.id().equals("personal_chest")
                     || def.id().equals("wireless_trade_o_mat") || def.id().equals("trading_terminal")) {
                 boolean isSafe = def.id().equals("personal_chest");
@@ -693,13 +705,16 @@ public final class ModBlocks1201 {
                 block = new FluidPipeBlock1201(metalSettings(def.id(), def.hardness()).noOcclusion());
                 FLUID_PIPE_BLOCKS.add(block);
             } else if (def.id().equals("reinforced_stone")) {
-                block = new Block(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(50.0f, 1200.0f).requiresCorrectToolForDrops());
+                //? if <26.3 {
+                block = new Block(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(50.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
+                //? } else {
+                /*block = new Block(com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(50.0f, 1200.0f).requiresCorrectToolForDrops().pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE));*///? }
             } else if (def.id().equals("reinforced_construction_foam")) {
                 block = new ConstructionFoamBlock1201(
                         //? if <26.4 {
-                        com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.01f, 0.5f).sound(SoundType.WOOL).noOcclusion().noCollision());
+                        com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.01f, 0.5f).sound(SoundType.WOOL).noOcclusion().noCollision().forceSolidOn());
                         //? } else {
-                        /*com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.01f, 0.5f).sound(BlockSoundSets.WOOL).noOcclusion().noCollision());*///? }
+                        /*com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.01f, 0.5f).sound(BlockSoundSets.WOOL).noOcclusion().noCollision().forceSolidOn());*///? }
             } else if (def.id().equals("nuke")) {
                 block = new NukeBlock1201(metalSettings(def.id(), def.hardness()));
                 NUKE_BLOCKS.add(block);
@@ -726,7 +741,7 @@ public final class ModBlocks1201 {
                 long buckets = def.id().startsWith("bronze") ? 32 : def.id().startsWith("iron") ? 64
                         : def.id().startsWith("steel") ? 128 : def.id().startsWith("iridium") ? 1024 : 128;
                 block = new TankBlock1201(
-                        metalSettings(def.id(), def.hardness()).requiresCorrectToolForDrops().noOcclusion(), buckets);
+                        metalSettings(def.id(), def.hardness()).requiresCorrectToolForDrops().noOcclusion().isSuffocating((s, w, p) -> false), buckets);
                 TANK_BLOCKS.add(block);
             } else if (def.id().equals("reactor_chamber")) {
                 block = new ReactorChamberBlock1201(metalSettings(def.id(), def.hardness()).requiresCorrectToolForDrops());
@@ -755,15 +770,15 @@ public final class ModBlocks1201 {
             } else if (def.id().equals("construction_foam")) {
                 block = new ConstructionFoamBlock1201(
                         //? if <26.4 {
-                        com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.2f).sound(SoundType.WOOL).noOcclusion().noCollision());
+                        com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.2f).sound(SoundType.WOOL).noOcclusion().noCollision().forceSolidOn());
                         //? } else {
-                        /*com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.2f).sound(BlockSoundSets.WOOL).noOcclusion().noCollision());*///? }
+                        /*com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(0.2f).sound(BlockSoundSets.WOOL).noOcclusion().noCollision().forceSolidOn());*///? }
             } else if (def.id().equals("construction_foam_wall") || def.id().startsWith("construction_foam_wall_")) {
                 block = new CfWallBlock1201(
                         //? if <26.4 {
-                        com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(3.0f, 10.0f).sound(SoundType.STONE));
+                        com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(3.0f, 10.0f).sound(SoundType.STONE).requiresCorrectToolForDrops());
                         //? } else {
-                        /*com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(3.0f, 10.0f).sound(BlockSoundSets.STONE));*///? }
+                        /*com.ic2port.fabric.v26.util.Reg121.block(Ic2PortFabric1201.MOD_ID, def.id(), BlockBehaviour.Properties.of()).strength(3.0f, 10.0f).sound(BlockSoundSets.STONE).requiresCorrectToolForDrops());*///? }
                 CF_WALL_BLOCKS.add(block);
             } else if (def.id().equals("barrel")) {
                 block = new BarrelBlock1201(
@@ -795,7 +810,10 @@ public final class ModBlocks1201 {
                     /*settings.sound(BlockSoundSets.METAL);*///? }
                 }
                 if (def.id().equals("reactor_vessel")) {
-                    settings.strength(40.0f, 150.0f);
+                    //? if <26.3 {
+                    settings.strength(40.0f, 150.0f).pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK);
+                    //? } else {
+                    /*settings.strength(40.0f, 150.0f).pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE);*///? }
                 }
                 if (def.id().equals("machine") || def.id().equals("advanced_machine")
                         || def.id().equals("reactor_vessel") || def.id().equals("refractory_bricks")

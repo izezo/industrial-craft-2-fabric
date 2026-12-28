@@ -64,10 +64,10 @@ public final class CropMachineScreen1201 extends AbstractContainerScreen<CropMac
         boolean matron = menu.isMatron();
         int boltX = matron ? leftPos + 134 : leftPos + 15;
         int boltY = matron ? topPos + 81 : topPos + 36;
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+        if (menu.getCarried().isEmpty() && GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
             context.setTooltipForNextFrame(font,
                     Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if (matron && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 11, topPos + 26, 24, 47)) {
+        } else if (menu.getCarried().isEmpty() && matron && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 11, topPos + 26, 24, 47)) {
             context.setTooltipForNextFrame(font,
                     GuiWidgets1201.fluidAmountTooltip(Fluids.WATER, menu.waterMb(), menu.waterCapMb()),
                     mouseX, mouseY);

@@ -103,6 +103,7 @@ public final class SpecialSelfTest1201 {
         check(!source.teleport(pig), "unpowered teleporter"); source.energy.buffer().setStored(100_000);
         world.setBlockAndUpdate(b.above(), Blocks.STONE.defaultBlockState()); check(!source.teleport(pig) && source.energy.buffer().stored() == 100_000, "blocked landing no debit");
         world.setBlockAndUpdate(b.above(), Blocks.AIR.defaultBlockState());
+        for (int t = 0; t < 20; t++) SpecialMachineBlockEntity1201.tick(world, a, world.getBlockState(a), source);
         check(source.teleport(pig) && pig.blockPosition().equals(b.above()), "entity teleported");
         long expectedStored = 100_000L - SpecialMachineBlockEntity1201.teleportCost(8.0, 500);
         check(source.energy.buffer().stored() == expectedStored && !target.teleport(pig), "distance cost and bounce cooldown");

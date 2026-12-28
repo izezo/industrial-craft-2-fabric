@@ -118,7 +118,7 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                 addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.literal(labels[i]), btn ->
                         Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_SET_RATE,
                                 Math.max(1, Math.min(8000, handler.regulatorRateMb() + d))))
-                        .tooltip(/*fq*/com.ic2port.fabric.v116.util.Btn119.tooltipOf(com.ic2port.fabric.v116.util.Text119.literal(tips[i] + " mB")))
+                        .tooltip(/*fq*/com.ic2port.fabric.v116.util.Btn119.tooltipOf(com.ic2port.fabric.v116.util.Text119.literal(tips[i] + " " + com.ic2port.fabric.v116.util.Text119.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt").getString())))
                         .dimensions(x + bx[i], y + 86, bw[i], 13).build());
             }
         } else if ("fluid_distributor".equals(key)) {
@@ -137,6 +137,9 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
             addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
                     .dimensions(x + 12, y + 26, 52, 14).build());
+            addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.prio_short"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_CYCLE_PRIORITY, -1))
+                    .dimensions(x + 68, y + 26, 36, 14).build());
         } else if ("weighted_fluid_distributor".equals(key)) {
             addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
@@ -149,6 +152,9 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_SET_RATE,
                             Math.min(8000, handler.regulatorRateMb() + 100)))
                     .dimensions(x + 100, y + 26, 32, 14).build());
+            addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.prio_short"), btn ->
+                    Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_CYCLE_PRIORITY, -1))
+                    .dimensions(x + 135, y + 26, 30, 14).build());
         } else if ("chunk_loader".equals(key)) {
             addButton(com.ic2port.fabric.v116.util.Btn119.builder(com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.mode_button"), btn ->
                     Ic2ClientPackets1201.sendMachineAction(BlockPos.ORIGIN, LogisticsBlockEntity1201.ACTION_TOGGLE_MODE, -1))
@@ -287,7 +293,7 @@ return null;
                 OriginalGui1201.drawFittedTitle(context, textRenderer,
                         com.ic2port.fabric.v116.util.Text119.literal(modeShort), 107, 46, 39, 0x60FF60);
                 OriginalGui1201.drawFittedTitle(context, textRenderer,
-                        com.ic2port.fabric.v116.util.Text119.literal(handler.regulatorRateMb() + " mB/t"), 96, 72, 61, 0x60FF60);
+                        com.ic2port.fabric.v116.util.Text119.literal(handler.regulatorRateMb() + " " + com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.rate_mbt").getString()), 96, 72, 61, 0x60FF60);
                 context.drawText(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("container.inventory"), 8, 91, 0x404040, false);
         }
         break;
@@ -303,7 +309,7 @@ return null;
             String modeShort = com.ic2port.fabric.v116.util.Text119.translatable(handler.concentrateMode()
                         ? "screen.ic2port.conc_short" : "screen.ic2port.dist_short").getString();
                 OriginalGui1201.drawFittedTitle(context, textRenderer,
-                        com.ic2port.fabric.v116.util.Text119.literal(modeShort + " (" + handler.regulatorRateMb() + " mB/t)"), 12, 48, 152, 0x404040);
+                        com.ic2port.fabric.v116.util.Text119.literal(modeShort + " (" + handler.regulatorRateMb() + " " + com.ic2port.fabric.v116.util.Text119.translatable("screen.ic2port.rate_mbt").getString() + ")"), 12, 48, 152, 0x404040);
         }
         break;
     case "chunk_loader":

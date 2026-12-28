@@ -56,7 +56,12 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         public void refund(long amount) { }
     };
     private UUID owner;
+    private static final int MAX_ALLOWED_PLAYERS = 64;
     private final Set<UUID> allowedPlayers = new HashSet<>();
+
+    private static int topYExclusive(Level world) {
+        return world.getMaxY() + 1;
+    }
     private final Map<UUID, CachedRelayLink> linkedRelayCache = new HashMap<>();
     private int relayScanCount;
     private BlockPos target;
@@ -81,7 +86,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         return ownedBy(player) || (player != null && allowedPlayers.contains(player.getUUID()));
     }
     public void addAllowedPlayer(UUID uuid) {
-        if (uuid != null && allowedPlayers.add(uuid)) setChanged();
+        if (uuid != null && (allowedPlayers.contains(uuid) || allowedPlayers.size() < MAX_ALLOWED_PLAYERS) && allowedPlayers.add(uuid)) setChanged();
     }
     public void claim(Player player) { if (owner == null && player != null) { owner = player.getUUID(); setChanged(); } }
     public void link(BlockPos destination) {
@@ -180,7 +185,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         int weight = teleportWeight(entity);
         long cost = teleportCost(Math.sqrt(worldPosition.distSqr(target)), weight);
         if (energy.buffer().stored() < cost) return false;
-        if (!level.hasChunkAt(target)) server.getChunk(target);
+        if (!level.hasChunkAt(target)) { cooldown = 19; return false; }
         if (!(level.getBlockEntity(target) instanceof SpecialMachineBlockEntity1201 destination)
                 || !destination.kind().equals("teleporter")
                 || !worldPosition.equals(destination.target())) {
@@ -191,12 +196,13 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         }
         Vec3 landing = Vec3.atBottomCenterOf(target.above());
         AABB box = entity.getBoundingBox().move(landing.subtract(com.ic2port.fabric.v26.util.World121.entityPos(entity)));
-        if (box.maxY > level.getMaxY() || !level.noCollision(entity, box)
+        if (box.maxY > topYExclusive(level) || !level.noCollision(entity, box)
                 || !level.getBlockState(target.above()).getFluidState().isEmpty()
                 || !level.getBlockState(target.above(2)).getFluidState().isEmpty()) {
+            cooldown = 19;
             return false;
         }
-        if (!entity.teleportTo(server, landing.x, landing.y, landing.z, Set.of(), entity.getYRot(), entity.getXRot(), true)) return false;
+        if (!entity.teleportTo(server, landing.x, landing.y, landing.z, Set.of(), entity.getYRot(), entity.getXRot(), true)) { cooldown = 19; return false; }
         server.playSound(null, worldPosition, com.ic2port.fabric.v26.ModSounds1201.TELE_USE,
                 net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
         server.playSound(null, target, com.ic2port.fabric.v26.ModSounds1201.TELE_USE,
@@ -281,7 +287,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             case "tfbp_cultivation" -> {
                 if ((before.is(Blocks.DIRT) || before.is(Blocks.END_STONE)) && server.isEmptyBlock(p.above())) {
                     next = Blocks.GRASS_BLOCK.defaultBlockState();
-                } else if (before.is(Blocks.GRASS_BLOCK) && p.getY() < server.getMaxY() - 1
+                } else if (before.is(Blocks.GRASS_BLOCK) && p.getY() < topYExclusive(server) - 1
                         && server.isEmptyBlock(p.above()) && server.getMaxLocalRawBrightness(p.above()) >= 9) {
                     BlockPos plantPos = p.above();
                     if (!isWithinSpawnProtection(server, p) && !isWithinSpawnProtection(server, plantPos)) {
@@ -299,7 +305,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             }
             case "tfbp_chilling", "tfbp_freezing" -> {
                 if (before.is(Blocks.WATER) && before.getFluidState().isSource()) next = Blocks.ICE.defaultBlockState();
-                else if (soil && !before.is(Blocks.FARMLAND) && p.getY() < server.getMaxY() - 1
+                else if (soil && !before.is(Blocks.FARMLAND) && p.getY() < topYExclusive(server) - 1
                         && server.isEmptyBlock(p.above()) && Blocks.SNOW.defaultBlockState().canSurvive(server, p.above())) {
                     p = p.above();
                     next = Blocks.SNOW.defaultBlockState();
@@ -321,7 +327,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
                 }
             }
             case "tfbp_mushroom" -> {
-                if (soil && p.getY() < server.getMaxY() - 1 && server.isEmptyBlock(p.above())) {
+                if (soil && p.getY() < topYExclusive(server) - 1 && server.isEmptyBlock(p.above())) {
                     BlockPos mushPos = p.above();
                     if (!isWithinSpawnProtection(server, p) && !isWithinSpawnProtection(server, mushPos)) {
                         next = Blocks.BROWN_MUSHROOM.defaultBlockState();
@@ -333,6 +339,15 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             }
         }
         if (next == null || next.equals(server.getBlockState(p))) return false;
+        if (server.getServer() != null) { /* R2-BUG-22-TF */
+            var tfOwner = owner != null ? server.getServer().getPlayerList().getPlayer(owner) : null;
+            if (tfOwner != null) {
+                if (!com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(server, tfOwner, p)) return false;
+                if (soilPos != null && !com.ic2port.fabric.v26.Ic2PortFabric1201.canModifyWorld(server, tfOwner, soilPos)) return false;
+            } else if (com.ic2port.fabric.v26.special.ExplosiveBlock1201.hasClaimModLoaded()) {
+                return false;
+            }
+        }
         if (isWithinSpawnProtection(server, p)) return false;
         if (soilPos != null && isWithinSpawnProtection(server, soilPos)) return false;
         if (soilPos != null && soilReplacement != null) {
@@ -477,7 +492,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             nbt.putInt("openers", openers);
             return nbt;
         }
-        CompoundTag nbt = saveWithoutMetadata(registryLookup);
+        CompoundTag nbt = new CompoundTag();
         nbt.putInt("openers", openers);
         return nbt;
     }
