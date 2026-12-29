@@ -136,7 +136,7 @@ public final class Ic2SoundLoops1201 {
                     for (MachineLoopSound m : ACTIVE_MACHINES.values()) sm.stop(m);
                     ACTIVE_MACHINES.clear();
                 }
-            } else if (tickCounter % 5 == 0) {
+            } else if (tickCounter % 20 == 0) {
                 Iterator<Map.Entry<BlockPos, MachineLoopSound>> it = ACTIVE_MACHINES.entrySet().iterator();
                 while (it.hasNext()) {
                     MachineLoopSound m = it.next().getValue();

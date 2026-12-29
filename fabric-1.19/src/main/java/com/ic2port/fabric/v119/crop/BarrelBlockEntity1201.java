@@ -89,7 +89,8 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
             @Override protected boolean canInsert(FluidVariant resource) {
                 return TagRecipeResolver1201.isWater(resource)
                         && sugarCaneCount == 0
-                        && !tapped;
+                        && !tapped
+                        && servings == 0;
             }
             @Override protected boolean canExtract(FluidVariant resource) {
                 return false;
@@ -125,7 +126,7 @@ public final class BarrelBlockEntity1201 extends BlockEntity {
     }
 
     public boolean addWater(int mb) {
-        if (sugarCaneCount > 0 || tapped) return false;
+        if (sugarCaneCount > 0 || tapped || servings > 0) return false;
         if (waterMb() + mb > MAX_WATER_MB) return false;
         long droplets = mb * FluidConstants.BUCKET / 1000L;
         FluidVariant existing = waterTank.getResource();

@@ -154,7 +154,7 @@ return 0;
         markDirty();
     }
     @Override public boolean canPlayerUseInv(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.world == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64;
     }
     @Override public void clear() {

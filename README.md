@@ -31,33 +31,33 @@
 A faithful port of **IndustrialCraft 2 Experimental (`2.8.222-ex112`)** to **Minecraft 1.14.4 through 26.4.1 (Fabric)** — preserving classic EU mechanics, voltage hazards, reactors, UU-Matter, and crops while integrating naturally with each Minecraft generation and the Fabric ecosystem.
 
 > [!NOTE]
-> **Release Candidate (`v0.9.6-RC`):** Feature-complete across 21 Fabric builds covering **1.14.4–26.4.1**. If you find any bug or discrepancy with IC2 Experimental 1.12.2, please open an [Issue](https://github.com/izezo/industrial-craft-2-fabric/issues).
+> **Release Candidate (`v0.9.7-RC`):** Feature-complete across 21 Fabric builds covering **1.14.4–26.4.1**. If you find any bug or discrepancy with IC2 Experimental 1.12.2, please open an [Issue](https://github.com/izezo/industrial-craft-2-fabric/issues).
 
 ### Supported Versions
 
 | Minecraft | Release File | Java | Fabric Loader | Fabric API | Integrations |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1.14.4` | `ic2port-fabric-1.14.4-0.9.6-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.14` | REI, HWYLA, ModMenu\* |
-| `1.15.2` | `ic2port-fabric-1.15.2-0.9.6-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.15` | REI, HWYLA, ModMenu\* |
-| `1.16.5` | `ic2port-fabric-1.16.5-0.9.6-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.42.0+1.16` | REI, WTHIT, ModMenu\* |
-| `1.18.2` | `ic2port-fabric-1.18.2-0.9.6-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.18.2` | JEI, REI, Jade, ModMenu |
-| `1.19–1.19.2` | `ic2port-fabric-1.19.2-0.9.6-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.19.2` | JEI, REI, Jade, ModMenu |
-| `1.19.4` | `ic2port-fabric-1.19.4-0.9.6-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.87.2+1.19.4` | JEI, REI, Jade, ModMenu |
-| `1.20.1` | `ic2port-fabric-1.20.1-0.9.6-RC.jar` | 17+ | `>= 0.14.21` | `>= 0.92.2+1.20.1` | JEI, REI, Jade, ModMenu |
-| `1.20.2` | `ic2port-fabric-1.20.2-0.9.6-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.91.0+1.20.2` | JEI, REI, Jade, ModMenu |
-| `1.20.3–1.20.4` | `ic2port-fabric-1.20.4-0.9.6-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.97.0+1.20.4` | JEI, REI, Jade, ModMenu |
-| `1.20.5–1.20.6` | `ic2port-fabric-1.20.6-0.9.6-RC.jar` | 21+ | `>= 0.15.11` | `>= 0.100.0+1.20.6` | JEI, REI, Jade, ModMenu |
-| `1.21–1.21.1` | `ic2port-fabric-1.21.1-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.102.0` | JEI, REI, Jade, ModMenu |
-| `1.21.2–1.21.3` | `ic2port-fabric-1.21.3-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.106.0` | REI, Jade, ModMenu\* |
-| `1.21.4` | `ic2port-fabric-1.21.4-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.114.0` | REI, Jade, ModMenu\* |
-| `1.21.5` | `ic2port-fabric-1.21.5-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.120.0` | JEI, REI, Jade, ModMenu |
-| `1.21.6–1.21.8` | `ic2port-fabric-1.21.8-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.128.0` | JEI, REI, Jade, ModMenu |
-| `1.21.9–1.21.10` | `ic2port-fabric-1.21.10-0.9.6-RC.jar` | 21+ | `>= 0.17.3` | `>= 0.134.0` | JEI, REI, Jade, ModMenu |
-| `1.21.11` | `ic2port-fabric-1.21.11-0.9.6-RC.jar` | 21+ | `>= 0.18.1` | `>= 0.139.0` | JEI, REI, Jade, ModMenu |
-| `26.1–26.1.2` | `ic2port-fabric-26.1.2-0.9.6-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.144.0` | JEI, REI, Jade, ModMenu |
-| `26.2` | `ic2port-fabric-26.2-0.9.6-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.153.0` | JEI, REI, Jade, ModMenu |
-| `26.3` | `ic2port-fabric-26.3-0.9.6-RC.jar` | 25+ | `>= 0.19.3` | `>= 0.161.0` | JEI, REI, Jade, ModMenu |
-| `26.4–26.4.1` | `ic2port-fabric-26.4.1-0.9.6-RC.jar` | 25+ | `>= 0.20.1` | `>= 0.170.0` | JEI, REI, Jade, ModMenu |
+| `1.14.4` | `ic2port-fabric-1.14.4-0.9.7-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.14` | REI, HWYLA, ModMenu\* |
+| `1.15.2` | `ic2port-fabric-1.15.2-0.9.7-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.15` | REI, HWYLA, ModMenu\* |
+| `1.16.5` | `ic2port-fabric-1.16.5-0.9.7-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.42.0+1.16` | REI, WTHIT, ModMenu\* |
+| `1.18.2` | `ic2port-fabric-1.18.2-0.9.7-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.18.2` | JEI, REI, Jade, ModMenu |
+| `1.19–1.19.2` | `ic2port-fabric-1.19.2-0.9.7-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.19.2` | JEI, REI, Jade, ModMenu |
+| `1.19.4` | `ic2port-fabric-1.19.4-0.9.7-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.87.2+1.19.4` | JEI, REI, Jade, ModMenu |
+| `1.20.1` | `ic2port-fabric-1.20.1-0.9.7-RC.jar` | 17+ | `>= 0.14.21` | `>= 0.92.2+1.20.1` | JEI, REI, Jade, ModMenu |
+| `1.20.2` | `ic2port-fabric-1.20.2-0.9.7-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.91.0+1.20.2` | JEI, REI, Jade, ModMenu |
+| `1.20.3–1.20.4` | `ic2port-fabric-1.20.4-0.9.7-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.97.0+1.20.4` | JEI, REI, Jade, ModMenu |
+| `1.20.5–1.20.6` | `ic2port-fabric-1.20.6-0.9.7-RC.jar` | 21+ | `>= 0.15.11` | `>= 0.100.0+1.20.6` | JEI, REI, Jade, ModMenu |
+| `1.21–1.21.1` | `ic2port-fabric-1.21.1-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.102.0` | JEI, REI, Jade, ModMenu |
+| `1.21.2–1.21.3` | `ic2port-fabric-1.21.3-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.106.0` | REI, Jade, ModMenu\* |
+| `1.21.4` | `ic2port-fabric-1.21.4-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.114.0` | REI, Jade, ModMenu\* |
+| `1.21.5` | `ic2port-fabric-1.21.5-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.120.0` | JEI, REI, Jade, ModMenu |
+| `1.21.6–1.21.8` | `ic2port-fabric-1.21.8-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.128.0` | JEI, REI, Jade, ModMenu |
+| `1.21.9–1.21.10` | `ic2port-fabric-1.21.10-0.9.7-RC.jar` | 21+ | `>= 0.17.3` | `>= 0.134.0` | JEI, REI, Jade, ModMenu |
+| `1.21.11` | `ic2port-fabric-1.21.11-0.9.7-RC.jar` | 21+ | `>= 0.18.1` | `>= 0.139.0` | JEI, REI, Jade, ModMenu |
+| `26.1–26.1.2` | `ic2port-fabric-26.1.2-0.9.7-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.144.0` | JEI, REI, Jade, ModMenu |
+| `26.2` | `ic2port-fabric-26.2-0.9.7-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.153.0` | JEI, REI, Jade, ModMenu |
+| `26.3` | `ic2port-fabric-26.3-0.9.7-RC.jar` | 25+ | `>= 0.19.3` | `>= 0.161.0` | JEI, REI, Jade, ModMenu |
+| `26.4–26.4.1` | `ic2port-fabric-26.4.1-0.9.7-RC.jar` | 25+ | `>= 0.20.1` | `>= 0.170.0` | JEI, REI, Jade, ModMenu |
 
 *\* JEI does not publish official Fabric builds for `1.14.4–1.16.5` or `1.21.2–1.21.4`; REI works on all 21 versions. On `1.14.4–1.15.2`, HWYLA is supported instead of Jade; on `1.16.5`, WTHIT is supported instead of Jade.*
 
@@ -117,33 +117,33 @@ All classic IC2 hazards — overvoltage explosions, uninsulated wire electrocuti
 Аутентичный порт **IndustrialCraft 2 Experimental (`2.8.222-ex112`)** на **Minecraft 1.14.4–26.4.1 (Fabric)** — с сохранением классической энергосети EU, опасных механик, ядерных реакторов, жидкой материи и селекции, аккуратно встроенный в каждую версию Minecraft и экосистему Fabric.
 
 > [!NOTE]
-> **Release Candidate (`v0.9.6-RC`):** порт функционально завершён и доступен в 21 сборке Fabric для версий **1.14.4–26.4.1**. Если встретите баг или расхождение с IC2 Experimental 1.12.2 — откройте [Issue](https://github.com/izezo/industrial-craft-2-fabric/issues).
+> **Release Candidate (`v0.9.7-RC`):** порт функционально завершён и доступен в 21 сборке Fabric для версий **1.14.4–26.4.1**. Если встретите баг или расхождение с IC2 Experimental 1.12.2 — откройте [Issue](https://github.com/izezo/industrial-craft-2-fabric/issues).
 
 ### Поддерживаемые версии
 
 | Minecraft | Файл релиза | Java | Fabric Loader | Fabric API | Интеграции |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1.14.4` | `ic2port-fabric-1.14.4-0.9.6-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.14` | REI, HWYLA, ModMenu\* |
-| `1.15.2` | `ic2port-fabric-1.15.2-0.9.6-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.15` | REI, HWYLA, ModMenu\* |
-| `1.16.5` | `ic2port-fabric-1.16.5-0.9.6-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.42.0+1.16` | REI, WTHIT, ModMenu\* |
-| `1.18.2` | `ic2port-fabric-1.18.2-0.9.6-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.18.2` | JEI, REI, Jade, ModMenu |
-| `1.19–1.19.2` | `ic2port-fabric-1.19.2-0.9.6-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.19.2` | JEI, REI, Jade, ModMenu |
-| `1.19.4` | `ic2port-fabric-1.19.4-0.9.6-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.87.2+1.19.4` | JEI, REI, Jade, ModMenu |
-| `1.20.1` | `ic2port-fabric-1.20.1-0.9.6-RC.jar` | 17+ | `>= 0.14.21` | `>= 0.92.2+1.20.1` | JEI, REI, Jade, ModMenu |
-| `1.20.2` | `ic2port-fabric-1.20.2-0.9.6-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.91.0+1.20.2` | JEI, REI, Jade, ModMenu |
-| `1.20.3–1.20.4` | `ic2port-fabric-1.20.4-0.9.6-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.97.0+1.20.4` | JEI, REI, Jade, ModMenu |
-| `1.20.5–1.20.6` | `ic2port-fabric-1.20.6-0.9.6-RC.jar` | 21+ | `>= 0.15.11` | `>= 0.100.0+1.20.6` | JEI, REI, Jade, ModMenu |
-| `1.21–1.21.1` | `ic2port-fabric-1.21.1-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.102.0` | JEI, REI, Jade, ModMenu |
-| `1.21.2–1.21.3` | `ic2port-fabric-1.21.3-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.106.0` | REI, Jade, ModMenu\* |
-| `1.21.4` | `ic2port-fabric-1.21.4-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.114.0` | REI, Jade, ModMenu\* |
-| `1.21.5` | `ic2port-fabric-1.21.5-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.120.0` | JEI, REI, Jade, ModMenu |
-| `1.21.6–1.21.8` | `ic2port-fabric-1.21.8-0.9.6-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.128.0` | JEI, REI, Jade, ModMenu |
-| `1.21.9–1.21.10` | `ic2port-fabric-1.21.10-0.9.6-RC.jar` | 21+ | `>= 0.17.3` | `>= 0.134.0` | JEI, REI, Jade, ModMenu |
-| `1.21.11` | `ic2port-fabric-1.21.11-0.9.6-RC.jar` | 21+ | `>= 0.18.1` | `>= 0.139.0` | JEI, REI, Jade, ModMenu |
-| `26.1–26.1.2` | `ic2port-fabric-26.1.2-0.9.6-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.144.0` | JEI, REI, Jade, ModMenu |
-| `26.2` | `ic2port-fabric-26.2-0.9.6-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.153.0` | JEI, REI, Jade, ModMenu |
-| `26.3` | `ic2port-fabric-26.3-0.9.6-RC.jar` | 25+ | `>= 0.19.3` | `>= 0.161.0` | JEI, REI, Jade, ModMenu |
-| `26.4–26.4.1` | `ic2port-fabric-26.4.1-0.9.6-RC.jar` | 25+ | `>= 0.20.1` | `>= 0.170.0` | JEI, REI, Jade, ModMenu |
+| `1.14.4` | `ic2port-fabric-1.14.4-0.9.7-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.14` | REI, HWYLA, ModMenu\* |
+| `1.15.2` | `ic2port-fabric-1.15.2-0.9.7-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.28.5+1.15` | REI, HWYLA, ModMenu\* |
+| `1.16.5` | `ic2port-fabric-1.16.5-0.9.7-RC.jar` | 8+ | `>= 0.11.3` | `>= 0.42.0+1.16` | REI, WTHIT, ModMenu\* |
+| `1.18.2` | `ic2port-fabric-1.18.2-0.9.7-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.18.2` | JEI, REI, Jade, ModMenu |
+| `1.19–1.19.2` | `ic2port-fabric-1.19.2-0.9.7-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.77.0+1.19.2` | JEI, REI, Jade, ModMenu |
+| `1.19.4` | `ic2port-fabric-1.19.4-0.9.7-RC.jar` | 17+ | `>= 0.15.11` | `>= 0.87.2+1.19.4` | JEI, REI, Jade, ModMenu |
+| `1.20.1` | `ic2port-fabric-1.20.1-0.9.7-RC.jar` | 17+ | `>= 0.14.21` | `>= 0.92.2+1.20.1` | JEI, REI, Jade, ModMenu |
+| `1.20.2` | `ic2port-fabric-1.20.2-0.9.7-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.91.0+1.20.2` | JEI, REI, Jade, ModMenu |
+| `1.20.3–1.20.4` | `ic2port-fabric-1.20.4-0.9.7-RC.jar` | 17+ | `>= 0.15.0` | `>= 0.97.0+1.20.4` | JEI, REI, Jade, ModMenu |
+| `1.20.5–1.20.6` | `ic2port-fabric-1.20.6-0.9.7-RC.jar` | 21+ | `>= 0.15.11` | `>= 0.100.0+1.20.6` | JEI, REI, Jade, ModMenu |
+| `1.21–1.21.1` | `ic2port-fabric-1.21.1-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.102.0` | JEI, REI, Jade, ModMenu |
+| `1.21.2–1.21.3` | `ic2port-fabric-1.21.3-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.106.0` | REI, Jade, ModMenu\* |
+| `1.21.4` | `ic2port-fabric-1.21.4-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.114.0` | REI, Jade, ModMenu\* |
+| `1.21.5` | `ic2port-fabric-1.21.5-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.120.0` | JEI, REI, Jade, ModMenu |
+| `1.21.6–1.21.8` | `ic2port-fabric-1.21.8-0.9.7-RC.jar` | 21+ | `>= 0.16.14` | `>= 0.128.0` | JEI, REI, Jade, ModMenu |
+| `1.21.9–1.21.10` | `ic2port-fabric-1.21.10-0.9.7-RC.jar` | 21+ | `>= 0.17.3` | `>= 0.134.0` | JEI, REI, Jade, ModMenu |
+| `1.21.11` | `ic2port-fabric-1.21.11-0.9.7-RC.jar` | 21+ | `>= 0.18.1` | `>= 0.139.0` | JEI, REI, Jade, ModMenu |
+| `26.1–26.1.2` | `ic2port-fabric-26.1.2-0.9.7-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.144.0` | JEI, REI, Jade, ModMenu |
+| `26.2` | `ic2port-fabric-26.2-0.9.7-RC.jar` | 25+ | `>= 0.19.0` | `>= 0.153.0` | JEI, REI, Jade, ModMenu |
+| `26.3` | `ic2port-fabric-26.3-0.9.7-RC.jar` | 25+ | `>= 0.19.3` | `>= 0.161.0` | JEI, REI, Jade, ModMenu |
+| `26.4–26.4.1` | `ic2port-fabric-26.4.1-0.9.7-RC.jar` | 25+ | `>= 0.20.1` | `>= 0.170.0` | JEI, REI, Jade, ModMenu |
 
 *\* Официального JEI для Fabric на `1.14.4–1.16.5` и `1.21.2–1.21.4` не существует; REI поддерживается на всех 21 версиях. На `1.14.4–1.15.2` вместо Jade поддерживается HWYLA, на `1.16.5` — WTHIT.*
 

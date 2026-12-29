@@ -253,7 +253,9 @@ public class WrenchItem1201 extends Item {
             ItemScatterer.spawn(world, pos, ps);
             ps.clear();
             if (ps.patternCount() > 0) {
-                com.ic2port.fabric.v115.util.Misc116.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, ps.toTag(new CompoundTag()));
+                net.minecraft.nbt.CompoundTag _beNbt = ps.toTag(new CompoundTag());
+                _beNbt.remove("x"); _beNbt.remove("y"); _beNbt.remove("z"); _beNbt.remove("id");
+                com.ic2port.fabric.v115.util.Misc116.setBlockEntityNbt(drop, ModBlocks1201.PATTERN_STORAGE_ENTITY, _beNbt);
             }
         } else if (entity instanceof LogisticsBlockEntity1201) { LogisticsBlockEntity1201 log = (LogisticsBlockEntity1201) (entity); 
             log.dropInventory();

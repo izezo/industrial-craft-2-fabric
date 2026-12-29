@@ -73,7 +73,7 @@ public interface ContainerItemContext {
             @Override public long exchange(ItemStack newStack, long maxAmount, TransactionContext tx) {
                 if (maxAmount <= 0L) return 0L;
                 final ItemStack cur = holder[0];
-                if (cur.isEmpty() || cur.getCount() != maxAmount) return 0L;
+                if (cur.isEmpty() || cur.getCount() < maxAmount) return 0L;
                 final ItemStack prev = cur.copy();
                 if (tx != null) {
                     tx.addCloseCallback((t, r) -> {

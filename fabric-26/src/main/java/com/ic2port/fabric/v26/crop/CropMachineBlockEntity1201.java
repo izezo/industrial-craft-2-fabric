@@ -232,11 +232,10 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Wor
                             boolean isUniCell = !isCell && com.ic2port.fabric.v26.item.FluidCellItem1201.isUniversalCell(weedEx)
                                     && isWeedExFluid(com.ic2port.fabric.v26.item.FluidCellItem1201.fluid(weedEx));
                             int duration = isUniCell
-                                    ? Math.min(6000, Math.max(60, com.ic2port.fabric.v26.item.FluidCellItem1201.amountMb(weedEx) * 6))
+                                    ? Math.min(6000, Math.max(1, com.ic2port.fabric.v26.item.FluidCellItem1201.amountMb(weedEx) * 6))
                                     : 6000;
                             if (isCell || isUniCell) {
-                                Item retCell = isUniCell ? weedEx.getItem() : ModItems1201.byId("universal_fluid_cell");
-                                if (retCell == null) retCell = ModItems1201.byId("empty_cell");
+                                Item retCell = isUniCell ? weedEx.getItem() : ModItems1201.byId("empty_cell");
                                 if (retCell != null) {
                                     int rem = pushToAdjacentOrSelf(world, origin, new ItemStack(retCell));
                                     if (rem > 0) Block.popResource(world, origin.above(), new ItemStack(retCell, rem));
@@ -530,7 +529,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Wor
         return true;
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && !isRemoved() && com.ic2port.fabric.v26.util.World121.entityWorld(player) == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
     @Override public void clearContent() { for (int i = 0; i < INVENTORY_SIZE; i++) slots[i] = ItemStack.EMPTY; setChanged(); }

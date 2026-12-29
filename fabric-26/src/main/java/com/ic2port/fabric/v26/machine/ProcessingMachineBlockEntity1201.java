@@ -121,6 +121,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     private int burningTicks;
     private int burningDuration;
     private String cannerFluidId = "";
+    private String lastEnrichFluidId = "";
+    private String lastEnrichAdditiveId = "";
     private int multiblockCheckCooldown;
     private boolean cachedCokeMultiblock;
     private int itemEjectorRange;
@@ -333,6 +335,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             refundCannerInFlight();
             machineMode = next;
             fluidProgress = 0;
+            lastEnrichFluidId = "";
+            lastEnrichAdditiveId = "";
             setChanged();
         }
     }
@@ -1080,10 +1084,19 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             if (outFluid.isBlank() || auxInput.getCount() < reqAdditive
                     || fluidTank.getAmount() < bucket) {
                 fluidProgress = 0;
+                lastEnrichFluidId = "";
+                lastEnrichAdditiveId = "";
                 return false;
             }
             if (!fits(fluidOutputTank, outFluid, bucket)) {
                 return false;
+            }
+            String curFluidId = String.valueOf(net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(fluidTank.getResource().getFluid()));
+            String curAdditiveId = String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(auxInput.getItem()));
+            if (!curFluidId.equals(lastEnrichFluidId) || !curAdditiveId.equals(lastEnrichAdditiveId)) {
+                fluidProgress = 0;
+                lastEnrichFluidId = curFluidId;
+                lastEnrichAdditiveId = curAdditiveId;
             }
             if (!machine.consumeEnergy(cannerEu)) return false;
             if (++fluidProgress >= eff50) {
@@ -1099,6 +1112,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     auxInput = auxInput.copyWithCount(auxInput.getCount() - reqAdditive);
                 }
                 fluidProgress = 0;
+                lastEnrichFluidId = "";
+                lastEnrichAdditiveId = "";
             }
             return true;
         }
@@ -2275,8 +2290,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     }
                 }
                 if (!restoredFluid) {
-                    String prefix = "ic2port:universal_fluid_cell".equals(outputId) ? "universal|" : ("ic2port:fluid_cell".equals(outputId) ? "fluidcell|" : "");
-                    cannerFluidId = prefix + net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(cannedFluid.getFluid()).toString();
+                    net.minecraft.world.Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), produced);
                     return;
                 }
             }
@@ -2643,7 +2657,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         setChanged();
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
@@ -2861,6 +2875,12 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         applyUpgrades();
         auxProgress = Math.max(0, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "auxProgress"));
         recyclerProgress = Math.max(0, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "recyclerProgress"));
+        String activeInput = nbt.contains("activeInput") ? com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "activeInput") : null;
+        try {
+            machine.restoreProgress(activeInput, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "progress"));
+        } catch (IllegalArgumentException ignored) {
+            machine.restoreProgress(null, 0);
+        }
         machine.restoreEnergy(com.ic2port.fabric.v26.util.Nbt121.getLong(nbt, "energy"));
         if (nbt.contains("fluidTank")) {
             com.ic2port.fabric.v26.util.View121.readTank(fluidTank, com.ic2port.fabric.v26.util.Nbt121.getCompound(nbt, "fluidTank"), registryLookup);
@@ -2897,12 +2917,6 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         }
         dynamicAuxSmeltInput = nbt.contains("dynamicAuxSmeltInput")
                 ? com.ic2port.fabric.v26.util.ItemNbt1206.fromNbtOrEmpty(registryLookup, com.ic2port.fabric.v26.util.Nbt121.getCompound(nbt, "dynamicAuxSmeltInput")) : ItemStack.EMPTY;
-        String activeInput = nbt.contains("activeInput") ? com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "activeInput") : null;
-        try {
-            machine.restoreProgress(activeInput, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "progress"));
-        } catch (IllegalArgumentException ignored) {
-            machine.restoreProgress(null, 0);
-        }
     }
 
     @Override public void preRemoveSideEffects(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState oldState) {

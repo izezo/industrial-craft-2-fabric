@@ -228,7 +228,7 @@ public final class NukeBlockEntity1201 extends BlockEntity implements net.minecr
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && com.ic2port.fabric.v121.util.World121.entityWorld(player) == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
@@ -238,13 +238,17 @@ public final class NukeBlockEntity1201 extends BlockEntity implements net.minecr
     }
     @Override public int[] getAvailableSlots(net.minecraft.util.math.Direction side) { return ALL_SLOTS; }
     @Override public boolean canInsert(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return isValid(slot, stack); }
-    @Override public boolean canExtract(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return true; }
+    @Override public boolean canExtract(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return dir != null && dir == net.minecraft.util.math.Direction.DOWN; }
     @Override public void clear() { Arrays.fill(inventory, ItemStack.EMPTY); markDirty(); }
 
     //? if >=1.21.5 {
     /*@Override public void onBlockReplaced(net.minecraft.util.math.BlockPos pos, net.minecraft.block.BlockState oldState) {
         if (world != null && !world.isClient && !oldState.isOf(world.getBlockState(pos).getBlock())) {
-            net.minecraft.util.ItemScatterer.spawn(world, pos, this); clear();
+            if (NukeBlock1201.hasPendingChainPayload(world, pos)) {
+                clear();
+            } else {
+                net.minecraft.util.ItemScatterer.spawn(world, pos, this); clear();
+            }
         }
         super.onBlockReplaced(pos, oldState);
     }*/

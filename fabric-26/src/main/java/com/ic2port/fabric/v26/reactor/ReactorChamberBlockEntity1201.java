@@ -103,7 +103,7 @@ public final class ReactorChamberBlockEntity1201 extends BlockEntity implements 
     }
 
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this && delegate() != null
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this && delegate() != null
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
 

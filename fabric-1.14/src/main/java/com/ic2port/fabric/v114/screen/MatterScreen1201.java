@@ -192,17 +192,21 @@ public final class MatterScreen1201 extends ContainerScreen<MatterScreenHandler1
         FabricLoader loader = FabricLoader.getInstance();
         boolean hasRecipeViewer = loader.isModLoaded("jei")
                 || loader.isModLoaded("roughlyenoughitems");
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
-            context.drawTooltip(font,
-                    com.ic2port.fabric.v114.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
-        } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, x + 50, y + 30, 26, 26)) {
-            int pct = Math.min(100, container.progress() * 100 / Math.max(1, container.duration()));
-            context.drawTooltip(font, com.ic2port.fabric.v114.util.Text119.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if (!isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, barW, barH)) {
-            Identifier uuId = new Identifier("ic2port", "uu_matter");
-            Fluid uuFluid = com.ic2port.fabric.v114.util.Reg119.containsId(Reg119.FLUID, uuId) ? Reg119.FLUID.get(uuId) : Fluids.WATER;
-            context.drawTooltip(font,
-                    GuiWidgets1201.fluidAmountTooltip(uuFluid, container.matter(), maxMb), mouseX, mouseY);
+        if (playerInventory.getCursorStack().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+                context.drawTooltip(font,
+                        com.ic2port.fabric.v114.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
+            } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, x + 50, y + 30, 26, 26)) {
+                int pct = Math.min(100, container.progress() * 100 / Math.max(1, container.duration()));
+                context.drawTooltip(font, com.ic2port.fabric.v114.util.Text119.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
+            } else if (!isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, barW, barH)) {
+                Identifier uuId = new Identifier("ic2port", "uu_matter");
+                Fluid uuFluid = com.ic2port.fabric.v114.util.Reg119.containsId(Reg119.FLUID, uuId) ? Reg119.FLUID.get(uuId) : Fluids.WATER;
+                context.drawTooltip(font,
+                        GuiWidgets1201.fluidAmountTooltip(uuFluid, container.matter(), maxMb), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(mouseX, mouseY);
         }

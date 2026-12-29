@@ -55,7 +55,7 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
             return InteractionResult.FAIL;
         }
         ItemStack stack = context.getItemInHand();
-        if (electric && !player.isCreative() && charge(stack) < 50) return InteractionResult.FAIL;
+        if (electric && charge(stack) < 50) return InteractionResult.FAIL;
         if (!context.getLevel().isClientSide()) {
             var dirFacing = state.hasProperty(RubberLogBlock1201.FACING)
                     ? state.getValue(RubberLogBlock1201.FACING)

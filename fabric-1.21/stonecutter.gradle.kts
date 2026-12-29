@@ -8,7 +8,7 @@ stonecutter.active("1.21.1") /* [SC] DO NOT EDIT */
 project(":ic2-core") {
     apply(plugin = "java-library")
     group = "com.ic2port"
-    version = (findProperty("releaseVersion") ?: findProperty("mod_version") ?: "0.9.6-RC").toString()
+    version = (findProperty("releaseVersion") ?: findProperty("mod_version") ?: "0.9.7-RC").toString()
 
     repositories {
         mavenCentral()

@@ -6,6 +6,17 @@
     "ic2port:alloy_chestplate",
     "ic2port:hazmat_chestplate",
     "ic2port:nano_chestplate",
-    "ic2port:quantum_chestplate"
+    "ic2port:quantum_chestplate",
+    "ic2port:batpack",
+    "ic2port:advanced_batpack",
+    "ic2port:batpack_advanced",
+    "ic2port:lappack",
+    "ic2port:lappack_advanced",
+    "ic2port:energy_pack",
+    "ic2port:jetpack",
+    "ic2port:electric_jetpack",
+    "ic2port:advanced_electric_jetpack",
+    "ic2port:jetpack_electric_advanced",
+    "ic2port:cf_pack"
   ]
 }

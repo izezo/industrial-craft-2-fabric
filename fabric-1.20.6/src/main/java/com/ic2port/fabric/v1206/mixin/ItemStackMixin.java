@@ -3,6 +3,7 @@ package com.ic2port.fabric.v1206.mixin;
 import com.ic2port.fabric.v1206.ModItems1201;
 import com.ic2port.fabric.v1206.item.ChargeableItem1201;
 import com.ic2port.fabric.v1206.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1206.item.JetpackSalvageGuard;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -28,7 +29,7 @@ public abstract class ItemStackMixin {
         ic2port$electric = false;
         if (slot != EquipmentSlot.CHEST || !(entity instanceof PlayerEntity) || entity.getWorld().isClient) return;
         ItemStack self = (ItemStack) (Object) this;
-        if (!self.isEmpty() && ElectricArmorItem1201.isJetpackAttached(self)) {
+        if (self == entity.getEquippedStack(EquipmentSlot.CHEST) && !self.isEmpty() && ElectricArmorItem1201.isJetpackAttached(self)) {
             ic2port$electric = ElectricArmorItem1201.isAttachedElectricJetpack(self);
             if (ic2port$electric) ic2port$eu = ChargeableItem1201.charge(self);
             else ic2port$fuel = ElectricArmorItem1201.getFuel(self);

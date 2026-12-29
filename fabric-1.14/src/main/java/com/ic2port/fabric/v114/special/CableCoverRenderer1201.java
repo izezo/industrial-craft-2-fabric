@@ -44,7 +44,7 @@ public final class CableCoverRenderer1201 extends BlockEntityRenderer<CableAppea
             if (entity.getWorld() != null && com.ic2port.fabric.v114.util.Misc116.isChunkLoaded(entity.getWorld(), entity.getPos())) {
                 br = Math.max(0.08f, entity.getWorld().getBrightness(entity.getPos()));
             }
-            GlStateManager.color4f(br, br, br, 1.0f);
+            GlStateManager.color4f(1.0f, 1.0f, 1.0f, 1.0f);
             MinecraftClient.getInstance().getBlockRenderManager().renderDynamic(stateToRender, br);
             GlStateManager.popMatrix();
         }

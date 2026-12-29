@@ -11,6 +11,7 @@ public final class GeneratorNode implements EnergyNode {
     private long available;
     private int productionMultiplier = 100; // percentage: 100 = normal, 150 = +50% bonus
     private long packetLimitOverride;
+    private double fractionalEu;
 
     public GeneratorNode(VoltageTier tier, long productionPerTick) {
         this(tier, productionPerTick, tier == null ? 0 : tier.packetLimit());
@@ -50,7 +51,15 @@ public final class GeneratorNode implements EnergyNode {
                 long scaledQ = q > Long.MAX_VALUE / productionMultiplier
                         ? Long.MAX_VALUE
                         : q * productionMultiplier;
-                long scaledR = (r * productionMultiplier) / 100L;
+                long scaledRProd = r * productionMultiplier;
+                long scaledR = scaledRProd / 100L;
+                double rem = (scaledRProd % 100L) / 100.0;
+                fractionalEu += rem;
+                if (fractionalEu >= 1.0) {
+                    long extra = (long) Math.floor(fractionalEu);
+                    fractionalEu -= extra;
+                    scaledR = scaledR > Long.MAX_VALUE - extra ? Long.MAX_VALUE : scaledR + extra;
+                }
                 production = scaledQ > Long.MAX_VALUE - scaledR ? Long.MAX_VALUE : scaledQ + scaledR;
             }
             available = production >= capacity - available ? capacity : available + production;
@@ -65,7 +74,7 @@ public final class GeneratorNode implements EnergyNode {
     }
 
     public void setProductionMultiplier(int percentage) {
-        this.productionMultiplier = Math.max(0, Math.min(100_000, percentage));
+        this.productionMultiplier = Math.max(0, Math.min(500_000, percentage));
     }
 
     public void produce(long amount) {

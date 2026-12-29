@@ -117,7 +117,7 @@ public final class SpecialScreenHandler1201 extends Container {
                     return false;
                 }
             }
-            return !remote.isRemoved() && remote.getWorld() != null
+            return !remote.isRemoved() && remote.getWorld() != null && remote.getWorld() == player.world
                     && com.ic2port.fabric.v114.util.Misc116.isChunkLoaded(remote.getWorld(), remote.getPos())
                     && remote.getWorld().getBlockEntity(remote.getPos()) == remote;
         }

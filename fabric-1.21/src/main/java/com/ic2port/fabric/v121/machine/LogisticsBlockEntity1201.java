@@ -68,6 +68,8 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     public static final int ACTION_CYCLE_PRIORITY = 9;
     private static final Map<ServerWorld, Map<Long, Integer>> FORCED_CHUNK_REFS =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ServerWorld, Map<UUID, Map<Long, Integer>>> PLAYER_FORCED_CHUNK_REFS =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final String machineId;
     private final MachineSpec spec;
@@ -96,15 +98,19 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     private int forcedChunkZ;
     private int forcedRadius;
     private boolean pendingForcedCleanup;
+    private transient int reloadTicks;
     private UUID owner;
+    private UUID forcedOwner;
 
     public static void clearAllStaticState() {
         FORCED_CHUNK_REFS.clear();
+        PLAYER_FORCED_CHUNK_REFS.clear();
     }
 
     public static void clearWorld(ServerWorld world) {
         if (world != null) {
             FORCED_CHUNK_REFS.remove(world);
+            PLAYER_FORCED_CHUNK_REFS.remove(world);
         }
     }
 
@@ -230,6 +236,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                 fluidRegulatorPerSecond = arg >= 0 ? arg > 0 : !fluidRegulatorPerSecond;
                 markDirty();
             } else if ("chunk_loader".equals(machineId)) {
+                if (owner != null && !ownedBy(player) && !(player.isCreative() && com.ic2port.fabric.v121.util.World121.hasOpPermission(player))) return;
                 releaseForcedChunks();
                 chunkRadius = Math.max(0, Math.min(2, arg >= 0 ? arg : (chunkRadius + 1) % 3));
                 markDirty();
@@ -736,8 +743,55 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         if (cost == 0L || energyNode.tryConsume(cost)) {
             ChunkPos cp = new ChunkPos(pos);
             if (!chunksForced || forcedChunkX != cp.x || forcedChunkZ != cp.z || forcedRadius != chunkRadius) {
-                releaseForcedChunks();
                 var refs = FORCED_CHUNK_REFS.computeIfAbsent(serverWorld, w -> new HashMap<>());
+                java.util.Map<UUID, java.util.Map<Long, Integer>> allPlayerRefs = PLAYER_FORCED_CHUNK_REFS.computeIfAbsent(serverWorld, w -> new HashMap<>());
+                var playerRefs = owner != null ? allPlayerRefs.computeIfAbsent(owner, k -> new HashMap<>()) : null;
+                java.util.Set<Long> oldKeys = new java.util.HashSet<>();
+                if (chunksForced) {
+                    for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
+                        for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
+                            int cx = forcedChunkX + dx;
+                            int cz = forcedChunkZ + dz;
+                            oldKeys.add(ChunkPos.toLong(cx, cz));
+                        }
+                    }
+                }
+                int newWorldAdded = 0;
+                int newPlayerAdded = 0;
+                int releasedWorld = 0;
+                int releasedPlayer = 0;
+                java.util.Set<Long> desiredKeys = new java.util.HashSet<>();
+                for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
+                    for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
+                        int cx = cp.x + dx;
+                        int cz = cp.z + dz;
+                        long key = ChunkPos.toLong(cx, cz);
+                        desiredKeys.add(key);
+                        int wCount = refs.getOrDefault(key, 0);
+                        if (wCount == 0) newWorldAdded++;
+                        if (playerRefs != null && playerRefs.getOrDefault(key, 0) == 0) newPlayerAdded++;
+                    }
+                }
+                if (chunksForced) {
+                    for (Long oldKey : oldKeys) {
+                        if (desiredKeys.contains(oldKey)) continue;
+                        if (refs.getOrDefault(oldKey, 0) <= 1) releasedWorld++;
+                        if (forcedOwner != null && owner != null && forcedOwner.equals(owner) && playerRefs != null && playerRefs.getOrDefault(oldKey, 0) <= 1) releasedPlayer++;
+                    }
+                }
+                int maxWorld = Ic2Config1201.get().maxForcedChunksPerWorld();
+                int maxPlayer = Ic2Config1201.get().maxForcedChunksPerPlayer();
+                if (refs.size() - releasedWorld + newWorldAdded > maxWorld) {
+                    return false;
+                }
+                if (playerRefs != null && playerRefs.size() - releasedPlayer + newPlayerAdded > maxPlayer) {
+                    return false;
+                }
+                releaseForcedChunks();
+                refs = FORCED_CHUNK_REFS.computeIfAbsent(serverWorld, w -> new HashMap<>());
+                if (owner != null) {
+                    playerRefs = PLAYER_FORCED_CHUNK_REFS.computeIfAbsent(serverWorld, w -> new HashMap<>()).computeIfAbsent(owner, k -> new HashMap<>());
+                }
                 for (int dx = -chunkRadius; dx <= chunkRadius; dx++) {
                     for (int dz = -chunkRadius; dz <= chunkRadius; dz++) {
                         int cx = cp.x + dx;
@@ -745,6 +799,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                         long key = ChunkPos.toLong(cx, cz);
                         int prev = refs.getOrDefault(key, 0);
                         refs.put(key, prev + 1);
+                        if (playerRefs != null) playerRefs.put(key, playerRefs.getOrDefault(key, 0) + 1);
                         if (prev == 0) {
                             serverWorld.setChunkForced(cx, cz, true);
                         }
@@ -752,31 +807,30 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                 }
                 chunksForced = true;
                 pendingForcedCleanup = false;
+                reloadTicks = 0;
                 forcedChunkX = cp.x;
                 forcedChunkZ = cp.z;
                 forcedRadius = chunkRadius;
+                forcedOwner = owner;
             }
             return true;
         }
-        if (pendingForcedCleanup && serverWorld.getTime() >= 20L) {
-            pendingForcedCleanup = false;
-            var refs = FORCED_CHUNK_REFS.get(serverWorld);
-            for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
-                for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
-                    int cx = forcedChunkX + dx;
-                    int cz = forcedChunkZ + dz;
-                    long key = ChunkPos.toLong(cx, cz);
-                    if (refs == null || refs.getOrDefault(key, 0) <= 0) {
-                        serverWorld.setChunkForced(cx, cz, false);
-                    }
-                }
+        if (pendingForcedCleanup) {
+            reloadTicks++;
+            if (reloadTicks < 20) {
+                return false;
             }
         }
         releaseForcedChunks();
         return false;
     }
 
+    public void releaseForcedChunksFromBreak() {
+        releaseForcedChunks();
+    }
+
     public void releaseForcedChunks() {
+        reloadTicks = 0;
         if (world instanceof ServerWorld serverWorld) {
             if (pendingForcedCleanup) {
                 pendingForcedCleanup = false;
@@ -794,11 +848,18 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
             }
             if (chunksForced) {
                 var refs = FORCED_CHUNK_REFS.get(serverWorld);
+                java.util.Map<UUID, java.util.Map<Long, Integer>> allPlayerRefs = PLAYER_FORCED_CHUNK_REFS.get(serverWorld);
+                var playerRefs = (allPlayerRefs != null && forcedOwner != null) ? allPlayerRefs.get(forcedOwner) : null;
                 for (int dx = -forcedRadius; dx <= forcedRadius; dx++) {
                     for (int dz = -forcedRadius; dz <= forcedRadius; dz++) {
                         int cx = forcedChunkX + dx;
                         int cz = forcedChunkZ + dz;
                         long key = ChunkPos.toLong(cx, cz);
+                        if (playerRefs != null) {
+                            int pNext = Math.max(0, playerRefs.getOrDefault(key, 1) - 1);
+                            if (pNext == 0) playerRefs.remove(key);
+                            else playerRefs.put(key, pNext);
+                        }
                         int next = refs == null ? 0 : Math.max(0, refs.getOrDefault(key, 1) - 1);
                         if (next == 0) {
                             if (refs != null) refs.remove(key);
@@ -808,7 +869,9 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                         }
                     }
                 }
+                if (playerRefs != null && playerRefs.isEmpty() && allPlayerRefs != null) allPlayerRefs.remove(forcedOwner);
                 chunksForced = false;
+                forcedOwner = null;
             }
         }
     }
@@ -1011,6 +1074,10 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
                 && !(player.isCreative() && com.ic2port.fabric.v121.util.World121.hasOpPermission(player))) {
             return false;
         }
+        if ("chunk_loader".equals(machineId) && owner != null && !ownedBy(player)
+                && !(player.isCreative() && com.ic2port.fabric.v121.util.World121.hasOpPermission(player))) {
+            return false;
+        }
         return true;
     }
     @Override public void clear() {
@@ -1041,7 +1108,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
         nbt.putLong("euPerTrade", euPerTrade);
         nbt.putLong("creditedEu", creditedEu);
         nbt.putInt("chunkRadius", chunkRadius);
-        nbt.putBoolean("chunksForced", chunksForced);
+        nbt.putBoolean("chunksForced", chunksForced || pendingForcedCleanup);
         nbt.putInt("forcedChunkX", forcedChunkX);
         nbt.putInt("forcedChunkZ", forcedChunkZ);
         nbt.putInt("forcedRadius", forcedRadius);
@@ -1172,7 +1239,7 @@ public final class LogisticsBlockEntity1201 extends BlockEntity
     //? if >=1.21.5 {
     /*@Override public void onBlockReplaced(net.minecraft.util.math.BlockPos pos, net.minecraft.block.BlockState oldState) {
         if (world != null && !world.isClient && !oldState.isOf(world.getBlockState(pos).getBlock())) {
-            releaseForcedChunks(); dropInventory();
+            releaseForcedChunksFromBreak(); dropInventory();
         }
         // Do not call super: dropInventory() drops real slots without leaking sorting_machine ghost filter slots.
     }*/

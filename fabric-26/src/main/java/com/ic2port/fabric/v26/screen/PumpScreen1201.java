@@ -51,15 +51,21 @@ public final class PumpScreen1201 extends AbstractContainerScreen<PumpScreenHand
         super.extractRenderState(context, mouseX, mouseY, delta);
         //? } else {
         /*super.extractRenderState(context);*///? }
-        if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 27, 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 31, topPos + 34, 32, 16)) {
-            context.setTooltipForNextFrame(font,
-                    Component.translatable(menu.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
-                    mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 70, topPos + 16, 20, 55)) {
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(
-                    menu.fluid(), menu.fluidMb(), menu.capacityMb()), mouseX, mouseY);
+        if (menu.getCarried().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 27, 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 31, topPos + 34, 32, 16)) {
+                context.setTooltipForNextFrame(font,
+                        Component.translatable(menu.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
+                        mouseX, mouseY);
+            } else if (GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 70, topPos + 16, 20, 55)) {
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(
+                        menu.fluid(), menu.fluidMb(), menu.capacityMb()), mouseX, mouseY);
+            } else {
+                //? if <26.4 {
+                extractTooltip(context, mouseX, mouseY);
+                //? }
+            }
         } else {
             //? if <26.4 {
             extractTooltip(context, mouseX, mouseY);

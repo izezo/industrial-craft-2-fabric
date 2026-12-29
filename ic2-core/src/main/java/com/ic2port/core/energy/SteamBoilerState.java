@@ -58,6 +58,10 @@ public final class SteamBoilerState {
         this.inputRateMb = Math.max(1, Math.min(1000, rate));
     }
 
+    public void setWasDry(boolean wasDry) {
+        this.wasDry = wasDry;
+    }
+
     public void restore(double temperature, int pressureSetting, int inputRateMb, int calcification) {
         restore(temperature, pressureSetting, inputRateMb, calcification, 0.0, false);
     }

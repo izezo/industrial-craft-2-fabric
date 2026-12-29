@@ -288,6 +288,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                     || (pipe.recentPipeInputMask & (1 << dir.ordinal())) != 0) continue;
             BlockPos adjPos = pos.offset(dir);
             if (!world.isChunkLoaded(adjPos)) continue;
+            if (!pipe.canAccessNeighbor(world, adjPos)) continue;
             BlockEntity adjBe = world.getBlockEntity(adjPos);
             if (adjBe instanceof FluidPipeBlockEntity1201 otherPipe) {
                 long diff = pipe.buffer.getAmount() - otherPipe.buffer.getAmount();
@@ -332,6 +333,7 @@ public final class FluidPipeBlockEntity1201 extends BlockEntity {
                 if ((skipMask & (1 << dir.ordinal())) != 0) continue;
                 BlockPos adjPos = pos.offset(dir);
                 if (!world.isChunkLoaded(adjPos) || world.getBlockEntity(adjPos) instanceof FluidPipeBlockEntity1201) continue;
+                if (!pipe.canAccessNeighbor(world, adjPos)) continue;
                 Storage<FluidVariant> adjStorage = FluidStorage.SIDED.find(world, adjPos, dir.getOpposite());
                 if (adjStorage == null) continue;
                 long moved = StorageUtil.move(pipe.buffer, adjStorage, fv -> true, pushStep, null);

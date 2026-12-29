@@ -465,15 +465,16 @@ val generate121Data = tasks.register("generate121Data") {
         if (use1214ItemModels && srcItemModels.exists()) {
             val outItems = File(outRoot, "assets/ic2port/items")
             outItems.mkdirs()
-            val regFile = File(srcResourcesDir, "../../../build/selftest-server/registered-items.txt")
-            val regIds: Set<String>? = if (regFile.exists()) {
-                regFile.readLines(Charsets.UTF_8)
-                    .mapNotNull { it.trim().takeIf { s -> s.startsWith("ic2port:") }?.substringAfter(':') }
-                    .toSet()
-            } else null
+            val excludedAliases = setOf(
+                "bronze_plate", "canned_food", "copper_plate", "dense_bronze_plate",
+                "dense_lapis_plate", "dense_obsidian_plate", "dense_steel_plate",
+                "gold_plate", "iron_plate", "lapis_plate", "lead_plate",
+                "obsidian_plate", "refined_iron", "silver_plate", "steel_plate", "tin_plate"
+            )
+            val chargeSubmodelRe = Regex(".*_[1-4]$")
             srcItemModels.listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
                 val id = f.nameWithoutExtension
-                if (regIds != null && id !in regIds && !id.startsWith("universal_fluid_cell") && !id.startsWith("crystal_memory")) {
+                if ((id in excludedAliases || chargeSubmodelRe.matches(id)) && !id.startsWith("universal_fluid_cell") && !id.startsWith("crystal_memory")) {
                     return@forEach
                 }
                 val baseModel = "ic2port:item/$id"

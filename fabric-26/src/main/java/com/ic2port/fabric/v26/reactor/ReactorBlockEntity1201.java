@@ -591,6 +591,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         nbt.putBoolean("fluidReactor", fluidReactor);
         nbt.putBoolean("exploded", exploded);
         nbt.putLong("lastCycleEu", lastCycleEuPerTick);
+        nbt.putLong("lastFluidOutput", lastFluidOutputPerTick);
         if (ownerUuid != null) {
             com.ic2port.fabric.v26.util.Nbt121.putUuid(nbt, "owner", ownerUuid);
         }
@@ -658,6 +659,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         ownerUuid = com.ic2port.fabric.v26.util.Nbt121.containsUuid(nbt, "owner")
                 ? com.ic2port.fabric.v26.util.Nbt121.getUuid(nbt, "owner") : null;
         lastCycleEuPerTick = Math.max(0L, com.ic2port.fabric.v26.util.Nbt121.getLong(nbt, "lastCycleEu"));
+        lastFluidOutputPerTick = Math.max(0L, com.ic2port.fabric.v26.util.Nbt121.getLong(nbt, "lastFluidOutput"));
         if (!fluidReactor) {
             double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
             node.setPacketTier(lastCycleEuPerTick > 0L
@@ -763,7 +765,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         setChanged();
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
     @Override public void clearContent() {

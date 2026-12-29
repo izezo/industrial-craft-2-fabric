@@ -42,15 +42,19 @@ public final class PumpScreen1201 extends ContainerScreen<PumpScreenHandler1201>
         Draw119 context = Draw119.of();
         renderBackground();
         super.render(mouseX, mouseY, delta);
-        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 27, 16, 16)) {
-            context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 34, 32, 16)) {
-            context.drawTooltip(font,
-                    com.ic2port.fabric.v115.util.Text119.translatable(container.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
-                    mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 70, y + 16, 20, 55)) {
-            context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(
-                    container.fluid(), container.fluidMb(), container.capacityMb()), mouseX, mouseY);
+        if (playerInventory.getCursorStack().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 27, 16, 16)) {
+                context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
+            } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 34, 32, 16)) {
+                context.drawTooltip(font,
+                        com.ic2port.fabric.v115.util.Text119.translatable(container.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
+                        mouseX, mouseY);
+            } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 70, y + 16, 20, 55)) {
+                context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(
+                        container.fluid(), container.fluidMb(), container.capacityMb()), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(mouseX, mouseY);
         }

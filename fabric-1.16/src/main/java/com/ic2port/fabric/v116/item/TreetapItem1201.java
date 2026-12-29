@@ -54,7 +54,7 @@ public final class TreetapItem1201 extends ChargeableItem1201 {
             return ActionResult.FAIL;
         }
         ItemStack stack = context.getStack();
-        if (electric && !player.isCreative() && charge(stack) < 50) return ActionResult.FAIL;
+        if (electric && charge(stack) < 50) return ActionResult.FAIL;
         if (!context.getWorld().isClient) {
             net.minecraft.util.math.Direction dirFacing = state.contains(RubberLogBlock1201.FACING)
                     ? state.get(RubberLogBlock1201.FACING)

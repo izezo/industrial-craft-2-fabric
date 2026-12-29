@@ -3,6 +3,7 @@ package com.ic2port.fabric.v1202.mixin;
 import com.ic2port.fabric.v1202.ModItems1201;
 import com.ic2port.fabric.v1202.item.ChargeableItem1201;
 import com.ic2port.fabric.v1202.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v1202.item.JetpackSalvageGuard;
 import java.util.function.Consumer;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;

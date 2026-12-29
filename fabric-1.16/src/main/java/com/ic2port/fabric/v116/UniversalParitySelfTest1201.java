@@ -2569,15 +2569,16 @@ public final class UniversalParitySelfTest1201 {
             failures.add("P7-2a: barrel reset brew aging on aborted outer tx (age=" + barrel.ageTicks()
                     + ", servings=" + barrel.servings() + ", waterMb=" + barrel.waterMb() + ")");
         }
+        long committedIns;
         try (com.ic2port.fabric.v116.fluid.compat.Transaction commitTx = com.ic2port.fabric.v116.fluid.compat.Transaction.openOuter()) {
-            barrel.waterFluidStorage().insert(
+            committedIns = barrel.waterFluidStorage().insert(
                     com.ic2port.fabric.v116.fluid.compat.FluidVariant.of(net.minecraft.fluid.Fluids.WATER),
                     FluidConstants.BUCKET, commitTx);
             commitTx.commit();
         }
-        if (barrel.ageTicks() != 3600 || barrel.waterMb() != 2000) {
-            failures.add("P7-2b: barrel failed to preserve brew aging on committed outer tx (age=" + barrel.ageTicks()
-                    + ", waterMb=" + barrel.waterMb() + ")");
+        if (committedIns != 0L || barrel.ageTicks() != 3600 || barrel.servings() != 4 || barrel.waterMb() != 1000) {
+            failures.add("P7-2b: barrel allowed water insert into mature brew or altered aging (ins=" + committedIns
+                    + ", age=" + barrel.ageTicks() + ", servings=" + barrel.servings() + ", waterMb=" + barrel.waterMb() + ")");
         }
 
         LOGGER.info("ic2port pass7 agriculture/brewing regressions: ALL 2 checks PASS");
@@ -3472,10 +3473,23 @@ public final class UniversalParitySelfTest1201 {
         Block cokeCtrlBlock = blockOf("coke_kiln");
         Block cokeHatchBlock = blockOf("coke_kiln_hatch");
         if (cokeCtrlBlock != null && cokeHatchBlock != null) {
-            BlockPos ctrlPos = base.add(0, 2, 0);
+            BlockPos centerPos = base.add(0, 2, 0);
+            BlockPos ctrlPos = centerPos.north();
             BlockPos hatchPos = ctrlPos.east();
-            placeClean(world, ctrlPos, cokeCtrlBlock.getDefaultState());
-            placeClean(world, hatchPos, cokeHatchBlock.getDefaultState());
+            Block cokeBricksBlock = blockOf("refractory_bricks");
+            Block cokeGrateBlock = blockOf("coke_kiln_grate");
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        BlockPos bp = centerPos.add(dx, dy, dz);
+                        if (dx == 0 && dy == 0 && dz == 0) placeClean(world, bp, Blocks.AIR.getDefaultState());
+                        else if (dx == 0 && dy == 1 && dz == 0) placeClean(world, bp, cokeGrateBlock.getDefaultState());
+                        else if (bp.equals(ctrlPos)) placeClean(world, bp, cokeCtrlBlock.getDefaultState());
+                        else if (bp.equals(hatchPos)) placeClean(world, bp, cokeHatchBlock.getDefaultState());
+                        else placeClean(world, bp, cokeBricksBlock.getDefaultState());
+                    }
+                }
+            }
             com.ic2port.fabric.v116.fluid.compat.Storage<com.ic2port.fabric.v116.fluid.compat.ItemVariant> itemStorage = com.ic2port.fabric.v116.fluid.compat.ItemStorage.SIDED.find(world, hatchPos, Direction.UP);
             if (itemStorage == null) {
                 failures.add("P14-2a: coke_kiln_hatch ItemStorage.SIDED returned null");
@@ -4091,6 +4105,7 @@ public final class UniversalParitySelfTest1201 {
                     + dirtyCount[0] + ", count=" + trackingInv.getStack(0).getCount() + ")");
         }
         ContainerItemContext slotCtx = ContainerItemContext.ofSingleSlot(trackingInv, 1);
+        trackingInv.setStack(1, new ItemStack(Items.STICK, 1));
         dirtyCount[0] = 0;
         slotCtx.exchange(new ItemStack(Items.IRON_INGOT, 1), 1L, null);
         if (dirtyCount[0] != 1 || !com.ic2port.fabric.v116.util.Misc116.isOf(trackingInv.getStack(1), Items.IRON_INGOT)) {

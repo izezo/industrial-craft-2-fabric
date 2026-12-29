@@ -272,15 +272,25 @@ public final class FluidCellItem1201 extends Item {
             if (!jetpackTarget.isEmpty()) {
                 int mb = amountMb(stack);
                 if (mb <= 0) return TypedActionResult.pass(stack);
+                int curFuel = ElectricArmorItem1201.getFuel(jetpackTarget);
+                int room = 30_000 - curFuel;
+                if (room <= 0) return TypedActionResult.pass(stack);
+                boolean uni = isUniversalCell(stack);
+                if (!uni && curFuel > 30_000 - (mb / 2)) return TypedActionResult.pass(stack);
+                int used = uni ? Math.min(mb, room) : mb;
                 if (!world.isClient) {
-                    ElectricArmorItem1201.addFuel(jetpackTarget, mb);
+                    ElectricArmorItem1201.addFuel(jetpackTarget, used);
                     if (!playerIsCreative(user)) {
-                        if (isUniversalCell(stack)) {
-                            if (stack.getCount() == 1) clearFluid(stack);
-                            else {
+                        if (uni) {
+                            int left = mb - used;
+                            if (stack.getCount() == 1) {
+                                if (left > 0) setFluid(stack, cellFluid, left);
+                                else clearFluid(stack);
+                            } else {
                                 stack.decrement(1);
-                                ItemStack empty = new ItemStack(stack.getItem());
-                                user.getInventory().offerOrDrop(empty);
+                                ItemStack rem = new ItemStack(stack.getItem());
+                                if (left > 0) setFluid(rem, cellFluid, left);
+                                user.getInventory().offerOrDrop(rem);
                             }
                         } else {
                             stack.decrement(1);

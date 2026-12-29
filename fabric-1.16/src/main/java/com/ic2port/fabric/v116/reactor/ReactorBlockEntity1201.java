@@ -602,6 +602,7 @@ return 0;
         nbt.putBoolean("fluidReactor", fluidReactor);
         nbt.putBoolean("exploded", exploded);
         nbt.putLong("lastCycleEu", lastCycleEuPerTick);
+        nbt.putLong("lastFluidOutput", lastFluidOutputPerTick);
         if (ownerUuid != null) nbt.putUuid("owner", ownerUuid);
         NbtCompound cNbt = new NbtCompound();
         coolantTank.writeNbt(cNbt);
@@ -662,6 +663,7 @@ return 0;
         state.setFluidMode(fluidReactor);
         exploded = nbt.getBoolean("exploded");
         lastCycleEuPerTick = Math.max(0L, nbt.getLong("lastCycleEu"));
+        lastFluidOutputPerTick = Math.max(0L, nbt.getLong("lastFluidOutput"));
         ownerUuid = nbt.containsUuid("owner") ? nbt.getUuid("owner") : null;
         if (!fluidReactor) {
             double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
@@ -766,7 +768,7 @@ return 0;
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.world == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public void clear() {

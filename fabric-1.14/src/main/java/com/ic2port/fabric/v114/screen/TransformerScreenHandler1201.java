@@ -75,7 +75,7 @@ public final class TransformerScreenHandler1201 extends Container implements Ic2
 
     @Override public ItemStack transferSlot(PlayerEntity player, int index) { return ItemStack.EMPTY; }
     @Override public boolean canUse(PlayerEntity player) {
-        return transformer == null || context.run((w, p) -> w.getBlockEntity(p) == transformer
+        return transformer == null || context.run((w, p) -> player.world == w && !transformer.isRemoved() && w.getBlockEntity(p) == transformer
                 && player.squaredDistanceTo(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) <= 64.0, true);
     }
 }

@@ -97,7 +97,7 @@ public final class ReactorScreenHandler1201 extends AbstractContainerMenu {
 
     @Override public boolean stillValid(Player player) {
         return reactor != null && reactor.getLevel() != null
-                && reactor.getLevel().getBlockEntity(reactor.getBlockPos()) == reactor
+                && !reactor.isRemoved() && com.ic2port.fabric.v26.util.World121.entityWorld(player) == reactor.getLevel() && reactor.getLevel().getBlockEntity(reactor.getBlockPos()) == reactor
                 && player.distanceToSqr(reactor.getBlockPos().getX() + 0.5,
                         reactor.getBlockPos().getY() + 0.5, reactor.getBlockPos().getZ() + 0.5) <= 64.0;
     }

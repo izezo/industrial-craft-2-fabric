@@ -114,7 +114,7 @@ public final class SpecialScreenHandler1201 extends ScreenHandler {
                     && (relay.isRemoved() || !remote.getPos().equals(relay.target()))) {
                 return false;
             }
-            return !remote.isRemoved() && remote.getWorld() != null
+            return !remote.isRemoved() && remote.getWorld() != null && remote.getWorld() == player.getWorld()
                     && remote.getWorld().isChunkLoaded(remote.getPos())
                     && remote.getWorld().getBlockEntity(remote.getPos()) == remote;
         }

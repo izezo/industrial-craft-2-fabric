@@ -172,7 +172,7 @@ public final class ModItems1201 {
                 String targetPath = "mfe".equals(blockPath) ? "mfsu"
                         : ("chargepad_mfe".equals(blockPath) ? "chargepad_mfsu" : null);
                 if (targetPath == null) return InteractionResult.PASS;
-                if (player != null && !Ic2PortFabric1201.canModifyWorld(
+                if (!Ic2PortFabric1201.canModifyWorld(
                         world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
                     return InteractionResult.FAIL;
                 }
@@ -375,7 +375,7 @@ public final class ModItems1201 {
                                 BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath());
                         if (nextPath == null) return InteractionResult.PASS;
                         var player = context.getPlayer();
-                        if (player != null && !Ic2PortFabric1201.canModifyWorld(
+                        if (!Ic2PortFabric1201.canModifyWorld(
                                 world, player, pos, state, world.isClientSide() ? null : world.getBlockEntity(pos))) {
                             return InteractionResult.FAIL;
                         }

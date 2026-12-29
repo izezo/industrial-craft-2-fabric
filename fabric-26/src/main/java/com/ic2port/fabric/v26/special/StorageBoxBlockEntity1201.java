@@ -117,7 +117,7 @@ public final class StorageBoxBlockEntity1201 extends BlockEntity implements Worl
         setChanged();
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
     @Override public void clearContent() { Arrays.fill(items, ItemStack.EMPTY); setChanged(); }

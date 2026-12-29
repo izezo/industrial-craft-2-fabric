@@ -58,7 +58,7 @@ import net.minecraft.world.World;
 
 import java.util.List;
 
-/** Hwyla plugin for MC 1.15.2 displaying live EU, tier, progress, reactor, hU/kU, fluid, and crop stats. */
+/** Hwyla plugin for MC 1.14.4 displaying live EU, tier, progress, reactor, hU/kU, fluid, and crop stats. */
 public final class Ic2HwylaPlugin114 implements IWailaPlugin, IComponentProvider, IServerDataProvider<BlockEntity> {
     @Override
     @SuppressWarnings("unchecked")

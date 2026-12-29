@@ -28,6 +28,7 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
     private ButtonWidget sortFaceBtn;
     private ButtonWidget sortDefBtn;
     private ButtonWidget rateUnitBtn;
+    private Boolean lastConcentrateMode;
     private final ButtonWidget[] rateDeltaBtns = new ButtonWidget[8];
     private static final String[] RATE_TIPS = {"-1000", "-100", "-10", "-1", "+1", "+10", "+100", "+1000"};
 
@@ -77,6 +78,7 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
         sortFaceBtn = null;
         sortDefBtn = null;
         rateUnitBtn = null;
+        lastConcentrateMode = null;
         if ("sorting_machine".equals(key)) {
             sortFaceBtn = addDrawableChild(ButtonWidget.builder(
                     Text.translatable("screen.ic2port.sort_face", dirShort(handler.selectedSortDir())), btn ->
@@ -290,32 +292,40 @@ public final class LogisticsScreen1201 extends HandledScreen<LogisticsScreenHand
             sortDefBtn.setMessage(Text.translatable("screen.ic2port.sort_def", dirShort(handler.defaultSortDir())));
         }
         if (rateUnitBtn != null) {
-            Text unitTip = Text.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
-            rateUnitBtn.setMessage(unitTip);
-            for (int i = 0; i < rateDeltaBtns.length; i++) {
-                if (rateDeltaBtns[i] != null) {
-                    rateDeltaBtns[i].setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(RATE_TIPS[i] + " ").append(unitTip)));
+            boolean curConc = handler.concentrateMode();
+            if (lastConcentrateMode == null || lastConcentrateMode != curConc) {
+                lastConcentrateMode = curConc;
+                Text unitTip = Text.translatable(handler.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
+                rateUnitBtn.setMessage(unitTip);
+                for (int i = 0; i < rateDeltaBtns.length; i++) {
+                    if (rateDeltaBtns[i] != null) {
+                        rateDeltaBtns[i].setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(RATE_TIPS[i] + " ").append(unitTip)));
+                    }
                 }
             }
         }
         super.render(context, mouseX, mouseY, delta);
         String key = machineKey();
-        if ("batch_crafter".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 44, 16, 16)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("sorting_machine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 170, y + 219, 16, 16)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("energy_o_mat".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 52, 16, 16)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 38, 16, 16)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("chunk_loader".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 150, y + 22, 16, 16)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 38, 12, 47)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
-        } else if ("fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 29, y + 38, 55, 47)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
-        } else if ("weighted_fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 109, 114, 14)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+        if (handler.getCursorStack().isEmpty()) {
+            if ("batch_crafter".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 44, 16, 16)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("sorting_machine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 170, y + 219, 16, 16)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("energy_o_mat".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 52, 16, 16)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 38, 16, 16)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("chunk_loader".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 150, y + 22, 16, 16)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 38, 12, 47)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+            } else if ("fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 29, y + 38, 55, 47)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+            } else if ("weighted_fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 109, 114, 14)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(context, mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

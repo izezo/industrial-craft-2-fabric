@@ -25,7 +25,7 @@ public final class Ic2HudOverlay1201 {
 
     private static void render(DrawContext context, float tickDelta) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.options.hudHidden || client.getDebugHud().shouldShowDebugHud()) return;
+        if (client.player == null || client.options.hudHidden || client.player.isSpectator() || client.getDebugHud().shouldShowDebugHud()) return;
         EquipmentSlot[] armorSlots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         int y = 6;
         for (EquipmentSlot slot : armorSlots) {
@@ -38,7 +38,7 @@ public final class Ic2HudOverlay1201 {
             int pct;
             if (cap > 0) {
                 long stored = ChargeableItem1201.charge(stack);
-                pct = (int) Math.min(100L, stored * 100L / cap);
+                pct = (int) Math.max(0L, Math.min(100L, stored * 100L / cap));
                 int color = pct > 25 ? 0xFF55FF55 : pct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
                 context.drawTextWithShadow(client.textRenderer,
                         stack.getName().copy().append(": " + pct + "%"), 6, y, color);
@@ -46,7 +46,7 @@ public final class Ic2HudOverlay1201 {
                 if (slot == EquipmentSlot.CHEST
                         && ElectricArmorItem1201.isJetpackAttached(stack)
                         && !ElectricArmorItem1201.isAttachedElectricJetpack(stack)) {
-                    int fuelPct = Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000);
+                    int fuelPct = Math.max(0, Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000));
                     int fuelColor = fuelPct > 25 ? 0xFF55FF55 : fuelPct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
                     context.drawTextWithShadow(client.textRenderer,
                             Text.translatable("item.ic2port.jetpack").append(": " + fuelPct + "%"), 6, y, fuelColor);
@@ -56,9 +56,9 @@ public final class Ic2HudOverlay1201 {
             } else {
                 String path = Registries.ITEM.getId(stack.getItem()).getPath();
                 if ("jetpack".equals(path) || ElectricArmorItem1201.isJetpackAttached(stack)) {
-                    pct = Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000);
+                    pct = Math.max(0, Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000));
                 } else if ("cf_pack".equals(path)) {
-                    pct = Math.min(100, ElectricArmorItem1201.getCfFoam(stack) * 100 / 2560);
+                    pct = Math.max(0, Math.min(100, ElectricArmorItem1201.getCfFoam(stack) * 100 / 2560));
                 } else {
                     continue;
                 }

@@ -654,7 +654,7 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
     }
 
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.getWorld() == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
@@ -723,6 +723,12 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
                     ? ItemStack.fromNbtOrEmpty(registryLookup, upgradeList.getCompound(i)) : ItemStack.EMPTY;
         }
         applyUpgrades();
+        String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
+        try {
+            machine.restoreProgress(activeInput, nbt.getInt("progress"));
+        } catch (IllegalArgumentException ignored) {
+            machine.restoreProgress(null, 0);
+        }
         machine.restoreEnergy(nbt.getLong("energy"));
         heat = Math.max(0, Math.min(5000, nbt.getInt("heat")));
         if (nbt.contains("waterTank")) {
@@ -733,12 +739,6 @@ public final class MultiOutputMachineBlockEntity1201 extends BlockEntity
                 waterTank.amount = 0L;
                 waterTank.variant = FluidVariant.blank();
             }
-        }
-        String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
-        try {
-            machine.restoreProgress(activeInput, nbt.getInt("progress"));
-        } catch (IllegalArgumentException ignored) {
-            machine.restoreProgress(null, 0);
         }
     }
 }

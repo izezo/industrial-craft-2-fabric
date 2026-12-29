@@ -91,14 +91,19 @@ public final class ScannerBlockEntity1201 extends MatterMachineBlockEntity1201
             String id = com.ic2port.fabric.v116.util.Misc116.toCoreItemId(
                     Reg119.ITEM.getId(inventory[INPUT_SLOT].getItem()).toString());
             if (directTarget) {
+                boolean saved = false;
                 if (adjacentStorage != null) {
-                    adjacentStorage.addPattern(id);
+                    saved |= adjacentStorage.addPattern(id);
                 }
                 if (hasCrystal) {
                     ItemStack pattern = new ItemStack(ModItems1201.MEMORY_CRYSTAL);
                     pattern.getOrCreateTag().putString("scanned", id);
                     inventory[OUTPUT_SLOT] = pattern;
                     inventory[CRYSTAL_SLOT].decrement(1);
+                    saved = true;
+                }
+                if (!saved) {
+                    lastScannedId = id;
                 }
             } else {
                 lastScannedId = id;

@@ -152,16 +152,17 @@ public final class CFSprayerItem1201 extends Item {
                 var curState = world.getBlockState(cur);
                 if (curState.getBlock() != clickedState.getBlock()) continue;
                 if (!canModifyWithEvents(world, player, cur)) continue;
+                if (!creative && !(usePack && ElectricArmorItem1201.getCfFoam(chest) >= 10) && getFoam(context.getStack()) <= 0) {
+                    break;
+                }
+                if (!world.setBlockState(cur, foamBlock.getDefaultState())) continue;
                 if (!creative) {
                     if (usePack && ElectricArmorItem1201.getCfFoam(chest) >= 10) {
                         ElectricArmorItem1201.addCfFoam(chest, -10);
                     } else if (getFoam(context.getStack()) > 0) {
                         addFoam(context.getStack(), -1);
-                    } else {
-                        break;
                     }
                 }
-                world.setBlockState(cur, foamBlock.getDefaultState());
                 sprayed++;
                 for (net.minecraft.util.math.Direction dir : net.minecraft.util.math.Direction.values()) {
                     BlockPos next = cur.offset(dir);

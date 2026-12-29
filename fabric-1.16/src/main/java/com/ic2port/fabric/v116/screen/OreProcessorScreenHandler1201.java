@@ -89,7 +89,7 @@ public class OreProcessorScreenHandler1201 extends ScreenHandler
         checkDataCount(properties, 4);
         this.inventory = inventory;
         this.properties = properties;
-        this.viewerWorld = playerInventory.player.world;
+        this.viewerWorld = playerInventory.player != null ? playerInventory.player.world : null;
         inventory.onOpen(playerInventory.player);
         boolean hideNonEu = "blast_furnace".equals(this.machineId) || "fermenter".equals(this.machineId)
                 || "coke_kiln".equals(this.machineId) || "crucible".equals(this.machineId)

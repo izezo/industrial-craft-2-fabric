@@ -59,8 +59,9 @@ public final class TurningTableBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override
     public void onBlockRemoved(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (!com.ic2port.fabric.v114.util.Misc116.isOf(state, newState.getBlock()) && world.getBlockEntity(pos) instanceof TurningTableBlockEntity1201) { TurningTableBlockEntity1201 lathe = (TurningTableBlockEntity1201) (world.getBlockEntity(pos)); 
+        if (!com.ic2port.fabric.v114.util.Misc116.isOf(state, newState.getBlock()) && !moved && world.getBlockEntity(pos) instanceof TurningTableBlockEntity1201) { TurningTableBlockEntity1201 lathe = (TurningTableBlockEntity1201) (world.getBlockEntity(pos)); 
             ItemScatterer.spawn(world, pos, lathe);
+            lathe.clear();
         }
         super.onBlockRemoved(state, world, pos, newState, moved);
     }

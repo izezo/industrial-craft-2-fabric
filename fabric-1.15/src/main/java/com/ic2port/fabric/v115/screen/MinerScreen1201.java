@@ -125,9 +125,13 @@ public final class MinerScreen1201 extends ContainerScreen<MinerScreenHandler120
         super.render(mouseX, mouseY, delta);
         int boltX = container.isAdvanced() ? x + 8 : x + 152;
         int boltY = container.isAdvanced() ? y + 51 : y + 40;
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
-            context.drawTooltip(font,
-                    com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
+        if (playerInventory.getCursorStack().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+                context.drawTooltip(font,
+                        com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(mouseX, mouseY);
         }

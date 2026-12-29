@@ -75,7 +75,7 @@ public final class TransformerScreenHandler1201 extends ScreenHandler implements
 
     @Override public ItemStack quickMove(PlayerEntity player, int index) { return ItemStack.EMPTY; }
     @Override public boolean canUse(PlayerEntity player) {
-        return transformer == null || context.get((w, p) -> w.getBlockEntity(p) == transformer
+        return transformer == null || context.get((w, p) -> player.getWorld() == w && !transformer.isRemoved() && w.getBlockEntity(p) == transformer
                 && player.squaredDistanceTo(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) <= 64.0, true);
     }
 }

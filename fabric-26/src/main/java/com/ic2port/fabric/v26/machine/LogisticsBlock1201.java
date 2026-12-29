@@ -64,7 +64,7 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
     @Override public void setPlacedBy(Level world, BlockPos pos, BlockState state,
             LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(world, pos, state, placer, stack);
-        if (!world.isClientSide() && "energy_o_mat".equals(machineId) && placer instanceof Player p
+        if (!world.isClientSide() && ("energy_o_mat".equals(machineId) || "chunk_loader".equals(machineId)) && placer instanceof Player p
                 && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity) {
             entity.claim(p);
         }

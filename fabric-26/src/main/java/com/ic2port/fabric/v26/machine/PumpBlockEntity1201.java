@@ -326,6 +326,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements WorldlyCon
             boolean isEmptyCell = in.is(ModItems1201.byId("empty_cell"));
             if (!isEmptyCell) return;
             filled = FluidCellItem1201.filledCell(variant);
+            if (filled.isEmpty()) return;
         }
         if (!out.isEmpty() && (!ItemStack.isSameItemSameComponents(out, filled) || out.getCount() >= out.getMaxStackSize())) return;
         try (Transaction tx = Transaction.openOuter()) {
@@ -438,7 +439,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements WorldlyCon
         setChanged();
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {

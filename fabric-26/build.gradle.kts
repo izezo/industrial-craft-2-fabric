@@ -524,15 +524,16 @@ val generate26Data = tasks.register("generate26Data") {
         if (srcItemModels.exists()) {
             val outItems = File(outRoot, "assets/ic2port/items")
             outItems.mkdirs()
-            val regFile = File(srcResourcesDir, "../../../build/selftest-server/registered-items.txt")
-            val regIds: Set<String>? = if (regFile.exists()) {
-                regFile.readLines(Charsets.UTF_8)
-                    .mapNotNull { it.trim().takeIf { s -> s.startsWith("ic2port:") }?.substringAfter(':') }
-                    .toSet()
-            } else null
+            val excludedAliases = setOf(
+                "bronze_plate", "canned_food", "copper_plate", "dense_bronze_plate",
+                "dense_lapis_plate", "dense_obsidian_plate", "dense_steel_plate",
+                "gold_plate", "iron_plate", "lapis_plate", "lead_plate",
+                "obsidian_plate", "refined_iron", "silver_plate", "steel_plate", "tin_plate"
+            )
+            val chargeSubmodelRe = Regex(".*_[1-4]$")
             srcItemModels.listFiles { f -> f.isFile && f.name.endsWith(".json") }?.forEach { f ->
                 val id = f.nameWithoutExtension
-                if (regIds != null && id !in regIds && !id.startsWith("universal_fluid_cell") && !id.startsWith("crystal_memory")) {
+                if ((id in excludedAliases || chargeSubmodelRe.matches(id)) && !id.startsWith("universal_fluid_cell") && !id.startsWith("crystal_memory")) {
                     return@forEach
                 }
                 val baseModel = "ic2port:item/$id"
@@ -680,6 +681,24 @@ val generate26Data = tasks.register("generate26Data") {
                 "textures" to linkedMapOf("cross" to "ic2port:block/ic2/explosive/dynamite_sticky_cross")
             ))), Charsets.UTF_8)
         }
+        // Item models must reference ic2port:item/* sprites under split block/item atlases.
+        val outItemModelDir = File(outRoot, "assets/ic2port/models/item").apply { mkdirs() }
+        val srcGlassPaneItemTex = File(srcResourcesDir, "assets/ic2port/textures/item/reinforced_glass_pane.png")
+        if (srcGlassPaneItemTex.isFile) {
+            File(outItemModelDir, "reinforced_glass_pane.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(linkedMapOf(
+                "parent" to "minecraft:item/generated",
+                "textures" to linkedMapOf("layer0" to "ic2port:item/reinforced_glass_pane")
+            ))), Charsets.UTF_8)
+        }
+        val srcSaplingBlockTex = File(srcResourcesDir, "assets/ic2port/textures/block/ic2/resource/rubber_sapling.png")
+        if (srcSaplingBlockTex.isFile) {
+            val outSaplingItemTexDir = File(outRoot, "assets/ic2port/textures/item/ic2/resource").apply { mkdirs() }
+            srcSaplingBlockTex.copyTo(File(outSaplingItemTexDir, "rubber_sapling.png"), overwrite = true)
+            File(outItemModelDir, "rubber_sapling.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(linkedMapOf(
+                "parent" to "minecraft:item/generated",
+                "textures" to linkedMapOf("layer0" to "ic2port:item/ic2/resource/rubber_sapling")
+            ))), Charsets.UTF_8)
+        }
     }
 }
 
@@ -694,6 +713,8 @@ tasks.processResources {
         include("assets/**")
         exclude("assets/ic2port/models/block/dynamite.json")
         exclude("assets/ic2port/models/block/fluid_dynamite.json")
+        exclude("assets/ic2port/models/item/reinforced_glass_pane.json")
+        exclude("assets/ic2port/models/item/rubber_sapling.json")
         exclude("assets/ic2port/lang/en_us.json")
         exclude("assets/ic2port/textures/models/armor/*.png")
         exclude("assets/ic2port/lang/ru_ru.json")

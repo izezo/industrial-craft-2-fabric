@@ -38,6 +38,13 @@ public final class Ic2Packets1201 {
     }
 
     private static final java.util.Map<UUID, long[]> ACTION_RATE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Long> MODE_RATE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean allowItemMode(UUID uuid, long nowTick) {
+        Long last = MODE_RATE.get(uuid);
+        if (last != null && nowTick >= last && nowTick - last < 4L) return false;
+        MODE_RATE.put(uuid, nowTick);
+        return true;
+    }
 
     private static boolean allowMachineAction(UUID uuid, long nowTick, int actionId) {
         long[] state = ACTION_RATE.computeIfAbsent(uuid, k -> new long[]{Long.MIN_VALUE, 0L, Long.MIN_VALUE});
@@ -63,6 +70,7 @@ public final class Ic2Packets1201 {
             PlayerKeyState1201.clear(uuid);
             ElectricArmorItem1201.clearPlayerState(uuid);
             ACTION_RATE.remove(uuid);
+            MODE_RATE.remove(uuid);
         });
 
         ServerPlayNetworking.registerGlobalReceiver(C2S_MACHINE_ACTION, (server, player, handler, buf, responseSender) -> {
@@ -95,6 +103,7 @@ public final class Ic2Packets1201 {
             boolean offhand = buf.readBoolean();
             server.execute(() -> {
                 if ((player.networkHandler == null || !player.networkHandler.getConnection().isOpen()) || !player.isAlive() || player.isSpectator()) return; /* LOW-ALIVE */
+                if (!allowItemMode(player.getUuid(), server.getTicks())) return;
                 boolean altDown = PlayerKeyState1201.isAltDown(player);
                 boolean boostDown = PlayerKeyState1201.isBoostDown(player);
                 boolean sneaking = player.isSneaking();

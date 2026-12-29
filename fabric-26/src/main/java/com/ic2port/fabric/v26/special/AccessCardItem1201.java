@@ -40,17 +40,27 @@ public final class AccessCardItem1201 extends Item {
         if ("personal_safe_card".equals(path) && machine.isSafe()) {
             String currentDim = world.dimension().identifier().toString();
             if (machine.ownedBy(player) && player.isShiftKeyDown()) {
+                CompoundTag existing = com.ic2port.fabric.v26.util.ItemNbt1206.get(stack);
+                if (existing != null && existing.contains("safePos") && com.ic2port.fabric.v26.util.Nbt121.getLong(existing, "safePos") == pos.asLong()
+                        && com.ic2port.fabric.v26.util.Nbt121.containsUuid(existing, "issuer") && player.getUUID().equals(com.ic2port.fabric.v26.util.Nbt121.getUuid(existing, "issuer"))
+                        && (!existing.contains("safeDim") || currentDim.equals(com.ic2port.fabric.v26.util.Nbt121.getString(existing, "safeDim")))
+                        && existing.contains("safeNonce") && com.ic2port.fabric.v26.util.Nbt121.getLong(existing, "safeNonce") == machine.safeNonce()) {
+                    machine.revokeAllAccess();
+                }
+                long nonce = machine.safeNonce();
                 com.ic2port.fabric.v26.util.ItemNbt1206.update(stack, nbt -> {
                     nbt.putLong("safePos", pos.asLong());
                     nbt.putString("safeDim", currentDim);
                     com.ic2port.fabric.v26.util.Nbt121.putUuid(nbt, "issuer", player.getUUID());
+                    nbt.putLong("safeNonce", nonce);
                 });
                 player.sendOverlayMessage(Component.translatable("message.ic2port.card_bound", pos.toShortString()));
                 return InteractionResult.CONSUME;
             }
             CompoundTag nbt = com.ic2port.fabric.v26.util.ItemNbt1206.get(stack);
             if (nbt != null && nbt.contains("safePos") && com.ic2port.fabric.v26.util.Nbt121.getLong(nbt, "safePos") == pos.asLong() && com.ic2port.fabric.v26.util.Nbt121.containsUuid(nbt, "issuer")
-                    && (!nbt.contains("safeDim") || currentDim.equals(com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "safeDim")))) {
+                    && (!nbt.contains("safeDim") || currentDim.equals(com.ic2port.fabric.v26.util.Nbt121.getString(nbt, "safeDim")))
+                    && nbt.contains("safeNonce") && com.ic2port.fabric.v26.util.Nbt121.getLong(nbt, "safeNonce") == machine.safeNonce()) {
                 UUID issuer = com.ic2port.fabric.v26.util.Nbt121.getUuid(nbt, "issuer");
                 if (issuer.equals(machine.ownerUuid())) {
                     if (machine.canAccessSafe(player)) return InteractionResult.PASS;

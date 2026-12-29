@@ -216,20 +216,33 @@ public final class MiningLaserItem1201 extends Item
                 double dSq = start.squaredDistanceTo(hitOpt.get());
                 if (dSq < firstEntityDistSq) {
                     firstEntityDistSq = dSq;
-                    firstEntity = victim;
                     firstEntityHit = hitOpt.get();
+                    firstEntity = victim;
                 }
-                boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
-                        player, player.getDamageSources().playerAttack(player)), dmg);
-                if (hurt) victim.setOnFireFor(fireSeconds);
-                if (victim instanceof EnderDragonEntity
-                        && victim.isDead() && player instanceof ServerPlayerEntity sp) {
-                    Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
+                if (mode != LaserMode.EXPLOSIVE) {
+    boolean hurt = victim.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
+                            player, player.getDamageSources().playerAttack(player)), dmg);
+                    if (hurt) victim.setOnFireFor(fireSeconds);
+                    if (victim instanceof EnderDragonEntity
+                            && victim.isDead() && player instanceof ServerPlayerEntity sp) {
+                        Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
+                    }
+            
                 }
-            }
+}
         }
 
         if (mode == LaserMode.EXPLOSIVE && hitEntity && firstEntityHit != null) {
+            if (firstEntity != null) {
+    boolean hurt = firstEntity.damage(Ic2DamageTypes1201.source(world, Ic2DamageTypes1201.MINING_LASER,
+                            player, player.getDamageSources().playerAttack(player)), dmg);
+                    if (hurt) firstEntity.setOnFireFor(fireSeconds);
+                    if (firstEntity instanceof EnderDragonEntity
+                            && firstEntity.isDead() && player instanceof ServerPlayerEntity sp) {
+                        Ic2Advancements1201.grant(sp, "kill_dragon_mining_laser");
+                    }
+            
+            }
             BlockPos expPos = BlockPos.ofFloored(firstEntityHit);
             if (com.ic2port.fabric.v1206.Ic2PortFabric1201.canModifyWorld(world, player, expPos)
                     && (firstEntity == null || expPos.equals(firstEntity.getBlockPos())

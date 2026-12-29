@@ -46,7 +46,7 @@ public final class TankFluidRenderer1201 extends BlockEntityRenderer<TankBlockEn
             rgb = fluidColor(fluid);
         }
         float lightMul = 1.0f;
-        if (fluid != Fluids.LAVA && entity.getWorld() != null
+        if (fluid != Fluids.LAVA && fluid.getDefaultState().getBlockState().getLuminance() <= 0 && entity.getWorld() != null
                 && com.ic2port.fabric.v114.util.Misc116.isChunkLoaded(entity.getWorld(), entity.getPos())) {
             lightMul = Math.max(0.08f, entity.getWorld().getBrightness(entity.getPos()));
         }

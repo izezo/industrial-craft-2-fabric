@@ -25,7 +25,7 @@ public final class Use121 {
     }
     //? } else {
     /*public static ActionResult toItemResult(ActionResult r) {
-        return r == ActionResult.PASS ? ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION : r;
+        return r;
     }
 
     public static ActionResult success(boolean isClient) {

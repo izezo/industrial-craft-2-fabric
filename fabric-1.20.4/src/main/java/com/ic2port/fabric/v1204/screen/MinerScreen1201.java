@@ -116,9 +116,13 @@ public final class MinerScreen1201 extends HandledScreen<MinerScreenHandler1201>
         super.render(context, mouseX, mouseY, delta);
         int boltX = handler.isAdvanced() ? x + 8 : x + 152;
         int boltY = handler.isAdvanced() ? y + 51 : y + 40;
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
-            context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+        if (handler.getCursorStack().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+                context.drawTooltip(textRenderer,
+                        Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(context, mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

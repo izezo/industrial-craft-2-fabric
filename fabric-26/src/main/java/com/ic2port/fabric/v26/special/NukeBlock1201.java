@@ -48,6 +48,12 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements EntityBlo
         CHAIN_PAYLOADS.entrySet().removeIf(e -> java.util.Objects.equals(e.getKey().dim(), dim));
     }
 
+    public static boolean hasPendingChainPayload(Level world, BlockPos pos) {
+        if (world == null || world.isClientSide() || pos == null) return false;
+        ChainPayload cached = CHAIN_PAYLOADS.get(new WorldPos(world.dimension(), pos.immutable()));
+        return cached != null && Math.abs(world.getGameTime() - cached.createdAtTick()) <= 40L;
+    }
+
     public static void prepareChainDetonation(Level world, BlockPos pos) {
         if (world == null || world.isClientSide() || pos == null) return;
         if (!com.ic2port.fabric.v26.config.Ic2Config1201.get().enableNuke()) return;

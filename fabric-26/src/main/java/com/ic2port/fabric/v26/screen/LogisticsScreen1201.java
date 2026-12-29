@@ -28,6 +28,7 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
     private Button sortFaceBtn;
     private Button sortDefBtn;
     private Button rateUnitBtn;
+    private Boolean lastConcentrateMode;
     private final Button[] rateDeltaBtns = new Button[8];
     private static final String[] RATE_TIPS = {"-1000", "-100", "-10", "-1", "+1", "+10", "+100", "+1000"};
 
@@ -75,6 +76,7 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
         sortFaceBtn = null;
         sortDefBtn = null;
         rateUnitBtn = null;
+        lastConcentrateMode = null;
         if ("sorting_machine".equals(key)) {
             sortFaceBtn = addRenderableWidget(Button.builder(
                     Component.translatable("screen.ic2port.sort_face", dirShort(menu.selectedSortDir())), btn ->
@@ -301,11 +303,15 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
             sortDefBtn.setMessage(Component.translatable("screen.ic2port.sort_def", dirShort(menu.defaultSortDir())));
         }
         if (rateUnitBtn != null) {
-            Component unitTip = Component.translatable(menu.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
-            rateUnitBtn.setMessage(unitTip);
-            for (int i = 0; i < rateDeltaBtns.length; i++) {
-                if (rateDeltaBtns[i] != null) {
-                    rateDeltaBtns[i].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(RATE_TIPS[i] + " ").append(unitTip)));
+            boolean curConc = menu.concentrateMode();
+            if (lastConcentrateMode == null || lastConcentrateMode != curConc) {
+                lastConcentrateMode = curConc;
+                Component unitTip = Component.translatable(menu.concentrateMode() ? "screen.ic2port.rate_mbs" : "screen.ic2port.rate_mbt");
+                rateUnitBtn.setMessage(unitTip);
+                for (int i = 0; i < rateDeltaBtns.length; i++) {
+                    if (rateDeltaBtns[i] != null) {
+                        rateDeltaBtns[i].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(RATE_TIPS[i] + " ").append(unitTip)));
+                    }
                 }
             }
         }
@@ -314,22 +320,28 @@ public final class LogisticsScreen1201 extends AbstractContainerScreen<Logistics
         //? } else {
         /*super.extractRenderState(context);*///? }
         String key = machineKey();
-        if ("batch_crafter".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 44, 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if ("sorting_machine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 170, topPos + 219, 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if ("energy_o_mat".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 59, topPos + 52, 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 38, 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if ("chunk_loader".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 150, topPos + 22, 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 82, topPos + 38, 12, 47)) {
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(currentFluid(), menu.fluidMb(), 8000), mouseX, mouseY);
-        } else if ("fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 29, topPos + 38, 55, 47)) {
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(currentFluid(), menu.fluidMb(), 8000), mouseX, mouseY);
-        } else if ("weighted_fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 31, topPos + 109, 114, 14)) {
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(currentFluid(), menu.fluidMb(), 8000), mouseX, mouseY);
+        if (menu.getCarried().isEmpty()) {
+            if ("batch_crafter".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 44, 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if ("sorting_machine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 170, topPos + 219, 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if ("energy_o_mat".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 59, topPos + 52, 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 8, topPos + 38, 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if ("chunk_loader".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 150, topPos + 22, 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 82, topPos + 38, 12, 47)) {
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(currentFluid(), menu.fluidMb(), 8000), mouseX, mouseY);
+            } else if ("fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 29, topPos + 38, 55, 47)) {
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(currentFluid(), menu.fluidMb(), 8000), mouseX, mouseY);
+            } else if ("weighted_fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 31, topPos + 109, 114, 14)) {
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(currentFluid(), menu.fluidMb(), 8000), mouseX, mouseY);
+            } else {
+                //? if <26.4 {
+                extractTooltip(context, mouseX, mouseY);
+                //? }
+            }
         } else {
             //? if <26.4 {
             extractTooltip(context, mouseX, mouseY);

@@ -97,7 +97,7 @@ public final class ReactorScreenHandler1201 extends ScreenHandler {
 
     @Override public boolean canUse(PlayerEntity player) {
         return reactor != null && reactor.getWorld() != null
-                && reactor.getWorld().getBlockEntity(reactor.getPos()) == reactor
+                && !reactor.isRemoved() && player.getWorld() == reactor.getWorld() && reactor.getWorld().getBlockEntity(reactor.getPos()) == reactor
                 && player.squaredDistanceTo(reactor.getPos().getX() + 0.5,
                         reactor.getPos().getY() + 0.5, reactor.getPos().getZ() + 0.5) <= 64.0;
     }

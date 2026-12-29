@@ -261,16 +261,21 @@ public final class ElectricArmorItem1201 extends net.minecraft.world.item.Item i
     }*/
     private static Properties applyArmorSettings1215(Properties settings, ArmorMaterial material, ArmorType type, ArmorCatalog.ArmorSpec spec) {
         Properties out;
-        if (material.durability() > 0) {
+        if (material.durability() > 0 && material.enchantmentValue() > 0) {
             out = settings.humanoidArmor(material, type);
         } else {
-            out = settings.stacksTo(1)
+            out = (material.durability() > 0
+                    ? settings.durability(type.getDurability(material.durability()))
+                    : settings.stacksTo(1))
                     .attributes(material.createAttributes(type))
                     .component(net.minecraft.core.component.DataComponents.EQUIPPABLE,
                             net.minecraft.world.item.equipment.Equippable.builder(type.getSlot())
                                     .setEquipSound(material.equipSound())
                                     .setAsset(material.assetId())
                                     .build());
+            if (material.durability() > 0 && material.repairIngredient() != null) {
+                out = out.repairable(material.repairIngredient());
+            }
             if (material.enchantmentValue() > 0) {
                 out = out.enchantable(material.enchantmentValue());
             }
@@ -500,13 +505,19 @@ public final class ElectricArmorItem1201 extends net.minecraft.world.item.Item i
                         com.ic2port.fabric.v26.util.World121.setInvuln(player, 20);
                         return false;
                     }
-                    long cost = Math.max(100L, (long) (amount * 100.0f));
+                    float fallEuBasis = (com.ic2port.fabric.v26.util.World121.entityWorld(player) instanceof net.minecraft.server.level.ServerLevel sw)
+                            ? net.minecraft.world.damagesource.CombatRules.getDamageAfterMagicAbsorb(amount, net.minecraft.world.item.enchantment.EnchantmentHelper.getDamageProtection(sw, player, source))
+                            : amount;
+                    long cost = Math.max(100L, (long) (fallEuBasis * 100.0f));
                     if (consume(boots, cost)) {
                         com.ic2port.fabric.v26.util.World121.setInvuln(player, 20);
                         return false;
                     }
                 } else if ("nano_boots".equals(bootId)) {
-                    long cost = Math.max(100L, (long) (amount * 120.0f));
+                    float fallEuBasis = (com.ic2port.fabric.v26.util.World121.entityWorld(player) instanceof net.minecraft.server.level.ServerLevel sw)
+                            ? net.minecraft.world.damagesource.CombatRules.getDamageAfterMagicAbsorb(amount, net.minecraft.world.item.enchantment.EnchantmentHelper.getDamageProtection(sw, player, source))
+                            : amount;
+                    long cost = Math.max(100L, (long) (fallEuBasis * 120.0f));
                     if (consume(boots, cost)) {
                         if (amount <= 5.0f) {
                             com.ic2port.fabric.v26.util.World121.setInvuln(player, 20);
@@ -609,7 +620,10 @@ public final class ElectricArmorItem1201 extends net.minecraft.world.item.Item i
                 default -> 0.0;
             };
             double pieceRatio = slotWeight * (isNano ? 0.9 : 1.0);
-            float pieceAbsorbed = (float) (effectiveAmount * pieceRatio);
+            float euBasis = (com.ic2port.fabric.v26.util.World121.entityWorld(player) instanceof net.minecraft.server.level.ServerLevel sw)
+                    ? net.minecraft.world.damagesource.CombatRules.getDamageAfterMagicAbsorb(effectiveAmount, net.minecraft.world.item.enchantment.EnchantmentHelper.getDamageProtection(sw, player, source))
+                    : effectiveAmount;
+            float pieceAbsorbed = (float) (euBasis * pieceRatio);
             long cost = Math.max(100L, (long) Math.ceil(pieceAbsorbed * (isNano ? 1600.0 : 1000.0)));
             if (charge(stack) >= cost && consume(stack, cost)) {
                 absorption += pieceRatio;
@@ -789,9 +803,9 @@ public final class ElectricArmorItem1201 extends net.minecraft.world.item.Item i
                 && world.canSeeSky(player.blockPosition().above())) {
             ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
             if (ChargeableItem1201.capacityOf(chest) > 0) {
-                int gen = Math.max(1, (int) Math.round(
+                int gen = Math.max(0, (int) Math.round(
                         Ic2Config1201.get().solarFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
-                ChargeableItem1201.insert(chest, gen);
+                if (gen > 0) ChargeableItem1201.insert(chest, gen);
             }
         }
 

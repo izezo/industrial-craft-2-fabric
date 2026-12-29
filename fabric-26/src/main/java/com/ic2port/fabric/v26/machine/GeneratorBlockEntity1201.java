@@ -131,8 +131,12 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     private boolean prevMarkBoilerDry;
     private double prevMarkStirlingCoolant = Double.NaN;
     private double prevMarkWaterEu = Double.NaN;
+    private double prevMarkStirlingEu = Double.NaN;
+    private double prevMarkKineticEu = Double.NaN;
     private boolean exploded;
     private double waterEuAccum;
+    private double stirlingEuAccum;
+    private double kineticEuAccum;
     private double stirlingCoolantAccum;
     public float clientRotorAngle;
     private double lastClientRenderTick = Double.NaN;
@@ -375,7 +379,6 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
     public static void tick(Level world, BlockPos pos, BlockState state, GeneratorBlockEntity1201 entity) {
         if (world.isClientSide() || entity.exploded) return;
         entity.drainFluidInputItem();
-        entity.fillFluidOutputItem();
 
         boolean active = switch (entity.generatorId) {
             case "generator" -> entity.tickCoalGenerator();
@@ -442,7 +445,9 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
                 || Double.compare(curBoilerHeat, entity.prevMarkBoilerHeat) != 0
                 || curBoilerDry != entity.prevMarkBoilerDry
                 || Double.compare(entity.stirlingCoolantAccum, entity.prevMarkStirlingCoolant) != 0
-                || Double.compare(entity.waterEuAccum, entity.prevMarkWaterEu) != 0) {
+                || Double.compare(entity.waterEuAccum, entity.prevMarkWaterEu) != 0
+                || Double.compare(entity.stirlingEuAccum, entity.prevMarkStirlingEu) != 0
+                || Double.compare(entity.kineticEuAccum, entity.prevMarkKineticEu) != 0) {
             entity.prevMarkEnergy = curEnergy;
             entity.prevMarkBurn = entity.burnTicks;
             entity.prevMarkHeat = curHeat;
@@ -455,6 +460,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             entity.prevMarkBoilerDry = curBoilerDry;
             entity.prevMarkStirlingCoolant = entity.stirlingCoolantAccum;
             entity.prevMarkWaterEu = entity.waterEuAccum;
+            entity.prevMarkStirlingEu = entity.stirlingEuAccum;
+            entity.prevMarkKineticEu = entity.kineticEuAccum;
             entity.setChanged();
         }
     }
@@ -653,11 +660,16 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             node.tick(false);
             return false;
         }
-        double eu = hu / 2.0;
-        node.setProductionMultiplier(clampMultiplier((eu * 100.0 / Math.max(1L, spec.euPerTick()))
-                * Ic2Config1201.get().stirlingFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
-        node.tick(true);
-        return true;
+        double eu = (hu / 2.0)
+                * Ic2Config1201.get().stirlingFactor() * Ic2Config1201.get().globalEuGenerationFactor();
+        stirlingEuAccum += eu;
+        long whole = (long) stirlingEuAccum;
+        if (whole > 0L) {
+            node.produce(whole);
+            stirlingEuAccum -= whole;
+        }
+        node.tick(false);
+        return eu > 0.0;
     }
 
     private boolean tickKineticGenerator(Level world, BlockPos pos) {
@@ -677,16 +689,19 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             node.tick(false);
             return false;
         }
-        long eu = Math.max(0L, Math.round((ku / 4.0)
-                * Ic2Config1201.get().kineticFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
-        if (eu <= 0L) {
+        double euExact = (ku / 4.0)
+                * Ic2Config1201.get().kineticFactor() * Ic2Config1201.get().globalEuGenerationFactor();
+        kineticEuAccum += euExact;
+        long whole = (long) kineticEuAccum;
+        if (whole <= 0L) {
             node.tick(false);
-            return false;
+            return euExact > 0.0;
         }
-        long pktTier = eu <= 32L ? 32L : (eu <= 128L ? 128L : 512L);
+        kineticEuAccum -= whole;
+        long pktTier = whole <= 32L ? 32L : (whole <= 128L ? 128L : 512L);
         kineticPacketLimit = pktTier;
         node.setPacketLimitOverride(pktTier);
-        node.produce(eu);
+        node.produce(whole);
         return true;
     }
 
@@ -982,6 +997,14 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         return kineticNode.buffer() > 0;
     }
 
+    private boolean isBoilerOwnerOffline(Level world) {
+        if (ownerUuid == null) return false;
+        if (world instanceof net.minecraft.server.level.ServerLevel sw && sw.getServer() != null) {
+            return sw.getServer().getPlayerList().getPlayer(ownerUuid) == null;
+        }
+        return true;
+    }
+
     private boolean triggerBoilerExplosion(Level world, BlockPos pos) {
         if (!Ic2Config1201.get().enableSteamBoilerExplosions()) return false;
         Player owner = null;
@@ -1029,13 +1052,40 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             }
         }
         int wantedHu = boiler.maxUsefulHeatInputHu(waterAvailMb);
+        if (wantedHu > 0 && waterAvailMb > 0L) {
+            SteamBoilerState preview = boiler.snapshot();
+            SteamBoilerState.StepResult previewStep = preview.tick(wantedHu, waterAvailMb, distilled);
+            if (previewStep.steamProduced() > 0L) {
+                Fluid targetFluid = BuiltInRegistries.FLUID.getValue(Identifier.fromNamespaceAndPath("ic2port",
+                    previewStep.superheated() ? "superheated_steam" : "steam"));
+                if (targetFluid == Fluids.EMPTY) {
+                    lastSteamHeatInput = 0;
+                    boiler.coolIdle();
+                    return false;
+                }
+                FluidVariant targetVariant = FluidVariant.of(targetFluid);
+                long targetDrops = previewStep.steamProduced() * DROPLETS_PER_MB;
+                if ((!fluidOutputTank.isResourceBlank() && !fluidOutputTank.getResource().equals(targetVariant))
+                        || fluidOutputTank.getCapacity() - fluidOutputTank.getAmount() < targetDrops) {
+                    lastSteamHeatInput = 0;
+                    boiler.coolIdle();
+                    return false;
+                }
+            }
+        }
         int hu = wantedHu > 0 ? HeatSourceProvider1201.pullAdjacentHeat(world, pos, wantedHu) : 0;
         lastSteamHeatInput = hu;
 
         SteamBoilerState snap = boiler.snapshot();
         SteamBoilerState.StepResult step = boiler.tick(hu, waterAvailMb, distilled);
-        if (step.explosion() && triggerBoilerExplosion(world, pos)) {
-            return false;
+        if (step.explosion()) {
+            if (triggerBoilerExplosion(world, pos)) {
+                return false;
+            }
+            if (Ic2Config1201.get().enableSteamBoilerExplosions() && isBoilerOwnerOffline(world)) {
+                boiler.setWasDry(true);
+                return false;
+            }
         }
         if (step.waterConsumed() > 0 || step.steamProduced() > 0) {
             Fluid outFluid = BuiltInRegistries.FLUID.getValue(Identifier.fromNamespaceAndPath("ic2port",
@@ -1281,55 +1331,6 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
             }
         }
         return ItemStack.EMPTY;
-    }
-
-    private void fillFluidOutputItem() {
-        if (!"steam_generator".equals(generatorId)
-                && !"steam_repressurizer".equals(generatorId)
-                && !"steam_kinetic_generator".equals(generatorId)
-                && !"stirling_kinetic_generator".equals(generatorId)) return;
-        ItemStack stack = slots[FUEL_SLOT];
-        if (stack.isEmpty()) return;
-        if (fluidOutputTank.isResourceBlank() || fluidOutputTank.getAmount() < FluidConstants.BUCKET) return;
-        FluidVariant fv = fluidOutputTank.getResource();
-        boolean isBlankUniv = stack.is(ModItems1201.byId("universal_fluid_cell"))
-                && FluidCellItem1201.fluid(stack).isBlank();
-        boolean isBlankFluidCell = stack.is(ModItems1201.byId("fluid_cell"))
-                && FluidCellItem1201.fluid(stack).isBlank();
-        boolean isEmptyCell = stack.is(ModItems1201.byId("empty_cell"));
-        boolean isEmptyBucket = stack.is(Items.BUCKET);
-        if (!isBlankUniv && !isBlankFluidCell && !isEmptyCell && !isEmptyBucket) return;
-        ItemStack filled;
-        if (isBlankUniv) {
-            filled = new ItemStack(ModItems1201.byId("universal_fluid_cell"));
-            FluidCellItem1201.setFluid(filled, fv);
-        } else if (isBlankFluidCell) {
-            filled = new ItemStack(ModItems1201.byId("fluid_cell"));
-            FluidCellItem1201.setFluid(filled, fv);
-        } else if (isEmptyBucket) {
-            String path = BuiltInRegistries.FLUID.getKey(fv.getFluid()).getPath();
-            Item bucketItem = fv.getFluid() == Fluids.WATER ? Items.WATER_BUCKET
-                    : (fv.getFluid() == Fluids.LAVA ? Items.LAVA_BUCKET
-                    : BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("ic2port", path + "_bucket")));
-            if (bucketItem == Items.AIR) return;
-            filled = new ItemStack(bucketItem);
-        } else {
-            filled = FluidCellItem1201.filledCell(fv);
-        }
-        if (filled.isEmpty()) return;
-        int maxOut = Math.min(getMaxStackSize(), filled.getMaxStackSize());
-        if (slots[CONTAINER_SLOT].isEmpty()
-                || (ItemStack.isSameItemSameComponents(slots[CONTAINER_SLOT], filled) && slots[CONTAINER_SLOT].getCount() < maxOut)) {
-            try (Transaction tx = Transaction.openOuter()) {
-                if (fluidOutputTank.extract(fv, FluidConstants.BUCKET, tx) == FluidConstants.BUCKET) {
-                    tx.commit();
-                    stack.shrink(1);
-                    if (stack.isEmpty()) slots[FUEL_SLOT] = ItemStack.EMPTY;
-                    if (slots[CONTAINER_SLOT].isEmpty()) slots[CONTAINER_SLOT] = filled;
-                    else slots[CONTAINER_SLOT].grow(1);
-                }
-            }
-        }
     }
 
     private static Fluid resolveBucketFluid(ItemStack stack) {
@@ -1740,6 +1741,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         nbt.putBoolean("boilerWasDry", boiler.wasDry());
         nbt.putDouble("stirlingCoolantAccum", stirlingCoolantAccum);
         nbt.putDouble("waterEuAccum", waterEuAccum);
+        nbt.putDouble("stirlingEuAccum", stirlingEuAccum);
+        nbt.putDouble("kineticEuAccum", kineticEuAccum);
         if ("kinetic_generator".equals(generatorId)) {
             nbt.putLong("kineticPacketLimit", kineticPacketLimit);
         }
@@ -1775,6 +1778,8 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         burnTicks = Math.max(0, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "burnTicks"));
         totalBurnTicks = Math.max(burnTicks, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "totalBurnTicks"));
         if (nbt.contains("waterEuAccum")) { double wea = com.ic2port.fabric.v26.util.Nbt121.getDouble(nbt, "waterEuAccum"); waterEuAccum = Double.isFinite(wea) && wea >= 0.0 ? Math.min(wea, 1000.0) : 0.0; }
+        if (nbt.contains("stirlingEuAccum")) { double sea = com.ic2port.fabric.v26.util.Nbt121.getDouble(nbt, "stirlingEuAccum"); stirlingEuAccum = Double.isFinite(sea) && sea >= 0.0 ? Math.min(sea, 1000.0) : 0.0; }
+        if (nbt.contains("kineticEuAccum")) { double kea = com.ic2port.fabric.v26.util.Nbt121.getDouble(nbt, "kineticEuAccum"); kineticEuAccum = Double.isFinite(kea) && kea >= 0.0 ? Math.min(kea, 1000.0) : 0.0; }
         if (nbt.contains("stirlingCoolantAccum")) { double sca = com.ic2port.fabric.v26.util.Nbt121.getDouble(nbt, "stirlingCoolantAccum"); stirlingCoolantAccum = Double.isFinite(sca) && sca >= 0.0 ? Math.min(sca, 100.0) : 0.0; }
         pendingAshes = com.ic2port.fabric.v26.util.Nbt121.getBoolean(nbt, "pendingAshes");
         if (nbt.contains("fluidHeatRate")) fluidHeatRate = Math.max(0, Math.min(200, com.ic2port.fabric.v26.util.Nbt121.getInt(nbt, "fluidHeatRate")));
@@ -1950,7 +1955,7 @@ public final class GeneratorBlockEntity1201 extends BlockEntity
         }
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + .5, worldPosition.getY() + .5, worldPosition.getZ() + .5) <= 64.0;
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {

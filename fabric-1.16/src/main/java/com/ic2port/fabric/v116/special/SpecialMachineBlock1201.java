@@ -112,7 +112,9 @@ public final class SpecialMachineBlock1201 extends ModelBlockWithEntity1201 {
                     }
                     ItemStack packed = new ItemStack(this);
                     if (machine.isSafe()) {
-                        com.ic2port.fabric.v116.util.Misc116.setBlockEntityNbt(packed, ModBlocks1201.SPECIAL_ENTITY, machine.writeNbt(new net.minecraft.nbt.NbtCompound()));
+                        net.minecraft.nbt.NbtCompound _beNbt = machine.writeNbt(new net.minecraft.nbt.NbtCompound());
+                        _beNbt.remove("x"); _beNbt.remove("y"); _beNbt.remove("z"); _beNbt.remove("id");
+                        com.ic2port.fabric.v116.util.Misc116.setBlockEntityNbt(packed, ModBlocks1201.SPECIAL_ENTITY, _beNbt);
                     } else {
                         ItemScatterer.spawn(world, pos, machine);
                     }

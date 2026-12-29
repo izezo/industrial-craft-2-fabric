@@ -153,6 +153,7 @@ public final class ProcessingMachineNode implements EnergyNode {
         int dur = effectiveDuration(recipe.duration(), overclockLevel);
         activeRecipe = recipe;
         progress = Math.min(savedProgress, Math.max(0, dur - 1));
+        recalculateCapacity();
     }
 
     /**

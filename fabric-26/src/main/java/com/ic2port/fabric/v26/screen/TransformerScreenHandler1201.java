@@ -75,7 +75,7 @@ public final class TransformerScreenHandler1201 extends AbstractContainerMenu im
 
     @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
     @Override public boolean stillValid(Player player) {
-        return transformer == null || context.evaluate((w, p) -> w.getBlockEntity(p) == transformer
+        return transformer == null || context.evaluate((w, p) -> com.ic2port.fabric.v26.util.World121.entityWorld(player) == w && !transformer.isRemoved() && w.getBlockEntity(p) == transformer
                 && player.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) <= 64.0, true);
     }
 }

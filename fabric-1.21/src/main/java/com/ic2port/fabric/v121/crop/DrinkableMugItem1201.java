@@ -53,8 +53,10 @@ public final class DrinkableMugItem1201 extends Item {
                 int baseDur = "mug_cold_coffee".equals(path) ? 200 : ("mug_coffee".equals(path) ? 600 : 1200);
                 int nextSpeedAmp = (prevSpeed != null && !prevSpeed.isAmbient()) ? prevSpeed.getAmplifier() + step : (step - 1);
                 int nextHasteAmp = (prevHaste != null && !prevHaste.isAmbient()) ? prevHaste.getAmplifier() + step : (step - 1);
-                user.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, baseDur, Math.min(5, nextSpeedAmp)));
-                user.addStatusEffect(new StatusEffectInstance(StatusEffects.HASTE, baseDur, Math.min(5, nextHasteAmp)));
+                int nextSpeedDur = (prevSpeed != null && !prevSpeed.isAmbient()) ? Math.max(baseDur, prevSpeed.getDuration()) : baseDur;
+                int nextHasteDur = (prevHaste != null && !prevHaste.isAmbient()) ? Math.max(baseDur, prevHaste.getDuration()) : baseDur;
+                user.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, nextSpeedDur, Math.min(5, nextSpeedAmp)));
+                user.addStatusEffect(new StatusEffectInstance(StatusEffects.HASTE, nextHasteDur, Math.min(5, nextHasteAmp)));
                 if (nextSpeedAmp >= 3) {
                     user.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 200, 0));
                 }

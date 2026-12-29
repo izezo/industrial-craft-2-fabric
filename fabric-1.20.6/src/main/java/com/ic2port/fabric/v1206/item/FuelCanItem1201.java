@@ -12,7 +12,7 @@ import net.minecraft.world.World;
 
 /** Filled fuel can: refuels worn or offhand fuel Jetpack or burns in generators. */
 public final class FuelCanItem1201 extends Item {
-    public static final int FUEL_PER_CAN = 15_000;
+    public static final int FUEL_PER_CAN = 1_000;
 
     public FuelCanItem1201(Settings settings) {
         super(settings);
@@ -26,13 +26,13 @@ public final class FuelCanItem1201 extends Item {
         boolean acceptsFuel = "jetpack".equals(targetPath)
                 || (ElectricArmorItem1201.isJetpackAttached(target)
                         && !ElectricArmorItem1201.isAttachedElectricJetpack(target));
-        if (!acceptsFuel || ElectricArmorItem1201.getFuel(target) >= 30_000) {
+        if (!acceptsFuel || ElectricArmorItem1201.getFuel(target) > 30_000 - (FUEL_PER_CAN / 2)) {
             ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
             String otherPath = other.isEmpty() ? "" : Registries.ITEM.getId(other.getItem()).getPath();
             boolean otherAccepts = "jetpack".equals(otherPath)
                     || (ElectricArmorItem1201.isJetpackAttached(other)
                             && !ElectricArmorItem1201.isAttachedElectricJetpack(other));
-            if (!otherAccepts || ElectricArmorItem1201.getFuel(other) >= 30_000) {
+            if (!otherAccepts || ElectricArmorItem1201.getFuel(other) > 30_000 - (FUEL_PER_CAN / 2)) {
                 return TypedActionResult.pass(stack);
             }
             target = other;

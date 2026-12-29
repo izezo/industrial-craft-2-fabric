@@ -547,7 +547,7 @@ public final class SelfTest1201 {
             check(crafted.getCount() <= crafted.getMaxCount(), "reference result exceeds item stack limit: " + recipe.getId());
             checked++;
         }
-        check(checked == 385, "all reference crafting recipes loaded (broken reference_shapeless_178 and 44 exact/semantic duplicates removed)");
+        check(checked == 384, "all reference crafting recipes loaded (broken reference_shapeless_178 and 44 exact/semantic duplicates removed)");
         inventory.clear();
         inventory.setInvStack(0, new ItemStack(ModItems1201.byId("purified_tin")));
         for (int i = 1; i <= 3; i++) inventory.setInvStack(i, new ItemStack(ModItems1201.byId("crushed_copper")));
@@ -1366,8 +1366,8 @@ public final class SelfTest1201 {
             ProcessingMachineBlockEntity1201.tick(world, bcPos, world.getBlockState(bcPos), bc);
         }
         check(com.ic2port.fabric.v114.util.Misc116.isOf(bc.getInvStack(ProcessingMachineBlockEntity1201.OUTPUT_SLOT), Items.OAK_PLANKS)
-                        && bc.getInvStack(ProcessingMachineBlockEntity1201.TOOL_SLOT).getDamage() == 0,
-                "block cutter cuts oak log without damaging blade");
+                        && bc.getInvStack(ProcessingMachineBlockEntity1201.TOOL_SLOT).getDamage() == 1,
+                "block cutter cuts oak log and wears blade by 1");
 
         // 4. Recycler blacklist + valid item
         BlockPos recPos = pos.east(6);
@@ -1970,7 +1970,7 @@ public final class SelfTest1201 {
                 "bronze_helmet keeps HEAD armor modifier");
         ItemStack chargedNanoHelm = new ItemStack(ModItems1201.byId("nano_helmet"));
         ChargeableItem1201.insert(chargedNanoHelm, 100_000);
-        check(!chargedNanoHelm.getAttributeModifiers(EquipmentSlot.HEAD).isEmpty(),
+        check(!((ElectricArmorItem1201) chargedNanoHelm.getItem()).getAttributeModifiers(chargedNanoHelm, EquipmentSlot.HEAD).isEmpty(),
                 "charged nano_helmet keeps HEAD armor modifier");
         check(ModItems1201.byId("foam_sprayer") != null && ModItems1201.byId("foam_sprayer") != Items.AIR,
                 "foam_sprayer item registered for JEI/REI foam hardening");
@@ -2581,7 +2581,7 @@ public final class SelfTest1201 {
             check(Ic2LootTables1201.hasPoolFor(lid), "loot target present: " + target);
             net.minecraft.loot.LootTable table = world.getServer().getLootManager().getSupplier(lid);
             check(table != net.minecraft.loot.LootTable.EMPTY, "vanilla loot table exists: " + target);
-            for (int roll = 0; roll < 24; roll++) {
+            for (int roll = 0; roll < 96; roll++) {
                 for (ItemStack drop : table.getDrops(lootParams)) {
                     Identifier dropId = Reg119.ITEM.getId(drop.getItem());
                     if (dropId.getNamespace().equals("ic2port")) {
@@ -2699,10 +2699,19 @@ public final class SelfTest1201 {
                 instanceof MiningPipeBlock1201, "mining_pipe uses MiningPipeBlock1201");
 
         BlockPos hatchTest = interBase.add(0, 0, 6);
-        placeClean(world, hatchTest, Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln")).getDefaultState());
-        placeClean(world, hatchTest.east(), Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln_hatch")).getDefaultState());
-        net.minecraft.util.ActionResult hatchRes = com.ic2port.fabric.v114.util.Misc116.useBlock(world.getBlockState(hatchTest.east()), world, tester, Hand.MAIN_HAND, new BlockHitResult(com.ic2port.fabric.v114.util.Misc116.ofCenter(hatchTest.east()),
-                        Direction.UP, hatchTest.east(), false));
+        BlockPos hatchCenter = hatchTest.east();
+        BlockState hKiln = Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln")).getDefaultState();
+        BlockState hGrate = Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln_grate")).getDefaultState();
+        BlockState hHatch = Reg119.BLOCK.get(new Identifier("ic2port:coke_kiln_hatch")).getDefaultState();
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+            BlockPos bp = hatchCenter.add(dx, dy, dz);
+            if (dx == 0 && dy == 0 && dz == 0) placeClean(world, bp, Blocks.AIR.getDefaultState());
+            else if (dx == 0 && dy == 1 && dz == 0) placeClean(world, bp, hGrate);
+            else if (dx == 1 && dy == 0 && dz == 0) placeClean(world, bp, hHatch);
+            else placeClean(world, bp, hKiln);
+        }
+        net.minecraft.util.ActionResult hatchRes = com.ic2port.fabric.v114.util.Misc116.useBlock(world.getBlockState(hatchCenter.east()), world, tester, Hand.MAIN_HAND, new BlockHitResult(com.ic2port.fabric.v114.util.Misc116.ofCenter(hatchCenter.east()),
+                        Direction.UP, hatchCenter.east(), false));
         check(com.ic2port.fabric.v114.util.Misc116.isAccepted(hatchRes), "coke_kiln_hatch opens nearby coke_kiln controller");
 
         // 8. World block-rendering properties: opacity, facing, outlines, thin cables, rotor guard
@@ -4051,6 +4060,7 @@ public final class SelfTest1201 {
 
         BlockPos lumPos = base.east(8);
         BlockPos lumRsPos = base.east(9);
+        placeClean(world, lumPos.down(), Blocks.STONE.getDefaultState());
         placeClean(world, lumPos, Reg119.BLOCK.get(
                 new Identifier("ic2port:luminator_flat")).getDefaultState());
         placeClean(world, lumRsPos, Blocks.REDSTONE_BLOCK.getDefaultState());

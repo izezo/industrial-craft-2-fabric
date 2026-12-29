@@ -216,7 +216,7 @@ public final class NukeBlockEntity1201 extends BlockEntity implements net.minecr
         setChanged();
     }
     @Override public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
+        return level != null && player.level() == level && level.getBlockEntity(worldPosition) == this
                 && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean canPlaceItem(int slot, ItemStack stack) {
@@ -226,12 +226,16 @@ public final class NukeBlockEntity1201 extends BlockEntity implements net.minecr
     }
     @Override public int[] getSlotsForFace(net.minecraft.core.Direction side) { return ALL_SLOTS; }
     @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, net.minecraft.core.Direction dir) { return canPlaceItem(slot, stack); }
-    @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, net.minecraft.core.Direction dir) { return true; }
+    @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, net.minecraft.core.Direction dir) { return dir != null && dir == net.minecraft.core.Direction.DOWN; }
     @Override public void clearContent() { Arrays.fill(inventory, ItemStack.EMPTY); setChanged(); }
 
     @Override public void preRemoveSideEffects(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState oldState) {
         if (level != null && !level.isClientSide() && !oldState.is(level.getBlockState(pos).getBlock())) {
-            net.minecraft.world.Containers.dropContents(level, pos, this); clearContent();
+            if (NukeBlock1201.hasPendingChainPayload(level, pos)) {
+                clearContent();
+            } else {
+                net.minecraft.world.Containers.dropContents(level, pos, this); clearContent();
+            }
         }
         super.preRemoveSideEffects(pos, oldState);
     }

@@ -42,15 +42,19 @@ public final class PumpScreen1201 extends HandledScreen<PumpScreenHandler1201> {
         Draw119 context = Draw119.of(matrices);
         renderBackground(context.getMatrices());
         super.render(context.getMatrices(), mouseX, mouseY, delta);
-        if (GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 27, 16, 16)) {
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 34, 32, 16)) {
-            context.drawTooltip(textRenderer,
-                    Text.translatable(handler.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
-                    mouseX, mouseY);
-        } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 70, y + 16, 20, 55)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
-                    handler.fluid(), handler.fluidMb(), handler.capacityMb()), mouseX, mouseY);
+        if (handler.getCursorStack().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 27, 16, 16)) {
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 34, 32, 16)) {
+                context.drawTooltip(textRenderer,
+                        Text.translatable(handler.isPumping() ? "tooltip.ic2port.pump_active" : "tooltip.ic2port.pump_idle"),
+                        mouseX, mouseY);
+            } else if (GuiWidgets1201.inRect(mouseX, mouseY, x + 70, y + 16, 20, 55)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(
+                        handler.fluid(), handler.fluidMb(), handler.capacityMb()), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(context.getMatrices(), mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(context.getMatrices(), mouseX, mouseY);
         }

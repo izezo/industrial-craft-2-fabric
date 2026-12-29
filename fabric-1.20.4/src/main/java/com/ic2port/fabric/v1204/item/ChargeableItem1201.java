@@ -148,7 +148,7 @@ public class ChargeableItem1201 extends Item {
             return extract(stack, Math.min(Math.max(0L, maxTransfer), room));
         }
         long val = consumableEnergyOf(stack);
-        if (val > 0L && (room >= val || (bufferCapacity > 0L && val >= bufferCapacity && room >= (bufferCapacity + 1L) / 2L))) {
+        if (val > 0L && (room >= val || (bufferCapacity > 0L && val >= bufferCapacity && val <= bufferCapacity * 2L && room >= (bufferCapacity + 1L) / 2L))) {
             stack.decrement(1);
             return Math.min(val, room);
         }

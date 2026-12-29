@@ -132,7 +132,7 @@ public final class CropBlock1201 extends BaseEntityBlock {
             if (crop.hasCrop() && crop.state().isWeed()) return InteractionResult.PASS;
             if (!world.isClientSide()) {
                 int duration = isUniWeedEx
-                        ? Math.min(6000, Math.max(60, com.ic2port.fabric.v26.item.FluidCellItem1201.amountMb(held) * 6))
+                        ? Math.min(6000, Math.max(1, com.ic2port.fabric.v26.item.FluidCellItem1201.amountMb(held) * 6))
                         : 6000;
                 crop.applyWeedEx(duration);
                 if (!player.isCreative()) {
@@ -225,7 +225,14 @@ public final class CropBlock1201 extends BaseEntityBlock {
             BlockState current = world.getBlockState(pos);
             if (!current.hasProperty(STAGE)) return;
             int stage = crop.hasCrop() ? Math.min(7, crop.state().growthStage()) : 0;
-            if (current.getValue(STAGE) != stage) world.setBlock(pos, current.setValue(STAGE, stage), Block.UPDATE_ALL);
+            boolean cross = crop.hasCrossStick();
+            boolean needStage = current.getValue(STAGE) != stage;
+            boolean needCross = current.hasProperty(CROSS) && current.getValue(CROSS) != cross;
+            if (needStage || needCross) {
+                BlockState next = current.setValue(STAGE, stage);
+                if (next.hasProperty(CROSS)) next = next.setValue(CROSS, cross);
+                world.setBlock(pos, next, Block.UPDATE_ALL);
+            }
             else if ("red_wheat".equals(crop.hasCrop() ? crop.state().cropId() : "")) {
                 com.ic2port.fabric.v26.util.World121.updateNeighborsAlways(world, pos, current.getBlock());
             }

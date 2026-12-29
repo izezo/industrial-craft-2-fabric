@@ -270,7 +270,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     //? } else if <1.21.4 {
     /*private static Settings applyArmorSettings1212(Settings settings, ArmorMaterial material, EquipmentType type, ArmorCatalog.ArmorSpec spec) {
         Settings out;
-        if (material.durability() > 0) {
+        if (material.durability() > 0 && material.enchantmentValue() > 0) {
             out = material.applySettings(settings, type);
         } else {
             out = settings.maxCount(1)
@@ -280,6 +280,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                                     .equipSound(material.equipSound())
                                     .model(material.modelId())
                                     .build());
+            if (material.durability() > 0 && material.repairIngredient() != null) {
+                out = out.repairable(material.repairIngredient());
+            }
             if (material.enchantmentValue() > 0) {
                 out = out.enchantable(material.enchantmentValue());
             }
@@ -297,7 +300,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     //? } else if <1.21.5 {
     /*private static Settings applyArmorSettings1212(Settings settings, ArmorMaterial material, EquipmentType type, ArmorCatalog.ArmorSpec spec) {
         Settings out;
-        if (material.durability() > 0) {
+        if (material.durability() > 0 && material.enchantmentValue() > 0) {
             out = material.applySettings(settings, type);
         } else {
             out = settings.maxCount(1)
@@ -307,6 +310,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                                     .equipSound(material.equipSound())
                                     .model(material.assetId())
                                     .build());
+            if (material.durability() > 0 && material.repairIngredient() != null) {
+                out = out.repairable(material.repairIngredient());
+            }
             if (material.enchantmentValue() > 0) {
                 out = out.enchantable(material.enchantmentValue());
             }
@@ -324,7 +330,7 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
     //? } else {
     /*private static Settings applyArmorSettings1215(Settings settings, ArmorMaterial material, EquipmentType type, ArmorCatalog.ArmorSpec spec) {
         Settings out;
-        if (material.durability() > 0) {
+        if (material.durability() > 0 && material.enchantmentValue() > 0) {
             out = settings.armor(material, type);
         } else {
             out = settings.maxCount(1)
@@ -334,6 +340,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                                     .equipSound(material.equipSound())
                                     .model(material.assetId())
                                     .build());
+            if (material.durability() > 0 && material.repairIngredient() != null) {
+                out = out.repairable(material.repairIngredient());
+            }
             if (material.enchantmentValue() > 0) {
                 out = out.enchantable(material.enchantmentValue());
             }
@@ -884,9 +893,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 && world.isSkyVisible(player.getBlockPos().up())) {
             ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
             if (ChargeableItem1201.capacityOf(chest) > 0) {
-                int gen = Math.max(1, (int) Math.round(
+                int gen = Math.max(0, (int) Math.round(
                         Ic2Config1201.get().solarFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
-                ChargeableItem1201.insert(chest, gen);
+                if (gen > 0) ChargeableItem1201.insert(chest, gen);
             }
         }
 

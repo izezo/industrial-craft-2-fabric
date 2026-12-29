@@ -326,6 +326,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
             boolean isEmptyCell = in.isOf(ModItems1201.byId("empty_cell"));
             if (!isEmptyCell) return;
             filled = FluidCellItem1201.filledCell(variant);
+            if (filled.isEmpty()) return;
         }
         if (!out.isEmpty() && (!ItemStack.areItemsAndComponentsEqual(out, filled) || out.getCount() >= out.getMaxCount())) return;
         try (Transaction tx = Transaction.openOuter()) {
@@ -438,7 +439,7 @@ public final class PumpBlockEntity1201 extends BlockEntity implements SidedInven
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && com.ic2port.fabric.v121.util.World121.entityWorld(player) == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {

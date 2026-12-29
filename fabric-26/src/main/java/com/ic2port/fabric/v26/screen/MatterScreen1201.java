@@ -205,17 +205,23 @@ public final class MatterScreen1201 extends AbstractContainerScreen<MatterScreen
         FabricLoader loader = FabricLoader.getInstance();
         boolean hasRecipeViewer = loader.isModLoaded("jei")
                 || loader.isModLoaded("roughlyenoughitems");
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
-            context.setTooltipForNextFrame(font,
-                    Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 50, topPos + 30, 26, 26)) {
-            int pct = Math.min(100, menu.progress() * 100 / Math.max(1, menu.duration()));
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if (!isScanner() && !hasRecipeViewer && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, barW, barH)) {
-            Identifier uuId = Identifier.fromNamespaceAndPath("ic2port", "uu_matter");
-            Fluid uuFluid = BuiltInRegistries.FLUID.containsKey(uuId) ? BuiltInRegistries.FLUID.getValue(uuId) : Fluids.WATER;
-            context.setTooltipForNextFrame(font,
-                    GuiWidgets1201.fluidAmountTooltip(uuFluid, menu.matter(), maxMb), mouseX, mouseY);
+        if (menu.getCarried().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+                context.setTooltipForNextFrame(font,
+                        Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 50, topPos + 30, 26, 26)) {
+                int pct = Math.min(100, menu.progress() * 100 / Math.max(1, menu.duration()));
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
+            } else if (!isScanner() && !hasRecipeViewer && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, barW, barH)) {
+                Identifier uuId = Identifier.fromNamespaceAndPath("ic2port", "uu_matter");
+                Fluid uuFluid = BuiltInRegistries.FLUID.containsKey(uuId) ? BuiltInRegistries.FLUID.getValue(uuId) : Fluids.WATER;
+                context.setTooltipForNextFrame(font,
+                        GuiWidgets1201.fluidAmountTooltip(uuFluid, menu.matter(), maxMb), mouseX, mouseY);
+            } else {
+                //? if <26.4 {
+                extractTooltip(context, mouseX, mouseY);
+                //? }
+            }
         } else {
             //? if <26.4 {
             extractTooltip(context, mouseX, mouseY);

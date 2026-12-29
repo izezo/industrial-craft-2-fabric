@@ -292,7 +292,7 @@ return 0;
             boolean dischargeMode = storage.redstoneMode == RedstoneMode.NOTHING
                     && world.isReceivingRedstonePower(pos);
             boolean canCharge = !dischargeMode && storage.redstoneAllowsOutput() && storage.node.buffer().stored() > 0;
-            chargepadLit = !players.isEmpty() && canCharge;
+            chargepadLit = !players.isEmpty() && (canCharge || (dischargeMode && storage.node.buffer().stored() < storage.spec.capacity()));
             for (PlayerEntity player : players) {
                 boolean transferred = dischargeMode /* LOW-CPAD */
                         ? storage.dischargePlayerInventory(player, rate)
@@ -429,7 +429,7 @@ return 0;
         return ChargeableItem1201.tierOf(stack).level() <= node.tier().level();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.world == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64;
     }
     @Override public void clear() {

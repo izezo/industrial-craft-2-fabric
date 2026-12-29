@@ -588,6 +588,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         nbt.putBoolean("fluidReactor", fluidReactor);
         nbt.putBoolean("exploded", exploded);
         nbt.putLong("lastCycleEu", lastCycleEuPerTick);
+        nbt.putLong("lastFluidOutput", lastFluidOutputPerTick);
         if (ownerUuid != null) {
             nbt.putUuid("owner", ownerUuid);
         }
@@ -649,6 +650,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         exploded = nbt.getBoolean("exploded");
         ownerUuid = nbt.containsUuid("owner") ? nbt.getUuid("owner") : null;
         lastCycleEuPerTick = Math.max(0L, nbt.getLong("lastCycleEu"));
+        lastFluidOutputPerTick = Math.max(0L, nbt.getLong("lastFluidOutput"));
         if (!fluidReactor) {
             double mult = Ic2Config1201.get().nuclearFactor() * Ic2Config1201.get().globalEuGenerationFactor();
             node.setPacketTier(lastCycleEuPerTick > 0L
@@ -756,7 +758,7 @@ public final class ReactorBlockEntity1201 extends BlockEntity implements EnergyN
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.getWorld() == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public void clear() {

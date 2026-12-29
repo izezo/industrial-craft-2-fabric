@@ -366,12 +366,12 @@ public final class ModernVanillaCompat26 {
         map.put("minecraft:ancient_debris", 45);
         map.put("minecraft:netherite_scrap", 40);
         map.put("minecraft:netherite_ingot", 180);
-        map.put("minecraft:raw_iron", 1);
-        map.put("minecraft:raw_copper", 1);
-        map.put("minecraft:raw_gold", 2);
-        map.put("ic2port:raw_tin", 1);
-        map.put("ic2port:raw_lead", 1);
-        map.put("ic2port:raw_silver", 2);
+        map.put("minecraft:raw_iron", 2);
+        map.put("minecraft:raw_copper", 2);
+        map.put("minecraft:raw_gold", 4);
+        map.put("ic2port:raw_tin", 2);
+        map.put("ic2port:raw_lead", 2);
+        map.put("ic2port:raw_silver", 4);
         map.put("minecraft:deepslate", 1);
         map.put("minecraft:cobbled_deepslate", 1);
         map.put("minecraft:tuff", 1);
@@ -389,10 +389,10 @@ public final class ModernVanillaCompat26 {
         map.put("minecraft:turtle_scute", 10);
         map.put("minecraft:armadillo_scute", 10);
         map.put("minecraft:echo_shard", 40);
-        map.put("minecraft:crimson_stem", 2);
-        map.put("minecraft:warped_stem", 2);
-        map.put("minecraft:mangrove_log", 2);
-        map.put("minecraft:cherry_log", 2);
+        map.put("minecraft:crimson_stem", 8);
+        map.put("minecraft:warped_stem", 8);
+        map.put("minecraft:mangrove_log", 8);
+        map.put("minecraft:cherry_log", 8);
         map.put("minecraft:cherry_sapling", 2);
         map.put("minecraft:mangrove_propagule", 2);
         map.put("minecraft:bamboo", 1);
@@ -400,14 +400,14 @@ public final class ModernVanillaCompat26 {
         map.put("minecraft:glow_ink_sac", 4);
         map.put("minecraft:dripstone_block", 1);
         map.put("minecraft:pointed_dripstone", 1);
-        map.put("minecraft:deepslate_iron_ore", 1);
-        map.put("minecraft:deepslate_copper_ore", 1);
-        map.put("minecraft:deepslate_gold_ore", 3);
+        map.put("minecraft:deepslate_iron_ore", 2);
+        map.put("minecraft:deepslate_copper_ore", 2);
+        map.put("minecraft:deepslate_gold_ore", 4);
         map.put("minecraft:deepslate_diamond_ore", 10);
         map.put("minecraft:deepslate_emerald_ore", 15);
-        map.put("minecraft:deepslate_redstone_ore", 2);
-        map.put("minecraft:deepslate_lapis_ore", 2);
-        map.put("minecraft:deepslate_coal_ore", 1);
+        map.put("minecraft:deepslate_redstone_ore", 10);
+        map.put("minecraft:deepslate_lapis_ore", 12);
+        map.put("minecraft:deepslate_coal_ore", 2);
         map.put("ic2port:deepslate_tin_ore", 2);
         map.put("ic2port:deepslate_lead_ore", 2);
         map.put("ic2port:deepslate_silver_ore", 3);
@@ -423,7 +423,7 @@ public final class ModernVanillaCompat26 {
         // 1.21.4 Pale Garden
         map.put("minecraft:resin_clump", 2);
         map.put("minecraft:resin_block", 18);
-        map.put("minecraft:pale_oak_log", 2);
+        map.put("minecraft:pale_oak_log", 8);
         map.put("minecraft:pale_oak_sapling", 2);
         map.put("minecraft:pale_moss_block", 1);
         map.put("minecraft:open_eyeblossom", 2);
@@ -437,14 +437,13 @@ public final class ModernVanillaCompat26 {
 
         // 1.21.6-1.21.11 Happy Ghast & Copper Age
         map.put("minecraft:dried_ghast", 150);
-        map.put("minecraft:copper_nugget", 1);
 
         // 26.2-26.4.1
         map.put("minecraft:sulfur", 3);
         map.put("minecraft:potent_sulfur", 27);
         map.put("minecraft:sulfur_spike", 2);
         map.put("minecraft:cinnabar", 4);
-        map.put("minecraft:poplar_log", 2);
+        map.put("minecraft:poplar_log", 8);
         map.put("minecraft:poplar_sapling", 2);
         map.put("minecraft:shelf_mushroom", 3);
         map.put("minecraft:ice_crystal", 4);

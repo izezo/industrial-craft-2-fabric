@@ -82,7 +82,7 @@ public final class ModFluids1201 {
                                 boolean chestValid = (chest.isOf(jetpackItem)
                                         || (ElectricArmorItem1201.isJetpackAttached(chest)
                                         && !ElectricArmorItem1201.isAttachedElectricJetpack(chest)))
-                                        && ElectricArmorItem1201.getFuel(chest) < 30_000;
+                                        && ElectricArmorItem1201.getFuel(chest) <= 30_000 - 500;
                                 ItemStack target = chestValid ? chest : ItemStack.EMPTY;
                                 if (target.isEmpty()) {
                                     ItemStack other = user.getStackInHand(hand == Hand.MAIN_HAND
@@ -90,7 +90,7 @@ public final class ModFluids1201 {
                                     boolean otherValid = (other.isOf(jetpackItem)
                                             || (ElectricArmorItem1201.isJetpackAttached(other)
                                             && !ElectricArmorItem1201.isAttachedElectricJetpack(other)))
-                                            && ElectricArmorItem1201.getFuel(other) < 30_000;
+                                            && ElectricArmorItem1201.getFuel(other) <= 30_000 - 500;
                                     if (otherValid) {
                                         target = other;
                                     }

@@ -144,6 +144,7 @@ public final class MultiOutputMachineNode implements EnergyNode {
         int dur = ProcessingMachineNode.effectiveDuration(recipe.duration(), overclockLevel);
         activeRecipe = recipe;
         progress = Math.min(savedProgress, Math.max(0, dur - 1));
+        recalculateCapacity();
     }
 
     /**

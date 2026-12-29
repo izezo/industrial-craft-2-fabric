@@ -398,34 +398,38 @@ return false;
                 return 10;
         } })).get();
         boolean sharedFlame = "coke_kiln".equals(key) || "burning_box".equals(key) || "crucible".equals(key);
-        if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + l.bolt().x(), y + l.bolt().y(), 16, 16)) {
-            context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
-        } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
-            if (hasRecipeViewerOverlay() && hasRecipeClickArea(key)) {
+        if (playerInventory.getCursorStack().isEmpty()) {
+            if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + l.bolt().x(), y + l.bolt().y(), 16, 16)) {
+                context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.energy", container.energy(), container.energyCapacity()), mouseX, mouseY);
+            } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
+                if (hasRecipeViewerOverlay() && hasRecipeClickArea(key)) {
+                    context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.heat", container.heat(), Math.max(1, container.maxHeat())), mouseX, mouseY);
+                } else {
+                    int pct = container.duration() <= 0 ? 0 : Math.min(100, container.progress() * 100 / Math.max(1, container.duration()));
+                    context.drawTooltip(font, com.ic2port.fabric.v115.util.Col116.listOf(
+                            com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.heat", container.heat(), Math.max(1, container.maxHeat())),
+                            com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+                }
+            } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
                 context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.heat", container.heat(), Math.max(1, container.maxHeat())), mouseX, mouseY);
-            } else {
+            } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
+                    && GuiWidgets1201.inRect(mouseX, mouseY, x + l.progress().x(), y + l.progress().y(), l.progress().w(), l.progress().h())) {
                 int pct = container.duration() <= 0 ? 0 : Math.min(100, container.progress() * 100 / Math.max(1, container.duration()));
-                context.drawTooltip(font, com.ic2port.fabric.v115.util.Col116.listOf(
-                        com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.heat", container.heat(), Math.max(1, container.maxHeat())),
-                        com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+                context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
+            } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 76, y + 36, 20, 38)) {
+                Fluid byFluid = container.byproductFluidRawId() > 0
+                        ? /*fq*/com.ic2port.fabric.v115.util.Reg119.FLUID.get(container.byproductFluidRawId())
+                        : /*fq*/com.ic2port.fabric.v115.util.Reg119.FLUID.get(new net.minecraft.util.Identifier("ic2port:oxygen"));
+                context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(byFluid, container.byproductFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+            } else if (l.inTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.inTank().x(), y + l.inTank().y(), l.inTank().w(), l.inTank().h())) {
+                Fluid inFluid = resolveInputFluid(key, container.inputFluidRawId());
+                context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(inFluid, container.inputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+            } else if (l.outTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.outTank().x(), y + l.outTank().y(), l.outTank().w(), l.outTank().h())) {
+                Fluid outFluid = resolveOutputFluid(key, container.outputFluidRawId());
+                context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(outFluid, container.outputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(mouseX, mouseY);
             }
-        } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.heat().x(), y + l.heat().y(), heatW, heatH)) {
-            context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.heat", container.heat(), Math.max(1, container.maxHeat())), mouseX, mouseY);
-        } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
-                && GuiWidgets1201.inRect(mouseX, mouseY, x + l.progress().x(), y + l.progress().y(), l.progress().w(), l.progress().h())) {
-            int pct = container.duration() <= 0 ? 0 : Math.min(100, container.progress() * 100 / Math.max(1, container.duration()));
-            context.drawTooltip(font, com.ic2port.fabric.v115.util.Text119.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 76, y + 36, 20, 38)) {
-            Fluid byFluid = container.byproductFluidRawId() > 0
-                    ? /*fq*/com.ic2port.fabric.v115.util.Reg119.FLUID.get(container.byproductFluidRawId())
-                    : /*fq*/com.ic2port.fabric.v115.util.Reg119.FLUID.get(new net.minecraft.util.Identifier("ic2port:oxygen"));
-            context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(byFluid, container.byproductFluidMb(), l.fluidCapMb()), mouseX, mouseY);
-        } else if (l.inTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.inTank().x(), y + l.inTank().y(), l.inTank().w(), l.inTank().h())) {
-            Fluid inFluid = resolveInputFluid(key, container.inputFluidRawId());
-            context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(inFluid, container.inputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
-        } else if (l.outTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, x + l.outTank().x(), y + l.outTank().y(), l.outTank().w(), l.outTank().h())) {
-            Fluid outFluid = resolveOutputFluid(key, container.outputFluidRawId());
-            context.drawTooltip(font, GuiWidgets1201.fluidAmountTooltip(outFluid, container.outputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
         } else {
             drawMouseoverTooltip(mouseX, mouseY);
         }

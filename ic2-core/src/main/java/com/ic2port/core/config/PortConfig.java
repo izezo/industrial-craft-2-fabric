@@ -53,6 +53,8 @@ public final class PortConfig {
     private final float nukeExplosionPowerLimit;
     private final double energyRetainedInStorageBlockDrops;
     private final double chunkLoaderEuPerChunk;
+    private final int maxForcedChunksPerPlayer;
+    private final int maxForcedChunksPerWorld;
     private final boolean quantumSpeedOnSprint;
 
     public PortConfig(int networkNodeLimit, long cableLossPerBlock, boolean enableWorldGeneration) {
@@ -110,6 +112,8 @@ public final class PortConfig {
         this.nukeExplosionPowerLimit = builder.nukeExplosionPowerLimit;
         this.energyRetainedInStorageBlockDrops = builder.energyRetainedInStorageBlockDrops;
         this.chunkLoaderEuPerChunk = builder.chunkLoaderEuPerChunk;
+        this.maxForcedChunksPerPlayer = builder.maxForcedChunksPerPlayer;
+        this.maxForcedChunksPerWorld = builder.maxForcedChunksPerWorld;
         this.quantumSpeedOnSprint = builder.quantumSpeedOnSprint;
     }
 
@@ -153,6 +157,8 @@ public final class PortConfig {
                 .nukeExplosionPowerLimit(nukeExplosionPowerLimit)
                 .energyRetainedInStorageBlockDrops(energyRetainedInStorageBlockDrops)
                 .chunkLoaderEuPerChunk(chunkLoaderEuPerChunk)
+                .maxForcedChunksPerPlayer(maxForcedChunksPerPlayer)
+                .maxForcedChunksPerWorld(maxForcedChunksPerWorld)
                 .quantumSpeedOnSprint(quantumSpeedOnSprint);
     }
 
@@ -194,6 +200,8 @@ public final class PortConfig {
     public float nukeExplosionPowerLimit() { return nukeExplosionPowerLimit; }
     public double energyRetainedInStorageBlockDrops() { return energyRetainedInStorageBlockDrops; }
     public double chunkLoaderEuPerChunk() { return chunkLoaderEuPerChunk; }
+    public int maxForcedChunksPerPlayer() { return maxForcedChunksPerPlayer; }
+    public int maxForcedChunksPerWorld() { return maxForcedChunksPerWorld; }
     public boolean quantumSpeedOnSprint() { return quantumSpeedOnSprint; }
 
     public boolean isRecyclerBlacklisted(String itemId) {
@@ -251,6 +259,8 @@ public final class PortConfig {
             else if ("recyclerBlacklist".equals(key)) b.recyclerBlacklist(parseCsv(val));
             else if ("energyRetainedInStorageBlockDrops".equals(key)) b.energyRetainedInStorageBlockDrops(clampDouble(parseDouble(val, b.energyRetainedInStorageBlockDrops), 0.0, 1.0));
             else if ("euPerChunk".equals(key)) b.chunkLoaderEuPerChunk(clampDouble(parseDouble(val, b.chunkLoaderEuPerChunk), 0.0, 100_000.0));
+            else if ("maxForcedChunksPerPlayer".equals(key)) b.maxForcedChunksPerPlayer(Math.max(0, Math.min(1000, parseInt(val, b.maxForcedChunksPerPlayer))));
+            else if ("maxForcedChunksPerWorld".equals(key)) b.maxForcedChunksPerWorld(Math.max(0, Math.min(10_000, parseInt(val, b.maxForcedChunksPerWorld))));
         } else if ("balance/energy/generator".equals(section)) {
             if ("globalEuGenerationFactor".equals(key)) b.globalEuGenerationFactor(clampDouble(parseDouble(val, b.globalEuGenerationFactor), 0.0, 100.0));
             else if ("generator".equals(key)) b.coalFactor(clampDouble(parseDouble(val, b.coalFactor), 0.0, 100.0));
@@ -307,6 +317,8 @@ public final class PortConfig {
         out.add("recyclerBlacklist = " + joinCsv(recyclerBlacklist));
         out.add("energyRetainedInStorageBlockDrops = " + energyRetainedInStorageBlockDrops);
         out.add("euPerChunk = " + chunkLoaderEuPerChunk);
+        out.add("maxForcedChunksPerPlayer = " + maxForcedChunksPerPlayer);
+        out.add("maxForcedChunksPerWorld = " + maxForcedChunksPerWorld);
         out.add("");
         out.add("[balance / energy / generator]");
         out.add("globalEuGenerationFactor = " + globalEuGenerationFactor);
@@ -437,6 +449,8 @@ public final class PortConfig {
         private float nukeExplosionPowerLimit = 60.0f;
         private double energyRetainedInStorageBlockDrops = 0.8;
         private double chunkLoaderEuPerChunk = 1.0;
+        private int maxForcedChunksPerPlayer = 25;
+        private int maxForcedChunksPerWorld = 100;
         private boolean quantumSpeedOnSprint = true;
 
         private static Set<String> defaultBlacklist() {
@@ -492,6 +506,8 @@ public final class PortConfig {
             return this;
         }
         public Builder chunkLoaderEuPerChunk(double v) { this.chunkLoaderEuPerChunk = Double.isFinite(v) ? Math.max(0.0, Math.min(100_000.0, v)) : 1.0; return this; }
+        public Builder maxForcedChunksPerPlayer(int v) { this.maxForcedChunksPerPlayer = Math.max(0, Math.min(1000, v)); return this; }
+        public Builder maxForcedChunksPerWorld(int v) { this.maxForcedChunksPerWorld = Math.max(0, Math.min(10_000, v)); return this; }
         public Builder quantumSpeedOnSprint(boolean v) { this.quantumSpeedOnSprint = v; return this; }
 
         public PortConfig build() { return new PortConfig(this); }

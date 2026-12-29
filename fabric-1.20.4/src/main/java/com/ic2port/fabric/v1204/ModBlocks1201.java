@@ -562,7 +562,7 @@ public final class ModBlocks1201 {
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), PATTERN_STORAGE_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), LATHE_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), RCI_ENTITY);
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> InventoryStorage.of(entity, side), STORAGE_BOX_ENTITY);
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), STORAGE_BOX_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), NUKE_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> side == null ? Storage.empty() : InventoryStorage.of(entity, side), REACTOR_ENTITY);
         ItemStorage.SIDED.registerForBlockEntity((entity, side) -> {

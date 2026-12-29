@@ -106,7 +106,7 @@ public final class ReactorState {
             long preCoolEu = fluidMode ? 0 : euPerTick();
             long emitted = HeatDistribution.distributeTwoPhase(layout, this, coolingAvailable);
             if (fluidMode && coolingAvailable) {
-                lastFluidHeat = emitted * 2L;
+                lastFluidHeat = emitted > Long.MAX_VALUE / 2L ? Long.MAX_VALUE : emitted * 2L;
             }
             long max = maxHeat();
             if (fuelRemaining > 0) fuelRemaining--;

@@ -332,34 +332,40 @@ public final class OreProcessorScreen1201<T extends OreProcessorScreenHandler120
             default -> 10;
         };
         boolean sharedFlame = "coke_kiln".equals(key) || "burning_box".equals(key) || "crucible".equals(key);
-        if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.bolt().x(), topPos + l.bolt().y(), 16, 16)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
-        } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.heat().x(), topPos + l.heat().y(), heatW, heatH)) {
-            if (hasRecipeViewerOverlay() && hasRecipeClickArea(key)) {
+        if (menu.getCarried().isEmpty()) {
+            if (l.bolt() != null && !isNonEuKey(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.bolt().x(), topPos + l.bolt().y(), 16, 16)) {
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else if (sharedFlame && l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.heat().x(), topPos + l.heat().y(), heatW, heatH)) {
+                if (hasRecipeViewerOverlay() && hasRecipeClickArea(key)) {
+                    context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.heat", menu.heat(), Math.max(1, menu.maxHeat())), mouseX, mouseY);
+                } else {
+                    int pct = menu.duration() <= 0 ? 0 : Math.min(100, menu.progress() * 100 / Math.max(1, menu.duration()));
+                    context.setComponentTooltipForNextFrame(font, java.util.List.of(
+                            Component.translatable("tooltip.ic2port.heat", menu.heat(), Math.max(1, menu.maxHeat())),
+                            Component.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+                }
+            } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.heat().x(), topPos + l.heat().y(), heatW, heatH)) {
                 context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.heat", menu.heat(), Math.max(1, menu.maxHeat())), mouseX, mouseY);
-            } else {
+            } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
+                    && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.progress().x(), topPos + l.progress().y(), l.progress().w(), l.progress().h())) {
                 int pct = menu.duration() <= 0 ? 0 : Math.min(100, menu.progress() * 100 / Math.max(1, menu.duration()));
-                context.setComponentTooltipForNextFrame(font, java.util.List.of(
-                        Component.translatable("tooltip.ic2port.heat", menu.heat(), Math.max(1, menu.maxHeat())),
-                        Component.translatable("tooltip.ic2port.progress", pct)), mouseX, mouseY);
+                context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
+            } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 76, topPos + 36, 20, 38)) {
+                Fluid byFluid = menu.byproductFluidRawId() > 0
+                        ? net.minecraft.core.registries.BuiltInRegistries.FLUID.byId(menu.byproductFluidRawId())
+                        : net.minecraft.core.registries.BuiltInRegistries.FLUID.getValue(net.minecraft.resources.Identifier.parse("ic2port:oxygen"));
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(byFluid, menu.byproductFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+            } else if (l.inTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.inTank().x(), topPos + l.inTank().y(), l.inTank().w(), l.inTank().h())) {
+                Fluid inFluid = resolveInputFluid(key, menu.inputFluidRawId());
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(inFluid, menu.inputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+            } else if (l.outTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.outTank().x(), topPos + l.outTank().y(), l.outTank().w(), l.outTank().h())) {
+                Fluid outFluid = resolveOutputFluid(key, menu.outputFluidRawId());
+                context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(outFluid, menu.outputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
+            } else {
+                //? if <26.4 {
+                extractTooltip(context, mouseX, mouseY);
+                //? }
             }
-        } else if (l.heat() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.heat().x(), topPos + l.heat().y(), heatW, heatH)) {
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.heat", menu.heat(), Math.max(1, menu.maxHeat())), mouseX, mouseY);
-        } else if (!(hasRecipeViewerOverlay() && hasRecipeClickArea(key))
-                && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.progress().x(), topPos + l.progress().y(), l.progress().w(), l.progress().h())) {
-            int pct = menu.duration() <= 0 ? 0 : Math.min(100, menu.progress() * 100 / Math.max(1, menu.duration()));
-            context.setTooltipForNextFrame(font, Component.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if ("electrolyzer".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + 76, topPos + 36, 20, 38)) {
-            Fluid byFluid = menu.byproductFluidRawId() > 0
-                    ? net.minecraft.core.registries.BuiltInRegistries.FLUID.byId(menu.byproductFluidRawId())
-                    : net.minecraft.core.registries.BuiltInRegistries.FLUID.getValue(net.minecraft.resources.Identifier.parse("ic2port:oxygen"));
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(byFluid, menu.byproductFluidMb(), l.fluidCapMb()), mouseX, mouseY);
-        } else if (l.inTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.inTank().x(), topPos + l.inTank().y(), l.inTank().w(), l.inTank().h())) {
-            Fluid inFluid = resolveInputFluid(key, menu.inputFluidRawId());
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(inFluid, menu.inputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
-        } else if (l.outTank() != null && GuiWidgets1201.inRect(mouseX, mouseY, leftPos + l.outTank().x(), topPos + l.outTank().y(), l.outTank().w(), l.outTank().h())) {
-            Fluid outFluid = resolveOutputFluid(key, menu.outputFluidRawId());
-            context.setTooltipForNextFrame(font, GuiWidgets1201.fluidAmountTooltip(outFluid, menu.outputFluidMb(), l.fluidCapMb()), mouseX, mouseY);
         } else {
             //? if <26.4 {
             extractTooltip(context, mouseX, mouseY);

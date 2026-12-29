@@ -139,9 +139,15 @@ public final class MinerScreen1201 extends AbstractContainerScreen<MinerScreenHa
         /*super.extractRenderState(context);*///? }
         int boltX = menu.isAdvanced() ? leftPos + 8 : leftPos + 152;
         int boltY = menu.isAdvanced() ? topPos + 51 : topPos + 40;
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
-            context.setTooltipForNextFrame(font,
-                    Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+        if (menu.getCarried().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+                context.setTooltipForNextFrame(font,
+                        Component.translatable("tooltip.ic2port.energy", menu.energy(), menu.energyCapacity()), mouseX, mouseY);
+            } else {
+                //? if <26.4 {
+                extractTooltip(context, mouseX, mouseY);
+                //? }
+            }
         } else {
             //? if <26.4 {
             extractTooltip(context, mouseX, mouseY);

@@ -131,7 +131,7 @@ public abstract class MatterMachineBlockEntity1201 extends BlockEntity
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.getWorld() == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64;
     }
     @Override public void clear() {

@@ -378,6 +378,7 @@ public final class WorldEnergyNetworks1201 {
                     if (!world.isChunkLoaded(cablePos)) continue;
                     CableSpec spec = cableSpec(world, cablePos);
                     if (spec != null && spec.tier().packetLimit() < event.offeredPacket()) {
+                        if (!com.ic2port.fabric.v121.special.ExplosiveBlock1201.canModifyWithoutActor(world, cablePos)) continue;
                         var ovFluid = world.getFluidState(cablePos); /* LOW-OV-WATER */
                         if (ovFluid.isOf(net.minecraft.fluid.Fluids.WATER) && ovFluid.isStill()) {
                             world.setBlockState(cablePos, net.minecraft.block.Blocks.WATER.getDefaultState(), 3);
@@ -400,6 +401,7 @@ public final class WorldEnergyNetworks1201 {
                 if (world.getBlockState(sinkPos).getHardness(world, sinkPos) < 0.0f) {
                     return;
                 }
+                if (!com.ic2port.fabric.v121.special.ExplosiveBlock1201.canModifyWithoutActor(world, sinkPos)) return;
                 invalidate(sinkPos);
                 world.playSound(null, sinkPos, ModSounds1201.MACHINE_OVERLOAD,
                         SoundCategory.BLOCKS, 1.0f, 0.9f);

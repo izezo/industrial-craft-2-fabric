@@ -66,7 +66,11 @@ public final class NanoSaberItem1201 extends Item implements Ic2Packets1201.Mode
                 if (!eid.equals(BASE_ATTACK_DAMAGE_MODIFIER_ID) && !eid.equals(BASE_ATTACK_SPEED_MODIFIER_ID)) mb.add(e.attribute(), e.modifier(), e.slot());
             }
             for (var e : baseComp.modifiers()) mb.add(e.attribute(), e.modifier(), e.slot());
-            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, mb.build());
+            var built = mb.build();
+            //? if <1.21.5 {
+            if (!curComp.showInTooltip()) built = built.withShowInTooltip(false);
+            //? }
+            stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, built);
         } else {
             stack.set(net.minecraft.component.DataComponentTypes.ATTRIBUTE_MODIFIERS, baseComp);
         }

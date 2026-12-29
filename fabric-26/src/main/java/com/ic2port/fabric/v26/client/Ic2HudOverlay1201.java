@@ -29,7 +29,7 @@ public final class Ic2HudOverlay1201 {
     private static void render(GuiGraphicsExtractor context, float tickDelta) {
         Minecraft client = Minecraft.getInstance();
         //? if <26.2 {
-        if (client.player == null || client.options.hideGui || client.getDebugOverlay().showDebugScreen()) return;
+        if (client.player == null || client.options.hideGui || client.player.isSpectator() || client.getDebugOverlay().showDebugScreen()) return;
         //? } else {
         /*if (client.player == null || client.gui.hud.isHidden() || client.getDebugOverlay().showDebugScreen()) return;*///? }
         EquipmentSlot[] armorSlots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -44,7 +44,7 @@ public final class Ic2HudOverlay1201 {
             int pct;
             if (cap > 0) {
                 long stored = ChargeableItem1201.charge(stack);
-                pct = (int) Math.min(100L, stored * 100L / cap);
+                pct = (int) Math.max(0L, Math.min(100L, stored * 100L / cap));
                 int color = pct > 25 ? 0xFF55FF55 : pct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
                 context.text(client.font,
                         stack.getHoverName().copy().append(": " + pct + "%"), 6, y, color);
@@ -52,7 +52,7 @@ public final class Ic2HudOverlay1201 {
                 if (slot == EquipmentSlot.CHEST
                         && ElectricArmorItem1201.isJetpackAttached(stack)
                         && !ElectricArmorItem1201.isAttachedElectricJetpack(stack)) {
-                    int fuelPct = Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000);
+                    int fuelPct = Math.max(0, Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000));
                     int fuelColor = fuelPct > 25 ? 0xFF55FF55 : fuelPct > 10 ? 0xFFFFFF55 : 0xFFFF5555;
                     context.text(client.font,
                             Component.translatable("item.ic2port.jetpack").append(": " + fuelPct + "%"), 6, y, fuelColor);
@@ -62,9 +62,9 @@ public final class Ic2HudOverlay1201 {
             } else {
                 String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
                 if ("jetpack".equals(path) || ElectricArmorItem1201.isJetpackAttached(stack)) {
-                    pct = Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000);
+                    pct = Math.max(0, Math.min(100, ElectricArmorItem1201.getFuel(stack) * 100 / 30_000));
                 } else if ("cf_pack".equals(path)) {
-                    pct = Math.min(100, ElectricArmorItem1201.getCfFoam(stack) * 100 / 2560);
+                    pct = Math.max(0, Math.min(100, ElectricArmorItem1201.getCfFoam(stack) * 100 / 2560));
                 } else {
                     continue;
                 }

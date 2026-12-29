@@ -48,6 +48,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         public void refund(long amount) { }
     };
     private UUID owner;
+    private long safeNonce;
     private static final int MAX_ALLOWED_PLAYERS = 64;
     private final Set<UUID> allowedPlayers = new HashSet<>();
 
@@ -84,7 +85,25 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     public void addAllowedPlayer(UUID uuid) {
         if (uuid != null && (allowedPlayers.contains(uuid) || allowedPlayers.size() < MAX_ALLOWED_PLAYERS) && allowedPlayers.add(uuid)) markDirty();
     }
-    public void claim(PlayerEntity player) { if (owner == null && player != null) { owner = player.getUuid(); markDirty(); } }
+    private long nextNonZeroNonce() {
+        long v = (world != null ? world.random.nextLong() : java.util.concurrent.ThreadLocalRandom.current().nextLong());
+        return v == 0L ? 1L : v;
+    }
+    public long safeNonce() {
+        if (safeNonce == 0L) {
+            safeNonce = nextNonZeroNonce();
+            markDirty();
+        }
+        return safeNonce;
+    }
+    public void revokeAllAccess() {
+        long next = nextNonZeroNonce();
+        if (next == safeNonce) next = (next == Long.MAX_VALUE) ? 1L : next + 1L;
+        safeNonce = next;
+        allowedPlayers.clear();
+        markDirty();
+    }
+    public void claim(PlayerEntity player) { if (owner == null && player != null) { owner = player.getUuid(); if (isSafe() && safeNonce == 0L) safeNonce = nextNonZeroNonce(); markDirty(); } }
     public void link(BlockPos destination) {
         target = destination == null ? null : destination.toImmutable();
         linkedRelayCache.clear();
@@ -127,7 +146,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     @Override public EnergyNode energyNode() { return isTrade() || isSafe() || isWirelessTrade() ? INACTIVE : energy; }
     @Override public EnergyNetwork.Role energyRole() { return EnergyNetwork.Role.CONSUMER; }
     @Override public boolean canAcceptFrom(Direction side) { return !(isSafe() || isTrade() || isWirelessTrade()); }
-    @Override public boolean canEmitTo(Direction side) { return !(isSafe() || isTrade() || isWirelessTrade()); }
+    @Override public boolean canEmitTo(Direction side) { return false; }
 
     public static void tick(World world, BlockPos pos, BlockState state, SpecialMachineBlockEntity1201 machine) {
         if (!(world instanceof ServerWorld server)) return;
@@ -184,6 +203,11 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         if (!(world instanceof ServerWorld server) || target == null || cooldown > 0 || entity.hasPortalCooldown()
                 || !entity.isAlive()
                 || entity instanceof net.minecraft.entity.boss.dragon.EnderDragonEntity
+                || entity instanceof net.minecraft.entity.boss.WitherEntity
+                || entity instanceof net.minecraft.entity.mob.WardenEntity
+                || entity instanceof net.minecraft.entity.TntEntity
+                || entity instanceof ExplosiveEntity1201
+                || entity instanceof net.minecraft.entity.decoration.EndCrystalEntity
                 || (entity instanceof net.minecraft.entity.decoration.ArmorStandEntity stand && stand.isMarker())
                 || entity.hasVehicle() || entity.hasPassengers()
                 || !world.getWorldBorder().contains(target)) return false;
@@ -208,6 +232,23 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             return false;
         }
         //? if <1.21.2 {
+        int tpMinX = MathHelper.floor(box.minX);
+        int tpMinY = MathHelper.floor(box.minY);
+        int tpMinZ = MathHelper.floor(box.minZ);
+        int tpMaxX = MathHelper.floor(box.maxX - 1.0E-7);
+        int tpMaxY = MathHelper.floor(box.maxY - 1.0E-7);
+        int tpMaxZ = MathHelper.floor(box.maxZ - 1.0E-7);
+        for (int bx = tpMinX; bx <= tpMaxX; bx++) {
+            for (int by = tpMinY; by <= tpMaxY; by++) {
+                for (int bz = tpMinZ; bz <= tpMaxZ; bz++) {
+                    BlockState bs = world.getBlockState(new BlockPos(bx, by, bz));
+                    if (!bs.getFluidState().isEmpty() || bs.isOf(Blocks.FIRE) || bs.isOf(Blocks.SOUL_FIRE) || bs.isOf(Blocks.LAVA)) {
+                        cooldown = 19;
+                        return false;
+                    }
+                }
+            }
+        }
         if (!entity.teleport(server, landing.x, landing.y, landing.z, Set.of(), entity.getYaw(), entity.getPitch())) { cooldown = 19; return false; }
         //? } else {
         /*if (!entity.teleport(server, landing.x, landing.y, landing.z, Set.of(), entity.getYaw(), entity.getPitch(), true)) { cooldown = 19; return false; }*/
@@ -237,7 +278,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     }
 
     public boolean trade(PlayerEntity player, boolean wireless) {
-        if (!isTrade() || isRemoved() || world == null || !world.isChunkLoaded(pos)
+        if (!isTrade() || isRemoved() || world == null || player == null || com.ic2port.fabric.v121.util.World121.entityWorld(player) != world || !world.isChunkLoaded(pos)
                 || world.getBlockEntity(pos) != this || (!wireless && !canPlayerUse(player)) || ownedBy(player)) return false;
         ItemStack price = items.get(0), product = items.get(1);
         if (price.isEmpty() || product.isEmpty()) return false;
@@ -378,7 +419,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
     @Override public void setStack(int slot, ItemStack stack) { items.set(slot, stack); stack.setCount(Math.min(stack.getCount(), stack.getMaxCount())); markDirty(); }
     @Override public void clear() { items.clear(); markDirty(); }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return player != null && world != null && com.ic2port.fabric.v121.util.World121.entityWorld(player) == world && world.getBlockEntity(pos) == this
                 && (!isSafe() || canAccessSafe(player))
                 && (player.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 64 || isLinkedByPlayer(player));
     }
@@ -477,6 +518,7 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
             for (UUID id : allowedPlayers) allowed.add(NbtString.of(id.toString()));
             nbt.put("allowedPlayers", allowed);
         }
+        if (safeNonce != 0L) nbt.putLong("safeNonce", safeNonce);
         if (target != null) nbt.putLong("target", target.asLong());
         nbt.putInt("cursor", cursor); nbt.putInt("cooldown", cooldown);
     }
@@ -499,6 +541,8 @@ public final class SpecialMachineBlockEntity1201 extends BlockEntity implements 
         for (int i = 0; i < allowed.size(); i++) {
             try { allowedPlayers.add(UUID.fromString(com.ic2port.fabric.v121.util.Nbt121.listString(allowed, i))); } catch (IllegalArgumentException ignored) { }
         }
+        safeNonce = nbt.contains("safeNonce") ? com.ic2port.fabric.v121.util.Nbt121.getLong(nbt, "safeNonce") : 0L;
+        if (isSafe() && safeNonce == 0L && world != null) safeNonce = nextNonZeroNonce();
         target = nbt.contains("target") ? BlockPos.fromLong(com.ic2port.fabric.v121.util.Nbt121.getLong(nbt, "target")) : null;
         cursor = Math.floorMod(com.ic2port.fabric.v121.util.Nbt121.getInt(nbt, "cursor"), 2601); cooldown = Math.max(0, Math.min(40, com.ic2port.fabric.v121.util.Nbt121.getInt(nbt, "cooldown")));
         openers = nbt.contains("openers") ? Math.max(0, com.ic2port.fabric.v121.util.Nbt121.getInt(nbt, "openers")) : 0;

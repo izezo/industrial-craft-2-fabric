@@ -5,6 +5,8 @@
     "ic2port:hazmat_helmet",
     "ic2port:scuba_helmet",
     "ic2port:nano_helmet",
-    "ic2port:quantum_helmet"
+    "ic2port:quantum_helmet",
+    "ic2port:solar_helmet",
+    "ic2port:nightvision_goggles"
   ]
 }

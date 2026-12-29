@@ -51,12 +51,11 @@ public final class DiagnosticMeterItem1201 extends Item {
     }
 
     public static double measureWindStrength(World world, BlockPos pos, int obstructedBlocks) {
-        if (world == null || pos == null || !world.getDimension().hasSkyLight() || pos.getY() <= 64) return 0.0;
-        double base = 14.0 + Math.min(66.0, Math.max(0.0, pos.getY() - 60) * 0.6);
-        double weather = world.isThundering() ? 1.5 : (world.isRaining() ? 1.25 : 1.0);
-        double skyFactor = world.isSkyVisible(pos.up()) ? 1.0 : 0.25;
-        double clearFactor = Math.max(0.0, 1.0 - Math.min(obstructedBlocks, 25) * 0.04);
-        return Math.round(base * weather * skyFactor * clearFactor * 10.0) / 10.0;
+        if (world == null || pos == null || !world.getDimension().hasSkyLight() || pos.getY() <= 64 || !world.isSkyVisible(pos.up())) return 0.0;
+        double base = com.ic2port.core.energy.GeneratorCatalog.windProductionMultiplier(pos.getY(), true);
+        double weather = world.isThundering() ? 1.5 : (world.isRaining() ? 1.2 : 1.0);
+        double clearFactor = Math.max(0.0, 1.0 - (obstructedBlocks / 150.0));
+        return Math.round(base * weather * clearFactor * 10.0) / 10.0;
     }
 
     @Override
@@ -123,7 +122,7 @@ public final class DiagnosticMeterItem1201 extends Item {
                         for (int dz = -4; dz <= 4; dz++) {
                             if (dx == 0 && dy == 0 && dz == 0) continue;
                             BlockPos check = pos.add(dx, dy, dz);
-                            if (world.isChunkLoaded(check) && world.getBlockState(check).isFullOpaque(world, check)) {
+                            if (world.isChunkLoaded(check) && !world.getBlockState(check).isAir()) {
                                 obstructed++;
                             }
                         }

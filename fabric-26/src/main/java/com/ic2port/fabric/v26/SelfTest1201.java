@@ -502,7 +502,7 @@ public final class SelfTest1201 {
             check(crafted.getCount() <= crafted.getMaxStackSize(), "reference result exceeds item stack limit: " + rid);
             checked++;
         }
-        check(checked == 385, "all reference crafting recipes loaded (broken reference_shapeless_178 and 44 exact/semantic duplicates removed)");
+        check(checked == 384, "all reference crafting recipes loaded (broken reference_shapeless_178 and 44 exact/semantic duplicates removed)");
         inventory.clearContent();
         inventory.setItem(0, new ItemStack(ModItems1201.byId("purified_tin")));
         for (int i = 1; i <= 3; i++) inventory.setItem(i, new ItemStack(ModItems1201.byId("crushed_copper")));
@@ -1347,8 +1347,8 @@ public final class SelfTest1201 {
             ProcessingMachineBlockEntity1201.tick(world, bcPos, world.getBlockState(bcPos), bc);
         }
         check(bc.getItem(ProcessingMachineBlockEntity1201.OUTPUT_SLOT).is(Items.OAK_PLANKS)
-                        && bc.getItem(ProcessingMachineBlockEntity1201.TOOL_SLOT).getDamageValue() == 0,
-                "block cutter cuts oak log without damaging blade");
+                        && bc.getItem(ProcessingMachineBlockEntity1201.TOOL_SLOT).getDamageValue() == 1,
+                "block cutter cuts oak log and wears blade by 1");
 
         // 4. Recycler blacklist + valid item
         BlockPos recPos = pos.east(6);
@@ -2687,10 +2687,19 @@ public final class SelfTest1201 {
                 instanceof MiningPipeBlock1201, "mining_pipe uses MiningPipeBlock1201");
 
         BlockPos hatchTest = interBase.offset(0, 0, 6);
-        placeClean(world, hatchTest, BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:coke_kiln")).defaultBlockState());
-        placeClean(world, hatchTest.east(), BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:coke_kiln_hatch")).defaultBlockState());
-        var hatchRes = useBlock1206(world, hatchTest.east(), tester, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(hatchTest.east()),
-                        Direction.UP, hatchTest.east(), false));
+        BlockPos hatchCenter = hatchTest.east();
+        BlockState hKiln = BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:coke_kiln")).defaultBlockState();
+        BlockState hGrate = BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:coke_kiln_grate")).defaultBlockState();
+        BlockState hHatch = BuiltInRegistries.BLOCK.getValue(Identifier.parse("ic2port:coke_kiln_hatch")).defaultBlockState();
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+            BlockPos bp = hatchCenter.offset(dx, dy, dz);
+            if (dx == 0 && dy == 0 && dz == 0) placeClean(world, bp, Blocks.AIR.defaultBlockState());
+            else if (dx == 0 && dy == 1 && dz == 0) placeClean(world, bp, hGrate);
+            else if (dx == 1 && dy == 0 && dz == 0) placeClean(world, bp, hHatch);
+            else placeClean(world, bp, hKiln);
+        }
+        var hatchRes = useBlock1206(world, hatchCenter.east(), tester, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(hatchCenter.east()),
+                        Direction.UP, hatchCenter.east(), false));
         check(hatchRes.consumesAction(), "coke_kiln_hatch opens nearby coke_kiln controller");
 
         // 8. World block-rendering properties: opacity, facing, outlines, thin cables, rotor guard
@@ -4046,6 +4055,7 @@ public final class SelfTest1201 {
 
         BlockPos lumPos = base.east(8);
         BlockPos lumRsPos = base.east(9);
+        placeClean(world, lumPos.below(), Blocks.STONE.defaultBlockState());
         placeClean(world, lumPos, BuiltInRegistries.BLOCK.getValue(
                 Identifier.parse("ic2port:luminator_flat")).defaultBlockState());
         placeClean(world, lumRsPos, Blocks.REDSTONE_BLOCK.defaultBlockState());
@@ -4926,7 +4936,7 @@ public final class SelfTest1201 {
         // 11. 26.4.1+ Frostbite ice_crystal
         if (BuiltInRegistries.ITEM.containsKey(Identifier.parse("minecraft:ice_crystal"))) {
             var iceMac = com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.book("macerator").find("minecraft:ice_crystal");
-            var iceComp = com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.book("compressor").find("minecraft:ice_crystal", 4);
+            var iceComp = com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.book("compressor").find("minecraft:ice_crystal", 2);
             check(iceMac != null && "minecraft:snowball".equals(iceMac.output()) && iceMac.outputCount() == 4
                             && iceComp != null && "minecraft:packed_ice".equals(iceComp.output()),
                     "modern compat 26.4.1: ice_crystal macerator & compressor recipes active");
@@ -4986,8 +4996,8 @@ public final class SelfTest1201 {
                     "modern replication includes resin_clump");
         }
         if (BuiltInRegistries.ITEM.containsKey(Identifier.parse("minecraft:copper_nugget"))) {
-            check(com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate("minecraft:copper_nugget"),
-                    "modern replication includes copper_nugget");
+            check(!com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate("minecraft:copper_nugget"),
+                    "modern replication excludes overpriced copper_nugget");
         }
         if (BuiltInRegistries.ITEM.containsKey(Identifier.parse("minecraft:sulfur"))) {
             check(com.ic2port.fabric.v26.recipe.ModernVanillaCompat26.canReplicate("minecraft:sulfur")

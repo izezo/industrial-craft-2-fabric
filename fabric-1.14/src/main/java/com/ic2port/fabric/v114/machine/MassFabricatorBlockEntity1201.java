@@ -64,7 +64,7 @@ public final class MassFabricatorBlockEntity1201 extends MatterMachineBlockEntit
             amplifierRemaining = "scrap_box".equals(id) ? 45_000 : 5_000;
             inventory[SCRAP_SLOT].decrement(1);
         }
-        long costPerMb = Math.max(1000L, Ic2Config1201.get().uuEnergyCost());
+        long costPerMb = Math.max(1L, Ic2Config1201.get().uuEnergyCost());
         long multiplier = amplifierRemaining > 0 ? 6 : 1;
         long amount = Math.min(energy.packetLimit(), energy.buffer().stored());
         if (amplifierRemaining > 0) amount = Math.min(amount, amplifierRemaining);

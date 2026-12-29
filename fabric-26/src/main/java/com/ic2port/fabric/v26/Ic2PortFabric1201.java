@@ -130,8 +130,8 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                 ChargeTransferRecipe1201.SERIALIZER);
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Identifier.fromNamespaceAndPath(MOD_ID, "jetpack_attach"),
                 JetpackAttachRecipe1201.SERIALIZER);
-        registerFuel("fuel_can_full", 4000);
-        registerFuel("filled_fuel_can", 4000);
+        registerFuel("fuel_can_full", 1600);
+        registerFuel("filled_fuel_can", 1600);
         registerFuel("coke", 3200);
         registerFuel("scrap", 350);
         registerFuel("scrap_box", 3150);
@@ -189,8 +189,14 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                     long stored = ChainsawItem1201.charge(mainHand);
                     if (stored >= chainsaw.energyPerBlock()) {
                         world.removeBlock(pos, false);
+                        world.levelEvent(2001, pos, Block.getId(state));
+                        player.awardStat(net.minecraft.stats.Stats.BLOCK_MINED.get(state.getBlock()));
                         if (state.is(Blocks.TALL_SEAGRASS)) {
                             Block.popResource(world, pos, new ItemStack(Items.SEAGRASS, 2));
+                        } else if (state.is(Blocks.TALL_GRASS)) {
+                            Block.popResource(world, pos, new ItemStack(Items.SHORT_GRASS, 2));
+                        } else if (state.is(Blocks.LARGE_FERN)) {
+                            Block.popResource(world, pos, new ItemStack(Items.FERN, 2));
                         } else {
                             Block.popResource(world, pos, new ItemStack(state.getBlock()));
                         }
@@ -314,6 +320,7 @@ public final class Ic2PortFabric1201 implements ModInitializer {
                 if (stack.getItem() instanceof DispensibleContainerItem fmi) {
                     BlockPos target = pointer.pos().relative(pointer.state().getValue(DispenserBlock.FACING));
                     Level world = pointer.level();
+                    if (!ExplosiveBlock1201.canModifyWithoutActor(world, target)) return stack;
                     if (fmi.emptyContents(null, world, target, null)) {
                         fmi.checkExtraContent(null, world, stack, target);
                         return new ItemStack(Items.BUCKET);

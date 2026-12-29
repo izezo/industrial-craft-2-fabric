@@ -346,22 +346,26 @@ return null;
         renderBackground(context.getMatrices());
         super.render(context.getMatrices(), mouseX, mouseY, delta);
         String key = machineKey();
-        if ("batch_crafter".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 44, 16, 16)) {
-            context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("sorting_machine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 170, y + 219, 16, 16)) {
-            context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("energy_o_mat".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 52, 16, 16)) {
-            context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 38, 16, 16)) {
-            context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("chunk_loader".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 150, y + 22, 16, 16)) {
-            context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 38, 12, 47)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
-        } else if ("fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 29, y + 38, 55, 47)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
-        } else if ("weighted_fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 109, 114, 14)) {
-            context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+        if (playerInventory.getCursorStack().isEmpty()) {
+            if ("batch_crafter".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 44, 16, 16)) {
+                context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("sorting_machine".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 170, y + 219, 16, 16)) {
+                context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("energy_o_mat".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 59, y + 52, 16, 16)) {
+                context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 8, y + 38, 16, 16)) {
+                context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("chunk_loader".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 150, y + 22, 16, 16)) {
+                context.drawTooltip(textRenderer, com.ic2port.fabric.v116.util.Text119.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if ("fluid_regulator".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 82, y + 38, 12, 47)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+            } else if ("fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 29, y + 38, 55, 47)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+            } else if ("weighted_fluid_distributor".equals(key) && GuiWidgets1201.inRect(mouseX, mouseY, x + 31, y + 109, 114, 14)) {
+                context.drawTooltip(textRenderer, GuiWidgets1201.fluidAmountTooltip(currentFluid(), handler.fluidMb(), 8000), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(context.getMatrices(), mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(context.getMatrices(), mouseX, mouseY);
         }

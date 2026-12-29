@@ -5,6 +5,7 @@
     "ic2port:hazmat_boots",
     "ic2port:rubber_boots",
     "ic2port:nano_boots",
-    "ic2port:quantum_boots"
+    "ic2port:quantum_boots",
+    "ic2port:static_boots"
   ]
 }

@@ -152,15 +152,15 @@ public final class Ic2ConfigScreen1201 extends Screen {
                         v -> draft.enableSteamBoilerExplosions(v));
                 addToggle("enable_nuke", current.enableNuke(),
                         v -> draft.enableNuke(v));
-                addDoubleSlider("explosion_power_limit", current.explosionPowerLimit(), 5.0, 100.0, 1.0,
+                addDoubleSlider("explosion_power_limit", current.explosionPowerLimit(), 0.0, 100.0, 1.0,
                         v -> String.format(Locale.ROOT, "%.0f", v), v -> draft.explosionPowerLimit(v.floatValue()));
-                addDoubleSlider("nuke_explosion_power_limit", current.nukeExplosionPowerLimit(), 5.0, 150.0, 1.0,
+                addDoubleSlider("nuke_explosion_power_limit", current.nukeExplosionPowerLimit(), 0.0, 150.0, 1.0,
                         v -> String.format(Locale.ROOT, "%.0f", v), v -> draft.nukeExplosionPowerLimit(v.floatValue()));
                 addToggle("quantum_speed_on_sprint", current.quantumSpeedOnSprint(),
                         v -> draft.quantumSpeedOnSprint(v));
             }
             case GENERATORS -> {
-                addDoubleSlider("global_eu_generation_factor", current.globalEuGenerationFactor(), 0.1, 10.0, 0.1,
+                addDoubleSlider("global_eu_generation_factor", current.globalEuGenerationFactor(), 0.0, 10.0, 0.1,
                         v -> String.format(Locale.ROOT, "%.1fx", v), v -> draft.globalEuGenerationFactor(v));
                 addDoubleSlider("coal_factor", current.coalFactor(), 0.0, 5.0, 0.1,
                         v -> String.format(Locale.ROOT, "%.1fx", v), v -> draft.coalFactor(v));
@@ -196,17 +196,17 @@ public final class Ic2ConfigScreen1201 extends Screen {
                         v -> draft.generateUraniumOre(v));
                 addToggle("generate_rubber_trees", current.generateRubberTrees(),
                         v -> draft.generateRubberTrees(v));
-                addDoubleSlider("rubber_tree_chance_factor", current.rubberTreeChanceFactor(), 0.1, 4.0, 0.1,
+                addDoubleSlider("rubber_tree_chance_factor", current.rubberTreeChanceFactor(), 0.0, 4.0, 0.1,
                         v -> String.format(Locale.ROOT, "%.1fx", v), v -> draft.rubberTreeChanceFactor(v));
             }
             case BALANCE -> {
-                addDoubleSlider("network_node_limit", current.networkNodeLimit(), 256.0, 32768.0, 256.0,
+                addDoubleSlider("network_node_limit", current.networkNodeLimit(), 16.0, 65536.0, 16.0,
                         v -> String.format(Locale.ROOT, "%.0f", v),
-                        v -> draft.networkNodeLimit(Math.max(256, (int) Math.round(v))));
-                addDoubleSlider("uu_energy_cost", current.uuEnergyCost() / 1000.0, 100.0, 10000.0, 100.0,
+                        v -> draft.networkNodeLimit(Math.max(1, (int) Math.round(v))));
+                addDoubleSlider("uu_energy_cost", current.uuEnergyCost() / 1000.0, 1.0, 50000.0, 1.0,
                         v -> String.format(Locale.ROOT, "%.0fk EU", v),
                         v -> draft.uuEnergyCost(Math.max(1000L, Math.round(v) * 1000L)));
-                addDoubleSlider("recycler_chance_denominator", current.recyclerChanceDenominator(), 1.0, 32.0, 1.0,
+                addDoubleSlider("recycler_chance_denominator", current.recyclerChanceDenominator(), 1.0, 64.0, 1.0,
                         v -> "1 / " + (int) Math.round(v),
                         v -> draft.recyclerChanceDenominator(Math.max(1, (int) Math.round(v))));
                 addDoubleSlider("energy_retained_storage_drops", current.energyRetainedInStorageBlockDrops(), 0.0, 1.0, 0.05,

@@ -42,17 +42,27 @@ public final class AccessCardItem1201 extends Item {
         if ("personal_safe_card".equals(path) && machine.isSafe()) {
             String currentDim = world.getRegistryKey().getValue().toString();
             if (machine.ownedBy(player) && player.isSneaking()) {
+                NbtCompound existing = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack);
+                if (existing != null && existing.contains("safePos") && existing.getLong("safePos") == pos.asLong()
+                        && existing.containsUuid("issuer") && player.getUuid().equals(existing.getUuid("issuer"))
+                        && (!existing.contains("safeDim") || currentDim.equals(existing.getString("safeDim")))
+                        && existing.contains("safeNonce") && existing.getLong("safeNonce") == machine.safeNonce()) {
+                    machine.revokeAllAccess();
+                }
+                long nonce = machine.safeNonce();
                 com.ic2port.fabric.v1206.util.ItemNbt1206.update(stack, nbt -> {
                     nbt.putLong("safePos", pos.asLong());
                     nbt.putString("safeDim", currentDim);
                     nbt.putUuid("issuer", player.getUuid());
+                    nbt.putLong("safeNonce", nonce);
                 });
                 player.sendMessage(Text.translatable("message.ic2port.card_bound", pos.toShortString()), true);
                 return ActionResult.CONSUME;
             }
             NbtCompound nbt = com.ic2port.fabric.v1206.util.ItemNbt1206.get(stack);
             if (nbt != null && nbt.contains("safePos") && nbt.getLong("safePos") == pos.asLong() && nbt.containsUuid("issuer")
-                    && (!nbt.contains("safeDim") || currentDim.equals(nbt.getString("safeDim")))) {
+                    && (!nbt.contains("safeDim") || currentDim.equals(nbt.getString("safeDim")))
+                    && nbt.contains("safeNonce") && nbt.getLong("safeNonce") == machine.safeNonce()) {
                 UUID issuer = nbt.getUuid("issuer");
                 if (issuer.equals(machine.ownerUuid())) {
                     if (machine.canAccessSafe(player)) return ActionResult.PASS;

@@ -513,9 +513,7 @@ public final class ModBlocks1201 {
     }
 
     private static Block registerBlock(String path, Block block) {
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) {
-            registerCustomRenderLayer(path, block);
-        }
+        registerCustomRenderLayer(path, block);
         Registry.register(Reg119.BLOCK, id(path), block);
         Item.Settings itemSettings = new Item.Settings().maxCount(ItemCatalog.find(path) == null ? 64
                 : ItemCatalog.find(path).maxStack());

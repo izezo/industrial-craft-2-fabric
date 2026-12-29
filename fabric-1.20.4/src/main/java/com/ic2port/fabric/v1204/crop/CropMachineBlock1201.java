@@ -172,7 +172,7 @@ public final class CropMachineBlock1201 extends ModelBlockWithEntity1201 {
                 return ActionResult.SUCCESS;
             }
         } else if (!machine.isCropMatron() && player.isSneaking() && held.isEmpty()) {
-            for (int i = 0; i < machine.size(); i++) {
+            for (int i = 0; i < CropMachineBlockEntity1201.HARVESTER_DISCHARGE_SLOT; i++) {
                 ItemStack stack = machine.getStack(i);
                 if (!stack.isEmpty()) {
                     player.getInventory().offerOrDrop(stack.copy());

@@ -3,6 +3,7 @@ package com.ic2port.fabric.v121.mixin;
 import com.ic2port.fabric.v121.ModItems1201;
 import com.ic2port.fabric.v121.item.ChargeableItem1201;
 import com.ic2port.fabric.v121.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v121.item.JetpackSalvageGuard;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
@@ -29,6 +30,7 @@ public abstract class PlayerInventoryMixin {
         ic2port$preBreakJetpackEu = -1L;
         ic2port$preBreakJetpackFuel = -1;
         ic2port$preBreakJetpackElectric = false;
+        JetpackSalvageGuard.clear();
         PlayerEntity player = (PlayerEntity) (Object) this;
         if (com.ic2port.fabric.v121.util.World121.entityWorld(player).isClient) return;
         ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);

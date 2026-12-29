@@ -1,4 +1,4 @@
-package com.ic2port.fabric.v115.mixin;
+package com.ic2port.fabric.v121.item;
 
 /** Coordinates ItemStackMixin and PlayerInventoryMixin so a broken chestplate salvages its jetpack once. */
 public final class JetpackSalvageGuard {
@@ -6,6 +6,7 @@ public final class JetpackSalvageGuard {
         @Override protected Boolean initialValue() { return Boolean.FALSE; }
     };
     private JetpackSalvageGuard() { }
+    public static void clear() { SALVAGED.set(Boolean.FALSE); }
     public static void markSalvaged() { SALVAGED.set(Boolean.TRUE); }
     public static boolean consumeSalvaged() {
         if (Boolean.TRUE.equals(SALVAGED.get())) {

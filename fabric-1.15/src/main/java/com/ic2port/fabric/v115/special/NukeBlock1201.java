@@ -90,6 +90,12 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
         CHAIN_PAYLOADS.entrySet().removeIf(e -> java.util.Objects.equals(e.getKey().dim(), dim));
     }
 
+    public static boolean hasPendingChainPayload(World world, BlockPos pos) {
+        if (world == null || world.isClient || pos == null) return false;
+        ChainPayload cached = CHAIN_PAYLOADS.get(new WorldPos(world.getDimension().getType(), pos.toImmutable()));
+        return cached != null && Math.abs(world.getTime() - cached.createdAtTick()) <= 40L;
+    }
+
     public static void prepareChainDetonation(World world, BlockPos pos) {
         if (world == null || world.isClient || pos == null) return;
         if (!com.ic2port.fabric.v115.config.Ic2Config1201.get().enableNuke()) return;
@@ -214,7 +220,11 @@ public final class NukeBlock1201 extends ExplosiveBlock1201 implements BlockEnti
     @Override
     public void onBlockRemoved(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
         if (!com.ic2port.fabric.v115.util.Misc116.isOf(state, newState.getBlock()) && world.getBlockEntity(pos) instanceof NukeBlockEntity1201) { NukeBlockEntity1201 nuke = (NukeBlockEntity1201) (world.getBlockEntity(pos)); 
-            ItemScatterer.spawn(world, pos, nuke);
+            if (hasPendingChainPayload(world, pos)) {
+                nuke.clear();
+            } else {
+                ItemScatterer.spawn(world, pos, nuke);
+            }
         }
         super.onBlockRemoved(state, world, pos, newState, moved);
     }

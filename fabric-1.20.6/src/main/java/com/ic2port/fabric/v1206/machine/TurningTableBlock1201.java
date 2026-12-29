@@ -72,8 +72,9 @@ public final class TurningTableBlock1201 extends ModelBlockWithEntity1201 {
 
     @Override
     public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof TurningTableBlockEntity1201 lathe) {
+        if (!state.isOf(newState.getBlock()) && !moved && world.getBlockEntity(pos) instanceof TurningTableBlockEntity1201 lathe) {
             ItemScatterer.spawn(world, pos, lathe);
+            lathe.clear();
         }
         super.onStateReplaced(state, world, pos, newState, moved);
     }

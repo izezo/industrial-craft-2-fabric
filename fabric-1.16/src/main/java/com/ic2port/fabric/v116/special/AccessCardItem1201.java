@@ -42,16 +42,25 @@ public final class AccessCardItem1201 extends Item {
         if ("personal_safe_card".equals(path) && machine.isSafe()) {
             String currentDim = world.getRegistryKey().getValue().toString();
             if (machine.ownedBy(player) && player.isSneaking()) {
+                NbtCompound existing = stack.getTag();
+                if (existing != null && existing.contains("safePos") && existing.getLong("safePos") == pos.asLong()
+                        && existing.containsUuid("issuer") && player.getUuid().equals(existing.getUuid("issuer"))
+                        && (!existing.contains("safeDim") || currentDim.equals(existing.getString("safeDim")))
+                        && existing.contains("safeNonce") && existing.getLong("safeNonce") == machine.safeNonce()) {
+                    machine.revokeAllAccess();
+                }
                 NbtCompound nbt = stack.getOrCreateTag();
                 nbt.putLong("safePos", pos.asLong());
                 nbt.putString("safeDim", currentDim);
                 nbt.putUuid("issuer", player.getUuid());
+                nbt.putLong("safeNonce", machine.safeNonce());
                 player.sendMessage(com.ic2port.fabric.v116.util.Text119.translatable("message.ic2port.card_bound", com.ic2port.fabric.v116.util.Misc116.shortPos(pos)), true);
                 return ActionResult.CONSUME;
             }
             NbtCompound nbt = stack.getTag();
             if (nbt != null && nbt.contains("safePos") && nbt.getLong("safePos") == pos.asLong() && nbt.containsUuid("issuer")
-                    && (!nbt.contains("safeDim") || currentDim.equals(nbt.getString("safeDim")))) {
+                    && (!nbt.contains("safeDim") || currentDim.equals(nbt.getString("safeDim")))
+                    && nbt.contains("safeNonce") && nbt.getLong("safeNonce") == machine.safeNonce()) {
                 UUID issuer = nbt.getUuid("issuer");
                 if (issuer.equals(machine.ownerUuid())) {
                     if (machine.canAccessSafe(player)) return ActionResult.PASS;

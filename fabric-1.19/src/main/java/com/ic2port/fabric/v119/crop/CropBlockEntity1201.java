@@ -98,7 +98,11 @@ public final class CropBlockEntity1201 extends BlockEntity {
     }
 
     public static void tick(World world, BlockPos pos, BlockState blockState, CropBlockEntity1201 entity) {
-        if (world.isClient || world.getTime() % 20 != 0) return;
+        if (world.isClient) return;
+        if (blockState.contains(CropBlock1201.CROSS) && blockState.get(CropBlock1201.CROSS) != entity.hasCrossStick) {
+            world.setBlockState(pos, blockState.with(CropBlock1201.CROSS, entity.hasCrossStick), 3);
+        }
+        if (world.getTime() % 20 != 0) return;
 
         boolean dirty = false;
         if (entity.weedExTicks > 0) {
@@ -236,7 +240,7 @@ public final class CropBlockEntity1201 extends BlockEntity {
         if (neighbors.size() >= 2) {
             CropState parent1 = neighbors.remove(random.nextInt(neighbors.size()));
             CropState parent2 = neighbors.get(random.nextInt(neighbors.size()));
-            hasCrossStick = false;
+            setCrossStick(false);
             setState(CropState.crossBreed(parent1, parent2, random));
             world.updateListeners(pos, getCachedState(), getCachedState(), Block.NOTIFY_LISTENERS);
         }

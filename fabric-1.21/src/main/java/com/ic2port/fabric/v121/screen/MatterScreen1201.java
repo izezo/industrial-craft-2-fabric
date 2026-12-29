@@ -187,17 +187,21 @@ public final class MatterScreen1201 extends HandledScreen<MatterScreenHandler120
         FabricLoader loader = FabricLoader.getInstance();
         boolean hasRecipeViewer = loader.isModLoaded("jei")
                 || loader.isModLoaded("roughlyenoughitems");
-        if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
-            context.drawTooltip(textRenderer,
-                    Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
-        } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, x + 50, y + 30, 26, 26)) {
-            int pct = Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
-            context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
-        } else if (!isScanner() && !hasRecipeViewer && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, barW, barH)) {
-            Identifier uuId = Identifier.of("ic2port", "uu_matter");
-            Fluid uuFluid = Registries.FLUID.containsId(uuId) ? Registries.FLUID.get(uuId) : Fluids.WATER;
-            context.drawTooltip(textRenderer,
-                    GuiWidgets1201.fluidAmountTooltip(uuFluid, handler.matter(), maxMb), mouseX, mouseY);
+        if (handler.getCursorStack().isEmpty()) {
+            if (GuiWidgets1201.inRect(mouseX, mouseY, boltX, boltY, 16, 16)) {
+                context.drawTooltip(textRenderer,
+                        Text.translatable("tooltip.ic2port.energy", handler.energy(), handler.energyCapacity()), mouseX, mouseY);
+            } else if (isScanner() && GuiWidgets1201.inRect(mouseX, mouseY, x + 50, y + 30, 26, 26)) {
+                int pct = Math.min(100, handler.progress() * 100 / Math.max(1, handler.duration()));
+                context.drawTooltip(textRenderer, Text.translatable("tooltip.ic2port.progress", pct), mouseX, mouseY);
+            } else if (!isScanner() && !hasRecipeViewer && GuiWidgets1201.inRect(mouseX, mouseY, barX, barY, barW, barH)) {
+                Identifier uuId = Identifier.of("ic2port", "uu_matter");
+                Fluid uuFluid = Registries.FLUID.containsId(uuId) ? Registries.FLUID.get(uuId) : Fluids.WATER;
+                context.drawTooltip(textRenderer,
+                        GuiWidgets1201.fluidAmountTooltip(uuFluid, handler.matter(), maxMb), mouseX, mouseY);
+            } else {
+                drawMouseoverTooltip(context, mouseX, mouseY);
+            }
         } else {
             drawMouseoverTooltip(context, mouseX, mouseY);
         }

@@ -120,7 +120,7 @@ public final class SpecialScreenHandler1201 extends AbstractContainerMenu {
                     && (relay.isRemoved() || !remote.getBlockPos().equals(relay.target()))) {
                 return false;
             }
-            return !remote.isRemoved() && remote.getLevel() != null
+            return !remote.isRemoved() && remote.getLevel() != null && remote.getLevel() == com.ic2port.fabric.v26.util.World121.entityWorld(player)
                     && remote.getLevel().hasChunkAt(remote.getBlockPos())
                     && remote.getLevel().getBlockEntity(remote.getBlockPos()) == remote;
         }

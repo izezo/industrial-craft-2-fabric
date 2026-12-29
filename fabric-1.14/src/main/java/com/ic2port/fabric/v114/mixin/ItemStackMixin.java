@@ -3,6 +3,7 @@ package com.ic2port.fabric.v114.mixin;
 import com.ic2port.fabric.v114.ModItems1201;
 import com.ic2port.fabric.v114.item.ChargeableItem1201;
 import com.ic2port.fabric.v114.item.ElectricArmorItem1201;
+import com.ic2port.fabric.v114.item.JetpackSalvageGuard;
 import java.util.function.Consumer;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -56,5 +57,18 @@ public abstract class ItemStackMixin {
         ic2port$eu = -1L;
         ic2port$fuel = -1;
         ic2port$electric = false;
+    }
+
+    @Inject(method = "isEffectiveOn(Lnet/minecraft/block/BlockState;)Z", at = @At("HEAD"), cancellable = true)
+    private void ic2port$effectiveOn(net.minecraft.block.BlockState state, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        ItemStack self = (ItemStack) (Object) this;
+        Item item = self.getItem();
+        if (item instanceof com.ic2port.fabric.v114.item.ElectricToolItem1201) {
+            cir.setReturnValue(((com.ic2port.fabric.v114.item.ElectricToolItem1201) item).isEffectiveForStack(self, state));
+        } else if (item instanceof com.ic2port.fabric.v114.item.ChainsawItem1201) {
+            cir.setReturnValue(((com.ic2port.fabric.v114.item.ChainsawItem1201) item).isSuitableFor(self, state));
+        } else if (item instanceof com.ic2port.fabric.v114.item.ElectricHoeItem1201) {
+            cir.setReturnValue(((com.ic2port.fabric.v114.item.ElectricHoeItem1201) item).isSuitableFor(self, state));
+        }
     }
 }

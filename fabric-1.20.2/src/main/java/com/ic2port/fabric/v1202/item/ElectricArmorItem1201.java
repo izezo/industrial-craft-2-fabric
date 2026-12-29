@@ -711,9 +711,9 @@ public final class ElectricArmorItem1201 extends ArmorItem implements Ic2Packets
                 && world.isSkyVisible(player.getBlockPos().up())) {
             ItemStack chest = player.getEquippedStack(EquipmentSlot.CHEST);
             if (ChargeableItem1201.capacityOf(chest) > 0) {
-                int gen = Math.max(1, (int) Math.round(
+                int gen = Math.max(0, (int) Math.round(
                         Ic2Config1201.get().solarFactor() * Ic2Config1201.get().globalEuGenerationFactor()));
-                ChargeableItem1201.insert(chest, gen);
+                if (gen > 0) ChargeableItem1201.insert(chest, gen);
             }
         }
 

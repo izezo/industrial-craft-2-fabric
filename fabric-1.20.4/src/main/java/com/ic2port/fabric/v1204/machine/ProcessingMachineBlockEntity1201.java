@@ -122,6 +122,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
     private int burningTicks;
     private int burningDuration;
     private String cannerFluidId = "";
+    private String lastEnrichFluidId = "";
+    private String lastEnrichAdditiveId = "";
     private int multiblockCheckCooldown;
     private boolean cachedCokeMultiblock;
     private int itemEjectorRange;
@@ -333,6 +335,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             refundCannerInFlight();
             machineMode = next;
             fluidProgress = 0;
+            lastEnrichFluidId = "";
+            lastEnrichAdditiveId = "";
             markDirty();
         }
     }
@@ -1078,10 +1082,19 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
             if (outFluid.isBlank() || auxInput.getCount() < reqAdditive
                     || fluidTank.getAmount() < bucket) {
                 fluidProgress = 0;
+                lastEnrichFluidId = "";
+                lastEnrichAdditiveId = "";
                 return false;
             }
             if (!fits(fluidOutputTank, outFluid, bucket)) {
                 return false;
+            }
+            String curFluidId = String.valueOf(Registries.FLUID.getId(fluidTank.getResource().getFluid()));
+            String curAdditiveId = String.valueOf(Registries.ITEM.getId(auxInput.getItem()));
+            if (!curFluidId.equals(lastEnrichFluidId) || !curAdditiveId.equals(lastEnrichAdditiveId)) {
+                fluidProgress = 0;
+                lastEnrichFluidId = curFluidId;
+                lastEnrichAdditiveId = curAdditiveId;
             }
             if (!machine.consumeEnergy(cannerEu)) return false;
             if (++fluidProgress >= eff50) {
@@ -1097,6 +1110,8 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     auxInput = auxInput.copyWithCount(auxInput.getCount() - reqAdditive);
                 }
                 fluidProgress = 0;
+                lastEnrichFluidId = "";
+                lastEnrichAdditiveId = "";
             }
             return true;
         }
@@ -2268,8 +2283,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
                     }
                 }
                 if (!restoredFluid) {
-                    String prefix = "ic2port:universal_fluid_cell".equals(outputId) ? "universal|" : ("ic2port:fluid_cell".equals(outputId) ? "fluidcell|" : "");
-                    cannerFluidId = prefix + Registries.FLUID.getId(cannedFluid.getFluid()).toString();
+                    ItemScatterer.spawn(world, pos.getX(), pos.getY(), pos.getZ(), produced);
                     return;
                 }
             }
@@ -2636,7 +2650,7 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.getWorld() == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
@@ -2845,6 +2859,12 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         applyUpgrades();
         auxProgress = Math.max(0, nbt.getInt("auxProgress"));
         recyclerProgress = Math.max(0, nbt.getInt("recyclerProgress"));
+        String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
+        try {
+            machine.restoreProgress(activeInput, nbt.getInt("progress"));
+        } catch (IllegalArgumentException ignored) {
+            machine.restoreProgress(null, 0);
+        }
         machine.restoreEnergy(nbt.getLong("energy"));
         if (nbt.contains("fluidTank")) {
             fluidTank.readNbt(nbt.getCompound("fluidTank"));
@@ -2881,11 +2901,5 @@ public final class ProcessingMachineBlockEntity1201 extends BlockEntity
         }
         dynamicAuxSmeltInput = nbt.contains("dynamicAuxSmeltInput")
                 ? ItemStack.fromNbt(nbt.getCompound("dynamicAuxSmeltInput")) : ItemStack.EMPTY;
-        String activeInput = nbt.contains("activeInput") ? nbt.getString("activeInput") : null;
-        try {
-            machine.restoreProgress(activeInput, nbt.getInt("progress"));
-        } catch (IllegalArgumentException ignored) {
-            machine.restoreProgress(null, 0);
-        }
     }
 }

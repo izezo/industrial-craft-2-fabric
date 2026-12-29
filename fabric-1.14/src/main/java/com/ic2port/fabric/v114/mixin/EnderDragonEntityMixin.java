@@ -1,5 +1,6 @@
 package com.ic2port.fabric.v114.mixin;
 
+import com.ic2port.fabric.v114.util.BossImmuneBlocks;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -15,7 +16,7 @@ public abstract class EnderDragonEntityMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;removeBlock(Lnet/minecraft/util/math/BlockPos;Z)Z")
     )
     private boolean ic2port$protectBlocks(World world, BlockPos pos, boolean move) {
-        if (WitherEntityMixin.isBossImmune(world.getBlockState(pos).getBlock())) {
+        if (BossImmuneBlocks.isBossImmune(world.getBlockState(pos).getBlock())) {
             return false;
         }
         return world.removeBlock(pos, move);

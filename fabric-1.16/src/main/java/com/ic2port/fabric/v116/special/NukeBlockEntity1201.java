@@ -248,7 +248,7 @@ return 0;
         markDirty();
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && player.world == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public boolean isValid(int slot, ItemStack stack) {
@@ -258,6 +258,6 @@ return 0;
     }
     @Override public int[] getAvailableSlots(net.minecraft.util.math.Direction side) { return ALL_SLOTS; }
     @Override public boolean canInsert(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return isValid(slot, stack); }
-    @Override public boolean canExtract(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return true; }
+    @Override public boolean canExtract(int slot, ItemStack stack, net.minecraft.util.math.Direction dir) { return dir != null && dir == net.minecraft.util.math.Direction.DOWN; }
     @Override public void clear() { Arrays.fill(inventory, ItemStack.EMPTY); markDirty(); }
 }

@@ -233,11 +233,10 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
                             boolean isUniCell = !isCell && com.ic2port.fabric.v1201.item.FluidCellItem1201.isUniversalCell(weedEx)
                                     && isWeedExFluid(com.ic2port.fabric.v1201.item.FluidCellItem1201.fluid(weedEx));
                             int duration = isUniCell
-                                    ? Math.min(6000, Math.max(60, com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(weedEx) * 6))
+                                    ? Math.min(6000, Math.max(1, com.ic2port.fabric.v1201.item.FluidCellItem1201.amountMb(weedEx) * 6))
                                     : 6000;
                             if (isCell || isUniCell) {
-                                Item retCell = isUniCell ? weedEx.getItem() : ModItems1201.byId("universal_fluid_cell");
-                                if (retCell == null) retCell = ModItems1201.byId("empty_cell");
+                                Item retCell = isUniCell ? weedEx.getItem() : ModItems1201.byId("empty_cell");
                                 if (retCell != null) {
                                     int rem = pushToAdjacentOrSelf(world, origin, new ItemStack(retCell));
                                     if (rem > 0) Block.dropStack(world, origin.up(), new ItemStack(retCell, rem));
@@ -524,7 +523,7 @@ public final class CropMachineBlockEntity1201 extends BlockEntity implements Sid
         return true;
     }
     @Override public boolean canPlayerUse(PlayerEntity player) {
-        return world != null && world.getBlockEntity(pos) == this
+        return world != null && !isRemoved() && player.getWorld() == world && world.getBlockEntity(pos) == this
                 && player.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
     @Override public void clear() { for (int i = 0; i < INVENTORY_SIZE; i++) slots[i] = ItemStack.EMPTY; markDirty(); }

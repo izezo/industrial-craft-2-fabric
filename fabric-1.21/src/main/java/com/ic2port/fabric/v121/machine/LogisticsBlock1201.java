@@ -66,7 +66,7 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
     @Override public void onPlaced(World world, BlockPos pos, BlockState state,
             LivingEntity placer, ItemStack stack) {
         super.onPlaced(world, pos, state, placer, stack);
-        if (!world.isClient && "energy_o_mat".equals(machineId) && placer instanceof PlayerEntity p
+        if (!world.isClient && ("energy_o_mat".equals(machineId) || "chunk_loader".equals(machineId)) && placer instanceof PlayerEntity p
                 && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity) {
             entity.claim(p);
         }
@@ -131,7 +131,7 @@ public final class LogisticsBlock1201 extends ModelBlockWithEntity1201 {
             BlockState newState, boolean moved) {
         if (!state.isOf(newState.getBlock())
                 && world.getBlockEntity(pos) instanceof LogisticsBlockEntity1201 entity) {
-            entity.releaseForcedChunks();
+            entity.releaseForcedChunksFromBreak();
             if (!moved) entity.dropInventory();
         }
         if (!state.isOf(newState.getBlock())
